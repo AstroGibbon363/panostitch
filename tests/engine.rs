@@ -1252,3 +1252,97 @@ fn sky_grid_mapping_and_names() {
     assert_eq!(sky_grid::dec_text(30.0), "+30°");
     assert!(sky_grid::grid_step(3.0) == 5.0 && sky_grid::ra_step(3.0) == 5.0);
 }
+
+#[test]
+fn a_stack_saved_as_fits_carries_sky_coordinates() {
+    // A rendered sky (catalogue stars as small discs) over a dark landscape at the bottom.
+    let (h, w) = (800usize, 1200usize);
+    let (r, f) = (rot([0.3, -1.0, 0.2], 125.0), 900.0);
+    let mut img = Img::new(h, w);
+    let mut rng = ChaCha8Rng::seed_from_u64(9);
+    for p in img.px.iter_mut() {
+        let v = 0.02 + 0.003 * randn(&mut rng) as f32;
+        *p = [v, v, v];
+    }
+    // Every catalogue star (to magnitude 8), brighter by magnitude, with a little barrel distortion.
+    let cat = st::solve::catalog();
+    let c = [(w as f64 + 1.0) / 2.0, (h as f64 + 1.0) / 2.0];
+    for (k, d) in cat.dir.iter().enumerate() {
+        let v = r.transpose() * d;
+        if v[2] < 0.1 {
+            continue;
+        }
+        let (px, py) = st::distort(c[0] + f * v[0] / v[2], c[1] + f * v[1] / v[2], c, st::Lens::new(-0.02, 0.0, f));
+        let b = (10f64.powf(-0.4 * (cat.mag[k] as f64 - 3.0))).min(3.0) as f32;
+        for dy in -2i64..=2 {
+            for dx in -2i64..=2 {
+                let (x, y) = (px.round() as i64 - 1 + dx, py.round() as i64 - 1 + dy);
+                if x >= 0 && y >= 0 && (x as usize) < w && (y as usize) < h {
+                    let g = (-(((x + 1) as f64 - px).powi(2) + ((y + 1) as f64 - py).powi(2)) / 1.2).exp() as f32 * b;
+                    let q = &mut img.px[y as usize * w + x as usize];
+                    *q = [q[0] + g, q[1] + g, q[2] + g];
+                }
+            }
+        }
+    }
+    for y in (h * 3 / 4)..h {
+        for x in 0..w {
+            img.px[y * w + x] = [0.01, 0.012, 0.008];
+        }
+    }
+    let cfg = sk::StackConfig { output: "x.fits".into(), ..Default::default() };
+    let (cards, line) = sk::post::sky_cards(&cfg, "x.fits", &img);
+    assert!(!cards.is_empty(), "{line:?}");
+    // The reference pixel is the centre, its RA / Dec where the camera points.
+    let get = |k: &str| cards.iter().find(|c| c.key == k).map(|c| c.value.trim().parse::<f64>().unwrap()).unwrap();
+    let (ra, dec) = st::solve::radec(&(r * V3::new(0.0, 0.0, 1.0)));
+    let d = st::solve::direction(get("CRVAL1"), get("CRVAL2")).dot(&st::solve::direction(ra, dec)).clamp(-1.0, 1.0).acos().to_degrees();
+    assert!(d < 0.05, "centre {d}° off");
+    assert!((get("CRPIX1") - 600.5).abs() < 1e-6 && (get("CRPIX2") - 400.5).abs() < 1e-6);
+    assert!(cards.iter().any(|c| c.value.contains("RA---TAN-SIP")));
+    // Star trails and TIFF get none.
+    let trails = sk::StackConfig { composition: sk::Composition::StarTrails, ..cfg.clone() };
+    assert!(sk::post::sky_cards(&trails, "x.fits", &img).0.is_empty());
+    assert!(sk::post::sky_cards(&cfg, "x.tif", &img).0.is_empty());
+}
+
+#[test]
+fn vignetting_is_found_in_the_overlaps() {
+    use st::vignette;
+    // A smooth sky (a gradient with slow waves), cut into four photos side by side
+    // (overlapping by a third), each darker towards its corners and with its own gain.
+    let (h, w, step) = (600usize, 900usize, 600usize);
+    let sky = |x: f64, y: f64| 0.25 + 0.15 * (x / 700.0).sin() + 0.2 * y / h as f64 + 0.05 * (y / 230.0 + x / 410.0).cos();
+    let b_true = [-0.55, 0.12, 0.0];
+    let gains = [1.0, 1.3, 0.8, 1.1];
+    let photos: Vec<Img> = (0..4)
+        .map(|k| {
+            Img::from_vec(
+                h,
+                w,
+                (0..h * w)
+                    .map(|n| {
+                        let (y, x) = (n / w, n % w);
+                        let v = sky((x + k * step) as f64, y as f64) * gains[k] * vignette::ln_falloff(&b_true, vignette::radius2(x as f64 + 1.0, y as f64 + 1.0, h, w)).exp();
+                        [v as f32, (v * 1.1) as f32, (v * 1.3) as f32]
+                    })
+                    .collect(),
+            )
+        })
+        .collect();
+    let g: Vec<st::M3> = (0..4).map(|k| st::M3::new(1.0, 0.0, (k * step) as f64, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0)).collect();
+    let refs: Vec<&Img> = photos.iter().collect();
+    let v = vignette::estimate(&refs, &g, &[st::Lens::default(); 4], &[(0, 1), (1, 2), (2, 3)], 0).unwrap();
+    let corner = vignette::ln_falloff(&v.b, 1.0);
+    assert!((corner - vignette::ln_falloff(&b_true, 1.0)).abs() < 0.03, "corners {corner:.3} (true {:.3}), {:?}", vignette::ln_falloff(&b_true, 1.0), v);
+    for k in 1..4 {
+        // The gain found makes photo k as bright as photo 0.
+        assert!((v.gains[k] * gains[k] - 1.0).abs() < 0.02, "photo {k}: gain {:.3} for {:.3}", v.gains[k], gains[k]);
+    }
+    assert!(v.corner_ev() < -0.5);
+    // The same photos without vignetting: none found.
+    let flat: Vec<Img> = (0..4).map(|k| Img::from_vec(h, w, (0..h * w).map(|n| { let v = sky(((n % w) + k * step) as f64, (n / w) as f64) as f32; [v, v, v] }).collect())).collect();
+    let refs: Vec<&Img> = flat.iter().collect();
+    let v0 = vignette::estimate(&refs, &g, &[st::Lens::default(); 4], &[(0, 1), (1, 2), (2, 3)], 0).unwrap();
+    assert!(vignette::ln_falloff(&v0.b, 1.0).abs() < 0.03, "{:?}", v0.b);
+}

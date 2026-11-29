@@ -139,6 +139,75 @@ pub fn panorama_cards(p: Projection, r: &M3, fr: Frame, note: &str) -> Vec<Card>
     v
 }
 
+/// The WCS cards of a single photo solved on the star catalogue (a stacked
+/// frame): the gnomonic projection (TAN) with the solution's lens distortion
+/// as SIP polynomials (Shupe et al. 2005), pixel → sky (A, B) and back (AP, BP).
+pub fn photo_cards(sol: &super::solve::Solution, note: &str) -> Vec<Card> {
+    let (h, w) = sol.size;
+    let (cx, cy) = ((w as f64 + 1.0) / 2.0, (h as f64 + 1.0) / 2.0);
+    // A camera ray (x right, y down, z forward) points at r · ray: the view of a
+    // rectilinear "panorama" of one photo, its output point the ideal pixel − centre.
+    let fr = Frame { f: sol.f, scale: 1.0, umin: 1.0 - cx, vmin: 1.0 - cy, h };
+    let mut v = panorama_cards(Projection::Rectilinear, &sol.r.transpose(), fr, note);
+    for c in v.iter_mut() {
+        if c.key == "CTYPE1" || c.key == "CTYPE2" {
+            *c = Card::text(&c.key, &format!("{}-SIP", c.value.trim_matches('\'')), &c.comment);
+        }
+    }
+    // Radial distortion about the centre (= CRPIX): observed = ideal · (1 + k1 ρ / f²), ρ = r².
+    // AP / BP (ideal → observed) are exact; A / B (observed → ideal) a least-squares fit
+    // of ideal = observed · (1 + a1 ρ + … + a4 ρ⁴) over the frame.
+    let k = sol.k1 / (sol.f * sol.f);
+    let lens = super::render::Lens::new(sol.k1, 0.0, sol.f);
+    let rmax2 = cx * cx + cy * cy;
+    // Fitted in units of the corner radius (well conditioned), then scaled back.
+    let (mut m, mut b) = (nalgebra::Matrix4::<f64>::zeros(), nalgebra::Vector4::<f64>::zeros());
+    for i in 1..=90 {
+        let t = i as f64 / 90.0;
+        let rho = rmax2 * t;
+        let (ix, _) = super::render::undistort(cx + rho.sqrt(), cy, [cx, cy], lens);
+        let g = (ix - cx) / rho.sqrt() - 1.0; // ideal / observed − 1
+        let row = nalgebra::Vector4::new(t, t * t, t * t * t, t * t * t * t);
+        m += row * row.transpose();
+        b += row * g;
+    }
+    let a = m.try_inverse().map(|mi| mi * b).unwrap_or_default();
+    let a: Vec<f64> = (0..4).map(|n| a[n] / rmax2.powi(n as i32 + 1)).collect();
+    v.push(Card::int("A_ORDER", 9, "SIP: observed pixel to ideal"));
+    v.push(Card::int("B_ORDER", 9, ""));
+    // u · Σ a_n (u² + v²)^n, and the same for v: the binomial terms of each power.
+    let binom = |n: i32, j: i32| (1..=j).fold(1.0, |acc, k| acc * (n - k + 1) as f64 / k as f64);
+    for (n, &an) in a.iter().enumerate() {
+        let n = n as i32 + 1;
+        for j in 0..=n {
+            let c = an * binom(n, j);
+            let (p, q) = (2 * j + 1, 2 * (n - j)); // u^(2j+1) v^(2(n−j))
+            v.push(Card::num(&format!("A_{p}_{q}"), c, ""));
+            v.push(Card::num(&format!("B_{q}_{p}"), c, ""));
+        }
+    }
+    v.push(Card::int("AP_ORDER", 3, "SIP: ideal pixel to observed"));
+    v.push(Card::int("BP_ORDER", 3, ""));
+    for (p, q) in [(3, 0), (1, 2)] {
+        v.push(Card::num(&format!("AP_{p}_{q}"), k, ""));
+        v.push(Card::num(&format!("BP_{q}_{p}"), k, ""));
+    }
+    v
+}
+
+/// Plate solve a finished image (a stack: its sky, the landscape left out) and
+/// its WCS cards, with a line for the log; None when it is not found.
+pub fn solve_image(img: &crate::image::Img) -> Option<(Vec<Card>, String)> {
+    let long = img.w.max(img.h) as f64;
+    // Without the lens's focal length: guesses from fish-eye-wide to short tele
+    // (each tried at ×0.64 … ×1.56).
+    let sol = [0.7, 0.35, 1.5].into_iter().find_map(|k| super::solve::solve_photo(img, k * long).ok())?;
+    let (ra, dec) = sol.centre();
+    let (fw, fh) = sol.fov();
+    let note = format!("Plate solved: {} catalogue stars, {:.1} px rms; centre RA {ra:.3} Dec {dec:.3} deg; field {fw:.1} x {fh:.1} deg.", sol.stars.len(), sol.rms);
+    Some((photo_cards(&sol, &note), note))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -199,6 +268,33 @@ mod tests {
                 n += 1;
             }
             assert!(n >= 2, "{p:?}: only {n} test points shown");
+        }
+    }
+
+    #[test]
+    fn a_solved_photo_with_lens_distortion() {
+        use crate::stitcher::solve::Solution;
+        let r = nalgebra::Rotation3::from_euler_angles(-0.4, 0.9, 2.3).into_inner();
+        let (h, w) = (2000, 3000);
+        for k1 in [0.0, -0.08, 0.05] {
+            let sol = Solution { r, f: 1700.0, k1, size: (h, w), stars: vec![], rms: 0.0 };
+            let cards = photo_cards(&sol, "test");
+            let get = |k: &str| cards.iter().find(|c| c.key == k).map(|c| c.value.trim().parse::<f64>().unwrap()).unwrap_or(0.0);
+            for p in [[1.0, 1.0], [3000.0, 2000.0], [1500.5, 1000.5], [200.0, 1700.0], [2900.0, 100.0]] {
+                // FITS pixel (rows from the bottom), its offset from CRPIX, SIP to the ideal offset.
+                let (u, v) = (p[0] - get("CRPIX1"), (h as f64 + 1.0 - p[1]) - get("CRPIX2"));
+                let ad = |pre: &str, x: f64, y: f64| (0..=9).flat_map(|a| (0..=9).map(move |b| (a, b))).map(|(a, b)| get(&format!("{pre}_{a}_{b}")) * x.powi(a) * y.powi(b)).sum::<f64>();
+                let (uu, vv) = (u + ad("A", u, v), v + ad("B", u, v));
+                let x = get("CD1_1") * uu + get("CD1_2") * vv;
+                let y = get("CD2_1") * uu + get("CD2_2") * vv;
+                let (phi, th) = fits_deproject("TAN", x, y);
+                let (ra, dec) = crate::stitcher::solve::radec(&sol.sky(p));
+                let (phi2, th2) = to_native(&cards, true, ra, dec);
+                let dphi = ((phi - phi2 + 3.0 * std::f64::consts::PI).rem_euclid(2.0 * std::f64::consts::PI) - std::f64::consts::PI) * th.cos();
+                // Within a twentieth of a pixel.
+                let px = (dphi.hypot(th - th2)) * sol.f;
+                assert!(px < 0.05, "k1 {k1} at {p:?}: {px:.3} px off");
+            }
         }
     }
 

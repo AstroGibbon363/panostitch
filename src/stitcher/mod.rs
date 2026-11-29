@@ -10,6 +10,7 @@ pub mod render;
 pub mod solve;
 pub mod horizon;
 pub mod sky_grid;
+pub mod vignette;
 pub mod wcs;
 pub mod stars;
 

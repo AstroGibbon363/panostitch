@@ -544,8 +544,18 @@ pub fn stack(cfg: &StackConfig, preview: bool, progress: Progress, loader: Optio
         if cfg.output.is_empty() {
             return Err("No output file.".into());
         }
+        let cards = if is_astro(&cfg.output) {
+            progress("Plate solving the result…")?;
+            let (cards, line) = super::post::sky_cards(&cfg, &cfg.output, &pp.image);
+            if let Some(l) = line {
+                note(&mut log, l);
+            }
+            cards
+        } else {
+            Vec::new()
+        };
         progress(&format!("Saving {}…", basename(&cfg.output)))?;
-        save_panorama(&cfg.output, if cfg.saves_linear(&cfg.output) { &pp.linear } else { &pp.image })?;
+        crate::io::save_panorama_with(&cfg.output, if cfg.saves_linear(&cfg.output) { &pp.linear } else { &pp.image }, &cards)?;
         saved.push(cfg.output.clone());
     }
     if !saved.is_empty() {

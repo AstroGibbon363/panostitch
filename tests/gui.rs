@@ -226,6 +226,37 @@ fn stitcher_tab_end_to_end() {
     w2.app.show_stack(true);
     w2.idle("simple stack tab");
 
+    // Day mode: every tab draws without the night tools; a stacking tab needs Night.
+    w2.app.set_simple(&ctx, false, true);
+    w2.app.set_night(false);
+    for (k, what) in ["day panorama", "day post-processing", "day timelapse"].into_iter().enumerate() {
+        match k {
+            0 => w2.app.show_stack(false),
+            1 => w2.app.show_finish(),
+            _ => w2.app.show_timelapse(),
+        }
+        w2.idle(what);
+        assert!(!w2.app.night(), "{what}: still Day");
+    }
+    // Vignetting from the overlaps: switched on (a fall-off found, gains set), and off again.
+    w2.app.show_stack(false); // a tab takes in its finished work while it is shown
+    w2.app.stitch.t_auto_vignetting();
+    w2.idle("vignetting");
+    let st = w2.app.stitch.t_status();
+    assert!(w2.app.stitch.t_vignette() != [0.0; 3] || st.contains("not measured"), "{st}");
+    // Each tab's tour draws all its pages.
+    use panostitch::gui::tour::TourTab;
+    for t in [TourTab::Stitch, TourTab::Stack, TourTab::Finish, TourTab::Timelapse] {
+        w2.app.tour.open(t);
+        w2.idle("tour");
+        assert!(w2.app.tour.is_open());
+    }
+    w2.app.tour = Default::default();
+    w2.app.show_stack(true);
+    w2.idle("day stack");
+    assert!(w2.app.night(), "opening the stacking tab switches to Night");
+    w2.app.show_stack(false);
+
     // Horizon by hand: points along a line sloping down to the right are levelled
     // by turning the view (roll).
     w.app.stitch.t_set_projection(Projection::Cylindrical);

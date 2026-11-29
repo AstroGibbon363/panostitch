@@ -88,9 +88,26 @@ Poznámky:
   nastavení: `~/.config/panostitch` na Linuxu,
   `~/Library/Application Support/panostitch` na macOS,
   `%APPDATA%\panostitch` na Windows.
+- **☀ Den / ★ Noc** (vpravo nahoře): Den ukáže jen to, co potřebují denní
+  fotky (krajina, města, denní timelapsy); nástroje pro noční oblohu se skryjí:
+  karta Skládání hvězd, plate solving, mřížka oblohy, zobrazovací režimy,
+  roztažení lineárních dat, neutrální pozadí, zmenšení hvězd, FITS / XISF a
+  lineární ukládání. Skrytím se žádné nastavení nezmění: co je skryté, funguje
+  dál, jak bylo nastavené, a řádek pod ovladači takové použité nastavení
+  vypíše (★ Ukázat přepne na Noc). Snímky noční oblohy otevřené v denním režimu
+  vyvolají nabídku přepnout. Otevření projektu skládání přepne na Noc.
+- **Pokročilé ▸:** v každém kroku jsou zřídka potřebná nastavení ve sbaleném
+  oddílu *Pokročilé* (parametry párování, čtení RAW, ořez v číslech, pohyb
+  kamery v timelapsu, volby skládání kromě kompozice a oblasti oblohy).
+  **Jednoduchý** je vynechá.
+- **Uvítací okno:** při prvním spuštění se zeptá na jazyk a na Den nebo Noc a
+  ukáže karty a jak začít. *Ukázat při spuštění* ho vypne; **Průvodce ▾** vpravo
+  nahoře ho otevře znovu. Každá karta má i krátkého průvodce, který se ukáže
+  při jejím prvním otevření (dá se v něm vypnout) a z nabídky **Průvodce ▾ →
+  Tato karta**.
 - **Jazyk:** okno mluví česky, anglicky, německy, španělsky, francouzsky nebo
   polsky; nabídka vpravo nahoře
-  přepne hned (první spuštění se řídí jazykem systému).
+  přepne hned (první spuštění je anglicky; uvítací okno nabídne ostatní).
 - **Nápověda:** **? Nápověda** vpravo nahoře (nebo F1) otevře tuto příručku
   přímo v programu, s obsahem, hledáním a odkazy; F1 otevře kapitolu zobrazené
   karty.
@@ -344,7 +361,10 @@ nalezenými v katalogu hvězd) nese i nebeské souřadnice každého pixelu, ve
 standardu FITS (WCS), v té projekci, kterou má. Siril, PixInsight, astropy
 nebo DS9 pak ukážou rektascenzi a deklinaci a umí ji popsat. Přesnost je
 stejná jako u mřížky oblohy (zhruba desetina stupně); hlášení po uložení
-uvede *s nebeskými souřadnicemi (WCS)*. Soubory XISF je zatím nedostanou.
+uvede *s nebeskými souřadnicemi (WCS)*. Dostanou je i soubory XISF (jako
+klíčová slova FITS). Stejně tak výsledek Skládání hvězd uložený jako FITS nebo
+XISF: hotový obrázek se vyřeší podle hvězd na obloze (ne u startrails) a
+protokol uvede, jestli se to podařilo.
 
 **Zoom, který se posunul.** Při míření nahoru nebo dolů se kroužek zoomu může
 mezi snímky pootočit vlastní vahou. U souborů RAW je ohnisková vzdálenost
@@ -459,6 +479,7 @@ planet, tunel, rybí oko, stereografická ani příčné projekce.
 | **ukázat nepropojené obrázky** | Ukáže i snímky, které se nepodařilo propojit, v řadě pod panoramou, aby je šlo umístit ručně. |
 | **Automatická expozice** | Nastaví **Expozice** podle aktuálního náhledu: typický jas na střední šedou, aniž by se přepálilo víc než nejjasnějších 0,5 % (hvězdy, lampy). |
 | **Vyrovnat** | Spočítá jasové faktory snímků tak, aby si překryvy odpovídaly. |
+| **◌ Vinětace** | Změří v překryvech tmavší rohy snímků (vinětaci) spolu s jasem každého snímku a obojí odstraní: žádné pruhy na čisté modré nebo noční obloze tam, kde se snímky potkávají. Jeden průběh pro všechny snímky (jeden objektiv). Dalším kliknutím se vypne; ukládá se do projektu. |
 | **Vynulovat posuny** | Zruší všechna ruční posunutí. |
 | **Automatický ořez** | Ořízne panoramu na největší obdélník, který je celý pokrytý snímky, takže zmizí černé zubaté okraje. Náhled pak ukazuje oříznutý výsledek a **Uložit panorama…** ho uloží. Stavový řádek uvede, kolik panoramy zůstalo. Nejdřív narovnejte horizont (Pitch, Roll); z prohnuté panoramy zbude jen úzký pruh. |
 | **Zrušit ořez** | Zruší ořez. Ořez se zruší i automaticky, když změníte cokoli, co snímky posune (projekci, ohnisko, yaw, pitch, roll, ruční posuny, párování). |
@@ -794,7 +815,7 @@ ne JPEG nebo PNG.
 | **Mraky, voda nebo jiné pohyblivé věci** | Mezi snímky se mění, takže je nelze spolehlivě spárovat (snímky jen s mraky obvykle zůstanou nepropojené). Takové části foťte rychle po sobě, nebo je umístěte ručně. |
 | **Použila se špatná dvojice** (čáry všemi směry, snímky na špatném místě) | Vyberte ji v nabídce **Pár** a klikněte na **Zahodit pár**. Se zapnutým **zpřesnit** se většina takových dvojic vyřadí automaticky. |
 | **Duchové (zdvojené předměty)** | Nechte zapnuté **zpřesnit** a použijte **Blend → smart** (výchozí). Zbývající problémy pocházejí z věcí, které se mezi snímky změnily (např. svítilna rozsvícená jen na jednom snímku), nebo z **paralaxy**: blízké předměty se vůči pozadí posunou, když se fotoaparát neotáčí kolem objektivu (tzv. nodálního bodu). |
-| **Viditelné jasové skoky** | **Vyrovnat**, potom jednotlivé snímky dolaďte pomocí **Jas (výběr)**. |
+| **Viditelné jasové skoky** | **◌ Vinětace** (pruhy na čisté obloze) nebo **Vyrovnat**, potom jednotlivé snímky dolaďte pomocí **Jas (výběr)**. |
 | **Prohnutý horizont** | Upravte **Sklon** (a **Naklonění**, je-li šikmý). |
 | **Silně roztažený horní nebo dolní okraj** | Použijte projekci **sférická**; stavový řádek ji navrhne, když panorama sahá hodně nahoru nebo dolů. |
 | **Panorama stlačená nebo roztažená** | Upravte **Ohnisko (× auto)**. |

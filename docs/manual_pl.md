@@ -88,9 +88,27 @@ Uwagi:
   `ui.toml` w folderze ustawień: `~/.config/panostitch` w Linuksie,
   `~/Library/Application Support/panostitch` w macOS,
   `%APPDATA%\panostitch` w Windows.
+- **☀ Dzień / ★ Noc** (prawy górny róg): Dzień pokazuje tylko to, czego
+  potrzebują zdjęcia dzienne (krajobrazy, miasta, dzienne timelapse); narzędzia
+  do nocnego nieba są ukryte: karta Stackowanie gwiazd, plate solving, siatka
+  nieba, tryby wyświetlania, rozciąganie danych liniowych, neutralne tło,
+  redukcja gwiazd, FITS / XISF i zapis liniowy. Ukrycie nie zmienia żadnego
+  ustawienia: ukryte działa dalej tak, jak ustawiono, a wiersz pod
+  kontrolkami wymienia takie ustawienia (★ Pokaż przełącza na Noc). Zdjęcia
+  nocnego nieba otwarte w trybie Dzień proponują przełączenie. Otwarcie
+  projektu stackowania przełącza na Noc.
+- **Zaawansowane ▸:** w każdym kroku rzadko potrzebne ustawienia są w zwiniętej
+  sekcji *Zaawansowane* (parametry dopasowania, odczyt RAW, kadr w liczbach,
+  ruch kamery w timelapse, opcje stackowania poza kompozycją i obszarem nieba).
+  **Prosty** je pomija.
+- **Okno powitalne:** przy pierwszym uruchomieniu pyta o język oraz Dzień lub
+  Noc i pokazuje karty oraz jak zacząć. *Pokazuj przy starcie* je wyłącza;
+  **Przewodnik ▾** w prawym górnym rogu otwiera je ponownie. Każda karta ma
+  też krótki przewodnik, przy pierwszym otwarciu karty (można go wyłączyć) i z
+  **Przewodnik ▾ → Ta karta**.
 - **Język:** okno mówi po polsku, angielsku, czesku, niemiecku, hiszpańsku lub
   francusku; menu w prawym górnym rogu przełącza od razu (pierwsze
-  uruchomienie idzie za językiem systemu).
+  uruchomienie jest po angielsku; okno powitalne proponuje pozostałe).
 - **Pomoc:** **? Pomoc** w prawym górnym rogu (lub F1) otwiera ten podręcznik
   w programie, ze spisem treści, wyszukiwaniem i odnośnikami; F1 otwiera
   rozdział pokazanej karty.
@@ -353,8 +371,10 @@ znalezionymi w katalogu gwiazd) zawiera też współrzędne niebieskie każdego
 piksela, w standardzie FITS (WCS), w swojej projekcji. Siril, PixInsight,
 astropy czy DS9 pokażą wtedy rektascensję i deklinację i mogą ją opisać.
 Dokładność jest taka jak siatki nieba (około jednej dziesiątej stopnia);
-komunikat po zapisie podaje *ze współrzędnymi nieba (WCS)*. Pliki XISF jeszcze
-ich nie dostają.
+komunikat po zapisie podaje *ze współrzędnymi nieba (WCS)*. Pliki XISF też je
+dostają (jako słowa kluczowe FITS). Tak samo stack zapisany jako FITS lub XISF
+w Stackowaniu gwiazd: gotowy obraz jest rozwiązywany na swoim niebie (nie dla
+śladów gwiazd), a dziennik podaje, czy się udało.
 
 **Zoom, który się przesunął.** Skierowany w górę lub w dół pierścień zoomu może
 się obrócić pod własnym ciężarem między ujęciami. W plikach RAW ogniskowa
@@ -477,6 +497,7 @@ poprzecznych.
 | **pokaż niepołączone zdjęcia** | Pokazuje też zdjęcia, których nie udało się połączyć, w rzędzie pod panoramą, do ręcznego rozmieszczenia. |
 | **Automatyczna ekspozycja** | Ustawia **Ekspozycję** z bieżącego podglądu: typowa jasność na średnią szarość, bez przepalania więcej niż najjaśniejszych 0,5 % (gwiazdy, lampy). |
 | **Wyrównaj** | Oblicza współczynniki jasności dla każdego zdjęcia, by zakładki do siebie pasowały. |
+| **◌ Winietowanie** | Mierzy w nakładkach ciemniejsze rogi zdjęć (winietowanie) razem z jasnością każdego zdjęcia i usuwa jedno i drugie: bez pasów na czystym niebieskim lub nocnym niebie tam, gdzie zdjęcia się stykają. Jeden spadek dla wszystkich zdjęć (jeden obiektyw). Ponowne kliknięcie wyłącza; zapisuje się w projekcie. |
 | **Resetuj przesunięcia** | Cofa wszystkie ręczne przesunięcia. |
 | **Automatyczne kadrowanie** | Przycina panoramę do największego prostokąta całkowicie pokrytego zdjęciami, więc znikają czarne, postrzępione brzegi. Podgląd pokazuje wtedy przycięty wynik, a **⬇ Zapisz panoramę…** go zapisuje. Pasek stanu podaje, ile panoramy zostaje. Najpierw wyprostuj horyzont (pochylenie, przechył); wygięta panorama zostawia tylko wąski prostokąt. |
 | **Usuń kadrowanie** | Usuwa kadrowanie. Kadrowanie znika też samo, gdy zmienisz coś, co przesuwa zdjęcia (projekcja, ogniskowa, odchylenie, pochylenie, przechył, przesunięcia, dopasowanie). |
@@ -828,7 +849,7 @@ poziomów: zapisuj je jako FITS, XISF lub TIFF, nie JPEG ani PNG.
 | **Chmury, woda lub inne ruchome rzeczy** | Zmieniają się między ujęciami, więc nie da się ich pewnie dopasować (klatki z samymi chmurami zwykle zostają niepołączone). Fotografuj takie części szybko jedna po drugiej albo rozmieść je ręcznie. |
 | **Używana jest zła para** (linie we wszystkich kierunkach, zdjęcia w złym miejscu) | Wybierz ją w menu **Para** i kliknij **Odrzuć parę**. Z włączonym **dopracuj** większość takich par jest odrzucana automatycznie. |
 | **Duchy (podwojone obiekty)** | Zostaw włączone **dopracuj** i użyj **Mieszanie → inteligentne** (domyślnie). Pozostałe problemy wynikają z rzeczy, które zmieniły się między ujęciami (np. latarka włączona tylko na jednym zdjęciu), albo z **paralaksy**: bliskie obiekty przesuwają się względem tła, gdy aparat nie obraca się wokół obiektywu („punkt nodalny”). |
-| **Widoczne skoki jasności** | **Wyrównaj**, potem dostrój każde zdjęcie przez **Jasność (zazn.)**. |
+| **Widoczne skoki jasności** | **◌ Winietowanie** (pasy na czystym niebie) albo **Wyrównaj**, potem dostrój każde zdjęcie przez **Jasność (zazn.)**. |
 | **Wygięty horyzont** | Ustaw **Pochylenie (°)** (i **Przechył (°)**, jeśli jest przekrzywiony). |
 | **Mocno rozciągnięta góra lub dół** | Użyj projekcji **sferyczna**; pasek stanu ją podpowiada, gdy panorama sięga daleko w górę lub w dół. |
 | **Panorama ściśnięta lub rozciągnięta** | Ustaw **Ogniskowa (× auto)**. |

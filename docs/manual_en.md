@@ -80,9 +80,26 @@ Notes:
   settings folder: `~/.config/panostitch` on Linux,
   `~/Library/Application Support/panostitch` on macOS,
   `%APPDATA%\panostitch` on Windows.
+- **☀ Day / ★ Night** (top right): Day shows only what daylight photos need
+  (landscapes, cities, day timelapses); the tools for the night sky are hidden:
+  the Star stacking tab, plate solving, the sky grid, the display modes,
+  stretching linear data, neutral background, star reduction, FITS / XISF and
+  linear saving. Hiding changes no setting: what is hidden keeps working as it
+  was set, and a line under the controls lists such settings in use (★ Show
+  switches to Night). Photos of the night sky opened in Day mode bring a hint
+  to switch. Opening a stacking project switches to Night.
+- **Advanced ▸:** in every step the rarely needed settings are in a collapsed
+  *Advanced* section (matching parameters, RAW reading, the crop in numbers,
+  the camera move of a timelapse, the stacking options beyond composition and
+  sky region). **Simple** leaves them out.
+- **Welcome window:** at the first start it asks for the language and for Day
+  or Night, and shows the tabs and how to start. *Show at start* turns it off;
+  **Tour ▾** at the top right opens it again. Each tab also has a short tour,
+  shown the first time the tab is opened (it can be turned off in it) and
+  from **Tour ▾ → This tab**.
 - **Language:** the window speaks English, Czech, German, Spanish, French or
   Polish; the menu at the
-  top right switches at once (the first start follows the system's language).
+  top right switches at once (the first start is in English; the welcome window offers the others).
 - **Help:** **? Help** at the top right (or F1) opens this manual inside the
   program, with contents, search and links; F1 opens the chapter of the tab
   on show.
@@ -337,7 +354,10 @@ the star catalogue) also carries the sky coordinates of every pixel, in the
 FITS standard (WCS), in the projection it has. Siril, PixInsight, astropy or
 DS9 then show the right ascension and declination and can annotate it. Their
 accuracy is that of the sky grid (a tenth of a degree or so); the save
-message says *with sky coordinates (WCS)*. XISF files do not get them yet.
+message says *with sky coordinates (WCS)*. XISF files get them too (as FITS
+keywords). A stack saved as FITS or XISF in Star stacking gets them as well:
+the finished image is plate solved on its sky (not star trails), and the
+process log says whether it was found.
 
 **A zoom lens that crept.** Pointed up or down, a zoom ring can turn by its own
 weight between shots. With RAW files the focal length of every photo is known:
@@ -453,6 +473,7 @@ tunnel, fisheye, stereographic or the transverse projections.
 | **show unlinked images** | Also shows images that could not be linked, in a row below the panorama, for placing by hand. |
 | **Auto exposure** | Sets **Exposure** from the current preview: typical brightness to middle grey, without clipping more than the brightest 0.5 % (stars, lamps). |
 | **Even out** | Computes per-image brightness factors that make the overlaps match. |
+| **◌ Vignetting** | Measures the photos' darker corners (vignetting) where they overlap, together with each photo's brightness, and takes both out: no bands in a clear blue or night sky where the photos meet. One fall-off for all photos (one lens). Click again to switch it off; it is saved in the project. |
 | **Reset moves** | Undoes all manual moves. |
 | **Auto crop** | Cuts the panorama to the largest rectangle that is completely covered by images, so the black, ragged edges disappear. The preview then shows the cropped result, and **Save panorama…** saves it. The status line says how much of the panorama is kept. Straighten the horizon (Pitch, Roll) first; a bent panorama leaves only a thin rectangle. |
 | **Uncrop** | Removes the crop. The crop is also removed automatically when you change anything that moves the images (projection, focal, yaw, pitch, roll, moves, matching). |
@@ -792,7 +813,7 @@ JPEG or PNG.
 | **Clouds, water, or other moving things** | They change between shots, so they cannot be matched reliably (frames showing only clouds usually stay unlinked). Shoot such parts quickly one after another, or place them by hand. |
 | **A wrong pair is used** (lines in all directions, images in the wrong place) | Select it in the **Pair** menu and click **Discard pair**. With **refine** on, most such pairs are rejected automatically. |
 | **Ghosting (doubled objects)** | Keep **refine** on and use **Blend → smart** (default). Remaining problems come from things that changed between shots (e.g. a torch switched on in only one photo), or from **parallax**: close objects shift against the background when the camera is not rotated around its lens (the "nodal point"). |
-| **Visible brightness steps** | **Even out**, then fine-tune per image with **Brightness (sel.)**. |
+| **Visible brightness steps** | **◌ Vignetting** (bands in a clear sky), or **Even out**, then fine-tune per image with **Brightness (sel.)**. |
 | **Horizon curved** | Adjust **Pitch** (and **Roll** if tilted). |
 | **Strongly stretched top or bottom** | Use the **spherical** projection; the status line suggests it when the panorama reaches far up or down. |
 | **Panorama squeezed or stretched** | Adjust **Focal (× auto)**. |

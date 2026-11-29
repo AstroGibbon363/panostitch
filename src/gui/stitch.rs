@@ -229,6 +229,8 @@ pub struct Params {
     pub autofill: bool,
     /// Size of the saved panorama in % of the photos' full (camera) resolution.
     pub out_pct: f64,
+    /// The photos' vignetting taken out (see `stitcher::vignette`; zeros: off).
+    pub vignette: [f64; 3],
 }
 
 impl Default for Params {
@@ -237,7 +239,7 @@ impl Default for Params {
             det_px: 2000, nkp: 5000, thr: 0.001, denoise: 1.5, layout: Layout::All, cols: 5, snake: false, ratio: 0.8, maxd: 0.35,
             tol: 5.0, mininl: 20, model: Model::Homography, refine: true, lens_fit: LensFit::Radial, lens_own: false, proj: Projection::Cylindrical, blend: Blend::Smart, focal: 1.0,
             yaw: 0.0, pitch: 0.0, roll: 0.0, prev_px: 1800, ev: 0.0, black: 0.0, mid: 0.5, white: 1.0, decoder: RawDecoder::Auto, half: true,
-            unlinked: false, solve: true, autofill: false, out_pct: 100.0,
+            unlinked: false, solve: true, autofill: false, out_pct: 100.0, vignette: [0.0; 3],
         }
     }
 }
@@ -274,6 +276,8 @@ impl Params {
 }
 
 const PRESETS: [&str; 5] = ["day landscape", "astro / night landscape", "deep-sky mosaic", "macro / microscope", "scan / flat document"]; // tr
+/// The presets for the night sky (not offered in Day mode).
+const NIGHT_PRESETS: [&str; 2] = ["astro / night landscape", "deep-sky mosaic"];
 
 /// How a linear image is shown (and saved, except as FITS / XISF): exposure gain, then the stretch.
 pub fn look(a: &Img, gain: f64, p: &Params) -> Img {
@@ -291,6 +295,8 @@ enum Msg {
     Matched { feats: Vec<(usize, Arc<Features>, FeatKey)>, stars: Vec<(usize, Arc<Vec<Pt>>)>, solved: Vec<(usize, Solved)>, pairs: Vec<PairRes>, layout: Option<Placement>, msg: String },
     Preview(Img, (f64, f64, f64, f64), f64, Vec<Vec<Pt>>, Option<Bits>),
     SkyMaps(Vec<(usize, Arc<SkyMap>)>),
+    /// The vignetting found, for these photos (indices) in order.
+    Vignetting(Vec<usize>, crate::stitcher::vignette::Vignetting),
     Done(String),
     Error(String),
 }
@@ -486,7 +492,10 @@ pub struct StitchTab {
     dialog: Option<(Receiver<Picked>, &'static str)>,
     tex_cache: HashMap<(String, u64), egui::TextureHandle>,
     drag: Option<(usize, (f64, f64), [f64; 2])>,
-    pub simple: bool,
+    /// Which controls are shown (night / day, simple / full); set by the window.
+    pub show: super::Show,
+    /// "Show" was clicked on the line of hidden night settings: the window switches to Night.
+    pub want_night: bool,
     /// File type of “Save full resolution…” (None = automatic).
     save_format: Option<&'static str>,
     /// Multi-selection in the image list (always contains `sel` when there are images).
@@ -631,6 +640,9 @@ fn describe(a: &Snap, b: &Snap) -> String {
             return format!("{n} {}", if y { tr("on") } else { tr("off") });
         }
     }
+    if a.p.vignette != b.p.vignette {
+        return tr("vignetting").into();
+    }
     if a.crop != b.crop {
         return if b.crop.is_none() { tr("uncrop") } else { tr("crop") }.into();
     }
@@ -647,7 +659,7 @@ impl Default for StitchTab {
             items: vec![], pairs: vec![], layout: None, p: Params::default(), sel: 0, ref_choice: None, pairsel: 0, show_outliers: true,
             overlays: true, view: ViewKind::Image, vstate: View::default(), pano: None, crop: None,
             status: tr("Add images to begin (any order).").into(), pathbox: String::new(), tx, rx, busy: false, preview_pending: false,
-            dialog: None, tex_cache: HashMap::new(), drag: None, simple: false, save_format: None, selected: Default::default(), note_after: None, undo: vec![], redo: vec![], committed: None, pending: None, saved_fp: None, to_finish: vec![], disp_view: Default::default(), disp_processed: true, save_linear: None, post_after: false, crop_edit: None, cp: None, mask_edit: None, mask_tex: None, saving_to: None, last_pano: None, job_t0: None, job_is_save: false, work_secs: 0.0, save_meta: (0, 0, false), report: None,
+            dialog: None, tex_cache: HashMap::new(), drag: None, show: Default::default(), want_night: false,  save_format: None, selected: Default::default(), note_after: None, undo: vec![], redo: vec![], committed: None, pending: None, saved_fp: None, to_finish: vec![], disp_view: Default::default(), disp_processed: true, save_linear: None, post_after: false, crop_edit: None, cp: None, mask_edit: None, mask_tex: None, saving_to: None, last_pano: None, job_t0: None, job_is_save: false, work_secs: 0.0, save_meta: (0, 0, false), report: None,
             project: None, pending_project: None, pano_version: 0, detail: None, detail_req: None, detail_busy: false,
             rendering_view: (Projection::Cylindrical, 1.0, [0.0; 3]), horizon: None, horizon_edit: None, sky_grid: false,
         }
@@ -854,6 +866,52 @@ fn park_unlinked(mut g: Vec<M3>, parent: &[Option<usize>], order: &[usize], comp
 }
 
 impl StitchTab {
+
+    /// Measure the vignetting (and the photos' brightness) in the overlaps, in the background.
+    fn auto_vignetting(&mut self) {
+        let Some((_, _, g, vis, lens)) = self.geometry() else {
+            self.status = tr("Match the images first.").into();
+            return;
+        };
+        let pos: HashMap<usize, usize> = vis.iter().enumerate().map(|(k, &i)| (i, k)).collect();
+        let pairs: Vec<(usize, usize)> = self.pairs.iter().filter(|q| q.ok).filter_map(|q| Some((*pos.get(&q.i)?, *pos.get(&q.j)?))).collect();
+        let imgs: Vec<Arc<Img>> = vis.iter().map(|&i| self.items[i].img.clone()).collect();
+        let gv: Vec<M3> = vis.iter().map(|&i| g[i]).collect();
+        let lv: Vec<Lens> = vis.iter().map(|&i| lens[i]).collect();
+        let fixed = self.layout.as_ref().and_then(|l| pos.get(&l.ref_).copied()).unwrap_or(0);
+        self.spawn(tr("Measuring the vignetting in the overlaps…"), move |_| {
+            let refs: Vec<&Img> = imgs.iter().map(|a| a.as_ref()).collect();
+            let v = crate::stitcher::vignette::estimate(&refs, &gv, &lv, &pairs, fixed).map_err(|e| crate::trf!("Vignetting not measured: {}", super::engine_text::tr_msg(&e)))?;
+            Ok(Msg::Vignetting(vis, v))
+        });
+    }
+
+    /// The night settings in use (not as they start) that Day mode hides.
+    fn night_in_use(&self) -> Vec<&'static str> {
+        let d = Params::default();
+        let mut v = Vec::new();
+        if self.p.solve != d.solve {
+            v.push(tr("plate solving"));
+        }
+        if (self.p.black, self.p.mid, self.p.white) != (d.black, d.mid, d.white) {
+            v.push(tr("stretch"));
+        }
+        if self.disp_view != Default::default() || !self.disp_processed {
+            v.push(tr("display mode"));
+        }
+        if self.save_linear == Some(true) {
+            v.push(tr("linear saving"));
+        }
+        if self.save_format.is_some_and(|e| io::is_astro(&format!("x.{e}"))) {
+            v.push(tr("FITS / XISF"));
+        }
+        v
+    }
+
+    /// The photos look like night-sky photos (for the hint to switch to Night).
+    pub fn looks_night(&self) -> bool {
+        self.items.iter().any(|it| io::is_astro(&it.path) || it.solved.as_ref().and_then(|s| s.found()).is_some())
+    }
     /// Show a message in the status line.
     pub fn notice(&mut self, s: String) {
         self.status = s;
@@ -1359,7 +1417,7 @@ impl StitchTab {
         self.spawn(tr("Rendering preview…"), move |tx| {
             let sky = sky.map(|j| j.finish(tx));
             let refs: Vec<&Img> = imgs.iter().map(|a| a.as_ref()).collect();
-            let cp = ComposeParams { scale, projection: p.proj, f, c, blend: p.blend, lenses, sharpness: 3.0, deghost: 0.12, levels: None, sky, force };
+            let cp = ComposeParams { scale, projection: p.proj, f, c, blend: p.blend, lenses, sharpness: 3.0, deghost: 0.12, levels: None, sky, force, vignette: p.vignette };
             let (mut img, cov) = compose(&refs, &gv, box_, &cp, &gains, &scales, &sizes, uncropped || p.autofill);
             if p.autofill {
                 if let Some(c) = &cov {
@@ -1411,13 +1469,13 @@ impl StitchTab {
         let sky = self.sky_job(&vis, &g);
         let force = self.force_job(&vis);
         let lenses: Vec<Lens> = vis.iter().map(|&i| lens[i]).collect();
-        let (proj, blend, tx) = (self.p.proj, self.p.blend, self.tx.clone());
+        let (proj, blend, vignette, tx) = (self.p.proj, self.p.blend, self.p.vignette, self.tx.clone());
         self.detail_busy = true;
         crate::sys::background(move || {
             let r = std::panic::catch_unwind(|| {
                 let sky = sky.map(|j| j.finish(&tx));
                 let refs: Vec<&Img> = imgs.iter().map(|a| a.as_ref()).collect();
-                let cp = ComposeParams { scale, projection: proj, f, c, blend, lenses, sharpness: 3.0, deghost: 0.12, levels: None, sky, force };
+                let cp = ComposeParams { scale, projection: proj, f, c, blend, lenses, sharpness: 3.0, deghost: 0.12, levels: None, sky, force, vignette };
                 compose(&refs, &gv, box_, &cp, &gains, &scales, &sizes, false).0
             });
             let _ = tx.send(match r {
@@ -1577,6 +1635,9 @@ impl StitchTab {
         t.insert("distortion per image".into(), self.p.lens_own.into());
         t.insert("plate_solve".into(), self.p.solve.into());
         t.insert("fill_empty".into(), self.p.autofill.into());
+        if self.p.vignette != [0.0; 3] {
+            d.insert("vignetting".into(), Value::Array(self.p.vignette.iter().map(|&v| Value::from(v)).collect()));
+        }
         t.insert("show unlinked images".into(), self.p.unlinked.into());
         t.insert("overlays".into(), self.overlays.into());
         d.insert("toggles".into(), Value::Table(t));
@@ -1683,6 +1744,10 @@ impl StitchTab {
         self.p.lens_own = tb("distortion per image").unwrap_or(self.p.lens_own);
         self.p.solve = tb("plate_solve").unwrap_or(self.p.solve);
         self.p.autofill = tb("fill_empty").unwrap_or(self.p.autofill);
+        self.p.vignette = match d.get("vignetting").and_then(|v| v.as_array()) {
+            Some(a) if a.len() == 3 => [0, 1, 2].map(|k| a[k].as_float().unwrap_or(0.0)),
+            _ => [0.0; 3],
+        };
         self.p.unlinked = tb("show unlinked images").unwrap_or(self.p.unlinked);
         self.overlays = tb("overlays").unwrap_or(self.overlays);
         // Find the images: stored absolute path, else relative to the project file.
@@ -1854,9 +1919,9 @@ impl StitchTab {
             return;
         }
         let opt = LoadOptions { decoder: p.decoder, half: false, ..Default::default() };
-        // Sky coordinates (WCS) for FITS, when photos were found on the star catalogue.
+        // Sky coordinates (WCS) for FITS / XISF, when photos were found on the star catalogue.
         let wcs: Vec<crate::io::fits::Card> = match self.sky_mapping() {
-            Some((r, spread, n)) if io::is_fits(&out) => {
+            Some((r, spread, n)) if io::is_astro(&out) => {
                 let fr = crate::stitcher::wcs::Frame { f, scale, umin: box_.0, vmin: box_.2, h: h as usize };
                 crate::stitcher::wcs::panorama_cards(p.proj, &r, fr, &format!("From {n} plate-solved photos; stars off by {spread:.2} deg (rms)."))
             }
@@ -1883,7 +1948,7 @@ impl StitchTab {
             }
             let refs: Vec<&Source> = srcs.iter().collect();
             let sky = sky.map(|j| j.finish(tx));
-            let cp = ComposeParams { scale, projection: p.proj, f, c, blend: p.blend, lenses, sharpness: 3.0, deghost: 0.12, levels: None, sky, force };
+            let cp = ComposeParams { scale, projection: p.proj, f, c, blend: p.blend, lenses, sharpness: 3.0, deghost: 0.12, levels: None, sky, force, vignette: p.vignette };
             let (wu, hu) = (w as usize, h as usize);
             let astro = io::is_astro(&out);
             // The panorama in the file's own format, filled band by band.
@@ -2023,6 +2088,18 @@ impl StitchTab {
                     }
                 }
                 Msg::DetailFailed => self.detail_busy = false,
+                Msg::Vignetting(vis, v) => {
+                    self.p.vignette = v.b;
+                    for (k, &i) in vis.iter().enumerate() {
+                        if let Some(it) = self.items.get_mut(i) {
+                            it.gain = v.gains[k].clamp(0.3, 3.0);
+                        }
+                    }
+                    self.busy = false;
+                    self.status = crate::trf!("Vignetting taken out: the corners were {} EV darker; the photos' brightness evened out too ({} points compared).", format!("{:.2}", -v.corner_ev()), v.samples);
+                    self.note_after = Some(self.status.clone());
+                    self.request_preview();
+                }
                 Msg::SkyMaps(ms) => {
                     for (i, m) in ms {
                         if let Some(it) = self.items.get_mut(i) {
@@ -2270,7 +2347,7 @@ impl StitchTab {
             if ui.button(tr("Remove")).clicked() {
                 self.remove_selected();
             }
-            if ui.button(if self.simple { tr("Clear") } else { tr("Clear all") }).clicked() && !self.busy {
+            if ui.button(if self.show.simple { tr("Clear") } else { tr("Clear all") }).clicked() && !self.busy {
                 self.selected = (0..self.items.len()).collect();
                 self.remove_selected();
             }
@@ -2341,9 +2418,9 @@ impl StitchTab {
                 self.selected = (0..self.items.len()).collect();
             }
         }
+        let show = self.show;
         egui::Grid::new("load").num_columns(2).show(ui, |ui| {
-            let simple = self.simple;
-            if !simple {
+            // The reference: often what decides a panorama that came out wrong (day or night).
             ui.label(tr("Reference"));
             let names: Vec<String> = self.items.iter().enumerate().map(|(i, it)| format!("{}: {}", i + 1, basename(&it.path))).collect();
             let cur = self.ref_choice.map(|r| names.get(r).cloned().unwrap_or_default()).unwrap_or_else(|| tr("auto (centre)").into());
@@ -2362,16 +2439,9 @@ impl StitchTab {
                     self.request_preview();
                 }
             }
-            let mut decs = vec![RawDecoder::Auto];
-            decs.extend(io::available_raw_decoders());
-            combo(ui, tr("RAW via"), &mut self.p.decoder, &decs, |d| d.name());
-            ui.label("");
-            ui.checkbox(&mut self.p.half, tr("RAW at half size"));
-            ui.end_row();
-            }
             ui.label(egui::RichText::new(tr("Preset")).strong());
             egui::ComboBox::from_id_salt("preset").selected_text(tr("choose…")).show_ui(ui, |ui| {
-                for name in PRESETS {
+                for name in PRESETS.into_iter().filter(|n| show.night || !NIGHT_PRESETS.contains(n)) {
                     if ui.selectable_label(false, tr(name)).clicked() {
                         let note = self.p.preset(name);
                         self.status = crate::trf!("Preset “{}”: {} Next: Run all steps.", tr(name), note);
@@ -2380,8 +2450,18 @@ impl StitchTab {
             });
             ui.end_row();
         });
+        super::advanced(ui, show, "load_adv", |ui| {
+            egui::Grid::new("load_raw").num_columns(2).show(ui, |ui| {
+                let mut decs = vec![RawDecoder::Auto];
+                decs.extend(io::available_raw_decoders());
+                combo(ui, tr("RAW via"), &mut self.p.decoder, &decs, |d| d.name());
+                ui.label("");
+                ui.checkbox(&mut self.p.half, tr("RAW at half size"));
+                ui.end_row();
+            });
+        });
         ui.separator();
-        if self.simple {
+        if self.show.simple {
             if ui.add(egui::Button::new(egui::RichText::new(tr("▶ Run all steps")).strong())).on_hover_text(tr("Ctrl+Enter")).clicked() {
                 self.match_pairs(None, true);
             }
@@ -2404,6 +2484,10 @@ impl StitchTab {
         });
         ui.separator();
         ui.heading(tr("2 · Matching"));
+        if self.show.night {
+            ui.checkbox(&mut self.p.solve, tr("plate solve photos of the sky")).on_hover_text(tr("Photos that are (nearly) all sky are found on a star catalogue (Hipparcos and Tycho-2, to magnitude 8). Two that overlap are linked by the stars identified in both: pairs the matching missed are linked, and a wrong match is corrected. Photos with landscape are left to the other matching. Takes under a second per photo."));
+        }
+        super::advanced(ui, show, "match_adv", |ui| {
         egui::Grid::new("match").num_columns(2).show(ui, |ui| {
             combo(ui, tr("Pairs"), &mut self.p.layout, &[Layout::All, Layout::Sequential, Layout::Grid], |l| match l { Layout::All => "all pairs", Layout::Sequential => "sequential", Layout::Grid => "grid" }); // tr
             if self.p.layout == Layout::Grid {
@@ -2436,9 +2520,7 @@ impl StitchTab {
                     self.status = format!("{}{note}", self.lens_summary());
                 }
             }
-            ui.label("");
-            ui.checkbox(&mut self.p.solve, tr("plate solve photos of the sky")).on_hover_text(tr("Photos that are (nearly) all sky are found on a star catalogue (Hipparcos and Tycho-2, to magnitude 8). Two that overlap are linked by the stars identified in both: pairs the matching missed are linked, and a wrong match is corrected. Photos with landscape are left to the other matching. Takes under a second per photo."));
-            ui.end_row();
+        });
         });
         ui.horizontal_wrapped(|ui| {
             if ui.button(tr("Match")).clicked() {
@@ -2520,7 +2602,7 @@ impl StitchTab {
         }
         ui.separator();
         ui.heading(tr("4 · Compose"));
-        let simple = self.simple;
+        let simple = self.show.simple;
         egui::Grid::new("comp").num_columns(2).show(ui, |ui| {
             if !simple {
                 redo |= combo(ui, tr("Blend"), &mut self.p.blend, &Blend::ALL, |b| b.name());
@@ -2581,6 +2663,20 @@ impl StitchTab {
                     _ => self.status = tr("Match the images first.").into(),
                 }
             }
+            let on = self.p.vignette != [0.0; 3];
+            if ui
+                .selectable_label(on, tr("◌ Vignetting"))
+                .on_hover_text(tr("Take out the darker corners of the photos (vignetting), measured where they overlap, and even out their brightness: no bands in a clear sky where the photos meet. Click again to switch it off."))
+                .clicked()
+            {
+                if on {
+                    self.p.vignette = [0.0; 3];
+                    self.status = tr("Vignetting correction off.").into();
+                    redo = true;
+                } else {
+                    self.auto_vignetting();
+                }
+            }
             if ui.button(tr("Reset moves")).clicked() {
                 self.items.iter_mut().for_each(|it| it.offset = [0.0; 2]);
                 redo = true;
@@ -2606,6 +2702,9 @@ impl StitchTab {
             }
         });
         egui::CollapsingHeader::new(tr("Correct selected image")).id_salt("corr").show(ui, |ui| redo |= self.correction_ui(ui));
+        }
+        // Stretching linear data: for the night sky (daylight photos: Auto exposure).
+        if !simple && self.show.night {
         ui.separator();
         ui.heading(tr("5 · Stretch"));
         // The histogram of what is shown, without copying it (the Auto stretch button copies once).
@@ -2631,6 +2730,9 @@ impl StitchTab {
             }
         });
         }
+        if super::hidden_note(ui, self.show, &self.night_in_use()) {
+            self.want_night = true;
+        }
         ui.separator();
         let bw = ui.available_width().min(310.0);
         let big = |t: &str| egui::Button::new(egui::RichText::new(t).strong().size(15.0)).min_size(egui::vec2(bw, 36.0));
@@ -2639,10 +2741,11 @@ impl StitchTab {
         }
         ui.horizontal_wrapped(|ui| {
             ui.label(tr("Format"));
+            let night = self.show.night;
             let cur = self.save_format.and_then(|e| io::OUTPUT_FORMATS.iter().find(|f| f.0 == e)).map(|f| f.1).unwrap_or(tr("automatic"));
             egui::ComboBox::from_id_salt("savefmt").selected_text(cur).width(240.0).show_ui(ui, |ui| {
                 ui.selectable_value(&mut self.save_format, None, tr("automatic")).on_hover_text(tr("TIFF; FITS or XISF when all images are"));
-                for (e, d) in io::OUTPUT_FORMATS {
+                for (e, d) in io::OUTPUT_FORMATS.into_iter().filter(|(e, _)| night || !io::is_astro(&format!("x.{e}"))) {
                     ui.selectable_value(&mut self.save_format, Some(e), d);
                 }
             });
@@ -2685,8 +2788,11 @@ impl StitchTab {
             let auto = if self.items.iter().all(|it| io::is_fits(&it.path)) { "fits" } else if self.items.iter().all(|it| io::is_astro(&it.path)) { "xisf" } else { "tif" };
             let ext = self.save_format.unwrap_or(auto);
             let linear = self.save_linear.unwrap_or_else(|| matches!(ext, "fits" | "fit" | "xisf"));
-            if let Some(v) = super::save_kind_ui(ui, linear, ext) {
-                self.save_linear = Some(v);
+            // Linear or stretched: a choice for the night sky; daylight photos are saved as shown.
+            if self.show.night {
+                if let Some(v) = super::save_kind_ui(ui, linear, ext) {
+                    self.save_linear = Some(v);
+                }
             }
         }
         if ui.add(big(tr("⬇ Save panorama…"))).on_hover_text(tr("Ctrl+Shift+S")).clicked() {
@@ -3723,7 +3829,7 @@ impl StitchTab {
     fn center(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
         ui.horizontal_wrapped(|ui| {
             for (k, l) in [(ViewKind::Image, tr("Image + keypoints")), (ViewKind::Pair, tr("Pair matches")), (ViewKind::Pano, tr("Panorama"))] {
-                if self.simple && k == ViewKind::Pair {
+                if self.show.simple && k == ViewKind::Pair {
                     continue;
                 }
                 if ui.selectable_label(self.view == k, l).clicked() {
@@ -3744,6 +3850,7 @@ impl StitchTab {
             }
             ui.checkbox(&mut self.overlays, tr("overlays"));
             let solved = self.items.iter().any(|it| matches!(it.solved, Some(Solved::Found(_))));
+            if self.show.night {
             if ui
                 .add_enabled(solved, egui::Button::selectable(self.sky_grid && solved, tr("⊕ Sky grid")))
                 .on_hover_text(tr("The sky's coordinates on the panorama, as Siril's celestial grid: lines of right ascension and declination, and the names of the brightest stars and of the Messier and other bright objects. From the photos found on the star catalogue; approximate where the sky turned between the shots."))
@@ -3755,6 +3862,7 @@ impl StitchTab {
             ui.separator();
             super::view_stretch_ui(ui, "pano_disp", &mut self.disp_view, Some(&mut self.disp_processed));
             ui.separator();
+            }
             let editing = self.crop_edit.is_some();
             if ui.selectable_label(editing, if editing { tr("✂ Crop: done") } else { tr("✂ Crop") }).on_hover_text(tr("Draw the part of the panorama to keep: drag a frame, drag its edges or corners to adjust it, drag inside it to move it. Click again when done (Esc cancels). Only that part is rendered and saved, so a big panorama needs less memory.")).clicked() {
                 self.toggle_crop();
@@ -4026,7 +4134,7 @@ impl StitchTab {
         if self.overlays || self.horizon_edit.is_some() {
             self.draw_horizon(&p, &s);
         }
-        if self.sky_grid {
+        if self.sky_grid && self.show.night {
             self.draw_sky_grid(&p, &s);
         }
         if self.crop_edit.is_some() {
@@ -4302,6 +4410,12 @@ impl StitchTab {
     pub fn t_nudge(&mut self, sel: usize, dx: f64) {
         self.sel = sel;
         self.nudge(dx, 0.0);
+    }
+    pub fn t_auto_vignetting(&mut self) {
+        self.auto_vignetting();
+    }
+    pub fn t_vignette(&self) -> [f64; 3] {
+        self.p.vignette
     }
     pub fn t_save(&mut self, path: &str) {
         self.save_full(path.to_string());

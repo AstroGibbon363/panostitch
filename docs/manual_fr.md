@@ -89,9 +89,27 @@ Remarques :
   dans `ui.toml` dans le dossier de réglages : `~/.config/panostitch` sous
   Linux, `~/Library/Application Support/panostitch` sous macOS,
   `%APPDATA%\panostitch` sous Windows.
+- **☀ Jour / ★ Nuit** (en haut à droite) : Jour n'affiche que ce dont les
+  photos de jour ont besoin (paysages, villes, timelapses de jour) ; les outils
+  du ciel nocturne sont masqués : l'onglet Empilement d'étoiles, le plate
+  solving, la grille du ciel, les modes d'affichage, l'étirement des données
+  linéaires, le fond neutre, la réduction des étoiles, FITS / XISF et
+  l'enregistrement linéaire. Masquer ne change aucun réglage : ce qui est masqué
+  agit toujours comme réglé, et une ligne sous les commandes liste ces réglages
+  (★ Afficher passe en Nuit). Des photos du ciel nocturne ouvertes en mode Jour
+  proposent de changer. Ouvrir un projet d'empilement passe en Nuit.
+- **Avancé ▸ :** dans chaque étape, les réglages rarement utiles sont dans une
+  section *Avancé* repliée (paramètres d'appariement, lecture RAW, recadrage
+  en chiffres, mouvement de caméra du timelapse, options d'empilement hors
+  composition et région du ciel). **Simple** les omet.
+- **Fenêtre d'accueil :** au premier démarrage, elle demande la langue et Jour
+  ou Nuit, puis montre les onglets et comment commencer. *Afficher au
+  démarrage* la désactive ; **Visite ▾** en haut à droite la rouvre. Chaque
+  onglet a aussi une courte visite, à sa première ouverture (désactivable) et
+  via **Visite ▾ → Cet onglet**.
 - **Langue :** la fenêtre parle français, anglais, tchèque, allemand, espagnol
   ou polonais ; le menu en haut à droite change aussitôt (le premier
-  démarrage suit la langue du système).
+  démarrage est en anglais ; la fenêtre d'accueil propose les autres).
 - **Aide :** **? Aide** en haut à droite (ou F1) ouvre ce manuel dans le
   programme, avec sommaire, recherche et liens ; F1 ouvre le chapitre de
   l'onglet affiché.
@@ -368,7 +386,10 @@ célestes de chaque pixel, au standard FITS (WCS), dans sa projection. Siril,
 PixInsight, astropy ou DS9 affichent alors l'ascension droite et la
 déclinaison et peuvent l'annoter. La précision est celle de la grille du ciel
 (un dixième de degré environ) ; le message d'enregistrement indique *avec
-coordonnées célestes (WCS)*. Les fichiers XISF ne les ont pas encore.
+coordonnées célestes (WCS)*. Les fichiers XISF les ont aussi (en mots-clés
+FITS). De même un empilement enregistré en FITS ou XISF dans Empilement
+d'étoiles : l'image finie est résolue sur son ciel (pas les filés d'étoiles), et
+le journal dit si cela a réussi.
 
 **Un zoom qui a glissé.** Tourné vers le haut ou le bas, une bague de zoom peut
 tourner sous son propre poids entre les prises. Avec des fichiers RAW, la
@@ -493,6 +514,7 @@ transverses.
 | **montrer les images non reliées** | Montre aussi les images qui n'ont pas pu être reliées, sur une rangée sous le panorama, pour les placer à la main. |
 | **Exposition automatique** | Règle l'**Exposition** d'après l'aperçu actuel : la luminosité typique en gris moyen, sans écrêter plus que les 0,5 % les plus brillants (étoiles, lampes). |
 | **Égaliser** | Calcule des facteurs de luminosité par image pour que les recouvrements concordent. |
+| **◌ Vignetage** | Mesure les coins plus sombres des photos (vignetage) dans les recouvrements, avec la luminosité de chaque photo, et retire les deux : pas de bandes dans un ciel bleu ou nocturne dégagé là où les photos se rejoignent. Une seule courbe pour toutes les photos (un objectif). Cliquer à nouveau le désactive ; il est enregistré dans le projet. |
 | **Réinitialiser les décalages** | Annule tous les déplacements manuels. |
 | **Recadrage automatique** | Coupe le panorama au plus grand rectangle entièrement couvert d'images, les bords noirs et irréguliers disparaissent. L'aperçu montre alors le résultat recadré, et **⬇ Enregistrer le panorama…** l'enregistre. La ligne d'état indique quelle part est gardée. Redressez d'abord l'horizon (tangage, roulis) ; un panorama courbé ne laisse qu'un rectangle étroit. |
 | **Annuler le recadrage** | Retire le recadrage. Il est aussi retiré automatiquement quand vous changez quoi que ce soit qui déplace les images (projection, focale, lacet, tangage, roulis, déplacements, appariement). |
@@ -855,7 +877,7 @@ ou TIFF, pas en JPEG ou PNG.
 | **Nuages, eau ou autres choses qui bougent** | Ils changent d'une prise à l'autre et ne peuvent pas être appariés de façon fiable (les images ne montrant que des nuages restent en général non reliées). Photographiez ces parties vite, l'une après l'autre, ou placez-les à la main. |
 | **Une mauvaise paire est utilisée** (lignes dans tous les sens, images au mauvais endroit) | Sélectionnez-la dans le menu **Paire** et cliquez sur **Écarter la paire**. Avec **affiner** activé, la plupart de ces paires sont rejetées automatiquement. |
 | **Fantômes (objets dédoublés)** | Gardez **affiner** activé et utilisez **Fusion → intelligent** (par défaut). Les problèmes restants viennent de choses qui ont changé entre les prises (p. ex. une lampe allumée sur une seule photo), ou de la **parallaxe** : les objets proches se décalent par rapport au fond quand l'appareil ne tourne pas autour de son objectif (le « point nodal »). |
-| **Marches de luminosité visibles** | **Égaliser**, puis affinez image par image avec **Luminosité (sél.)**. |
+| **Marches de luminosité visibles** | **◌ Vignetage** (bandes dans un ciel clair) ou **Égaliser**, puis affinez image par image avec **Luminosité (sél.)**. |
 | **Horizon courbé** | Ajustez **Tangage (°)** (et **Roulis (°)** s'il penche). |
 | **Haut ou bas très étiré** | Utilisez la projection **sphérique** ; la ligne d'état la propose quand le panorama monte ou descend très loin. |
 | **Panorama comprimé ou étiré** | Ajustez **Focale (× auto)**. |

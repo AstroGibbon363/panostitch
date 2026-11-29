@@ -90,10 +90,28 @@ Hinweise:
   Einstellungsordner: `~/.config/panostitch` unter Linux,
   `~/Library/Application Support/panostitch` unter macOS,
   `%APPDATA%\panostitch` unter Windows.
+- **☀ Tag / ★ Nacht** (oben rechts): Tag zeigt nur, was Tagesfotos brauchen
+  (Landschaften, Städte, Tages-Zeitraffer); die Werkzeuge für den Nachthimmel
+  sind ausgeblendet: der Reiter Sternstacking, Plate Solving, das
+  Himmelsgitter, die Anzeigemodi, das Strecken linearer Daten, neutraler
+  Hintergrund, Sternreduktion, FITS / XISF und lineares Speichern. Ausblenden
+  ändert keine Einstellung: Ausgeblendetes wirkt weiter wie eingestellt, und
+  eine Zeile unter den Reglern nennt solche Einstellungen (★ Zeigen wechselt
+  zur Nacht). Im Tagmodus geöffnete Nachtfotos bringen einen Hinweis zum
+  Wechseln. Ein Stacking-Projekt öffnet sich in der Nacht.
+- **Erweitert ▸:** in jedem Schritt liegen selten gebrauchte Einstellungen in
+  einem zugeklappten Bereich *Erweitert* (Parameter des Abgleichs, RAW-Lesen,
+  Zuschnitt in Zahlen, Kamerafahrt im Zeitraffer, Stacking-Optionen außer
+  Komposition und Himmelsbereich). **Einfach** lässt sie weg.
+- **Willkommensfenster:** beim ersten Start fragt es nach Sprache und nach Tag
+  oder Nacht und zeigt die Reiter und den Einstieg. *Beim Start zeigen*
+  schaltet es ab; **Rundgang ▾** oben rechts öffnet es wieder. Jeder Reiter
+  hat außerdem einen kurzen Rundgang, beim ersten Öffnen des Reiters (darin
+  abschaltbar) und über **Rundgang ▾ → Dieser Reiter**.
 - **Sprache:** Das Fenster spricht Deutsch, Englisch, Tschechisch, Spanisch,
   Französisch oder Polnisch; das
-  Menü oben rechts schaltet sofort um (der erste Start folgt der Sprache des
-  Systems).
+  Menü oben rechts schaltet sofort um (der erste Start ist auf Englisch; das
+  Willkommensfenster bietet die anderen an).
 - **Hilfe:** **? Hilfe** oben rechts (oder F1) öffnet dieses Handbuch im
   Programm, mit Inhalt, Suche und Links; F1 öffnet das Kapitel des angezeigten
   Tabs.
@@ -363,7 +381,10 @@ Himmelskoordinaten jedes Pixels, im FITS-Standard (WCS), in seiner Projektion.
 Siril, PixInsight, astropy oder DS9 zeigen dann Rektaszension und Deklination
 und können es beschriften. Die Genauigkeit ist die des Himmelsgitters (etwa
 ein Zehntelgrad); die Meldung nach dem Speichern nennt *mit
-Himmelskoordinaten (WCS)*. XISF-Dateien erhalten sie noch nicht.
+Himmelskoordinaten (WCS)*. XISF-Dateien erhalten sie auch (als
+FITS-Schlüsselwörter). Ebenso ein im Sternstacking als FITS oder XISF
+gespeicherter Stack: das fertige Bild wird an seinem Himmel geplatesolvt (nicht
+bei Strichspuren), und das Protokoll sagt, ob es gelang.
 
 **Ein Zoom, der sich verstellt hat.** Nach oben oder unten gerichtet, kann sich
 ein Zoomring zwischen den Aufnahmen durch sein eigenes Gewicht drehen. Bei
@@ -490,6 +511,7 @@ Planet, Tunnel, Fischauge, stereografisch oder die transversalen Projektionen.
 | **nicht verbundene Bilder zeigen** | Zeigt auch nicht verbundene Bilder in einer Reihe unter dem Panorama, zum Platzieren von Hand. |
 | **Automatische Belichtung** | Setzt **Belichtung** anhand der aktuellen Vorschau: typische Helligkeit auf Mittelgrau, ohne mehr als die hellsten 0,5 % (Sterne, Lampen) zu beschneiden. |
 | **Angleichen** | Berechnet Helligkeitsfaktoren je Bild, damit die Überlappungen zusammenpassen. |
+| **◌ Vignettierung** | Misst die dunkleren Ecken der Fotos (Vignettierung) in den Überlappungen, zusammen mit der Helligkeit jedes Fotos, und entfernt beides: keine Streifen in klarem blauem oder nächtlichem Himmel, wo sich die Fotos treffen. Ein Verlauf für alle Fotos (ein Objektiv). Erneut klicken schaltet es ab; es wird im Projekt gespeichert. |
 | **Verschiebungen zurücksetzen** | Macht alle manuellen Verschiebungen rückgängig. |
 | **Automatisch beschneiden** | Beschneidet das Panorama auf das größte Rechteck, das vollständig von Bildern bedeckt ist, sodass die schwarzen, ausgefransten Ränder verschwinden. Die Vorschau zeigt dann das beschnittene Ergebnis, und **Panorama speichern…** speichert es. Die Statuszeile nennt, wie viel vom Panorama erhalten bleibt. Richten Sie zuerst den Horizont aus (Pitch, Roll); von einem gebogenen Panorama bleibt nur ein schmaler Streifen. |
 | **Zuschnitt aufheben** | Hebt den Beschnitt auf. Der Beschnitt wird auch automatisch aufgehoben, wenn Sie etwas ändern, das die Bilder verschiebt (Projektion, Brennweite, Yaw, Pitch, Roll, Verschiebungen, Zuordnung). |
@@ -851,7 +873,7 @@ speichern Sie sie als FITS, XISF oder TIFF, nicht als JPEG oder PNG.
 | **Wolken, Wasser oder andere bewegte Dinge** | Sie verändern sich zwischen den Aufnahmen und lassen sich daher nicht zuverlässig zuordnen (Bilder nur mit Wolken bleiben meist unverbunden). Solche Teile schnell nacheinander aufnehmen oder von Hand platzieren. |
 | **Ein falsches Paar wird verwendet** (Linien in alle Richtungen, Bilder am falschen Platz) | Im Menü **Paar** auswählen und **Paar verwerfen** klicken. Mit eingeschaltetem **verfeinern** werden die meisten solchen Paare automatisch verworfen. |
 | **Geisterbilder (doppelte Objekte)** | **verfeinern** eingeschaltet lassen und **Blend → smart** (Standard) verwenden. Verbleibende Probleme stammen von Dingen, die sich zwischen den Aufnahmen verändert haben (z. B. eine Taschenlampe, die nur auf einem Foto leuchtet), oder von **Parallaxe**: Nahe Objekte verschieben sich gegenüber dem Hintergrund, wenn die Kamera nicht um ihr Objektiv (den „Nodalpunkt“) gedreht wird. |
-| **Sichtbare Helligkeitssprünge** | **Angleichen**, dann einzelne Bilder mit **Helligkeit (Ausw.)** feinjustieren. |
+| **Sichtbare Helligkeitssprünge** | **◌ Vignettierung** (Streifen im klaren Himmel) oder **Angleichen**, dann einzelne Bilder mit **Helligkeit (Ausw.)** feinjustieren. |
 | **Gebogener Horizont** | **Neigung** anpassen (und **Rollen**, wenn er schief ist). |
 | **Oben oder unten stark gedehnt** | Projektion **sphärisch** verwenden; die Statuszeile schlägt sie vor, wenn das Panorama weit nach oben oder unten reicht. |
 | **Panorama gestaucht oder gedehnt** | **Brennweite (× auto)** anpassen. |

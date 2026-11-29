@@ -296,7 +296,16 @@ fn unshuffle(b: &[u8], item: usize) -> Vec<u8> {
 /// Write `img` as a 32-bit float XISF file (RGB, planar, uncompressed).
 /// Negative values become 0; values above 1 are kept, with the bounds widened.
 pub fn write_xisf(path: &str, img: &Img) -> Result<(), String> {
+    write_xisf_with(path, img, &[])
+}
+
+/// As `write_xisf`, with FITS header cards (sky coordinates) as FITSKeyword
+/// elements. As PixInsight writes them, they keep the FITS convention (rows
+/// counted from the bottom), though XISF stores the top row first.
+pub fn write_xisf_with(path: &str, img: &Img, cards: &[super::fits::Card]) -> Result<(), String> {
     let (h, w) = (img.h, img.w);
+    let esc = |t: &str| t.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;");
+    let keywords: String = cards.iter().map(|c| format!("<FITSKeyword name=\"{}\" value=\"{}\" comment=\"{}\"/>\n", esc(&c.key), esc(&c.value), esc(&c.comment))).collect();
     let mut data: Vec<f32> = Vec::with_capacity(3 * h * w);
     for c in 0..3 {
         for p in &img.px {
@@ -308,7 +317,7 @@ pub fn write_xisf(path: &str, img: &Img) -> Result<(), String> {
     let stamp = chrono::Utc::now().format("%Y-%m-%dT%H:%M:%SZ").to_string();
     let header = |pos: usize| {
         format!(
-            "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<xisf version=\"1.0\" xmlns=\"http://www.pixinsight.com/xisf\" xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" xsi:schemaLocation=\"http://www.pixinsight.com/xisf http://pixinsight.com/xisf/xisf-1.0.xsd\">\n<Image geometry=\"{w}:{h}:3\" sampleFormat=\"Float32\" bounds=\"0:{hi}\" colorSpace=\"RGB\" pixelStorage=\"Planar\" byteOrder=\"little\" location=\"attachment:{pos}:{}\"/>\n<Metadata>\n<Property id=\"XISF:CreationTime\" type=\"TimePoint\" value=\"{stamp}\"/>\n<Property id=\"XISF:CreatorApplication\" type=\"String\">PanoStitch</Property>\n</Metadata>\n</xisf>",
+            "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<xisf version=\"1.0\" xmlns=\"http://www.pixinsight.com/xisf\" xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" xsi:schemaLocation=\"http://www.pixinsight.com/xisf http://pixinsight.com/xisf/xisf-1.0.xsd\">\n<Image geometry=\"{w}:{h}:3\" sampleFormat=\"Float32\" bounds=\"0:{hi}\" colorSpace=\"RGB\" pixelStorage=\"Planar\" byteOrder=\"little\" location=\"attachment:{pos}:{}\">\n{keywords}</Image>\n<Metadata>\n<Property id=\"XISF:CreationTime\" type=\"TimePoint\" value=\"{stamp}\"/>\n<Property id=\"XISF:CreatorApplication\" type=\"String\">PanoStitch</Property>\n</Metadata>\n</xisf>",
             4 * data.len()
         )
     };

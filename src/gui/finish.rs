@@ -75,7 +75,10 @@ pub(crate) enum CropGrip {
 }
 
 pub struct FinishTab {
-    pub simple: bool,
+    /// Which controls are shown (night / day, simple / full); set by the window.
+    pub show: super::Show,
+    /// "Show" was clicked on the line of hidden night settings: the window switches to Night.
+    pub want_night: bool,
     path: String,
     path_edit: String,
     full: Option<Arc<Img>>,
@@ -132,7 +135,7 @@ impl Default for FinishTab {
     fn default() -> Self {
         let (tx, rx) = channel();
         Self {
-            simple: false,
+            show: Default::default(), want_night: false,
             path: String::new(),
             path_edit: String::new(),
             full: None,
@@ -182,6 +185,36 @@ fn panic_text() -> String {
 }
 
 impl FinishTab {
+
+    /// The night settings in use (not as they start) that Day mode hides.
+    fn night_in_use(&self) -> Vec<&'static str> {
+        let d = FinishParams::default();
+        let mut v = Vec::new();
+        if self.p.stretch != StretchMode::Off {
+            v.push(tr("stretch"));
+        }
+        if self.p.neutral_bg != d.neutral_bg {
+            v.push(tr("neutral background"));
+        }
+        if self.p.star_reduce != d.star_reduce {
+            v.push(tr("star reduction"));
+        }
+        if self.display != Default::default() {
+            v.push(tr("display mode"));
+        }
+        if self.save_linear && self.p.stretch != StretchMode::Off {
+            v.push(tr("linear saving"));
+        }
+        if io::is_astro(&self.out) {
+            v.push(tr("FITS / XISF"));
+        }
+        v
+    }
+
+    /// The photos look like night-sky photos (for the hint to switch to Night).
+    pub fn looks_night(&self) -> bool {
+        self.full.is_some() && (self.linear || io::is_astro(&self.path))
+    }
     pub fn busy(&self) -> bool {
         self.loading || self.previewing || self.saving
     }
@@ -666,7 +699,7 @@ impl FinishTab {
                 }
             });
         }
-        if self.full.is_some() {
+        if self.full.is_some() && self.show.night {
             ui.horizontal_wrapped(|ui| {
                 let mut lin = self.p.stretch != StretchMode::Off;
                 if ui.checkbox(&mut lin, tr("Linear data (needs stretching)")).on_hover_text(tr("On for stacks saved as FITS / XISF (dark, unstretched). Off for images that already look right")).changed() {
@@ -680,6 +713,7 @@ impl FinishTab {
             return;
         }
         let d = FinishParams::default();
+        let show = self.show;
 
         section(ui, tr("Turn and crop"), true, |ui| {
             ui.horizontal_wrapped(|ui| {
@@ -696,14 +730,19 @@ impl FinishTab {
                 ui.label("");
                 ui.checkbox(&mut self.p.auto_crop, tr("Cut away the empty corners"));
                 ui.end_row();
-                for (k, l) in [tr("Crop left (%)"), tr("Crop top (%)"), tr("Crop right (%)"), tr("Crop bottom (%)")].iter().enumerate() {
-                    let mut v = self.p.crop[k] * 100.0;
-                    ui.label(*l);
-                    if ui.add(egui::Slider::new(&mut v, 0.0..=45.0).step_by(0.5)).changed() {
-                        self.p.crop[k] = v / 100.0;
+            });
+            // The crop in numbers (the frame on the image does the same by dragging).
+            super::advanced(ui, show, "fin_crop_adv", |ui| {
+                egui::Grid::new("fin_crop").num_columns(2).show(ui, |ui| {
+                    for (k, l) in [tr("Crop left (%)"), tr("Crop top (%)"), tr("Crop right (%)"), tr("Crop bottom (%)")].iter().enumerate() {
+                        let mut v = self.p.crop[k] * 100.0;
+                        ui.label(*l);
+                        if ui.add(egui::Slider::new(&mut v, 0.0..=45.0).step_by(0.5)).changed() {
+                            self.p.crop[k] = v / 100.0;
+                        }
+                        ui.end_row();
                     }
-                    ui.end_row();
-                }
+                });
             });
             ui.horizontal_wrapped(|ui| {
                 ui.label(tr("Shape:"));
@@ -725,7 +764,8 @@ impl FinishTab {
             }
         });
 
-        if self.p.stretch != StretchMode::Off || self.linear {
+        // Stretching linear data (stacks, FITS): for the night sky.
+        if show.night && (self.p.stretch != StretchMode::Off || self.linear) {
             section(ui, tr("Stretch"), true, |ui| self.stretch_ui(ui));
         }
 
@@ -742,7 +782,9 @@ impl FinishTab {
                     }
                 }
             });
-            ui.checkbox(&mut self.p.neutral_bg, tr("Neutral background")).on_hover_text(tr("Make the darker half of the image (usually the sky background) neutral grey"));
+            if show.night {
+                ui.checkbox(&mut self.p.neutral_bg, tr("Neutral background")).on_hover_text(tr("Make the darker half of the image (usually the sky background) neutral grey"));
+            }
             temperature_controls(ui, &mut self.p, "fin_wb");
         });
 
@@ -750,7 +792,8 @@ impl FinishTab {
             light_controls(ui, &mut self.p, "fin_tone");
         });
 
-        section(ui, tr("Curves"), !self.simple, |ui| {
+        if show.advanced() {
+        section(ui, tr("Curves"), false, |ui| {
             ui.horizontal_wrapped(|ui| {
                 for (k, l) in [tr("RGB"), tr("Red"), tr("Green"), tr("Blue")].iter().enumerate() {
                     let edited = self.p.curves[k] != identity_curve();
@@ -773,17 +816,22 @@ impl FinishTab {
             });
         });
 
+        }
+
         section(ui, tr("Colour"), true, |ui| {
             colour_controls(ui, &mut self.p, "fin_col");
         });
 
-        section(ui, tr("Detail"), !self.simple, |ui| {
-            detail_controls(ui, &mut self.p, "fin_det", self.simple);
+        section(ui, tr("Detail"), !self.show.simple, |ui| {
+            detail_controls(ui, &mut self.p, "fin_det", show);
         });
 
         let edited = if self.mask.local.used() { " •" } else { "" };
         section(ui, &crate::trf!("Sky and foreground{}", edited), false, |ui| self.local_ui(ui));
 
+        if super::hidden_note(ui, show, &self.night_in_use()) {
+            self.want_night = true;
+        }
         ui.add_space(6.0);
         if ui.button(tr("↺ Reset all adjustments")).clicked() {
             let keep = (self.p.long_edge, self.p.jpeg_quality);
@@ -819,7 +867,7 @@ impl FinishTab {
         light_controls(ui, q, &format!("{id}_light"));
         temperature_controls(ui, q, &format!("{id}_temp"));
         colour_controls(ui, q, &format!("{id}_col"));
-        detail_controls(ui, q, &format!("{id}_det"), self.simple);
+        detail_controls(ui, q, &format!("{id}_det"), self.show);
         if ui.small_button(if k == 0 { tr("Reset the sky look") } else { tr("Reset the foreground look") }).clicked() {
             *q = FinishParams::default();
         }
@@ -856,7 +904,7 @@ impl FinishTab {
                     slider(ui, tr("Stretch ln(D+1)"), &mut self.p.ghs_d, 0.0..=10.0, tr("How strong the stretch is"));
                     slider(ui, tr("Local intensity b"), &mut self.p.ghs_b, -5.0..=15.0, tr("Concentrates the stretch around the symmetry point: higher = narrower, more contrast there"));
                     log_slider(ui, tr("Symmetry point"), &mut self.p.ghs_sp, 0.0..=1.0, tr("Brightness where the stretch is strongest (put it at the sky background: use the histogram)"));
-                    if !self.simple {
+                    if !self.show.simple {
                         log_slider(ui, tr("Protect shadows"), &mut self.p.ghs_lp, 0.0..=1.0, tr("Below this the curve is a straight line: keeps dark areas from being stretched"));
                         slider(ui, tr("Protect highlights"), &mut self.p.ghs_hp, 0.0..=1.0, tr("Above this the curve is a straight line: keeps stars from swelling"));
                     }
@@ -969,7 +1017,7 @@ impl FinishTab {
             ui.add(egui::TextEdit::singleline(&mut self.out).desired_width(ui.available_width().min(240.0)).hint_text(tr("output file"))).on_hover_text(self.out.as_str());
             let cur = io::ext_of(&self.out);
             egui::ComboBox::from_id_salt("fin_fmt").selected_text(if cur.is_empty() { tr("type").to_string() } else { cur.clone() }).show_ui(ui, |ui| {
-                for (e, l) in io::OUTPUT_FORMATS {
+                for (e, l) in io::OUTPUT_FORMATS.into_iter().filter(|(e, _)| self.show.night || !io::is_astro(&format!("x.{e}"))) {
                     if ui.selectable_label(cur == e || (cur == "tiff" && e == "tif") || (cur == "jpeg" && e == "jpg"), l).clicked() {
                         self.out = io::with_ext(&self.out, e);
                     }
@@ -983,7 +1031,7 @@ impl FinishTab {
         if std::path::Path::new(&self.out).exists() {
             ui.colored_label(Color32::from_rgb(230, 150, 30), tr("This file exists and will be replaced."));
         }
-        if self.p.stretch != StretchMode::Off {
+        if self.p.stretch != StretchMode::Off && self.show.night {
             if let Some(v) = super::save_kind_ui(ui, self.save_linear, &crate::io::ext_of(&self.out)) {
                 self.save_linear = v;
             }
@@ -1051,8 +1099,10 @@ impl FinishTab {
             }
             let c = ui.button(tr("◐ Compare")).on_hover_text(tr("Hold to see the image before white balance, light, curves, colour and detail (or hold B)"));
             compare = c.is_pointer_button_down_on() || (!ctx.egui_wants_keyboard_input() && ctx.input(|i| i.key_down(egui::Key::B)));
-            ui.separator();
-            super::view_stretch_ui(ui, "fin_disp", &mut self.display, None);
+            if self.show.night {
+                ui.separator();
+                super::view_stretch_ui(ui, "fin_disp", &mut self.display, None);
+            }
             if self.mask.painting {
                 self.cropping = false;
                 ui.colored_label(Color32::from_rgb(120, 170, 255), tr("Painting the mask: left = sky, right = foreground, wheel = brush size"));
@@ -1309,11 +1359,14 @@ pub(crate) fn light_controls(ui: &mut egui::Ui, p: &mut FinishParams, id: &str) 
 }
 
 /// The detail sliders (noise, colour noise, stars, sharpening).
-pub(crate) fn detail_controls(ui: &mut egui::Ui, p: &mut FinishParams, id: &str, simple: bool) {
+pub(crate) fn detail_controls(ui: &mut egui::Ui, p: &mut FinishParams, id: &str, show: super::Show) {
+    let simple = show.simple;
     egui::Grid::new(id).num_columns(2).show(ui, |ui| {
         slider(ui, tr("Noise reduction"), &mut p.noise, 0.0..=1.0, tr("Smooths grain in flat areas (sky), keeps edges and stars"));
         slider(ui, tr("Colour noise"), &mut p.color_noise, 0.0..=1.0, tr("Removes coloured speckles from high-ISO images, keeps the brightness detail"));
-        slider(ui, tr("Star reduction"), &mut p.star_reduce, 0.0..=1.0, tr("Makes stars smaller so the Milky Way or nebula stands out"));
+        if show.night {
+            slider(ui, tr("Star reduction"), &mut p.star_reduce, 0.0..=1.0, tr("Makes stars smaller so the Milky Way or nebula stands out"));
+        }
         slider(ui, tr("Sharpen"), &mut p.sharpen, 0.0..=2.0, tr("Unsharp mask; check at 1:1 zoom"));
         if !simple {
             ui.label(tr("Sharpen radius (px)"));

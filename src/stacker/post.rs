@@ -806,8 +806,22 @@ pub fn postprocess_summary(cfg: &StackConfig) -> String {
 /// linear or stretched (see `StackConfig::saves_linear`).
 pub fn save_result(res: &super::StackResult, cfg: &StackConfig) -> Result<String, String> {
     let p = postprocess(&res.raw, &res.weight, cfg, res.fwhm, None);
-    crate::io::save_panorama(&cfg.output, if cfg.saves_linear(&cfg.output) { &p.linear } else { &p.image })?;
+    let (cards, _) = sky_cards(cfg, &cfg.output, &p.image);
+    crate::io::save_panorama_with(&cfg.output, if cfg.saves_linear(&cfg.output) { &p.linear } else { &p.image }, &cards)?;
     Ok(cfg.output.clone())
+}
+
+/// Sky coordinates (WCS) for a stack saved as FITS / XISF to `path`: the
+/// finished image plate solved on its sky (not for star trails), and a line
+/// for the log.
+pub fn sky_cards(cfg: &StackConfig, path: &str, image: &Img) -> (Vec<crate::io::fits::Card>, Option<String>) {
+    if !crate::io::is_astro(path) || cfg.composition == super::Composition::StarTrails {
+        return (Vec::new(), None);
+    }
+    match crate::stitcher::wcs::solve_image(image) {
+        Some((cards, note)) => (cards, Some(format!("Sky coordinates (WCS) written. {note}"))),
+        None => (Vec::new(), Some("Sky coordinates (WCS): the sky was not found on the star catalogue.".into())),
+    }
 }
 
 #[allow(dead_code)]

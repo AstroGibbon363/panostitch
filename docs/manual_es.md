@@ -87,9 +87,27 @@ Notas:
   `ui.toml` en la carpeta de ajustes: `~/.config/panostitch` en Linux,
   `~/Library/Application Support/panostitch` en macOS,
   `%APPDATA%\panostitch` en Windows.
+- **☀ Día / ★ Noche** (arriba a la derecha): Día muestra solo lo que necesitan
+  las fotos diurnas (paisajes, ciudades, timelapses de día); se ocultan las
+  herramientas del cielo nocturno: la pestaña Apilado de estrellas, el plate
+  solving, la cuadrícula celeste, los modos de visualización, el estirado de
+  datos lineales, el fondo neutro, la reducción de estrellas, FITS / XISF y el
+  guardado lineal. Ocultar no cambia ningún ajuste: lo oculto sigue actuando
+  como se ajustó, y una línea bajo los controles enumera esos ajustes
+  (★ Mostrar cambia a Noche). Las fotos del cielo nocturno abiertas en modo Día
+  ofrecen cambiar. Abrir un proyecto de apilado cambia a Noche.
+- **Avanzado ▸:** en cada paso, los ajustes poco usados están en una sección
+  *Avanzado* plegada (parámetros de emparejado, lectura RAW, recorte en
+  números, movimiento de cámara del timelapse, opciones de apilado aparte de
+  composición y región del cielo). **Simple** los omite.
+- **Ventana de bienvenida:** al primer inicio pregunta el idioma y Día o Noche,
+  y muestra las pestañas y cómo empezar. *Mostrar al iniciar* la desactiva;
+  **Recorrido ▾** arriba a la derecha la vuelve a abrir. Cada pestaña tiene
+  también un breve recorrido, al abrirla por primera vez (se puede desactivar)
+  y desde **Recorrido ▾ → Esta pestaña**.
 - **Idioma:** la ventana habla español, inglés, checo, alemán, francés o
   polaco; el menú de arriba a la derecha cambia al instante (el primer inicio
-  sigue el idioma del sistema).
+  es en inglés; la ventana de bienvenida ofrece los demás).
 - **Ayuda:** **? Ayuda** arriba a la derecha (o F1) abre este manual dentro del
   programa, con índice, búsqueda y enlaces; F1 abre el capítulo de la pestaña
   visible.
@@ -360,7 +378,10 @@ celestes de cada píxel, en el estándar FITS (WCS), en su proyección. Siril,
 PixInsight, astropy o DS9 muestran entonces la ascensión recta y la
 declinación y pueden anotarlo. La precisión es la de la cuadrícula celeste
 (una décima de grado aprox.); el mensaje al guardar dice *con coordenadas
-celestes (WCS)*. Los archivos XISF aún no las llevan.
+celestes (WCS)*. Los archivos XISF también las llevan (como palabras clave
+FITS). Igual un apilado guardado como FITS o XISF en Apilado de estrellas: la
+imagen final se resuelve con su cielo (no las trazas estelares), y el registro
+dice si se encontró.
 
 **Un zoom que se movió.** Apuntando hacia arriba o hacia abajo, el anillo del
 zoom puede girar por su propio peso entre tomas. Con archivos RAW se conoce la
@@ -485,6 +506,7 @@ transversas.
 | **mostrar imágenes no enlazadas** | Muestra también las imágenes que no se pudieron enlazar, en una fila bajo la panorámica, para colocarlas a mano. |
 | **Exposición automática** | Fija la **Exposición** a partir de la vista previa actual: el brillo típico a gris medio, sin recortar más del 0,5 % más brillante (estrellas, farolas). |
 | **Igualar** | Calcula factores de brillo por imagen para que los solapes coincidan. |
+| **◌ Viñeteo** | Mide las esquinas más oscuras de las fotos (viñeteo) en los solapes, junto con el brillo de cada foto, y quita ambos: sin bandas en un cielo azul o nocturno despejado donde se unen las fotos. Una sola caída para todas las fotos (un objetivo). Otro clic lo desactiva; se guarda en el proyecto. |
 | **Restablecer desplazamientos** | Deshace todos los desplazamientos manuales. |
 | **Recorte automático** | Recorta la panorámica al mayor rectángulo cubierto por completo por imágenes, así desaparecen los bordes negros e irregulares. La vista previa muestra entonces el resultado recortado, y **⬇ Guardar panorámica…** lo guarda. La línea de estado dice cuánto se conserva. Enderece antes el horizonte (cabeceo, alabeo); una panorámica curvada deja solo un rectángulo estrecho. |
 | **Quitar recorte** | Quita el recorte. El recorte también se quita solo cuando cambia algo que mueve las imágenes (proyección, focal, guiñada, cabeceo, alabeo, desplazamientos, emparejado). |
@@ -844,7 +866,7 @@ XISF o TIFF, no como JPEG o PNG.
 | **Nubes, agua u otras cosas que se mueven** | Cambian entre tomas, así que no se pueden emparejar de forma fiable (las tomas con solo nubes suelen quedar sin enlazar). Haga esas partes rápido, una tras otra, o colóquelas a mano. |
 | **Se usa un par erróneo** (líneas en todas direcciones, imágenes en el sitio equivocado) | Selecciónelo en el menú **Par** y haga clic en **Descartar par**. Con **refinar** activado, la mayoría de esos pares se descartan solos. |
 | **Fantasmas (objetos duplicados)** | Mantenga **refinar** activado y use **Fusión → inteligente** (por defecto). Los problemas restantes vienen de cosas que cambiaron entre tomas (p. ej. una linterna encendida en una sola foto), o del **paralaje**: los objetos cercanos se desplazan contra el fondo cuando la cámara no gira alrededor de su objetivo (el «punto nodal»). |
-| **Escalones de brillo visibles** | **Igualar**, y luego afinar por imagen con **Brillo (sel.)**. |
+| **Escalones de brillo visibles** | **◌ Viñeteo** (bandas en un cielo despejado) o **Igualar**, y luego afinar por imagen con **Brillo (sel.)**. |
 | **Horizonte curvado** | Ajuste **Cabeceo (°)** (y **Alabeo (°)** si está inclinado). |
 | **Arriba o abajo muy estirado** | Use la proyección **esférica**; la línea de estado la sugiere cuando la panorámica llega muy arriba o abajo. |
 | **Panorámica comprimida o estirada** | Ajuste **Focal (× auto)**. |

@@ -7,6 +7,7 @@ use super::i18n::{fill, tr, tr_dyn};
 
 /// The engine's messages, as templates.
 const TEMPLATES: &[&str] = &[
+    "Too little flat overlap to measure ({} points).", // tr
     "alignment failed: {}", // tr
     "too few stars", // tr
     "star patterns do not agree", // tr

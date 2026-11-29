@@ -114,7 +114,8 @@ pub struct StackTab {
     tx: Sender<Msg>,
     rx: Receiver<Msg>,
     dialog: Option<(Receiver<Picked>, &'static str)>,
-    pub simple: bool,
+    /// Which controls are shown (night / day, simple / full); set by the window.
+    pub show: super::Show,
     autorun_done: bool,
     running_preview: bool,
     /// The highlighted settings entry (None: the options of the highlighted file group).
@@ -138,7 +139,7 @@ impl Default for StackTab {
             post: None, post_key: 0, disp_view: Default::default(), disp_processed: true, post_busy: false, show_bg: false, show_samples: false, cal_pick: None, cal_drag: None, res_tex: None, running: false, loading: false,
             cancel: Arc::new(AtomicBool::new(false)), progress: Arc::new(Mutex::new(Progress::default())),
             status: tr("Add light frames to begin. Choose a group, then Add… (or type a path).").into(), pathbox: String::new(), name_edit: None, tx, rx, dialog: None,
-            simple: false, autorun_done: false, running_preview: false, setting: None, project: None, saved_fp: None, post_note: "Tone",
+            show: Default::default(), autorun_done: false, running_preview: false, setting: None, project: None, saved_fp: None, post_note: "Tone",
         }
     }
 }
@@ -217,7 +218,7 @@ impl StackTab {
                 self.cfg.output = std::path::Path::new(f).parent().unwrap_or(std::path::Path::new(".")).join("stacked.tif").to_string_lossy().to_string();
             }
         }
-        self.status = crate::trf!("Added {} file(s) to {}.", n, group_name(g, self.simple));
+        self.status = crate::trf!("Added {} file(s) to {}.", n, group_name(g, self.show.simple));
         self.cfg.excluded.retain(|p| self.files[0].contains(p));
         self.show_preview(self.base());
     }
@@ -842,7 +843,7 @@ fn stack_report(r: &StackResult, secs: f64, calib: &str, nlights: usize) -> supe
         self.group = 0;
         self.view = ViewKind::Base;
         self.show_preview(self.base());
-        let counts: String = (2..7).filter(|&g| !self.files[g].is_empty()).map(|g| format!(", {} {}", self.files[g].len(), group_name(g, self.simple).to_lowercase())).collect();
+        let counts: String = (2..7).filter(|&g| !self.files[g].is_empty()).map(|g| format!(", {} {}", self.files[g].len(), group_name(g, self.show.simple).to_lowercase())).collect();
         Ok(crate::trf!("Opened {}: {} light frames{}.{}", basename(path), self.files[0].len(), counts, if missing.is_empty() { String::new() } else { format!(" Missing files: {}.", missing.join(", ")) }))
     }
 
@@ -1163,7 +1164,7 @@ fn stack_report(r: &StackResult, secs: f64, calib: &str, nlights: usize) -> supe
                 let n = if g < 7 { self.files[g].len() } else { usize::from(!self.cfg.output.is_empty()) };
                 let dot = if (g == 0 || g == 7) && n == 0 { Color32::RED } else if n > 0 || (g == 1 && base.is_some()) { Color32::from_rgb(0, 170, 0) } else { Color32::GRAY };
                 ui.colored_label(dot, "●");
-                let name = group_name(g, self.simple);
+                let name = group_name(g, self.show.simple);
                 let t = if [0, 2, 3, 4, 5].contains(&g) && n > 0 { format!("{name} ({n})") } else { name.to_string() };
                 if ui.selectable_label(self.group == g && self.setting.is_none(), egui::RichText::new(t).strong()).clicked() {
                     self.group = g;
@@ -1274,9 +1275,9 @@ fn stack_report(r: &StackResult, secs: f64, calib: &str, nlights: usize) -> supe
                     Some(s) => {
                         self.files[1] = vec![s.clone()];
                         self.cfg.excluded.retain(|p| *p != s);
-                        self.status = format!("{}: {}.", group_name(1, self.simple), basename(&s));
+                        self.status = format!("{}: {}.", group_name(1, self.show.simple), basename(&s));
                     }
-                    None => self.status = crate::trf!("Choose one of the {} in its dropdown first.", group_name(0, self.simple).to_lowercase()),
+                    None => self.status = crate::trf!("Choose one of the {} in its dropdown first.", group_name(0, self.show.simple).to_lowercase()),
                 }
             }
         });
@@ -1306,7 +1307,7 @@ fn stack_report(r: &StackResult, secs: f64, calib: &str, nlights: usize) -> supe
         });
         let c = &self.cfg;
         let onoff = |b: bool| if b { tr("On") } else { tr("Off") };
-        let mut rows: Vec<(usize, String, bool)> = vec![
+        let rows: Vec<(usize, String, bool)> = vec![
             (1, crate::trf!("Composition: {}", tr(c.composition.name())), true),
             (
                 1,
@@ -1333,29 +1334,36 @@ fn stack_report(r: &StackResult, secs: f64, calib: &str, nlights: usize) -> supe
             (8, crate::trf!("Merge 4 pixels: {}", onoff(c.merge4)), c.merge4),
             (9, crate::trf!("Time-lapse: {}", if c.timelapse.0 { crate::trf!("every {} frames", c.timelapse.1) } else { tr("Off").into() }), c.timelapse.0),
         ];
-        if self.simple {
-            rows.retain(|r| r.0 <= 2); // simple mode: the essentials
-        }
-        let mut first = 0;
-        for (k, text, active) in &rows {
-            ui.horizontal_wrapped(|ui| {
-                let dot = if *k != first {
-                    if *active { Color32::from_rgb(65, 105, 225) } else { Color32::GRAY }
-                } else {
-                    Color32::TRANSPARENT
-                };
-                ui.colored_label(dot, "●");
-                if ui.selectable_label(self.setting == Some(*k), text).clicked() {
-                    self.setting = Some(*k);
-                }
-            });
-            first = *k;
+        // The essentials (composition, sky region) always; the rest under Advanced
+        // (open while one of them is chosen; left out in Simple).
+        let (main, more): (Vec<_>, Vec<_>) = rows.into_iter().partition(|r| r.0 <= 2);
+        let row_list = |ui: &mut egui::Ui, rows: &[(usize, String, bool)], setting: &mut Option<usize>| {
+            let mut first = 0;
+            for (k, text, active) in rows {
+                ui.horizontal_wrapped(|ui| {
+                    let dot = if *k != first {
+                        if *active { Color32::from_rgb(65, 105, 225) } else { Color32::GRAY }
+                    } else {
+                        Color32::TRANSPARENT
+                    };
+                    ui.colored_label(dot, "●");
+                    if ui.selectable_label(*setting == Some(*k), text).clicked() {
+                        *setting = Some(*k);
+                    }
+                });
+                first = *k;
+            }
+        };
+        row_list(ui, &main, &mut self.setting);
+        if self.show.advanced() {
+            let open = self.setting.is_some_and(|k| k > 2);
+            egui::CollapsingHeader::new(egui::RichText::new(tr("Advanced")).weak()).id_salt("stack_adv").open(open.then_some(true)).show(ui, |ui| row_list(ui, &more, &mut self.setting));
         }
         ui.separator();
         const TITLES: [&str; 10] = ["", "Composition", "Sky region", "Sigma clipping", "Frame rejection", "RAW conversion", "Reduce dynamic noises", "Reduce distor. effects", "Merge 4 pixels", "Time-lapse"]; // tr
         let title = match self.setting {
             Some(k) => tr(TITLES[k]),
-            None => group_name(self.group, self.simple),
+            None => group_name(self.group, self.show.simple),
         };
         ui.label(egui::RichText::new(title).strong().size(16.0));
         let note = |ui: &mut egui::Ui, n: &str| {
@@ -1403,7 +1411,7 @@ fn stack_report(r: &StackResult, secs: f64, calib: &str, nlights: usize) -> supe
                 egui::Grid::new("compo").num_columns(2).show(ui, |ui| {
                     combo(ui, tr("Composition"), &mut c.composition, Composition::ALL, |v| v.name());
                     combo(ui, tr("Stacking"), &mut c.align_mode, AlignMode::ALL, |v| v.name());
-                    if !self.simple {
+                    if !self.show.simple {
                         combo(ui, tr("Model"), &mut c.model, &[Model::Homography, Model::Similarity], |v| v.name());
                         combo(ui, tr("Interpolation"), &mut c.interpolation, Interpolation::ALL, |v| v.name());
                         ui.label("");
@@ -1542,7 +1550,7 @@ fn stack_report(r: &StackResult, secs: f64, calib: &str, nlights: usize) -> supe
         }
         ui.heading(tr("Post-processing"));
         ui.weak(tr("Applied to the result at once. Start saves with these settings; Save result… saves again."));
-        let simple = self.simple;
+        let simple = self.show.simple;
         let mut changed: Option<&'static str> = None;
         let c = &mut self.cfg;
         let mut ch = |r: egui::Response, n: &'static str| {
@@ -1727,7 +1735,7 @@ fn stack_report(r: &StackResult, secs: f64, calib: &str, nlights: usize) -> supe
 
     fn center(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
         ui.horizontal_wrapped(|ui| {
-            for (k, l) in [(ViewKind::Base, group_name(1, self.simple)), (ViewKind::Result, tr("Result")), (ViewKind::Report, tr("Frame report"))] {
+            for (k, l) in [(ViewKind::Base, group_name(1, self.show.simple)), (ViewKind::Result, tr("Result")), (ViewKind::Report, tr("Frame report"))] {
                 if ui.selectable_label(self.view == k, l).clicked() {
                     self.view = k;
                     self.vstate.fit = true;

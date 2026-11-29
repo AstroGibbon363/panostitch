@@ -134,6 +134,9 @@ pub fn save_panorama_with(path: &str, img: &Img, cards: &[fits::Card]) -> Result
     if is_fits(path) {
         return fits::write_fits_with(path, img, cards);
     }
+    if is_xisf(path) {
+        return xisf::write_xisf_with(path, img, cards);
+    }
     save_panorama(path, img)
 }
 
