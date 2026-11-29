@@ -41,6 +41,9 @@ Also contains every fix of v0.4.1 (curves crash, portrait photos upright in Star
 
 ## v0.4.2 (in development)
 
+### Simpler window
+- **☀ Day / ★ Night**, **Advanced ▸** sections, the **welcome window** and a **short tour of each tab**, as described under v0.5.0 above, without the features new in v0.5 (plate solving, sky grid, vignetting …).
+
 ### Fixes
 - **Long file paths:** the output file fields (Post-processing, Timelapse, Star stacking) show only the start of a long path; the file name and its folder are now written under them (the whole path on hover).
 - **Star stacking:** the kind of distortion correction in the progress line is translated; the process log says it is technical and in English (its lines stay so).
