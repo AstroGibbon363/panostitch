@@ -2,7 +2,7 @@
 
 ## v0.5.0 (in development)
 
-Also contains every fix of v0.4.1 (curves crash, portrait photos upright in Star stacking, stacking messages translated, no console windows on Windows, and the others listed there) and those made since for v0.4.2 (file names under the output path fields, the kind of distortion correction translated).
+Also contains every fix of v0.4.1 (curves crash, portrait photos upright in Star stacking, stacking messages translated, no console windows on Windows, and the others listed there) and of v0.4.2 (file names under the output path fields, the kind of distortion correction translated).
 
 ### Simpler window
 - **☀ Day / ★ Night** (top right): Day shows only what daylight photos need and hides the tools for the night sky (the Star stacking tab, plate solving, sky grid, display modes, stretching linear data, neutral background, star reduction, FITS / XISF, linear saving). Hiding changes no setting; a line lists hidden settings that are in use. Night photos opened in Day mode bring a hint to switch.
@@ -39,7 +39,9 @@ Also contains every fix of v0.4.1 (curves crash, portrait photos upright in Star
 - **Normalisation** of the frames before they are combined, as in Siril: *Additive*, *Multiplicative* (the former *Unify exposure*) or *Additive with scaling* (Siril's default for stacking with rejection).
 - **Remove each frame's gradient:** a plane (a gradient of the first order, as Siril's *subsky 1*) fitted to the sky of every frame and taken out before stacking, for light pollution that changes from frame to frame. Stars and objects are left out of the fit; on landscapes only the sky region is corrected.
 
-## v0.4.2 (in development)
+## v0.4.2
+
+Released 2026-11-29. A simpler window: Day / Night mode, Advanced sections, a welcome window and a short tour of each tab; file names under the output path fields.
 
 ### Simpler window
 - **☀ Day / ★ Night**, **Advanced ▸** sections, the **welcome window** and a **short tour of each tab**, as described under v0.5.0 above, without the features new in v0.5 (plate solving, sky grid, vignetting …).
