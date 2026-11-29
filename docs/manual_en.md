@@ -332,6 +332,13 @@ panorama's projection, pitch and roll; where the sky turned between the shots
 it is approximate (the corner of the view says how close it fits). It is drawn
 on the view only, not saved in the panorama.
 
+**Sky coordinates in FITS.** A panorama saved as FITS (with photos found on
+the star catalogue) also carries the sky coordinates of every pixel, in the
+FITS standard (WCS), in the projection it has. Siril, PixInsight, astropy or
+DS9 then show the right ascension and declination and can annotate it. Their
+accuracy is that of the sky grid (a tenth of a degree or so); the save
+message says *with sky coordinates (WCS)*. XISF files do not get them yet.
+
 **A zoom lens that crept.** Pointed up or down, a zoom ring can turn by its own
 weight between shots. With RAW files the focal length of every photo is known:
 features are found at the same scale in all of them, and the refinement fits

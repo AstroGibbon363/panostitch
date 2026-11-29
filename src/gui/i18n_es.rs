@@ -988,7 +988,7 @@ pub const T: &[(&str, &str)] = &[
     ("Pair {}–{} (star catalogue): {} stars identified in both, mean error {} px", "Par {}–{} (catálogo estelar): {} estrellas identificadas en ambas, error medio {} px"),
     ("Photos that are (nearly) all sky are found on a star catalogue (Hipparcos and Tycho-2, to magnitude 8). Two that overlap are linked by the stars identified in both: pairs the matching missed are linked, and a wrong match is corrected. Photos with landscape are left to the other matching. Takes under a second per photo.", "Las fotos que son (casi) solo cielo se encuentran en un catálogo estelar (Hipparcos y Tycho-2, hasta magnitud 8). Dos que se solapan se enlazan por las estrellas identificadas en ambas: se enlazan pares que el emparejamiento no encontró y se corrige una coincidencia errónea. Las fotos con paisaje quedan para el otro emparejamiento. Menos de un segundo por foto."),
     ("Remove each frame's gradient", "Quitar el gradiente de cada toma"),
-    ("Saved {} ({}×{} px, {} images{}{}{}).", "Guardado {} ({}×{} px, {} imágenes{}{}{})."),
+    ("Saved {} ({}×{} px, {} images{}{}{}{}).", "Guardado {} ({}×{} px, {} imágenes{}{}{}{})."),
     ("Shifted to the base frame's level and scaled to its spread, as Siril's default for stacking with rejection: the sigma clipping then compares like with like.", "Desplazada al nivel de la toma base y escalada a su dispersión, como lo predeterminado de Siril para apilar con rechazo: el sigma clipping compara entonces lo comparable."),
     ("Star catalogue: not found ({}).", "Catálogo estelar: no encontrado ({})."),
     ("The empty areas are filled (in the preview and when saving).", "Las zonas vacías se rellenan (en la vista previa y al guardar)."),
@@ -1118,4 +1118,5 @@ pub const T: &[(&str, &str)] = &[
     ("⊕ Sky grid", "⊕ Cuadrícula celeste"),
     ("→ {} in {}", "→ {} en {}"),
     ("Process log (time per step; technical, in English):", "Registro del proceso (tiempo por paso; técnico, en inglés):"),
+    (", with sky coordinates (WCS)", ", con coordenadas celestes (WCS)"),
 ];

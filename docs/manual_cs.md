@@ -339,6 +339,13 @@ snímcích, takže sleduje projekci, sklon i naklonění panoramy; kde se obloha
 mezi snímky pootočila, je jen přibližná (roh náhledu uvádí, jak přesně sedí).
 Kreslí se jen v náhledu, do uložené panoramy se nedostane.
 
+**Souřadnice oblohy ve FITS.** Panorama uložená jako FITS (se snímky
+nalezenými v katalogu hvězd) nese i nebeské souřadnice každého pixelu, ve
+standardu FITS (WCS), v té projekci, kterou má. Siril, PixInsight, astropy
+nebo DS9 pak ukážou rektascenzi a deklinaci a umí ji popsat. Přesnost je
+stejná jako u mřížky oblohy (zhruba desetina stupně); hlášení po uložení
+uvede *s nebeskými souřadnicemi (WCS)*. Soubory XISF je zatím nedostanou.
+
 **Zoom, který se posunul.** Při míření nahoru nebo dolů se kroužek zoomu může
 mezi snímky pootočit vlastní vahou. U souborů RAW je ohnisková vzdálenost
 každého snímku známá: body se hledají ve všech snímcích ve stejném měřítku a

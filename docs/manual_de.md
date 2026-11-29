@@ -357,6 +357,14 @@ Projektion, Neigung und Rollen des Panoramas; wo sich der Himmel zwischen den
 Aufnahmen gedreht hat, ist es ungefähr (die Ecke der Ansicht nennt die
 Genauigkeit). Es wird nur in der Ansicht gezeichnet, nicht gespeichert.
 
+**Himmelskoordinaten in FITS.** Ein als FITS gespeichertes Panorama (mit
+Bildern, die im Sternkatalog gefunden wurden) enthält auch die
+Himmelskoordinaten jedes Pixels, im FITS-Standard (WCS), in seiner Projektion.
+Siril, PixInsight, astropy oder DS9 zeigen dann Rektaszension und Deklination
+und können es beschriften. Die Genauigkeit ist die des Himmelsgitters (etwa
+ein Zehntelgrad); die Meldung nach dem Speichern nennt *mit
+Himmelskoordinaten (WCS)*. XISF-Dateien erhalten sie noch nicht.
+
 **Ein Zoom, der sich verstellt hat.** Nach oben oder unten gerichtet, kann sich
 ein Zoomring zwischen den Aufnahmen durch sein eigenes Gewicht drehen. Bei
 RAW-Dateien ist die Brennweite jedes Bildes bekannt: Punkte werden in allen

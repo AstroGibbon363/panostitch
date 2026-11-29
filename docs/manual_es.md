@@ -354,6 +354,14 @@ el alabeo de la panorámica; donde el cielo giró entre tomas es aproximada (la
 esquina de la vista indica su precisión). Solo se dibuja en la vista, no se
 guarda.
 
+**Coordenadas celestes en FITS.** Un panorama guardado como FITS (con fotos
+encontradas en el catálogo de estrellas) lleva también las coordenadas
+celestes de cada píxel, en el estándar FITS (WCS), en su proyección. Siril,
+PixInsight, astropy o DS9 muestran entonces la ascensión recta y la
+declinación y pueden anotarlo. La precisión es la de la cuadrícula celeste
+(una décima de grado aprox.); el mensaje al guardar dice *con coordenadas
+celestes (WCS)*. Los archivos XISF aún no las llevan.
+
 **Un zoom que se movió.** Apuntando hacia arriba o hacia abajo, el anillo del
 zoom puede girar por su propio peso entre tomas. Con archivos RAW se conoce la
 distancia focal de cada foto: los puntos se buscan a la misma escala en todas,

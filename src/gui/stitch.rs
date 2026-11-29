@@ -1854,6 +1854,15 @@ impl StitchTab {
             return;
         }
         let opt = LoadOptions { decoder: p.decoder, half: false, ..Default::default() };
+        // Sky coordinates (WCS) for FITS, when photos were found on the star catalogue.
+        let wcs: Vec<crate::io::fits::Card> = match self.sky_mapping() {
+            Some((r, spread, n)) if io::is_fits(&out) => {
+                let fr = crate::stitcher::wcs::Frame { f, scale, umin: box_.0, vmin: box_.2, h: h as usize };
+                crate::stitcher::wcs::panorama_cards(p.proj, &r, fr, &format!("From {n} plate-solved photos; stars off by {spread:.2} deg (rms)."))
+            }
+            _ => Vec::new(),
+        };
+        let with_wcs = !wcs.is_empty();
         let cropped = self.crop.is_some();
         let meta = (vis.len(), self.items.len(), cropped);
         let out_name = out.clone();
@@ -1925,10 +1934,10 @@ impl StitchTab {
             match buf {
                 OutBuf::U8(v) => io::save_rgb8(&out, wu, hu, v, 95)?,
                 OutBuf::U16(v) => io::save_rgb16(&out, wu, hu, v)?,
-                OutBuf::F32(img) => io::save_panorama(&out, &img)?,
+                OutBuf::F32(img) => io::save_panorama_with(&out, &img, &wcs)?,
             }
             let fill_note = if filled > 0 { crate::trf!(", {} % made up to fill the empty areas", format!("{:.1}", 100.0 * filled as f64 / (wu * hu) as f64)) } else { String::new() };
-            Ok(Msg::Done(crate::trf!("Saved {} ({}×{} px, {} images{}{}{}).", out, wu, hu, refs.len(), if cropped { tr(", cropped") } else { "" }, if linear { if astro { tr(", linear 32-bit") } else { tr(", linear") } } else if p.stretched() { ", stretched as shown" } else { "" }, fill_note)))
+            Ok(Msg::Done(crate::trf!("Saved {} ({}×{} px, {} images{}{}{}{}).", out, wu, hu, refs.len(), if cropped { tr(", cropped") } else { "" }, if linear { if astro { tr(", linear 32-bit") } else { tr(", linear") } } else if p.stretched() { ", stretched as shown" } else { "" }, fill_note, if with_wcs { tr(", with sky coordinates (WCS)") } else { "" })))
         });
         if started {
             self.job_is_save = true;

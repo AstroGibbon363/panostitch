@@ -348,6 +348,14 @@ zdjęciach, więc podąża za odwzorowaniem, pochyleniem i przechyłem panoramy;
 tam, gdzie niebo obróciło się między ujęciami, jest przybliżona (róg podglądu
 podaje dokładność). Jest rysowana tylko w podglądzie, nie zapisuje się.
 
+**Współrzędne nieba w FITS.** Panorama zapisana jako FITS (ze zdjęciami
+znalezionymi w katalogu gwiazd) zawiera też współrzędne niebieskie każdego
+piksela, w standardzie FITS (WCS), w swojej projekcji. Siril, PixInsight,
+astropy czy DS9 pokażą wtedy rektascensję i deklinację i mogą ją opisać.
+Dokładność jest taka jak siatki nieba (około jednej dziesiątej stopnia);
+komunikat po zapisie podaje *ze współrzędnymi nieba (WCS)*. Pliki XISF jeszcze
+ich nie dostają.
+
 **Zoom, który się przesunął.** Skierowany w górę lub w dół pierścień zoomu może
 się obrócić pod własnym ciężarem między ujęciami. W plikach RAW ogniskowa
 każdego zdjęcia jest znana: punkty są szukane we wszystkich w tej samej skali,

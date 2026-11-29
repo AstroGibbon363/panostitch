@@ -224,9 +224,56 @@ fn fits_image(bytes: &[u8], data: usize, hdr: &Header, bitpix: i64, dims: &[usiz
     Ok(img)
 }
 
+/// A header card added to a written file: keyword, value as FITS writes it
+/// (a number, or a string in quotes) and comment. A COMMENT card has no value.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Card {
+    pub key: String,
+    pub value: String,
+    pub comment: String,
+}
+
+impl Card {
+    pub fn num(key: &str, v: f64, comment: &str) -> Card {
+        // Enough digits for a pixel scale of 1e-4 degrees and a reference pixel of 60 000.
+        let s = if v == v.trunc() && v.abs() < 1e15 { format!("{v:.1}") } else { format!("{v:.13E}") };
+        Card { key: key.into(), value: s, comment: comment.into() }
+    }
+    pub fn int(key: &str, v: i64, comment: &str) -> Card {
+        Card { key: key.into(), value: v.to_string(), comment: comment.into() }
+    }
+    pub fn text(key: &str, v: &str, comment: &str) -> Card {
+        Card { key: key.into(), value: format!("'{}'", v.replace('\'', "''")), comment: comment.into() }
+    }
+    pub fn comment(text: &str) -> Card {
+        Card { key: "COMMENT".into(), value: String::new(), comment: text.into() }
+    }
+    /// The 80 characters of the card.
+    pub fn line(&self) -> String {
+        let s = if self.key == "COMMENT" {
+            format!("COMMENT {}", self.comment)
+        } else {
+            let val = if self.value.starts_with('\'') { format!("{:<20}", self.value) } else { format!("{:>20}", self.value) };
+            let mut s = format!("{:<8}= {val}", self.key);
+            if !self.comment.is_empty() {
+                s += &format!(" / {}", self.comment);
+            }
+            s
+        };
+        // FITS headers are ASCII.
+        let s: String = s.chars().map(|c| if c.is_ascii() && !c.is_ascii_control() { c } else { '?' }).take(80).collect();
+        format!("{s:<80}")
+    }
+}
+
 /// Write `img` as a 32-bit float FITS file with three colour planes (bottom
 /// row first, the FITS default), so astronomy software can process it further.
 pub fn write_fits(path: &str, img: &Img) -> Result<(), String> {
+    write_fits_with(path, img, &[])
+}
+
+/// As `write_fits`, with more header cards (e.g. sky coordinates).
+pub fn write_fits_with(path: &str, img: &Img, extra: &[Card]) -> Result<(), String> {
     let (h, w) = (img.h, img.w);
     fn card(k: &str, v: &str, string: bool) -> String {
         let val = if string { format!("{:<20}", format!("'{v}'")) } else { format!("{v:>20}") };
@@ -243,6 +290,9 @@ pub fn write_fits(path: &str, img: &Img) -> Result<(), String> {
     header += &card("BSCALE", "1.0", false);
     header += &card("ROWORDER", "BOTTOM-UP", true);
     header += &card("CREATOR", "PanoStitch", true);
+    for c in extra {
+        header += &c.line();
+    }
     header += &format!("{:<80}", "END");
     let pad = 2880 * header.len().div_ceil(2880) - header.len();
     header += &" ".repeat(pad);
@@ -260,4 +310,31 @@ pub fn write_fits(path: &str, img: &Img) -> Result<(), String> {
     let mut out = header.into_bytes();
     out.extend(data);
     std::fs::write(path, out).map_err(|e| format!("Cannot save {}: {e}", basename(path)))
+}
+
+#[cfg(test)]
+mod card_tests {
+    use super::*;
+
+    #[test]
+    fn extra_cards_are_written_and_the_image_still_reads() {
+        let d = tempfile::tempdir().unwrap();
+        let p = d.path().join("c.fits").to_string_lossy().to_string();
+        let mut img = Img::new(5, 7);
+        img.px[8] = [0.5, 0.25, 0.125];
+        // Enough cards for a second header block.
+        let mut cards: Vec<Card> = (0..40).map(|k| Card::num(&format!("TEST{k}"), k as f64 * 0.001, "a number")).collect();
+        cards.push(Card::text("CTYPE1", "RA---CAR", "right ascension"));
+        cards.push(Card::comment("Sky coordinates: ěščř are not ASCII"));
+        write_fits_with(&p, &img, &cards).unwrap();
+        let bytes = std::fs::read(&p).unwrap();
+        assert_eq!(bytes.len() % 2880, 0);
+        let (hdr, _) = fits_header(&bytes, 0).unwrap();
+        assert_eq!(hdr.get("CTYPE1").map(|v| v.as_str().trim().to_string()), Some("RA---CAR".into()));
+        assert!((hdr.get("TEST7").and_then(|v| v.as_f64()).unwrap() - 0.007).abs() < 1e-12);
+        let back = read_fits(&p, false).unwrap();
+        assert_eq!((back.h, back.w), (5, 7));
+        assert!(back.px.iter().zip(&img.px).all(|(a, b)| (0..3).all(|c| (a[c] - b[c]).abs() < 1e-6)));
+        assert!(bytes[..2880 * 2].is_ascii());
+    }
 }

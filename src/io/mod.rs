@@ -128,6 +128,15 @@ pub fn save_panorama(path: &str, img: &Img) -> Result<(), String> {
     save_image(path, img, 95)
 }
 
+/// As `save_panorama`, with more FITS header cards (sky coordinates); other
+/// formats leave them out.
+pub fn save_panorama_with(path: &str, img: &Img, cards: &[fits::Card]) -> Result<(), String> {
+    if is_fits(path) {
+        return fits::write_fits_with(path, img, cards);
+    }
+    save_panorama(path, img)
+}
+
 /// As `save_panorama`, with the JPEG quality (1…100).
 pub fn save_image(path: &str, img: &Img, jpeg_quality: u8) -> Result<(), String> {
     if is_fits(path) {

@@ -988,7 +988,7 @@ pub const T: &[(&str, &str)] = &[
     ("Pair {}–{} (star catalogue): {} stars identified in both, mean error {} px", "Paire {}–{} (catalogue d'étoiles) : {} étoiles identifiées dans les deux, erreur moyenne {} px"),
     ("Photos that are (nearly) all sky are found on a star catalogue (Hipparcos and Tycho-2, to magnitude 8). Two that overlap are linked by the stars identified in both: pairs the matching missed are linked, and a wrong match is corrected. Photos with landscape are left to the other matching. Takes under a second per photo.", "Les photos qui ne montrent (presque) que du ciel sont retrouvées dans un catalogue d'étoiles (Hipparcos et Tycho-2, jusqu'à la magnitude 8). Deux photos qui se chevauchent sont reliées par les étoiles identifiées dans les deux : les paires manquées sont reliées et une mauvaise correspondance est corrigée. Les photos avec du paysage restent à l'autre appariement. Moins d'une seconde par photo."),
     ("Remove each frame's gradient", "Retirer le gradient de chaque image"),
-    ("Saved {} ({}×{} px, {} images{}{}{}).", "{} enregistré ({}×{} px, {} images{}{}{})."),
+    ("Saved {} ({}×{} px, {} images{}{}{}{}).", "{} enregistré ({}×{} px, {} images{}{}{}{})."),
     ("Shifted to the base frame's level and scaled to its spread, as Siril's default for stacking with rejection: the sigma clipping then compares like with like.", "Décalé au niveau de l'image de référence et mis à l'échelle de sa dispersion, comme le réglage par défaut de Siril pour l'empilement avec rejet : le sigma clipping compare alors ce qui est comparable."),
     ("Star catalogue: not found ({}).", "Catalogue d'étoiles : non trouvé ({})."),
     ("The empty areas are filled (in the preview and when saving).", "Les zones vides sont remplies (dans l'aperçu et à l'enregistrement)."),
@@ -1118,4 +1118,5 @@ pub const T: &[(&str, &str)] = &[
     ("⊕ Sky grid", "⊕ Grille du ciel"),
     ("→ {} in {}", "→ {} dans {}"),
     ("Process log (time per step; technical, in English):", "Journal du traitement (durée par étape ; technique, en anglais) :"),
+    (", with sky coordinates (WCS)", ", avec coordonnées célestes (WCS)"),
 ];

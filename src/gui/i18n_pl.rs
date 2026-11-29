@@ -988,7 +988,7 @@ pub const T: &[(&str, &str)] = &[
     ("Pair {}–{} (star catalogue): {} stars identified in both, mean error {} px", "Para {}–{} (katalog gwiazd): {} gwiazd zidentyfikowanych w obu, średni błąd {} px"),
     ("Photos that are (nearly) all sky are found on a star catalogue (Hipparcos and Tycho-2, to magnitude 8). Two that overlap are linked by the stars identified in both: pairs the matching missed are linked, and a wrong match is corrected. Photos with landscape are left to the other matching. Takes under a second per photo.", "Zdjęcia, które są (prawie) samym niebem, odnajduje się w katalogu gwiazd (Hipparcos i Tycho-2 do 8 magnitudo). Dwa, które się nakładają, łączy się gwiazdami zidentyfikowanymi w obu: łączone są pary pominięte przez dopasowanie, a błędne dopasowanie jest poprawiane. Zdjęcia z krajobrazem zostają dla zwykłego dopasowania. Trwa poniżej sekundy na zdjęcie."),
     ("Remove each frame's gradient", "Usuń gradient każdej klatki"),
-    ("Saved {} ({}×{} px, {} images{}{}{}).", "Zapisano {} ({}×{} px, zdjęć {}{}{}{})."),
+    ("Saved {} ({}×{} px, {} images{}{}{}{}).", "Zapisano {} ({}×{} px, zdjęć {}{}{}{}{})."),
     ("Shifted to the base frame's level and scaled to its spread, as Siril's default for stacking with rejection: the sigma clipping then compares like with like.", "Przesunięta do poziomu klatki bazowej i przeskalowana do jej rozrzutu, jak domyślnie w Sirilu przy stackowaniu z odrzucaniem: sigma clipping porównuje wtedy porównywalne."),
     ("Star catalogue: not found ({}).", "Katalog gwiazd: nie znaleziono ({})."),
     ("The empty areas are filled (in the preview and when saving).", "Puste miejsca są wypełniane (w podglądzie i przy zapisie)."),
@@ -1118,4 +1118,5 @@ pub const T: &[(&str, &str)] = &[
     ("⊕ Sky grid", "⊕ Siatka nieba"),
     ("→ {} in {}", "→ {} w {}"),
     ("Process log (time per step; technical, in English):", "Dziennik przetwarzania (czas kroków; techniczny, po angielsku):"),
+    (", with sky coordinates (WCS)", ", ze współrzędnymi nieba (WCS)"),
 ];

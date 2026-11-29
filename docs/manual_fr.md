@@ -362,6 +362,14 @@ le tangage et le roulis du panorama ; là où le ciel a tourné entre les prises
 elle est approximative (le coin de la vue indique sa précision). Elle n'est
 dessinée que dans la vue, pas enregistrée.
 
+**Coordonnées célestes dans le FITS.** Un panorama enregistré en FITS (avec
+des photos trouvées dans le catalogue d'étoiles) porte aussi les coordonnées
+célestes de chaque pixel, au standard FITS (WCS), dans sa projection. Siril,
+PixInsight, astropy ou DS9 affichent alors l'ascension droite et la
+déclinaison et peuvent l'annoter. La précision est celle de la grille du ciel
+(un dixième de degré environ) ; le message d'enregistrement indique *avec
+coordonnées célestes (WCS)*. Les fichiers XISF ne les ont pas encore.
+
 **Un zoom qui a glissé.** Tourné vers le haut ou le bas, une bague de zoom peut
 tourner sous son propre poids entre les prises. Avec des fichiers RAW, la
 focale de chaque photo est connue : les points sont cherchés à la même échelle

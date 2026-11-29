@@ -10,6 +10,7 @@ pub mod render;
 pub mod solve;
 pub mod horizon;
 pub mod sky_grid;
+pub mod wcs;
 pub mod stars;
 
 use crate::image::{blur, luminance, median_f64, quantiles, resize, to_full, Gray, Img};
