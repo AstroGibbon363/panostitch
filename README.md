@@ -1,5 +1,12 @@
 # PanoStitch
 
+<p align="center">
+  <img src="docs/images/konice-allsky.jpg" width="520" alt="All-sky night panorama in the tunnel view: the Milky Way in the middle, trees around the horizon and the meadow at the edge">
+  <br>
+  <em>All-sky panorama near Konice, Czech Republic: 120 frames (Nikon Z6 II, Tokina 11–20 mm),
+  stitched with PanoStitch from the horizon up to the zenith, shown in the tunnel view.</em>
+</p>
+
 Panorama stitching and star stacking for landscape astrophotography, written in
 Rust. Joins overlapping photos (JPEG, TIFF, PNG, camera RAW, FITS, XISF) into a
 panorama or mosaic, and stacks star images (aligned stars or star trails) with
