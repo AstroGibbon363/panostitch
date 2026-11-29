@@ -90,10 +90,28 @@ Hinweise:
   Einstellungsordner: `~/.config/panostitch` unter Linux,
   `~/Library/Application Support/panostitch` unter macOS,
   `%APPDATA%\panostitch` unter Windows.
+- **☀ Tag / ★ Nacht** (oben rechts): Tag zeigt nur, was Tagesfotos brauchen
+  (Landschaften, Städte, Tages-Zeitraffer); die Werkzeuge für den Nachthimmel
+  sind ausgeblendet: der Reiter Sternstacking, die
+  Anzeigemodi, das Strecken linearer Daten, neutraler
+  Hintergrund, Sternreduktion, FITS / XISF und lineares Speichern. Ausblenden
+  ändert keine Einstellung: Ausgeblendetes wirkt weiter wie eingestellt, und
+  eine Zeile unter den Reglern nennt solche Einstellungen (★ Zeigen wechselt
+  zur Nacht). Im Tagmodus geöffnete Nachtfotos bringen einen Hinweis zum
+  Wechseln. Ein Stacking-Projekt öffnet sich in der Nacht.
+- **Erweitert ▸:** in jedem Schritt liegen selten gebrauchte Einstellungen in
+  einem zugeklappten Bereich *Erweitert* (Parameter des Abgleichs, RAW-Lesen,
+  Zuschnitt in Zahlen, Kamerafahrt im Zeitraffer, Stacking-Optionen außer
+  Komposition und Himmelsbereich). **Einfach** lässt sie weg.
+- **Willkommensfenster:** beim ersten Start fragt es nach Sprache und nach Tag
+  oder Nacht und zeigt die Reiter und den Einstieg. *Beim Start zeigen*
+  schaltet es ab; **Rundgang ▾** oben rechts öffnet es wieder. Jeder Reiter
+  hat außerdem einen kurzen Rundgang, beim ersten Öffnen des Reiters (darin
+  abschaltbar) und über **Rundgang ▾ → Dieser Reiter**.
 - **Sprache:** Das Fenster spricht Deutsch, Englisch, Tschechisch, Spanisch,
   Französisch oder Polnisch; das
-  Menü oben rechts schaltet sofort um (der erste Start folgt der Sprache des
-  Systems).
+  Menü oben rechts schaltet sofort um (der erste Start ist auf Englisch; das
+  Willkommensfenster bietet die anderen an).
 - **Hilfe:** **? Hilfe** oben rechts (oder F1) öffnet dieses Handbuch im
   Programm, mit Inhalt, Suche und Links; F1 öffnet das Kapitel des angezeigten
   Tabs.

@@ -74,7 +74,10 @@ struct Progress {
 }
 
 pub struct TimelapseTab {
-    pub simple: bool,
+    /// Which controls are shown (night / day, simple / full); set by the window.
+    pub show: super::Show,
+    /// "Show" was clicked on the line of hidden night settings: the window switches to Night.
+    pub want_night: bool,
     /// The Post-processing tab's settings while it has an image (set by the window).
     pub finish_look: Option<FinishParams>,
     s: Settings,
@@ -114,7 +117,7 @@ impl Default for TimelapseTab {
     fn default() -> Self {
         let (tx, rx) = channel();
         Self {
-            simple: false,
+            show: Default::default(), want_night: false,
             finish_look: None,
             s: Settings::default(),
             selected: None,
@@ -151,6 +154,11 @@ fn panic_text() -> String {
 }
 
 impl TimelapseTab {
+
+    /// The photos look like night-sky photos (for the hint to switch to Night).
+    pub fn looks_night(&self) -> bool {
+        self.s.frames.iter().any(|p| io::is_astro(p))
+    }
     pub fn frames(&self) -> usize {
         self.s.frames.len()
     }
@@ -700,7 +708,7 @@ impl TimelapseTab {
                 ui.selectable_value(&mut self.s.deflicker, Deflicker::Strong, crate::gui::i18n::tr_ctx("deflicker: Strong", "Strong")).on_hover_text(tr("Also evens out slower brightness changes (three times the smoothing)"));
             });
             ui.end_row();
-            if self.s.deflicker != Deflicker::Off && !self.simple {
+            if self.s.deflicker != Deflicker::Off && !self.show.simple {
                 ui.label(tr("Smoothing"));
                 ui.add(egui::Slider::new(&mut self.s.deflicker_window, 3..=31).suffix(tr(" frames"))).on_hover_text(tr("Brightness is evened out over this many neighbouring frames"));
                 ui.end_row();
@@ -719,28 +727,33 @@ impl TimelapseTab {
         if !have_finish {
             self.use_finish = false;
         }
-        ui.separator();
-        ui.heading(tr("Camera move"));
-        egui::Grid::new("tl_motion").num_columns(2).show(ui, |ui| {
-            ui.label(tr("Slider move"));
-            ui.add(egui::Slider::new(&mut self.s.pan, 0.0..=20.0).step_by(0.5).suffix(" %")).on_hover_text(tr("As if the camera rode on a slider: the video shows a part this much smaller than the frame and moves it across the frame (0 = no move)"));
-            ui.end_row();
-            if self.s.pan > 0.0 {
-                ui.label(tr("Direction"));
-                egui::ComboBox::from_id_salt("tl_pan").selected_text(tr(self.s.pan_dir.name())).show_ui(ui, |ui| {
-                    for d in Pan::ALL {
-                        ui.selectable_value(&mut self.s.pan_dir, d, tr(d.name()));
+        // The camera move: advanced (collapsed; open while a move is set; left out in Simple).
+        if self.show.advanced() {
+            ui.separator();
+            let moving = self.s.pan > 0.0 || self.s.zoom > 0.0;
+            egui::CollapsingHeader::new(egui::RichText::new(tr("Camera move")).strong()).id_salt("tl_move").default_open(moving).show(ui, |ui| {
+                egui::Grid::new("tl_motion").num_columns(2).show(ui, |ui| {
+                    ui.label(tr("Slider move"));
+                    ui.add(egui::Slider::new(&mut self.s.pan, 0.0..=20.0).step_by(0.5).suffix(" %")).on_hover_text(tr("As if the camera rode on a slider: the video shows a part this much smaller than the frame and moves it across the frame (0 = no move)"));
+                    ui.end_row();
+                    if self.s.pan > 0.0 {
+                        ui.label(tr("Direction"));
+                        egui::ComboBox::from_id_salt("tl_pan").selected_text(tr(self.s.pan_dir.name())).show_ui(ui, |ui| {
+                            for d in Pan::ALL {
+                                ui.selectable_value(&mut self.s.pan_dir, d, tr(d.name()));
+                            }
+                        });
+                        ui.end_row();
                     }
-                });
-                ui.end_row();
+                    ui.label(tr("Slow zoom in"));
+                    ui.add(egui::Slider::new(&mut self.s.zoom, 0.0..=30.0).step_by(0.5).suffix(" %")).on_hover_text(tr("Zoom in slowly over the whole video (0 = still)"));
+                    ui.end_row();
+            });
+            if self.s.pan > 0.0 || self.s.zoom > 0.0 {
+                ui.checkbox(&mut self.s.ease, tr("Start and stop gently")).on_hover_text(tr("The move speeds up at the start and slows down at the end, like a motorised slider; off: the same speed all the way"));
+                ui.label(egui::RichText::new(tr("The preview outlines where the video starts (bright) and ends (faint).")).weak().size(12.0));
             }
-            ui.label(tr("Slow zoom in"));
-            ui.add(egui::Slider::new(&mut self.s.zoom, 0.0..=30.0).step_by(0.5).suffix(" %")).on_hover_text(tr("Zoom in slowly over the whole video (0 = still)"));
-            ui.end_row();
-        });
-        if self.s.pan > 0.0 || self.s.zoom > 0.0 {
-            ui.checkbox(&mut self.s.ease, tr("Start and stop gently")).on_hover_text(tr("The move speeds up at the start and slows down at the end, like a motorised slider; off: the same speed all the way"));
-            ui.label(egui::RichText::new(tr("The preview outlines where the video starts (bright) and ends (faint).")).weak().size(12.0));
+            });
         }
         ui.separator();
         ui.heading(tr("Output"));
@@ -810,7 +823,7 @@ impl TimelapseTab {
             ui.label("");
             ui.checkbox(&mut self.s.bounce, tr("Play forward, then back")).on_hover_text(tr("The frames again in reverse at the end: loops smoothly"));
             ui.end_row();
-            if !self.simple {
+            if !self.show.simple {
                 ui.label(tr("Hold last frame"));
                 ui.add(egui::Slider::new(&mut self.s.hold_last, 0.0..=5.0).suffix(" s").step_by(0.5));
                 ui.end_row();

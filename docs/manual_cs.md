@@ -88,9 +88,26 @@ Poznámky:
   nastavení: `~/.config/panostitch` na Linuxu,
   `~/Library/Application Support/panostitch` na macOS,
   `%APPDATA%\panostitch` na Windows.
+- **☀ Den / ★ Noc** (vpravo nahoře): Den ukáže jen to, co potřebují denní
+  fotky (krajina, města, denní timelapsy); nástroje pro noční oblohu se skryjí:
+  karta Skládání hvězd, zobrazovací režimy,
+  roztažení lineárních dat, neutrální pozadí, zmenšení hvězd, FITS / XISF a
+  lineární ukládání. Skrytím se žádné nastavení nezmění: co je skryté, funguje
+  dál, jak bylo nastavené, a řádek pod ovladači takové použité nastavení
+  vypíše (★ Ukázat přepne na Noc). Snímky noční oblohy otevřené v denním režimu
+  vyvolají nabídku přepnout. Otevření projektu skládání přepne na Noc.
+- **Pokročilé ▸:** v každém kroku jsou zřídka potřebná nastavení ve sbaleném
+  oddílu *Pokročilé* (parametry párování, čtení RAW, ořez v číslech, pohyb
+  kamery v timelapsu, volby skládání kromě kompozice a oblasti oblohy).
+  **Jednoduchý** je vynechá.
+- **Uvítací okno:** při prvním spuštění se zeptá na jazyk a na Den nebo Noc a
+  ukáže karty a jak začít. *Ukázat při spuštění* ho vypne; **Průvodce ▾** vpravo
+  nahoře ho otevře znovu. Každá karta má i krátkého průvodce, který se ukáže
+  při jejím prvním otevření (dá se v něm vypnout) a z nabídky **Průvodce ▾ →
+  Tato karta**.
 - **Jazyk:** okno mluví česky, anglicky, německy, španělsky, francouzsky nebo
   polsky; nabídka vpravo nahoře
-  přepne hned (první spuštění se řídí jazykem systému).
+  přepne hned (první spuštění je anglicky; uvítací okno nabídne ostatní).
 - **Nápověda:** **? Nápověda** vpravo nahoře (nebo F1) otevře tuto příručku
   přímo v programu, s obsahem, hledáním a odkazy; F1 otevře kapitolu zobrazené
   karty.

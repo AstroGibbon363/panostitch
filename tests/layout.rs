@@ -66,6 +66,23 @@ impl Win {
                 }
             }
         }
+        // The tab bar: no two texts over each other (a bar too wide for the window).
+        let bar: Vec<egui::Rect> = out
+            .shapes
+            .iter()
+            .filter_map(|cs| match &cs.shape {
+                egui::Shape::Text(t) if !t.galley.text().trim().is_empty() => Some(t.galley.rect.translate(t.pos.to_vec2())),
+                _ => None,
+            })
+            .filter(|r| r.max.y < 26.0)
+            .collect();
+        for i in 0..bar.len() {
+            for j in i + 1..bar.len() {
+                if bar[i].intersect(bar[j]).width() > 2.0 && bar[i].intersect(bar[j]).height() > 2.0 {
+                    bad.push(format!("tab bar texts overlap at x {:.0}", bar[i].min.x.max(bar[j].min.x)));
+                }
+            }
+        }
         // The panels: clip rectangles from under the tab bar to the bottom.
         let mut panels: Vec<egui::Rect> = Vec::new();
         for cs in &out.shapes {
@@ -120,7 +137,8 @@ fn small_windows_in_every_language() {
     w.app.finish.open(&paths[0]);
     w.idle();
     let mut all = Vec::new();
-    for range in [false, true] {
+    for (range, day) in [(false, false), (true, false), (false, true)] {
+    w.app.set_night(!day);
     if range {
         // A display mode with its Low / High sliders (and the reset and "view only" marks).
         let v = panostitch::finish::ViewStretch { mode: panostitch::finish::Display::Log, low: 0.001, high: 0.5 };
@@ -133,6 +151,11 @@ fn small_windows_in_every_language() {
         for size in [egui::vec2(1280.0, 720.0), egui::vec2(1366.0, 768.0)] {
             w.size = size;
             for tab in 0..4 {
+                // No stacking tab in Day mode (showing it switches to Night).
+                if day && tab == 1 {
+                    continue;
+                }
+                w.app.set_night(!day);
                 match tab {
                     0 => w.app.show_stack(false),
                     1 => w.app.show_stack(true),
@@ -140,7 +163,7 @@ fn small_windows_in_every_language() {
                     _ => w.app.show_timelapse(),
                 }
                 for f in w.faults() {
-                    all.push(format!("{lang:?} {}×{} tab {tab}{}: {f}", size.x, size.y, if range { " (Low / High)" } else { "" }));
+                    all.push(format!("{lang:?} {}×{} tab {tab}{}{}: {f}", size.x, size.y, if range { " (Low / High)" } else { "" }, if day { " (Day)" } else { "" }));
                 }
             }
         }

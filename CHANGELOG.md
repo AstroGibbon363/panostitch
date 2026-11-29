@@ -2,6 +2,11 @@
 
 ## v0.4.2 (in development)
 
+### Simpler window
+- **☀ Day / ★ Night** (top right): Day shows only what daylight photos need and hides the tools for the night sky (the Star stacking tab, display modes, stretching linear data, neutral background, star reduction, FITS / XISF, linear saving). Hiding changes no setting; a line lists hidden settings that are in use. Night photos opened in Day mode bring a hint to switch.
+- **Advanced ▸** sections in every step for the rarely needed settings (matching parameters, RAW reading, the crop in numbers, a timelapse's camera move, the stacking options beyond composition and sky region). The reference image, the features and the composing step stay in view.
+- **Welcome window** at the first start: language (English by default), Day or Night, the tabs, how to start; it can be turned off, **Tour ▾** opens it again. A **short tour of each tab** comes the first time the tab is opened, and from **Tour ▾ → This tab**. *Dark* and *Modern* moved into an **Appearance** menu, so the top bar fits 1280 px in every language.
+
 ### Fixes
 - **Long file paths:** the output file fields (Post-processing, Timelapse, Star stacking) show only the start of a long path; the file name and its folder are now written under them (the whole path on hover).
 - **Star stacking:** the kind of distortion correction in the progress line is translated; the process log says it is technical and in English (its lines stay so).

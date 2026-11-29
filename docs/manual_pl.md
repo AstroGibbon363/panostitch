@@ -88,9 +88,27 @@ Uwagi:
   `ui.toml` w folderze ustawień: `~/.config/panostitch` w Linuksie,
   `~/Library/Application Support/panostitch` w macOS,
   `%APPDATA%\panostitch` w Windows.
+- **☀ Dzień / ★ Noc** (prawy górny róg): Dzień pokazuje tylko to, czego
+  potrzebują zdjęcia dzienne (krajobrazy, miasta, dzienne timelapse); narzędzia
+  do nocnego nieba są ukryte: karta Stackowanie gwiazd, tryby
+  wyświetlania, rozciąganie danych liniowych, neutralne tło,
+  redukcja gwiazd, FITS / XISF i zapis liniowy. Ukrycie nie zmienia żadnego
+  ustawienia: ukryte działa dalej tak, jak ustawiono, a wiersz pod
+  kontrolkami wymienia takie ustawienia (★ Pokaż przełącza na Noc). Zdjęcia
+  nocnego nieba otwarte w trybie Dzień proponują przełączenie. Otwarcie
+  projektu stackowania przełącza na Noc.
+- **Zaawansowane ▸:** w każdym kroku rzadko potrzebne ustawienia są w zwiniętej
+  sekcji *Zaawansowane* (parametry dopasowania, odczyt RAW, kadr w liczbach,
+  ruch kamery w timelapse, opcje stackowania poza kompozycją i obszarem nieba).
+  **Prosty** je pomija.
+- **Okno powitalne:** przy pierwszym uruchomieniu pyta o język oraz Dzień lub
+  Noc i pokazuje karty oraz jak zacząć. *Pokazuj przy starcie* je wyłącza;
+  **Przewodnik ▾** w prawym górnym rogu otwiera je ponownie. Każda karta ma
+  też krótki przewodnik, przy pierwszym otwarciu karty (można go wyłączyć) i z
+  **Przewodnik ▾ → Ta karta**.
 - **Język:** okno mówi po polsku, angielsku, czesku, niemiecku, hiszpańsku lub
   francusku; menu w prawym górnym rogu przełącza od razu (pierwsze
-  uruchomienie idzie za językiem systemu).
+  uruchomienie jest po angielsku; okno powitalne proponuje pozostałe).
 - **Pomoc:** **? Pomoc** w prawym górnym rogu (lub F1) otwiera ten podręcznik
   w programie, ze spisem treści, wyszukiwaniem i odnośnikami; F1 otwiera
   rozdział pokazanej karty.

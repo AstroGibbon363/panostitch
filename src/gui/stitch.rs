@@ -197,6 +197,8 @@ impl Params {
 }
 
 const PRESETS: [&str; 5] = ["day landscape", "astro / night landscape", "deep-sky mosaic", "macro / microscope", "scan / flat document"]; // tr
+/// The presets for the night sky (not offered in Day mode).
+const NIGHT_PRESETS: [&str; 2] = ["astro / night landscape", "deep-sky mosaic"];
 
 /// How a linear image is shown (and saved, except as FITS / XISF): exposure gain, then the stretch.
 pub fn look(a: &Img, gain: f64, p: &Params) -> Img {
@@ -338,7 +340,10 @@ pub struct StitchTab {
     dialog: Option<(Receiver<Picked>, &'static str)>,
     tex_cache: HashMap<(String, u64), egui::TextureHandle>,
     drag: Option<(usize, (f64, f64), [f64; 2])>,
-    pub simple: bool,
+    /// Which controls are shown (night / day, simple / full); set by the window.
+    pub show: super::Show,
+    /// "Show" was clicked on the line of hidden night settings: the window switches to Night.
+    pub want_night: bool,
     /// File type of “Save full resolution…” (None = automatic).
     save_format: Option<&'static str>,
     /// Multi-selection in the image list (always contains `sel` when there are images).
@@ -479,7 +484,7 @@ impl Default for StitchTab {
             items: vec![], pairs: vec![], layout: None, p: Params::default(), sel: 0, ref_choice: None, pairsel: 0, show_outliers: true,
             overlays: true, view: ViewKind::Image, vstate: View::default(), pano: None, crop: None,
             status: tr("Add images to begin (any order).").into(), pathbox: String::new(), tx, rx, busy: false, preview_pending: false,
-            dialog: None, tex_cache: HashMap::new(), drag: None, simple: false, save_format: None, selected: Default::default(), note_after: None, undo: vec![], redo: vec![], committed: None, pending: None, saved_fp: None, to_finish: vec![], disp_view: Default::default(), disp_processed: true, save_linear: None, post_after: false, crop_edit: None, saving_to: None, last_pano: None, job_t0: None, job_is_save: false, work_secs: 0.0, save_meta: (0, 0, false), report: None,
+            dialog: None, tex_cache: HashMap::new(), drag: None, show: Default::default(), want_night: false, save_format: None, selected: Default::default(), note_after: None, undo: vec![], redo: vec![], committed: None, pending: None, saved_fp: None, to_finish: vec![], disp_view: Default::default(), disp_processed: true, save_linear: None, post_after: false, crop_edit: None, saving_to: None, last_pano: None, job_t0: None, job_is_save: false, work_secs: 0.0, save_meta: (0, 0, false), report: None,
             project: None, pending_project: None, pano_version: 0, detail: None, detail_req: None, detail_busy: false,
         }
     }
@@ -634,6 +639,30 @@ fn park_unlinked(mut g: Vec<M3>, parent: &[Option<usize>], order: &[usize], comp
 }
 
 impl StitchTab {
+
+    /// The night settings in use (not as they start) that Day mode hides.
+    fn night_in_use(&self) -> Vec<&'static str> {
+        let d = Params::default();
+        let mut v = Vec::new();
+        if (self.p.black, self.p.mid, self.p.white) != (d.black, d.mid, d.white) {
+            v.push(tr("stretch"));
+        }
+        if self.disp_view != Default::default() || !self.disp_processed {
+            v.push(tr("display mode"));
+        }
+        if self.save_linear == Some(true) {
+            v.push(tr("linear saving"));
+        }
+        if self.save_format.is_some_and(|e| io::is_astro(&format!("x.{e}"))) {
+            v.push(tr("FITS / XISF"));
+        }
+        v
+    }
+
+    /// The photos look like night-sky photos (for the hint to switch to Night).
+    pub fn looks_night(&self) -> bool {
+        self.items.iter().any(|it| io::is_astro(&it.path))
+    }
     /// Show a message in the status line.
     pub fn notice(&mut self, s: String) {
         self.status = s;
@@ -1815,7 +1844,7 @@ impl StitchTab {
             if ui.button(tr("Remove")).clicked() {
                 self.remove_selected();
             }
-            if ui.button(if self.simple { tr("Clear") } else { tr("Clear all") }).clicked() && !self.busy {
+            if ui.button(if self.show.simple { tr("Clear") } else { tr("Clear all") }).clicked() && !self.busy {
                 self.selected = (0..self.items.len()).collect();
                 self.remove_selected();
             }
@@ -1885,9 +1914,9 @@ impl StitchTab {
                 self.selected = (0..self.items.len()).collect();
             }
         }
+        let show = self.show;
         egui::Grid::new("load").num_columns(2).show(ui, |ui| {
-            let simple = self.simple;
-            if !simple {
+            // The reference: often what decides a panorama that came out wrong (day or night).
             ui.label(tr("Reference"));
             let names: Vec<String> = self.items.iter().enumerate().map(|(i, it)| format!("{}: {}", i + 1, basename(&it.path))).collect();
             let cur = self.ref_choice.map(|r| names.get(r).cloned().unwrap_or_default()).unwrap_or_else(|| tr("auto (centre)").into());
@@ -1906,16 +1935,9 @@ impl StitchTab {
                     self.request_preview();
                 }
             }
-            let mut decs = vec![RawDecoder::Auto];
-            decs.extend(io::available_raw_decoders());
-            combo(ui, tr("RAW via"), &mut self.p.decoder, &decs, |d| d.name());
-            ui.label("");
-            ui.checkbox(&mut self.p.half, tr("RAW at half size"));
-            ui.end_row();
-            }
             ui.label(egui::RichText::new(tr("Preset")).strong());
             egui::ComboBox::from_id_salt("preset").selected_text(tr("choose…")).show_ui(ui, |ui| {
-                for name in PRESETS {
+                for name in PRESETS.into_iter().filter(|n| show.night || !NIGHT_PRESETS.contains(n)) {
                     if ui.selectable_label(false, tr(name)).clicked() {
                         let note = self.p.preset(name);
                         self.status = crate::trf!("Preset “{}”: {} Next: Run all steps.", tr(name), note);
@@ -1924,8 +1946,18 @@ impl StitchTab {
             });
             ui.end_row();
         });
+        super::advanced(ui, show, "load_adv", |ui| {
+            egui::Grid::new("load_raw").num_columns(2).show(ui, |ui| {
+                let mut decs = vec![RawDecoder::Auto];
+                decs.extend(io::available_raw_decoders());
+                combo(ui, tr("RAW via"), &mut self.p.decoder, &decs, |d| d.name());
+                ui.label("");
+                ui.checkbox(&mut self.p.half, tr("RAW at half size"));
+                ui.end_row();
+            });
+        });
         ui.separator();
-        if self.simple {
+        if self.show.simple {
             if ui.add(egui::Button::new(egui::RichText::new(tr("▶ Run all steps")).strong())).on_hover_text(tr("Ctrl+Enter")).clicked() {
                 self.match_pairs(None, true);
             }
@@ -1948,6 +1980,7 @@ impl StitchTab {
         });
         ui.separator();
         ui.heading(tr("2 · Matching"));
+        super::advanced(ui, show, "match_adv", |ui| {
         egui::Grid::new("match").num_columns(2).show(ui, |ui| {
             combo(ui, tr("Pairs"), &mut self.p.layout, &[Layout::All, Layout::Sequential, Layout::Grid], |l| match l { Layout::All => "all pairs", Layout::Sequential => "sequential", Layout::Grid => "grid" }); // tr
             if self.p.layout == Layout::Grid {
@@ -1967,6 +2000,7 @@ impl StitchTab {
                 self.status = crate::trf!("Global refinement {}.{}", if self.p.refine { tr("on") } else { tr("off") }, note);
             }
             ui.end_row();
+        });
         });
         ui.horizontal_wrapped(|ui| {
             if ui.button(tr("Match")).clicked() {
@@ -2035,7 +2069,7 @@ impl StitchTab {
         }
         ui.separator();
         ui.heading(tr("4 · Compose"));
-        let simple = self.simple;
+        let simple = self.show.simple;
         egui::Grid::new("comp").num_columns(2).show(ui, |ui| {
             if !simple {
                 redo |= combo(ui, tr("Blend"), &mut self.p.blend, &Blend::ALL, |b| b.name());
@@ -2120,6 +2154,9 @@ impl StitchTab {
                 }
             }
         });
+        }
+        // Stretching linear data: for the night sky (daylight photos: Auto exposure).
+        if !simple && self.show.night {
         ui.separator();
         ui.heading(tr("5 · Stretch"));
         // The histogram of what is shown, without copying it (the Auto stretch button copies once).
@@ -2145,6 +2182,9 @@ impl StitchTab {
             }
         });
         }
+        if super::hidden_note(ui, self.show, &self.night_in_use()) {
+            self.want_night = true;
+        }
         ui.separator();
         let bw = ui.available_width().min(310.0);
         let big = |t: &str| egui::Button::new(egui::RichText::new(t).strong().size(15.0)).min_size(egui::vec2(bw, 36.0));
@@ -2153,10 +2193,11 @@ impl StitchTab {
         }
         ui.horizontal_wrapped(|ui| {
             ui.label(tr("Format"));
+            let night = self.show.night;
             let cur = self.save_format.and_then(|e| io::OUTPUT_FORMATS.iter().find(|f| f.0 == e)).map(|f| f.1).unwrap_or(tr("automatic"));
             egui::ComboBox::from_id_salt("savefmt").selected_text(cur).width(240.0).show_ui(ui, |ui| {
                 ui.selectable_value(&mut self.save_format, None, tr("automatic")).on_hover_text(tr("TIFF; FITS or XISF when all images are"));
-                for (e, d) in io::OUTPUT_FORMATS {
+                for (e, d) in io::OUTPUT_FORMATS.into_iter().filter(|(e, _)| night || !io::is_astro(&format!("x.{e}"))) {
                     ui.selectable_value(&mut self.save_format, Some(e), d);
                 }
             });
@@ -2199,8 +2240,11 @@ impl StitchTab {
             let auto = if self.items.iter().all(|it| io::is_fits(&it.path)) { "fits" } else if self.items.iter().all(|it| io::is_astro(&it.path)) { "xisf" } else { "tif" };
             let ext = self.save_format.unwrap_or(auto);
             let linear = self.save_linear.unwrap_or_else(|| matches!(ext, "fits" | "fit" | "xisf"));
-            if let Some(v) = super::save_kind_ui(ui, linear, ext) {
-                self.save_linear = Some(v);
+            // Linear or stretched: a choice for the night sky; daylight photos are saved as shown.
+            if self.show.night {
+                if let Some(v) = super::save_kind_ui(ui, linear, ext) {
+                    self.save_linear = Some(v);
+                }
             }
         }
         if ui.add(big(tr("⬇ Save panorama…"))).on_hover_text(tr("Ctrl+Shift+S")).clicked() {
@@ -2462,7 +2506,7 @@ impl StitchTab {
     fn center(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
         ui.horizontal_wrapped(|ui| {
             for (k, l) in [(ViewKind::Image, tr("Image + keypoints")), (ViewKind::Pair, tr("Pair matches")), (ViewKind::Pano, tr("Panorama"))] {
-                if self.simple && k == ViewKind::Pair {
+                if self.show.simple && k == ViewKind::Pair {
                     continue;
                 }
                 if ui.selectable_label(self.view == k, l).clicked() {
@@ -2482,9 +2526,11 @@ impl StitchTab {
                 self.vstate.fit = true;
             }
             ui.checkbox(&mut self.overlays, tr("overlays"));
+            if self.show.night {
             ui.separator();
             super::view_stretch_ui(ui, "pano_disp", &mut self.disp_view, Some(&mut self.disp_processed));
             ui.separator();
+            }
             let editing = self.crop_edit.is_some();
             if ui.selectable_label(editing, if editing { tr("✂ Crop: done") } else { tr("✂ Crop") }).on_hover_text(tr("Draw the part of the panorama to keep: drag a frame, drag its edges or corners to adjust it, drag inside it to move it. Click again when done (Esc cancels). Only that part is rendered and saved, so a big panorama needs less memory.")).clicked() {
                 self.toggle_crop();

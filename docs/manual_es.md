@@ -87,9 +87,27 @@ Notas:
   `ui.toml` en la carpeta de ajustes: `~/.config/panostitch` en Linux,
   `~/Library/Application Support/panostitch` en macOS,
   `%APPDATA%\panostitch` en Windows.
+- **☀ Día / ★ Noche** (arriba a la derecha): Día muestra solo lo que necesitan
+  las fotos diurnas (paisajes, ciudades, timelapses de día); se ocultan las
+  herramientas del cielo nocturno: la pestaña Apilado de estrellas, los modos
+  de visualización, el estirado de
+  datos lineales, el fondo neutro, la reducción de estrellas, FITS / XISF y el
+  guardado lineal. Ocultar no cambia ningún ajuste: lo oculto sigue actuando
+  como se ajustó, y una línea bajo los controles enumera esos ajustes
+  (★ Mostrar cambia a Noche). Las fotos del cielo nocturno abiertas en modo Día
+  ofrecen cambiar. Abrir un proyecto de apilado cambia a Noche.
+- **Avanzado ▸:** en cada paso, los ajustes poco usados están en una sección
+  *Avanzado* plegada (parámetros de emparejado, lectura RAW, recorte en
+  números, movimiento de cámara del timelapse, opciones de apilado aparte de
+  composición y región del cielo). **Simple** los omite.
+- **Ventana de bienvenida:** al primer inicio pregunta el idioma y Día o Noche,
+  y muestra las pestañas y cómo empezar. *Mostrar al iniciar* la desactiva;
+  **Recorrido ▾** arriba a la derecha la vuelve a abrir. Cada pestaña tiene
+  también un breve recorrido, al abrirla por primera vez (se puede desactivar)
+  y desde **Recorrido ▾ → Esta pestaña**.
 - **Idioma:** la ventana habla español, inglés, checo, alemán, francés o
   polaco; el menú de arriba a la derecha cambia al instante (el primer inicio
-  sigue el idioma del sistema).
+  es en inglés; la ventana de bienvenida ofrece los demás).
 - **Ayuda:** **? Ayuda** arriba a la derecha (o F1) abre este manual dentro del
   programa, con índice, búsqueda y enlaces; F1 abre el capítulo de la pestaña
   visible.

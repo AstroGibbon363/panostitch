@@ -208,6 +208,31 @@ fn stitcher_tab_end_to_end() {
     w2.idle("simple");
     w2.app.show_stack(true);
     w2.idle("simple stack tab");
+
+    // Day mode: every tab draws without the night tools; a stacking tab needs Night.
+    w2.app.set_simple(&ctx, false, true);
+    w2.app.set_night(false);
+    for (k, what) in ["day panorama", "day post-processing", "day timelapse"].into_iter().enumerate() {
+        match k {
+            0 => w2.app.show_stack(false),
+            1 => w2.app.show_finish(),
+            _ => w2.app.show_timelapse(),
+        }
+        w2.idle(what);
+        assert!(!w2.app.night(), "{what}: still Day");
+    }
+    // Each tab's tour draws all its pages.
+    use panostitch::gui::tour::TourTab;
+    for t in [TourTab::Stitch, TourTab::Stack, TourTab::Finish, TourTab::Timelapse] {
+        w2.app.tour.open(t);
+        w2.idle("tour");
+        assert!(w2.app.tour.is_open());
+    }
+    w2.app.tour = Default::default();
+    w2.app.show_stack(true);
+    w2.idle("day stack");
+    assert!(w2.app.night(), "opening the stacking tab switches to Night");
+    w2.app.show_stack(false);
 }
 
 /// Star frames: a field turning around a pole above the frame, a dark ground below the middle.

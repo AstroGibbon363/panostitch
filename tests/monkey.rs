@@ -102,6 +102,20 @@ fn random_clicks_and_keys_do_not_break_the_window() {
                 _ => app.show_timelapse(),
             }
         }
+        // Day and Night by turns (the clicks can switch it too), now and then a tour or the welcome window.
+        if step % 1000 == 500 {
+            app.set_night(rng.gen_bool(0.5));
+        }
+        if step % 900 == 450 {
+            use panostitch::gui::tour::TourTab;
+            match rng.gen_range(0..5) {
+                0 => app.tour.open(TourTab::Stitch),
+                1 => app.tour.open(TourTab::Stack),
+                2 => app.tour.open(TourTab::Finish),
+                3 => app.tour.open(TourTab::Timelapse),
+                _ => app.welcome.open(),
+            }
+        }
         if step % 700 == 0 {
             size = [egui::vec2(1366.0, 768.0), egui::vec2(1280.0, 720.0), egui::vec2(1920.0, 1080.0), egui::vec2(900.0, 600.0)][rng.gen_range(0..4)];
         }

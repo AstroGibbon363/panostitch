@@ -80,9 +80,26 @@ Notes:
   settings folder: `~/.config/panostitch` on Linux,
   `~/Library/Application Support/panostitch` on macOS,
   `%APPDATA%\panostitch` on Windows.
+- **☀ Day / ★ Night** (top right): Day shows only what daylight photos need
+  (landscapes, cities, day timelapses); the tools for the night sky are hidden:
+  the Star stacking tab, the display modes,
+  stretching linear data, neutral background, star reduction, FITS / XISF and
+  linear saving. Hiding changes no setting: what is hidden keeps working as it
+  was set, and a line under the controls lists such settings in use (★ Show
+  switches to Night). Photos of the night sky opened in Day mode bring a hint
+  to switch. Opening a stacking project switches to Night.
+- **Advanced ▸:** in every step the rarely needed settings are in a collapsed
+  *Advanced* section (matching parameters, RAW reading, the crop in numbers,
+  the camera move of a timelapse, the stacking options beyond composition and
+  sky region). **Simple** leaves them out.
+- **Welcome window:** at the first start it asks for the language and for Day
+  or Night, and shows the tabs and how to start. *Show at start* turns it off;
+  **Tour ▾** at the top right opens it again. Each tab also has a short tour,
+  shown the first time the tab is opened (it can be turned off in it) and
+  from **Tour ▾ → This tab**.
 - **Language:** the window speaks English, Czech, German, Spanish, French or
   Polish; the menu at the
-  top right switches at once (the first start follows the system's language).
+  top right switches at once (the first start is in English; the welcome window offers the others).
 - **Help:** **? Help** at the top right (or F1) opens this manual inside the
   program, with contents, search and links; F1 opens the chapter of the tab
   on show.

@@ -89,9 +89,27 @@ Remarques :
   dans `ui.toml` dans le dossier de réglages : `~/.config/panostitch` sous
   Linux, `~/Library/Application Support/panostitch` sous macOS,
   `%APPDATA%\panostitch` sous Windows.
+- **☀ Jour / ★ Nuit** (en haut à droite) : Jour n'affiche que ce dont les
+  photos de jour ont besoin (paysages, villes, timelapses de jour) ; les outils
+  du ciel nocturne sont masqués : l'onglet Empilement d'étoiles, les modes
+  d'affichage, l'étirement des données
+  linéaires, le fond neutre, la réduction des étoiles, FITS / XISF et
+  l'enregistrement linéaire. Masquer ne change aucun réglage : ce qui est masqué
+  agit toujours comme réglé, et une ligne sous les commandes liste ces réglages
+  (★ Afficher passe en Nuit). Des photos du ciel nocturne ouvertes en mode Jour
+  proposent de changer. Ouvrir un projet d'empilement passe en Nuit.
+- **Avancé ▸ :** dans chaque étape, les réglages rarement utiles sont dans une
+  section *Avancé* repliée (paramètres d'appariement, lecture RAW, recadrage
+  en chiffres, mouvement de caméra du timelapse, options d'empilement hors
+  composition et région du ciel). **Simple** les omet.
+- **Fenêtre d'accueil :** au premier démarrage, elle demande la langue et Jour
+  ou Nuit, puis montre les onglets et comment commencer. *Afficher au
+  démarrage* la désactive ; **Visite ▾** en haut à droite la rouvre. Chaque
+  onglet a aussi une courte visite, à sa première ouverture (désactivable) et
+  via **Visite ▾ → Cet onglet**.
 - **Langue :** la fenêtre parle français, anglais, tchèque, allemand, espagnol
   ou polonais ; le menu en haut à droite change aussitôt (le premier
-  démarrage suit la langue du système).
+  démarrage est en anglais ; la fenêtre d'accueil propose les autres).
 - **Aide :** **? Aide** en haut à droite (ou F1) ouvre ce manuel dans le
   programme, avec sommaire, recherche et liens ; F1 ouvre le chapitre de
   l'onglet affiché.

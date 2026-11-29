@@ -15,6 +15,8 @@ pub mod notes;
 pub mod stack;
 pub mod stitch;
 pub mod timelapse;
+pub mod tour;
+pub mod welcome;
 
 use i18n::tr;
 use crate::image::Img;
@@ -355,13 +357,71 @@ enum Tab {
 }
 
 /// Appearance: light or dark colours, classic or modern look (rounder, roomier),
-/// full or simple layout (advanced controls left out, for beginners).
+/// full or simple layout (advanced controls left out, for beginners), night or
+/// day photography (Day leaves out what only night-sky photos need).
 #[derive(Clone, Copy, PartialEq)]
 pub struct Prefs {
     pub dark: bool,
     pub modern: bool,
     pub simple: bool,
+    pub night: bool,
+    /// Show the welcome window (with the choice of Day / Night) at the start.
+    pub welcome: bool,
+    /// Show each tab's tour the first time the tab is opened.
+    pub tours: bool,
+    /// The tabs whose tour was shown (bit per `tour::TourTab`).
+    pub tours_seen: u8,
     pub lang: i18n::Lang,
+}
+
+/// Which controls a tab shows. Hiding a control never changes its setting:
+/// what is hidden keeps working as it was set (see `hidden_note`).
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub struct Show {
+    /// Night photography: the controls for the night sky (star stacking,
+    /// stretching linear data, FITS / XISF …). Off: Day.
+    pub night: bool,
+    /// Simple: the advanced controls left out.
+    pub simple: bool,
+}
+
+impl Default for Show {
+    fn default() -> Self {
+        Show { night: true, simple: false }
+    }
+}
+
+impl Show {
+    /// The controls only night-sky photos need.
+    pub fn night(self) -> bool {
+        self.night
+    }
+    /// The advanced controls.
+    pub fn advanced(self) -> bool {
+        !self.simple
+    }
+}
+
+/// The advanced controls of a step: a collapsed "Advanced" section (left out in Simple).
+pub fn advanced(ui: &mut egui::Ui, show: Show, id: &str, add: impl FnOnce(&mut egui::Ui)) {
+    if show.simple {
+        return;
+    }
+    egui::CollapsingHeader::new(egui::RichText::new(tr("Advanced")).weak()).id_salt(id).default_open(false).show(ui, add);
+}
+
+/// One line under a tab's controls in Day mode: which night settings are in
+/// use although hidden. Returns true when "show" is clicked (switch to Night).
+pub fn hidden_note(ui: &mut egui::Ui, show: Show, in_use: &[&str]) -> bool {
+    if show.night || in_use.is_empty() {
+        return false;
+    }
+    let mut go = false;
+    ui.horizontal_wrapped(|ui| {
+        ui.label(egui::RichText::new(crate::trf!("★ In use, hidden in Day mode: {}.", in_use.join(", "))).weak().size(12.0));
+        go = ui.small_button(tr("★ Show (Night)")).on_hover_text(tr("Switch to Night mode, which shows these settings")).clicked();
+    });
+    go
 }
 
 pub fn apply_style(ctx: &egui::Context, p: Prefs) {
@@ -415,11 +475,25 @@ pub struct App {
     allow_close: bool,
     /// The manual, in a window of its own.
     pub help: help::Help,
+    /// The welcome window with the choice of Day / Night and a short tour.
+    pub welcome: welcome::Welcome,
+    /// The hint that the photos look like night-sky photos was closed.
+    night_hint_closed: bool,
+    /// A tab's short tour.
+    pub tour: tour::Tour,
+    /// Open each tab's tour at its first opening (the real window; not the headless tests).
+    auto_tours: bool,
 }
 
 impl App {
     pub fn new(cc: &eframe::CreationContext, paths: Vec<String>) -> Self {
-        Self::with_context(&cc.egui_ctx, paths)
+        let mut app = Self::with_context(&cc.egui_ctx, paths);
+        // The welcome window in the real window only (the headless tests open it themselves).
+        if app.prefs.welcome {
+            app.welcome.open();
+        }
+        app.auto_tours = true;
+        app
     }
 
     /// The app on an egui context (also used by the headless tests).
@@ -427,7 +501,7 @@ impl App {
         install_fonts(ctx);
         let prefs = load_prefs();
         apply_style(ctx, prefs);
-        let mut app = Self { tab: Tab::Stitch, prefs, stitch: stitch::StitchTab::default(), stack: stack::StackTab::default(), finish: finish::FinishTab::default(), timelapse: timelapse::TimelapseTab::default(), confirm_close: None, allow_close: false, help: help::Help::default() };
+        let mut app = Self { tab: Tab::Stitch, prefs, stitch: stitch::StitchTab::default(), stack: stack::StackTab::default(), finish: finish::FinishTab::default(), timelapse: timelapse::TimelapseTab::default(), confirm_close: None, allow_close: false, help: help::Help::default(), welcome: welcome::Welcome::default(), night_hint_closed: false, tour: tour::Tour::default(), auto_tours: false };
         i18n::set_lang(app.prefs.lang);
         app.restore_from(&config_dir().join(REMEMBERED));
         // Project files open in their tab; images go to the stitcher.
@@ -529,6 +603,14 @@ impl Tab {
     fn from_name(s: &str) -> Option<Tab> {
         [Tab::Stitch, Tab::Stack, Tab::Finish, Tab::Timelapse].into_iter().find(|t| t.name() == s)
     }
+    fn tour(self) -> tour::TourTab {
+        match self {
+            Tab::Stitch => tour::TourTab::Stitch,
+            Tab::Stack => tour::TourTab::Stack,
+            Tab::Finish => tour::TourTab::Finish,
+            Tab::Timelapse => tour::TourTab::Timelapse,
+        }
+    }
     fn title(self) -> &'static str {
         match self {
             Tab::Stitch => tr("Panorama stitcher"),
@@ -606,6 +688,20 @@ impl App {
         }
     }
 
+    /// The photos in a tab look like night-sky photos (stars found on the
+    /// catalogue, linear data, FITS / XISF).
+    fn looks_night(&self) -> bool {
+        self.stitch.looks_night() || self.finish.looks_night() || self.timelapse.looks_night()
+    }
+
+    /// Night or Day mode (the headless tests).
+    pub fn set_night(&mut self, night: bool) {
+        self.prefs.night = night;
+    }
+    pub fn night(&self) -> bool {
+        self.prefs.night
+    }
+
     pub fn busy(&self) -> bool {
         self.stitch.busy() || self.stack.busy() || self.finish.busy() || self.timelapse.busy()
     }
@@ -632,7 +728,10 @@ impl App {
         egui::Panel::top("tabs").show(ui, |ui| {
             ui.horizontal(|ui| {
                 ui.selectable_value(&mut self.tab, Tab::Stitch, egui::RichText::new(tr("Panorama stitcher")).strong());
-                ui.selectable_value(&mut self.tab, Tab::Stack, egui::RichText::new(tr("Star stacking (landscape / trails)")).strong());
+                // Star stacking is for the night sky only: not in Day mode.
+                if self.prefs.night {
+                    ui.selectable_value(&mut self.tab, Tab::Stack, egui::RichText::new(tr("Star stacking (landscape / trails)")).strong());
+                }
                 ui.selectable_value(&mut self.tab, Tab::Finish, egui::RichText::new(tr("Post-processing")).strong());
                 ui.selectable_value(&mut self.tab, Tab::Timelapse, egui::RichText::new(tr("Timelapse")).strong());
                 ui.add_space(12.0);
@@ -663,9 +762,23 @@ impl App {
                             ui.selectable_value(&mut self.prefs.lang, l, tr(l.name()));
                         }
                     });
+                    ui.menu_button(tr("Tour ▾"), |ui| {
+                        if ui.button(crate::trf!("This tab: {}", self.tab.title())).clicked() {
+                            self.tour.open(self.tab.tour());
+                            ui.close();
+                        }
+                        if ui.button(tr("Welcome: language, Day or Night, the tabs")).clicked() {
+                            self.welcome.open();
+                            ui.close();
+                        }
+                    });
                     ui.checkbox(&mut self.prefs.simple, tr("Simple")).on_hover_text(tr("Leave out the advanced controls"));
-                    ui.checkbox(&mut self.prefs.modern, tr("◆ Modern"));
-                    ui.checkbox(&mut self.prefs.dark, tr("☾ Dark"));
+                    ui.selectable_value(&mut self.prefs.night, true, tr("★ Night")).on_hover_text(tr("Everything, with the tools for the night sky: star stacking, stretching linear data, FITS / XISF"));
+                    ui.selectable_value(&mut self.prefs.night, false, tr("☀ Day")).on_hover_text(tr("Only what daylight photos need (landscapes, cities, day timelapses): the night-sky tools are hidden. Nothing is switched off or reset"));
+                    ui.menu_button(tr("Appearance ▾"), |ui| {
+                        ui.checkbox(&mut self.prefs.dark, tr("☾ Dark"));
+                        ui.checkbox(&mut self.prefs.modern, tr("◆ Modern"));
+                    });
                     if self.prefs != before {
                         apply_style(&ctx, self.prefs);
                         save_prefs(self.prefs);
@@ -703,11 +816,53 @@ impl App {
             self.finish.open(p);
             self.tab = Tab::Finish;
         }
-        self.stitch.simple = self.prefs.simple;
-        self.stack.simple = self.prefs.simple;
-        self.finish.simple = self.prefs.simple;
-        self.timelapse.simple = self.prefs.simple;
+        // A stacking project opened (or dropped) in Day mode: stacking needs Night.
+        if self.tab == Tab::Stack && !self.prefs.night {
+            self.prefs.night = true;
+            save_prefs(self.prefs);
+        }
+        let show = Show { night: self.prefs.night, simple: self.prefs.simple };
+        self.stitch.show = show;
+        self.stack.show = show;
+        self.finish.show = show;
+        self.timelapse.show = show;
+        // Night-sky photos opened in Day mode: offer Night (once, until closed).
+        if !self.prefs.night && !self.night_hint_closed && self.looks_night() {
+            egui::Panel::top("night_hint").show(ui, |ui| {
+                ui.horizontal_wrapped(|ui| {
+                    ui.label(tr("These look like photos of the night sky (stars found, or FITS / XISF files)."));
+                    if ui.button(tr("★ Switch to Night")).clicked() {
+                        self.prefs.night = true;
+                        save_prefs(self.prefs);
+                    }
+                    if ui.small_button("✖").on_hover_text(tr("Stay in Day mode")).clicked() {
+                        self.night_hint_closed = true;
+                    }
+                });
+            });
+        }
+        // The welcome window: the choice of Day / Night sets the mode.
+        if let Some(w) = self.welcome.ui(&ctx, self.prefs) {
+            self.prefs = w;
+            save_prefs(self.prefs);
+            i18n::set_lang(self.prefs.lang);
+        }
+        // A tab's tour the first time it is shown (after the welcome window).
+        let t = self.tab.tour();
+        if self.auto_tours && self.prefs.tours && !self.welcome.is_open() && !self.tour.is_open() && self.prefs.tours_seen & (1 << t as u8) == 0 {
+            self.prefs.tours_seen |= 1 << t as u8;
+            save_prefs(self.prefs);
+            self.tour.open(t);
+        }
+        if let Some(w) = self.tour.ui(&ctx, self.prefs) {
+            self.prefs = w;
+            save_prefs(self.prefs);
+        }
         self.timelapse.finish_look = self.finish.has_image().then(|| self.finish.p.clone());
+        if std::mem::take(&mut self.stitch.want_night) | std::mem::take(&mut self.finish.want_night) | std::mem::take(&mut self.timelapse.want_night) {
+            self.prefs.night = true;
+            save_prefs(self.prefs);
+        }
         match self.tab {
             Tab::Stitch => self.stitch.ui(ui, &ctx),
             Tab::Stack => self.stack.ui(ui, &ctx),
@@ -836,13 +991,16 @@ fn load_prefs() -> Prefs {
     // PANOSTITCH_LANG=en|cs|de overrides (tests); else the saved choice, else the system's language.
     let lang = std::env::var("PANOSTITCH_LANG").ok().and_then(|v| i18n::Lang::from_code(&v))
         .or_else(|| t.get("lang").and_then(|v| v.as_str()).and_then(i18n::Lang::from_code))
-        .unwrap_or_else(i18n::Lang::from_system);
-    Prefs { dark: b("dark"), modern: b("modern"), simple: b("simple"), lang }
+        // First start: English (the welcome window offers the others).
+        .unwrap_or(i18n::Lang::En);
+    // Night and the welcome window unless chosen otherwise (Night: everything, as before Day mode existed).
+    let on = |k: &str| t.get(k).and_then(|v| v.as_bool()).unwrap_or(true);
+    Prefs { dark: b("dark"), modern: b("modern"), simple: b("simple"), night: on("night"), welcome: on("welcome"), tours: on("tours"), tours_seen: t.get("tours_seen").and_then(|v| v.as_integer()).unwrap_or(0) as u8, lang }
 }
 fn save_prefs(p: Prefs) {
     let dir = config_dir();
     let _ = std::fs::create_dir_all(&dir);
-    let _ = std::fs::write(dir.join("ui.toml"), format!("dark = {}\nmodern = {}\nsimple = {}\nlang = \"{}\"\n", p.dark, p.modern, p.simple, p.lang.code()));
+    let _ = std::fs::write(dir.join("ui.toml"), format!("dark = {}\nmodern = {}\nsimple = {}\nnight = {}\nwelcome = {}\ntours = {}\ntours_seen = {}\nlang = \"{}\"\n", p.dark, p.modern, p.simple, p.night, p.welcome, p.tours, p.tours_seen, p.lang.code()));
 }
 
 /// Where a crash is recorded.
