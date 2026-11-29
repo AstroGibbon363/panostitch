@@ -1,6 +1,8 @@
 # Changes
 
-## v0.4.2 (in development)
+## v0.4.2
+
+Released 2026-11-29. A simpler window: Day / Night mode, Advanced sections, a welcome window and a short tour of each tab; file names under the output path fields.
 
 ### Simpler window
 - **☀ Day / ★ Night** (top right): Day shows only what daylight photos need and hides the tools for the night sky (the Star stacking tab, display modes, stretching linear data, neutral background, star reduction, FITS / XISF, linear saving). Hiding changes no setting; a line lists hidden settings that are in use. Night photos opened in Day mode bring a hint to switch.
