@@ -1,5 +1,15 @@
 # Changes
 
+## v0.4.3 (in development)
+
+The manual rewritten by tab, and the saved Dark / Modern look shown right from the start.
+
+### Manual
+- **The manual, rewritten by tab:** 1 Getting started (the four tabs, the top bar, the welcome window), 2–7 the Panorama tab, 8 Star stacking, 9 Post-processing, 10 Timelapse, 11–16 for all tabs (RAW, FITS, saving, troubleshooting, command line, files). It was a panorama manual with the other tabs added at the end, still described the window of v0.3 (*RAW via* and *half size* in the left column, *Dark* and *Modern* in the top bar) and called Post-processing and Timelapse *in development*. F1 opens the new chapter of each tab. All six languages; the Czech and German manuals no longer name tabs in English.
+
+### Fixes
+- **Dark and Modern at the first start:** with a light desktop theme, the saved *Dark* / *Modern* choice came up light and classic (the boxes ticked, the window not), until a box was ticked again. The window now follows the choice, not the desktop's theme.
+
 ## v0.4.2
 
 Released 2026-11-29. A simpler window: Day / Night mode, Advanced sections, a welcome window and a short tour of each tab; file names under the output path fields.

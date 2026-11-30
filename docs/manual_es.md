@@ -1,14 +1,17 @@
-# Panorama Stitcher: manual de usuario
+# PanoStitch: manual de usuario
 
 *Otros idiomas: [English](manual_en.md) · [Česky](manual_cs.md) · [Deutsch](manual_de.md) · [Français](manual_fr.md) · [Polski](manual_pl.md)*
 
-Un programa de escritorio que une fotos solapadas en una panorámica o un
-mosaico: imágenes JPEG, TIFF, PNG, RAW de cámara y FITS astronómicas. Cada paso
-se ejecuta solo cuando pulsa su botón, y puede revisar y corregir cada
-resultado antes de seguir. Otras pestañas apilan tomas de estrellas en un
-cielo nocturno con poco ruido o en trazas estelares ([Apilado de estrellas](#13-apilado-de-estrellas)),
-dan el acabado a las imágenes ([Posprocesado](#16-posprocesado)) y hacen vídeos
-([Timelapse](#17-timelapse)).
+PanoStitch es un programa de escritorio para la fotografía de paisaje y de
+cielo nocturno, con cuatro pestañas: une fotos solapadas en una panorámica,
+apila imágenes de estrellas en un cielo con poco ruido o en trazas estelares,
+termina una imagen (recorte, estirado, colores, ruido) y crea vídeos timelapse.
+Lee JPEG, TIFF, PNG, RAW de cámara, FITS y XISF. Cada paso se ejecuta solo al
+pulsar su botón, y cada resultado se puede revisar y corregir antes de seguir.
+
+**¿Es nuevo?** Lea [Primeros pasos](#1-primeros-pasos) y luego los capítulos de
+la pestaña que necesite. En el programa, **F1** abre el capítulo de la pestaña
+en la que está.
 
 Los controles aparecen en este manual **en negrita**, tal como los ve en la
 pantalla en español. El idioma de la ventana se cambia arriba a la derecha;
@@ -18,27 +21,39 @@ este manual también está dentro del programa, en **? Ayuda** (F1).
 
 ## Índice
 
-1. [Requisitos](#1-requisitos)
-2. [Iniciar el programa](#2-iniciar-el-programa)
-3. [La ventana de un vistazo](#3-la-ventana-de-un-vistazo)
-4. [Inicio rápido](#4-inicio-rápido)
-5. [Paso a paso](#5-paso-a-paso)
-6. [Moverse por la vista](#6-moverse-por-la-vista)
-7. [Proyecciones](#7-proyecciones)
-8. [Archivos RAW](#8-archivos-raw)
-9. [Archivos FITS (astronomía)](#9-archivos-fits-astronomía)
-10. [Guardar](#10-guardar)
-11. [Solución de problemas](#11-solución-de-problemas)
-12. [Consejos para buenas panorámicas](#12-consejos-para-buenas-panorámicas)
-13. [Apilado de estrellas](#13-apilado-de-estrellas)
-14. [Uso sin la ventana](#14-uso-sin-la-ventana)
-15. [Archivos](#15-archivos)
-16. [Posprocesado](#16-posprocesado)
-17. [Timelapse](#17-timelapse)
+**El programa**
+
+1. [Primeros pasos](#1-primeros-pasos)
+
+**Unión de panorámicas**
+
+2. [La pestaña Panorámica](#2-la-pestaña-panorámica)
+3. [Inicio rápido](#3-inicio-rápido)
+4. [Paso a paso](#4-paso-a-paso)
+5. [Moverse por la vista](#5-moverse-por-la-vista)
+6. [Proyecciones](#6-proyecciones)
+7. [Consejos para buenas panorámicas](#7-consejos-para-buenas-panorámicas)
+
+**Las otras pestañas**
+
+8. [Apilado de estrellas](#8-apilado-de-estrellas)
+9. [Posprocesado](#9-posprocesado)
+10. [Timelapse](#10-timelapse)
+
+**Para todas las pestañas**
+
+11. [Archivos RAW](#11-archivos-raw)
+12. [Archivos FITS (astronomía)](#12-archivos-fits-astronomía)
+13. [Guardar](#13-guardar)
+14. [Solución de problemas](#14-solución-de-problemas)
+15. [Uso sin la ventana](#15-uso-sin-la-ventana)
+16. [Archivos](#16-archivos)
 
 ---
 
-## 1. Requisitos
+## 1. Primeros pasos
+
+### 1.1 Requisitos
 
 - **No hay nada que instalar.** El programa es un solo archivo, `panostitch`
   (`panostitch.exe` en Windows), más `panostack` para apilar estrellas desde
@@ -46,7 +61,7 @@ este manual también está dentro del programa, en **? Ayuda** (F1).
   X11 o Wayland, como tiene cualquier escritorio.
 - **Los archivos RAW de cámara** no necesitan nada más: lleva un decodificador
   RAW integrado. También se usan `dcraw_emu` de LibRaw, RawTherapee, darktable
-  o dcraw si los tiene instalados (ver [Archivos RAW](#8-archivos-raw)).
+  o dcraw si los tiene instalados (ver [Archivos RAW](#11-archivos-raw)).
 - **Los archivos FITS y XISF** no necesitan nada más.
 - **Los diálogos de archivos** no necesitan nada en Windows ni macOS. En Linux
   usan `zenity`, `kdialog` o `yad`, el que esté instalado (casi todos los
@@ -56,9 +71,7 @@ Para compilar el programa desde el código fuente necesita Rust
 (<https://rustup.rs>): `cargo build --release` crea
 `target/release/panostitch` y `target/release/panostack`.
 
----
-
-## 2. Iniciar el programa
+### 1.2 Iniciar el programa
 
 Haga doble clic en `panostitch`, o inícielo desde una terminal:
 
@@ -75,108 +88,113 @@ panostitch noche.stackproj          # se abre en la pestaña Apilado de estrella
 panostitch noche.tlproj             # se abre en la pestaña Timelapse
 ```
 
-Notas:
+- La ventana se abre en uno o dos segundos. Si no aparece, inicie el programa
+  desde un terminal: allí se muestran los mensajes de error.
+- Los trabajos largos usan como mucho el 85 % de los núcleos del procesador y
+  dejan libre el 15 % de la memoria, así el ordenador sigue usable.
 
-- El programa usa los núcleos del procesador automáticamente. Los trabajos
-  largos usan como máximo el 85 % y dejan libre el 15 % de la memoria, para que
-  el ordenador siga siendo usable.
-- La ventana se abre en uno o dos segundos; no hay que preparar nada.
-- Si no aparece ninguna ventana, inicie el programa desde una terminal: allí
-  se muestran los mensajes de error.
-- Los interruptores de aspecto (**Oscuro**, **Moderno**, **Simple**) se guardan en
-  `ui.toml` en la carpeta de ajustes: `~/.config/panostitch` en Linux,
-  `~/Library/Application Support/panostitch` en macOS,
-  `%APPDATA%\panostitch` en Windows.
-- **☀ Día / ★ Noche** (arriba a la derecha): Día muestra solo lo que necesitan
-  las fotos diurnas (paisajes, ciudades, timelapses de día); se ocultan las
-  herramientas del cielo nocturno: la pestaña Apilado de estrellas, los modos
-  de visualización, el estirado de
-  datos lineales, el fondo neutro, la reducción de estrellas, FITS / XISF y el
-  guardado lineal. Ocultar no cambia ningún ajuste: lo oculto sigue actuando
-  como se ajustó, y una línea bajo los controles enumera esos ajustes
-  (★ Mostrar cambia a Noche). Las fotos del cielo nocturno abiertas en modo Día
-  ofrecen cambiar. Abrir un proyecto de apilado cambia a Noche.
-- **Avanzado ▸:** en cada paso, los ajustes poco usados están en una sección
-  *Avanzado* plegada (parámetros de emparejado, lectura RAW, recorte en
-  números, movimiento de cámara del timelapse, opciones de apilado aparte de
-  composición y región del cielo). **Simple** los omite.
-- **Ventana de bienvenida:** al primer inicio pregunta el idioma y Día o Noche,
-  y muestra las pestañas y cómo empezar. *Mostrar al iniciar* la desactiva;
-  **Recorrido ▾** arriba a la derecha la vuelve a abrir. Cada pestaña tiene
-  también un breve recorrido, al abrirla por primera vez (se puede desactivar)
-  y desde **Recorrido ▾ → Esta pestaña**.
-- **Idioma:** la ventana habla español, inglés, checo, alemán, francés o
-  polaco; el menú de arriba a la derecha cambia al instante (el primer inicio
-  es en inglés; la ventana de bienvenida ofrece los demás).
-- **Ayuda:** **? Ayuda** arriba a la derecha (o F1) abre este manual dentro del
-  programa, con índice, búsqueda y enlaces; F1 abre el capítulo de la pestaña
-  visible.
-- **Se recuerda entre sesiones:** la pestaña en la que estaba, los ajustes del
-  apilado, los ajustes de vídeo del timelapse (deflicker, movimiento de cámara,
-  salida, **RAW con**) y los ajustes RAW de la unión de panorámicas. Los
-  archivos, máscaras y aspectos no se recuerdan; eso lo guarda un archivo de
-  proyecto.
+**El primer inicio** abre la **ventana de bienvenida**: elija el idioma (inglés
+si no elige otro), el aspecto (oscuro o claro, moderno o clásico) y qué
+fotografía: **☀ Fotos de día** o el **★ Cielo nocturno**. Después muestra las
+pestañas y cómo empezar. Si desmarca **Mostrar al iniciar**, no vuelve a salir;
+**Recorrido ▾** arriba a la derecha la abre cuando quiera. Cada pestaña tiene
+además un **recorrido breve**, que aparece la primera vez que abre la pestaña
+(se puede desactivar en él) y desde **Recorrido ▾ → Esta pestaña**.
+
+### 1.3 Las cuatro pestañas
+
+| Pestaña | Qué hace | Capítulos |
+|---|---|---|
+| **Unión de panorámicas** | Une fotos solapadas en una panorámica o un mosaico: paisajes, ciudades, interiores, panorámicas de la Vía Láctea hasta el cenit, mosaicos de telescopio. | [2–7](#2-la-pestaña-panorámica) |
+| **Apilado de estrellas (paisaje / trazas)** | Apila muchas exposiciones desde un trípode o un telescopio: un cielo con poco ruido sobre un paisaje nítido, trazas estelares, imágenes de cielo profundo. Visible en modo Noche. | [8](#8-apilado-de-estrellas) |
+| **Posprocesado** | Los últimos pasos sobre cualquier imagen: girar y recortar, estirar datos lineales, balance de blancos, luz, curvas, color, ruido, cielo y primer plano por separado, guardar al tamaño que quiera. | [9](#9-posprocesado) |
+| **Timelapse** | Crea un vídeo a partir de una serie de fotogramas: un mismo aspecto para todos, antiparpadeo y un movimiento de cámara suave. | [10](#10-timelapse) |
+
+Las pestañas se pasan el trabajo: un apilado va al Posprocesado (**✎ Usar en
+Posprocesado**) o a una panorámica como un panel (**⇄ Usar en la unión de
+panorámicas**); una panorámica guardada va al Posprocesado (**✎ Posprocesar**);
+y el aspecto del Posprocesado puede ser el punto de partida de cada fotograma
+del timelapse.
+
+### 1.4 La barra superior
+
+| Control | Qué hace |
+|---|---|
+| **☀ Día / ★ Noche** | **Día** muestra solo lo que necesitan las fotos diurnas (paisajes, ciudades, interiores, timelapses de día) y oculta las herramientas para el cielo nocturno: la pestaña Apilado de estrellas, los modos de visualización, el estirado de datos lineales, el fondo neutro, la reducción de estrellas, FITS / XISF y el guardado lineal. **Noche** lo muestra todo. Ocultar no cambia ningún ajuste: lo oculto sigue funcionando como estaba, y una línea bajo los controles lista esos ajustes en uso (**★ Mostrar (Noche)** cambia de modo). Las fotos del cielo nocturno abiertas en modo Día ofrecen cambiar; abrir un proyecto de apilado pasa a Noche. |
+| **Simple** | Omite los controles avanzados. Sin él, cada paso tiene una sección plegada **Avanzado ▸** con los ajustes que rara vez se necesitan: la lectura de RAW y los parámetros de emparejado (Panorámica), las opciones de apilado aparte de composición y región del cielo, el recorte en números y las curvas (Posprocesado), el movimiento de cámara (Timelapse). Los valores ocultos siguen valiendo. |
+| **Apariencia ▾** | **☾ Oscuro**: colores oscuros; **◆ Moderno**: controles más redondeados y espaciosos. |
+| **Recorrido ▾** | El recorrido breve de la pestaña mostrada y la ventana de bienvenida. |
+| **Idioma** | Inglés, checo, alemán, español, francés o polaco; cambia al instante. El registro del proceso de apilado sigue en inglés. |
+| **? Ayuda** (F1) | Este manual, con índice, búsqueda, enlaces y Atrás. F1 abre el capítulo de la pestaña mostrada. |
+| **Proyectos recientes** | Los últimos proyectos abiertos o guardados, de todo tipo; un clic abre uno en su pestaña. |
+
+Las elecciones se guardan en `ui.toml` en la carpeta de ajustes:
+`~/.config/panostitch` en Linux, `~/Library/Application Support/panostitch` en
+macOS, `%APPDATA%\panostitch` en Windows.
+
+### 1.5 Trabajar con comodidad
+
+- **Escribir valores:** cada deslizador tiene una casilla numérica al lado.
+  Haga clic en ella, escriba un valor y pulse **Intro**.
 - **Arrastrar y soltar:** suelte imágenes o una carpeta sobre la ventana para
-  añadirlas a la pestaña visible (Posprocesado abre la primera imagen). Un
-  archivo de proyecto soltado se abre en su propia pestaña.
-- **Proyectos recientes** (barra superior) muestra los últimos proyectos que
-  abrió o guardó, de todo tipo; un clic abre uno en su pestaña.
-- Los diálogos de archivos empiezan en la última carpeta usada.
-- Tras guardar, **Mostrar en la carpeta** (en el informe, o junto a **⬇ Guardar**
-  en Posprocesado) abre la carpeta en el gestor de archivos.
+  añadirlas a la pestaña mostrada (el Posprocesado abre la primera imagen). Un
+  archivo de proyecto soltado se abre en su pestaña.
+- **Se recuerda entre sesiones:** la pestaña en la que estaba, los ajustes de
+  apilado, los ajustes de vídeo del timelapse y los ajustes RAW de la unión de
+  panorámicas. Los archivos, las máscaras y los aspectos no; eso lo guarda un
+  archivo de proyecto.
+- Los diálogos de archivos empiezan en la última carpeta usada. Tras guardar,
+  **Mostrar en la carpeta** la abre en el gestor de archivos.
+- **Cerrar la ventana** pregunta antes si hay un trabajo en marcha o algo sin
+  guardar en un archivo de proyecto.
 
 ---
 
-## 3. La ventana de un vistazo
+## 2. La pestaña Panorámica
 
 ```
 ┌──────────────────────┬──────────────────────────────────────┬─────────────────────┐
-│ [Open…] [Save proj.] │ [Image+keypoints] [Pair matches]     │ 3 · Projection      │
-│ Images               │ [Panorama] [ + ] [ − ] [Fit]         │  projection menu    │
-│  Add Remove Clear ▲▼ │ (o) overlays  [Undo] [Redo]          │  Focal, Yaw, Pitch, │
-│  path box            │                                      │  Roll               │
-│  image list          │                                      │ 4 · Compose         │
-│  Reference           │            main view                 │  Blend, Preview size│
-│  RAW via, half size  │                                      │  Exposure,Brightness│
-│  Preset              │                                      │  show unlinked      │
-│ 1 · Features         │                                      │  Auto crop, Uncrop  │
-│                      │                                      │  Nudge ← ↑ ↓ →      │
-│ 2 · Matching         │                                      │ 5 · Stretch         │
-│  Pairs, Model, Pair  │                                      │  histogram, sliders │
-│  pair details        │  status line (red text)              │ [Preview] [Save…]   │
+│ [Abrir…] [Guardar…]  │ [Imagen + puntos] [Coincidencias]    │ 3 · Proyección      │
+│ Imágenes             │ [Panorámica] [+] [−] [Ajustar]       │  proyección, Focal, │
+│  Añadir Quitar ▲▼    │ Visualización, Recortar, Deshacer    │  Yaw, Pitch, Roll   │
+│  casilla de ruta     │                                      │ 4 · Componer        │
+│  lista de imágenes   │                                      │  fusión, exposición,│
+│  Referencia,Preajuste│            vista principal           │  exposición auto.,  │
+│  Avanzado ▸ (RAW)    │                                      │  igualar, recorte,  │
+│ 1 · Puntos clave     │                                      │  ← ↑ ↓ →            │
+│ 2 · Emparejado       │                                      │ 5 · Estirado (Noche)│
+│  Avanzado ▸, Par     │                                      │ formato, tamaño     │
+│                      │ línea de estado (en rojo)            │ vista previa,guardar│
 └──────────────────────┴──────────────────────────────────────┴─────────────────────┘
 ```
 
-(El esquema muestra los nombres en inglés; en la ventana aparecen en el idioma
-elegido.)
-
-- **Columna izquierda:** abrir y guardar proyectos, elegir las imágenes, buscar
-  puntos clave, emparejar las imágenes.
-- **Centro:** la vista principal, con botones para cambiar de vista, hacer
-  zoom, ocultar las superposiciones y deshacer o rehacer.
-- **Columna derecha:** proyección, exposición, fusión, brillo, colocación
-  manual, estirado del histograma, vista previa y guardado.
-- **Línea de estado roja** (bajo la vista): lo que hace el programa,
+- **Columna izquierda:** abrir y guardar proyectos, las imágenes, la imagen de
+  **Referencia** y un **Preajuste**, luego el paso 1 (puntos clave) y el paso 2
+  (emparejado). La lectura de RAW (**RAW con**, **RAW a medio tamaño**) y los
+  parámetros de emparejado están en **Avanzado ▸**.
+- **Centro:** la vista (**Imagen + puntos clave**, **Coincidencias del par**,
+  **Panorámica**) con zoom, **superposiciones**, **✂ Recortar**, deshacer
+  y rehacer.
+- **Columna derecha:** el paso 3 (proyección), el paso 4 (componer) y el paso 5
+  (estirado; en modo Noche sin Simple), luego el formato, el tamaño de salida,
+  la vista previa y el guardado.
+- **Línea de estado roja** (bajo la vista): qué está haciendo el programa,
   resultados y mensajes de error.
 
-Los interruptores de arriba a la derecha cambian el aspecto: **Oscuro**,
-**Moderno** (controles más redondeados y espaciosos) y **Simple**. El modo
-simple oculta los controles detallados (ajustes de detección y emparejado,
-fusión, estirado, desplazamiento fino) y deja lo que necesitan la mayoría de
-las panorámicas: las imágenes, un preajuste, **Ejecutar todos los pasos**, la
-proyección con focal, guiñada, cabeceo y alabeo, la exposición, **Igualar**, el
-recorte, la vista previa y el guardado. Los ajustes ocultos conservan los
-valores del preajuste. El programa recuerda los interruptores.
+**▶ Ejecutar todos los pasos** hace los pasos 1 y 2 y la vista previa de una
+vez; los pasos numerados sirven para revisar y corregir cada parte. En modo
+**Día** se ocultan el estirado, los modos de visualización, y no se ofrecen FITS / XISF; **Simple** omite además las
+secciones **Avanzado ▸**.
 
 ---
 
-## 4. Inicio rápido
+## 3. Inicio rápido
 
 **Panorámica fotográfica:**
 
-1. Deje activado **RAW a medio tamaño**. Es más rápido y basta para revisar el
+1. Deje activado **RAW a medio tamaño** (columna izquierda, **Avanzado ▸**). Es más rápido y basta para revisar el
    resultado.
-2. Elija un **Preajuste** acorde a su tema (ver [Preajustes](#50-preajustes)).
+2. Elija un **Preajuste** acorde a su tema (ver [Preajustes](#40-preajustes)).
 3. Escriba la carpeta de sus fotos en el campo de ruta y pulse **Intro**, o haga
    clic en **Añadir…** y seleccione las fotos. **El orden no importa.**
 4. Haga clic en **Ejecutar todos los pasos** y espere a que la línea de estado
@@ -201,15 +219,15 @@ valores del preajuste. El programa recuerda los interruptores.
 
 ---
 
-## 5. Paso a paso
+## 4. Paso a paso
 
 **Escribir valores:** cada deslizador tiene un campo numérico al lado. Haga
 clic en el campo, escriba un valor y pulse **Intro**. El valor se ajusta al
 paso y al rango del deslizador.
 
-### 5.0 Preajustes
+### 4.0 Preajustes
 
-El menú **Preajuste** (columna izquierda, bajo **RAW con**) fija de una vez todos
+El menú **Preajuste** (columna izquierda, bajo **Referencia**) fija de una vez todos
 los ajustes de emparejado y composición para un tipo de tema. Cada valor se
 puede cambiar después.
 
@@ -221,7 +239,9 @@ puede cambiar después.
 | **macro / microscopio** | un portaobjetos o una plataforma movidos bajo una cámara fija | modelo de traslación (las tomas solo se desplazan), sin refinado, rectilínea |
 | **escaneo / documento plano** | mapas, cuadros, documentos fotografiados por partes | modelo afín, sin refinado, rectilínea |
 
-### 5.1 Imágenes
+### 4.1 Imágenes
+
+**RAW con** y **RAW a medio tamaño** están en **Avanzado ▸**, en la columna izquierda.
 
 | Control | Qué hace |
 |---|---|
@@ -232,7 +252,7 @@ puede cambiar después.
 | **Vaciar todo** | Quita todas las imágenes. |
 | **▲ / ▼** | Mueve las imágenes seleccionadas arriba o abajo en la lista. Solo los modos de pares *secuencial* y *rejilla* dependen del orden. |
 | **Referencia** | La imagen alrededor de la cual se colocan las demás; queda sin deformar. **auto (centro)** elige la imagen del centro del grupo, que suele dar el resultado más uniforme. |
-| **RAW con** | Qué conversor RAW usar; ver [Archivos RAW](#8-archivos-raw). Se aplica a las imágenes que se añadan después. |
+| **RAW con** | Qué conversor RAW usar; ver [Archivos RAW](#11-archivos-raw). Se aplica a las imágenes que se añadan después. |
 | **RAW a medio tamaño** | Decodifica los RAW y los FITS de cámaras a color a media resolución: unas 4× más rápido y ¼ de la memoria. Se aplica a las imágenes que se añadan después. Los RAW se vuelven a leer a tamaño completo cuando guarda con un **Tamaño de salida** superior al 50 %. |
 
 La lista marca cada entrada:
@@ -242,12 +262,12 @@ La lista marca cada entrada:
 | línea azul | seleccionada; la más oscura es la imagen actual (para ver, brillo y mover) |
 | `R` | imagen de referencia |
 | `4345kp` | número de puntos clave encontrados |
-| `UNLINKED` | la imagen no se pudo conectar a la panorámica (ver [5.3](#53-paso-2-emparejado)) |
+| `UNLINKED` | la imagen no se pudo conectar a la panorámica (ver [4.3](#43-paso-2-emparejado)) |
 
 Los resultados del emparejado se conservan al reordenar imágenes o quitar
 otras, así que no hay que volver a emparejar.
 
-### 5.2 Paso 1: puntos clave
+### 4.2 Paso 1: puntos clave
 
 Los puntos clave son lugares característicos, como esquinas, bordes y
 estrellas, que se pueden reconocer en dos imágenes solapadas.
@@ -265,7 +285,7 @@ imagen que se solapan con otras. Solo se vuelven a procesar las imágenes cuyos
 ajustes cambiaron. Las imágenes oscuras y lineales (tomas nocturnas, FITS) se
 manejan bien: la detección ajusta el contraste internamente.
 
-### 5.3 Paso 2: emparejado
+### 4.3 Paso 2: emparejado
 
 El emparejado encuentra los mismos puntos clave en dos imágenes. Después
 **RANSAC** conserva solo las coincidencias que encajan en un único modelo
@@ -374,13 +394,13 @@ estropee. Active **mostrar imágenes no enlazadas** (columna derecha) para ver
 esas imágenes en una fila bajo la panorámica y colocarlas a mano con
 **Ctrl+arrastrar**.
 
-### 5.4 Paso 3: proyección
+### 4.4 Paso 3: proyección
 
-Vea [Proyecciones](#7-proyecciones) para saber cómo es cada una.
+Vea [Proyecciones](#6-proyecciones) para saber cómo es cada una.
 
 | Control | Significado |
 |---|---|
-| **Menú de proyección** | 14 proyecciones, ver [Proyecciones](#7-proyecciones) |
+| **Menú de proyección** | 14 proyecciones, ver [Proyecciones](#6-proyecciones) |
 | **Focal (× auto)** | La focal se estima a partir de las coincidencias. Este deslizador la escala. Si la panorámica parece comprimida o estirada a lo ancho, pruebe valores entre 0,8 y 1,2. |
 | **Guiñada (°)** | Gira toda la panorámica a izquierda o derecha: elige qué dirección queda en el centro. Útil en panorámicas de 360° (p. ej. para poner el núcleo de la Vía Láctea en el centro y no en el borde). |
 | **Cabeceo (°)** | Inclina toda la panorámica arriba o abajo. Úselo para **enderezar un horizonte curvado** (por ejemplo si la cámara apuntaba hacia abajo). |
@@ -393,12 +413,12 @@ el campo de visión de la imagen de referencia y el error típico de alineación
 
 Estos controles actualizan la vista previa al instante (una vez que existe).
 
-### 5.5 Paso 4: composición
+### 4.5 Paso 4: composición
 
 | Control | Significado |
 |---|---|
 | **Fusión** | **inteligente** (por defecto): fusión multibanda con eliminación de fantasmas. El detalle fino viene de una sola imagen en cada sitio, así que no hay imágenes dobles de personas, luces u objetos cercanos. Las diferencias de brillo se funden en una zona amplia, así que no hay uniones duras. Donde las imágenes solapadas no concuerdan (algo se movió), toda esa zona se toma de una sola imagen. **difuminado**: mezcla suave simple; muestra fantasmas donde algo se movió. **costura**: cada píxel de la imagen más central; sin fantasmas, pero con uniones duras. **media**: media simple; sobre todo para comprobar la alineación. |
-| **Tamaño de vista previa (px)** | Tamaño de la vista previa (lado mayor). Más grande es más nítido pero más lento. Al hacer zoom se renderiza el detalle de todos modos (ver [Moverse por la vista](#6-moverse-por-la-vista)). |
+| **Tamaño de vista previa (px)** | Tamaño de la vista previa (lado mayor). Más grande es más nítido pero más lento. Al hacer zoom se renderiza el detalle de todos modos (ver [Moverse por la vista](#5-moverse-por-la-vista)). |
 | **Exposición (EV)** | Aclara u oscurece toda la panorámica, de −3 a +8 EV (+1 EV = el doble de brillo). Las panorámicas astronómicas oscuras suelen necesitar de +1,5 a +4. |
 | **Brillo (sel.)** | Factor de brillo de las imágenes **seleccionadas**. |
 | **mostrar imágenes no enlazadas** | Muestra también las imágenes que no se pudieron enlazar, en una fila bajo la panorámica, para colocarlas a mano. |
@@ -431,7 +451,9 @@ con las imágenes unidas a ella más lejos de la referencia (por los enlaces
 amarillos). La imagen de referencia no se mueve; use cabeceo y alabeo para
 mover todo.
 
-### 5.6 Paso 5: estirado
+### 4.6 Paso 5: estirado
+
+Este paso se muestra en modo Noche con **Simple** desactivado.
 
 Las imágenes astronómicas (y los revelados RAW oscuros) suelen ser
 **lineales**: el detalle interesante está en el pequeño porcentaje más oscuro
@@ -464,7 +486,7 @@ procesada* muestra el estirado de este panel. El modo de visualización nunca
 cambia lo que se guarda. El resultado del apilado de estrellas y la pestaña
 Posprocesado tienen el mismo control.
 
-### 5.7 Deshacer, rehacer y proyectos
+### 4.7 Deshacer, rehacer y proyectos
 
 **Deshacer / rehacer:** **↶ Deshacer** y **↷ Rehacer** en la barra de
 herramientas, o **Ctrl+Z** y **Ctrl+Y** (también **Ctrl+Mayús+Z**). La línea de
@@ -507,7 +529,7 @@ puntos de coincidencia guardados: unos 50 kB por imagen.
 
 ---
 
-## 6. Moverse por la vista
+## 5. Moverse por la vista
 
 | Acción | Ratón | Teclado | Botón |
 |---|---|---|---|
@@ -550,7 +572,7 @@ y uniones.
 
 ---
 
-## 7. Proyecciones
+## 6. Proyecciones
 
 Una panorámica abarca más de lo que puede mostrar una foto plana, así que el
 programa debe *proyectar* la vista sobre una imagen plana. Cada proyección
@@ -580,164 +602,7 @@ queda en el centro.
 
 ---
 
-## 8. Archivos RAW
-
-Compatibles: **Canon CR2 y CR3, Nikon NEF y NRW, Sony ARW y SRF, DNG, Fuji
-RAF, Olympus ORF, Panasonic RW2, Pentax PEF, Samsung SRW**, y otros. La
-compatibilidad exacta de cámaras depende del decodificador; el integrado
-conoce la mayoría de cámaras de las dos últimas décadas, LibRaw (si está
-instalado) unas 1250.
-
-**RAW con** elige el decodificador:
-
-| Opción | Decodificador | Carácter |
-|---|---|---|
-| **auto** | el primero que funcione, en el orden de abajo; RawTherapee primero si la foto tiene un archivo `.pp3` | recomendado |
-| **built-in** | el decodificador propio del programa | siempre disponible, rápido; revelado neutro con los colores y el balance de blancos de la cámara y sin aclarado automático, así todas las tomas mantienen la misma exposición |
-| **libraw** | `dcraw_emu` (LibRaw) | parecido al integrado; para cámaras que el integrado no conoce |
-| **rawtherapee** | `rawtherapee-cli` | **usa sus ediciones de RawTherapee** guardadas en `foto.NEF.pp3`; si no, el aspecto por defecto de RawTherapee |
-| **darktable** | `darktable-cli` | el revelado por defecto de darktable (con corrección de objetivo si la hay); el más lento |
-| **dcraw** | `dcraw` | de reserva; no lee CR3 |
-
-Solo el integrado está siempre disponible; los demás aparecen cuando el
-programa correspondiente está instalado en su ordenador. El apilado de
-estrellas necesita datos lineales, así que solo usa built-in, libraw o dcraw.
-
-Los decodificadores externos escriben una imagen de 16 bits en una carpeta
-temporal que se borra después. No se escribe nada junto a sus fotos.
-
-**Consejo:** para colores coherentes en toda la panorámica, use las mismas
-ediciones (el mismo perfil `.pp3`) para todas las tomas, o use **built-in** y
-corrija los colores después.
-
----
-
-## 9. Archivos FITS (astronomía)
-
-Los archivos que terminan en **`.fits`, `.fit` o `.fts`** se leen directamente,
-sin software adicional. Compatibles:
-
-| Contenido | Ejemplos | Cómo se leen |
-|---|---|---|
-| **Enteros de 8, 16, 32 y 64 bits, coma flotante de 32 y 64 bits** | capturas de cámara, resultados de apilado | escalados a 0…1 (16 bits sin signo: 0…65535) |
-| **Color (3 planos)** | resultados apilados de Siril, PixInsight, DSS | como RGB |
-| **Mono** | cámaras monocromas, filtros sueltos | como gris |
-| **RAW de cámara a color (Bayer)** | tomas de ZWO, ToupTek, QHY… con cabecera `BAYERPAT` (RGGB, BGGR, GRBG, GBRG) | debayerizadas; con **RAW a medio tamaño** un píxel de color por celda de 2×2 (rápido, limpio), si no interpoladas a tamaño completo |
-| **Orden de filas** | `ROWORDER` = `TOP-DOWN` o `BOTTOM-UP` (lo habitual en FITS) | la imagen se muestra del derecho |
-
-No compatibles: **archivos comprimidos por teselas (`.fz`)**. Descomprímalos
-antes, p. ej. con `funpack`. Las partes extra de un archivo (tablas, perfiles
-ICC) se ignoran; se usa la primera imagen.
-
-**Notas para mosaicos de cielo profundo:**
-
-- Use el preajuste **mosaico de cielo profundo**. Las teselas de telescopio
-  solo se desplazan y giran (rotación de campo), que es exactamente lo que
-  describe el modelo de *semejanza*.
-- **Las teselas apiladas y calibradas** se unen mejor. Las tomas cortas
-  sueltas tienen pocas estrellas visibles y mucho ruido.
-- Las tomas RAW de cámaras a color no tienen balance de blancos, así que se ven
-  verdes; el estirado no cambia el balance de color.
-- Guarde como **FITS** para seguir procesando (extracción de fondo,
-  calibración de color, estirado final) en Siril o PixInsight. La salida FITS
-  conserva los valores lineales.
-
----
-
-## 10. Guardar
-
-Haga clic en **⬇ Guardar panorámica…** y elija un nombre de archivo. El tipo
-de archivo sigue la extensión:
-
-| Extensión | Resultado |
-|---|---|
-| `.tif` / `.tiff` | 16 bits por canal, lo mejor para editar después; se guarda **tal como se ve** (con exposición y estirado) |
-| `.png` | 16 bits por canal; tal como se ve |
-| `.jpg` | 8 bits por canal, archivo más pequeño; tal como se ve |
-| `.fits` / `.fit` / `.fts` | coma flotante de 32 bits, tres planos de color; **lineal** (con exposición y factores de brillo, pero **sin estirado** ni recorte), para software de astronomía |
-
-Cuando todas las imágenes cargadas son FITS, el nombre de archivo sugerido
-termina en `.fits`.
-
-**Tamaño de salida** (sobre el botón de guardar) fija el tamaño de la
-panorámica guardada, en % de la resolución completa de la cámara; la línea de
-debajo muestra el tamaño en píxeles (tras una vista previa). Los botones ¼, ½,
-completo y 2× son atajos. El 100 % conserva todo el detalle; los RAW cargados
-con **RAW a medio tamaño** se vuelven a leer a tamaño completo al guardar, lo
-que lleva más tiempo y memoria. El 50 % o el 25 % dan un archivo más pequeño
-rápidamente; por encima del 100 % se amplía (sin detalle nuevo).
-
-Bajo el tamaño, una estimación muestra cuánta memoria necesita el guardado y
-cuánto puede ocupar el archivo, junto a lo que hay libre. Se vuelve naranja
-(⚠) cuando no cabe; pase el ratón por encima para ver qué hacer. Entonces el
-guardado se niega con el mismo consejo en lugar de llenar la memoria, lo que
-haría que todo el ordenador dejara de responder. La carga se detiene antes, con
-un mensaje, cuando la memoria está casi llena.
-
-Una panorámica grande se renderiza en franjas de filas cuando no cabe de una
-vez en la memoria; la línea de estado cuenta entonces las franjas. Solo la
-panorámica terminada se guarda entera, en el formato del archivo (3 bytes por
-píxel para JPEG, 6 para TIFF y PNG de 16 bits), y las fotos leídas de nuevo a
-tamaño completo se guardan en media precisión. Así, un TIFF de 16 bits de
-20 000 × 8000 px necesita alrededor de 1 GB más una franja y las fotos, donde
-antes necesitaba unos 8 GB. Con la fusión **inteligente** cada franja se
-renderiza con algo de solape, así que las franjas se unen sin un escalón
-visible. El guardado nunca usa más del 85 % de la memoria.
-
-Se rechazan las panorámicas de más de 60 000 px de ancho o alto. Casi siempre
-significa que un par está mal emparejado o que la proyección no es adecuada;
-pruebe cilíndrica o esférica.
-
-Mientras la unión trabaja, la línea de estado muestra el tiempo transcurrido.
-Tras guardar, un pequeño **informe** bajo el botón de guardar lo resume:
-cuántas fotos hay en la panorámica (y cuántas no emparejaron), el tiempo de
-unión (carga, emparejado y vistas previas desde que se añadió la primera foto),
-el tiempo de guardado, el tamaño en píxeles y el archivo con su tamaño, o el
-error si el guardado falló. × lo cierra.
-
-**Lineal o estirada.** Sobre **Guardar panorámica…**, **Lineal (para
-procesar)** guarda la panorámica sin estirado (con exposición y factores de
-brillo), para software de astronomía, y **Estirada (para ver)** tal como se
-muestra. Mientras no elija, FITS y XISF son lineales y TIFF, PNG y JPEG
-estirados. Los datos lineales necesitan muchos niveles: guárdelos como FITS,
-XISF o TIFF, no como JPEG o PNG.
-
----
-
-## 11. Solución de problemas
-
-| Problema | Qué probar |
-|---|---|
-| **No aparece ninguna ventana** | En Windows un mensaje dice por qué; en Linux y macOS inicie el programa desde una terminal y lea allí el error. La ventana necesita OpenGL 2.0 o más reciente: actualice el controlador gráfico (en PC antiguos, el del fabricante del chip gráfico). |
-| **El programa se cerró inesperadamente** | En el siguiente inicio la línea de estado lo indica. Los detalles están en `crash.log` en la carpeta de ajustes (Linux `~/.config/panostitch`, Windows `%APPDATA%\panostitch`, macOS `~/Library/Application Support/panostitch`); adjúntelo al informar del problema. |
-| **Controles cortados en el lateral** | Arrastre el borde entre un panel lateral y la imagen para ensancharlo. |
-| **«Ocupado – espere…»** | Todavía se está ejecutando un paso; espere a que cambie la línea de estado. |
-| **Una imagen se omite al cargar** | La línea de estado dice qué archivo y por qué. Para RAW, pruebe otro conversor en **RAW con**. Para FITS `.fz`, descomprima antes el archivo. |
-| **La panorámica es casi negra** | Fotos: haga clic en **Exposición automática** o suba **Exposición (EV)** (las tomas nocturnas suelen necesitar de +1,5 a +4), o edite las fotos en RawTherapee (se usan entonces sus archivos `.pp3`). FITS y otros datos lineales: haga clic en **Estirado automático**. |
-| **Las imágenes FITS se ven negras o blancas al cargar** | El estirado automático al cargar se basa en todas las imágenes FITS; una toma muy sobre- o subexpuesta puede desajustarlo. Quite esas tomas y haga clic en **Estirado automático** (o **Restablecer estirado** y ajústelo a mano). |
-| **Las imágenes FITS se ven verdes** | Las tomas RAW de cámaras a color no tienen balance de blancos. Apílelas y calibre el color antes, o corrija el color del resultado en software de astronomía. |
-| **Pocos puntos clave amarillos** | Baje el **Umbral de esquinas**; suba **Puntos clave máx.**; suba **Tamaño de detección (px)**. |
-| **Puntos clave sobre todo en hierba, cielo o ruido** | Suba **Reducir ruido (σ px)** a 2–3. |
-| **Imágenes marcadas UNLINKED** | Mírelas: ¿se solapan de verdad con otra imagen? Suba **Prueba de razón** (0,85–0,9) y **Distancia máx.** (0,4), baje **Inliers mín.**, suba **Reducir ruido (σ px)** y pulse **Emparejar** otra vez. Si sigue fallando, active **mostrar imágenes no enlazadas** y colóquelas con **Ctrl+arrastrar**. |
-| **Un agujero en el cenit, o tomas solo de cielo sin enlazar (UNLINKED)** | Use los archivos RAW (se necesitan su distancia focal y su hora), mantenga **todos los pares** y pulse **Emparejar** de nuevo: las tomas solo de cielo se emparejan entonces por sus estrellas. Cada toma de cielo necesita unas decenas de estrellas y un buen solapamiento con sus vecinas. |
-| **Filas hacia abajo (o el nadir) sin enlazar** | El suelo fotografiado de cerca se desplaza con el menor movimiento de la cámara (paralaje), y la hierba de noche es sobre todo ruido. Haga las filas del suelo con un cabezal panorámico que gire alrededor del objetivo, o tape el nadir después. |
-| **Nubes, agua u otras cosas que se mueven** | Cambian entre tomas, así que no se pueden emparejar de forma fiable (las tomas con solo nubes suelen quedar sin enlazar). Haga esas partes rápido, una tras otra, o colóquelas a mano. |
-| **Se usa un par erróneo** (líneas en todas direcciones, imágenes en el sitio equivocado) | Selecciónelo en el menú **Par** y haga clic en **Descartar par**. Con **refinar** activado, la mayoría de esos pares se descartan solos. |
-| **Fantasmas (objetos duplicados)** | Mantenga **refinar** activado y use **Fusión → inteligente** (por defecto). Los problemas restantes vienen de cosas que cambiaron entre tomas (p. ej. una linterna encendida en una sola foto), o del **paralaje**: los objetos cercanos se desplazan contra el fondo cuando la cámara no gira alrededor de su objetivo (el «punto nodal»). |
-| **Escalones de brillo visibles** | **Igualar**, y luego afinar por imagen con **Brillo (sel.)**. |
-| **Horizonte curvado** | Ajuste **Cabeceo (°)** (y **Alabeo (°)** si está inclinado). |
-| **Arriba o abajo muy estirado** | Use la proyección **esférica**; la línea de estado la sugiere cuando la panorámica llega muy arriba o abajo. |
-| **Panorámica comprimida o estirada** | Ajuste **Focal (× auto)**. |
-| **Panorámica enorme y deformada** | Un par erróneo (revise los pares), o use **esférica** / **cilíndrica** en vez de rectilínea. |
-| **Lento o sin memoria** | Active **RAW a medio tamaño** antes de cargar; baje **Tamaño de vista previa (px)**. Las imágenes a resolución completa necesitan unos 12 bytes por píxel cada una, unos 300 MB para una imagen de 24 MP. Con muchas imágenes, el emparejado de *todos los pares* tarda más; *rejilla* es más rápido si conoce la disposición. |
-| **El recorte automático deja solo una franja fina** | La panorámica está curvada. Enderécela antes con **Cabeceo (°)** y **Alabeo (°)** (y elija una proyección adecuada), luego **Recorte automático** otra vez. |
-| **Un proyecto se abre sin algunas imágenes** | La línea de estado lista los archivos que faltan. Se movieron o renombraron, y no junto con el archivo de proyecto. Devuélvalos a su sitio, o añádalos de nuevo y empareje. |
-| **Deshacer no hace nada** | Deshacer trabaja con cambios asentados; espere un momento tras el último cambio. Mientras se ejecuta un paso (*Ocupado*), deshacer espera. |
-| **Todo va lento** | Active **RAW a medio tamaño** antes de cargar (RAW y FITS de cámaras a color); baje **Tamaño de vista previa (px)**. En la pestaña de apilado, **Medio tamaño** en Conversión RAW. |
-
----
-
-## 12. Consejos para buenas panorámicas
+## 7. Consejos para buenas panorámicas
 
 - **Solape** las tomas vecinas un 30–50 %, también entre filas. Para mosaicos
   de telescopio suele bastar un 15–25 %.
@@ -760,9 +625,9 @@ XISF o TIFF, no como JPEG o PNG.
 
 ---
 
-## 13. Apilado de estrellas
+## 8. Apilado de estrellas
 
-La segunda pestaña, **Apilado de estrellas (paisaje / trazas)**, combina muchas
+La pestaña **Apilado de estrellas (paisaje / trazas)** (en modo Noche) combina muchas
 exposiciones de la misma escena en una sola imagen: un cielo con poco ruido y
 estrellas nítidas, o trazas estelares. Está hecha para la astrofotografía de
 paisaje: la cámara está en un trípode, el cielo se mueve entre tomas, el primer
@@ -805,7 +670,7 @@ derecho: cuántas tomas se apilaron de cuántas (contando las descartadas y
 excluidas), las tomas de calibración, cuánto tardó, el tamaño del resultado y
 el archivo guardado con su tamaño, o qué salió mal. × lo cierra.
 
-### 13.1 Inicio rápido
+### 8.1 Inicio rápido
 
 1. Resalte **Lights**, haga clic en **Añadir…** y elija las tomas de estrellas
    (o escriba la ruta de un archivo o carpeta en el campo de ruta y pulse
@@ -829,7 +694,7 @@ el archivo guardado con su tamaño, o qué salió mal. × lo cierra.
    Haga clic en **⬇ Guardar resultado…** para guardarlo de nuevo con los
    ajustes nuevos.
 
-### 13.2 Archivos de entrada
+### 8.2 Archivos de entrada
 
 | Entrada | Qué fotografiar |
 |---|---|
@@ -872,7 +737,9 @@ de empezar: active **Medio tamaño** (una cuarta parte del espacio) o guarde la
 salida en un disco con más espacio libre. Los masters (dark, bias, flat)
 tampoco se guardan.
 
-### 13.3 Ajustes
+### 8.3 Ajustes
+
+**Composición** y **Región del cielo** se muestran siempre; los demás ajustes están en **Avanzado ▸**.
 | Ajuste | Qué hace |
 |---|---|
 | **Composición** | **Alinear estrellas**: las tomas se alinean con las estrellas y se combinan. **Acumulación** las promedia; **Seleccionar mejores píxeles** (por defecto) quita los valores atípicos (aviones, satélites); **Congelar suelo** alinea solo el cielo, así cielo y primer plano quedan nítidos (necesita una región del cielo); **Solo alinear** solo escribe las tomas alineadas. **Trazas estelares**: sin alinear, el cielo conserva el valor más brillante de cada píxel. **Desvanecer trazas**: **Aparición** (las trazas empiezan débiles, el efecto de movimiento de Sequator), **Desvanecimiento** o **Ambos extremos** (afinado como un cometa). **Rellenar huecos entre tomas**: las pausas cortas del intervalo de la cámara se rellenan siguiendo el movimiento medido de las estrellas, así las trazas son líneas continuas en vez de rayas. |
@@ -885,7 +752,7 @@ tampoco se guardan.
 | **Unir 4 píxeles** | Suma píxeles de 2×2: más brillo y menos ruido, mitad de ancho y alto. |
 | **Timelapse** | Apila cada N tomas consecutivas en una, dando una secuencia numerada de tomas con poco ruido en una carpeta junto a la salida. |
 
-### 13.4 Las vistas
+### 8.4 Las vistas
 
 - **Toma base**: la toma a la que se alinean las demás; aquí se dibuja la
   región del cielo. Elija un archivo en la lista de un grupo para verlo.
@@ -902,7 +769,7 @@ tampoco se guardan.
   tardó. **Haga clic en una toma** del gráfico o de la tabla para excluirla (o
   volver a incluirla), y luego otra vez en **▶ Iniciar**.
 
-### 13.5 Posprocesado
+### 8.5 Posprocesado
 
 Se aplica al resultado apilado al instante; **▶ Iniciar** guarda con estos
 ajustes, **⬇ Guardar resultado…** guarda de nuevo.
@@ -919,9 +786,9 @@ ajustes, **⬇ Guardar resultado…** guarda de nuevo.
 | **Tono** | **curva sRGB** (como hace una cámara), **Estirado MTF** (punto negro, medios tonos, punto blanco; automático o a mano), **Estirado arcsinh** (factor de estirado; conserva los colores de las estrellas), **Estirado GHS** (hiperbólico generalizado: intensidad, intensidad local, punto de simetría) o **Lineal** (sin curva). En arcsinh y GHS el punto negro (y en GHS el punto de simetría) se miden en el fondo del cielo salvo que desmarque **Punto negro desde el fondo**. |
 | **Espacio de color** | sRGB o Adobe RGB para la salida TIFF y JPEG. |
 | **Guardar: Lineal / Estirada** | **Lineal (para procesar)**: el archivo recibe la luz tal como se midió (tras extracción de fondo, calibración de color y brillo), para la pestaña Posprocesado, Siril o PixInsight; en visores normales se ve oscura, así que use FITS, XISF o TIFF. **Estirada (para ver)**: el archivo recibe la imagen tal como se muestra, lista para ver y compartir. Mientras no elija, FITS / XISF reciben datos lineales y TIFF / PNG / JPEG la imagen estirada. |
-| **⇄ Usar en la unión de panorámicas (panel)** | Añade el resultado guardado a la pestaña Unión de panorámicas, como un panel de una panorámica (ver 13.7). |
+| **⇄ Usar en la unión de panorámicas (panel)** | Añade el resultado guardado a la pestaña Unión de panorámicas, como un panel de una panorámica (ver 8.7). |
 
-### 13.6 Proyectos
+### 8.6 Proyectos
 
 **⬇ Guardar proyecto…** escribe un archivo `.stackproj` con las listas de
 archivos, la región del cielo y cada ajuste. **⇪ Abrir proyecto…** (o
@@ -929,7 +796,7 @@ archivos, la región del cielo y cada ajuste. **⇪ Abrir proyecto…** (o
 ruta completa, o de forma relativa al archivo de proyecto si se movió la
 carpeta.
 
-### 13.7 Panorámicas de paneles apilados
+### 8.7 Panorámicas de paneles apilados
 
 Una panorámica de la Vía Láctea con poco ruido: haga varias tomas en cada
 posición de la panorámica (con solape entre posiciones) y luego:
@@ -945,7 +812,7 @@ posición de la panorámica (con solape entre posiciones) y luego:
 Guarde cada panel como `.tif`; el mismo posprocesado para todos los paneles
 mantiene iguales su brillo y sus colores.
 
-### 13.8 Consejos
+### 8.8 Consejos
 
 - Haga al menos 10–20 tomas de estrellas con los mismos ajustes, y 10–20
   darks justo después, sin mover la cámara.
@@ -959,112 +826,13 @@ mantiene iguales su brillo y sus colores.
 - Para procesar en otros programas, guarde como `.fits` y active **Lineal
   (para procesar)**.
 - Desde una terminal, `panostack` apila sin la ventana; `panostack --help`
-  lista sus opciones (ver [Uso sin la ventana](#14-uso-sin-la-ventana)).
+  lista sus opciones (ver [Uso sin la ventana](#15-uso-sin-la-ventana)).
 
 ---
 
-## 14. Uso sin la ventana
+## 9. Posprocesado
 
-**Apilado de estrellas desde una terminal:** `panostack` hace el mismo apilado
-que la pestaña Apilado de estrellas. `panostack --help` lista todas las
-opciones. Ejemplos:
-
-```
-panostack --mode freeze --horizon 0.62 --darks darks/ -o noche.tif lights/
-panostack --mode trails --fade in --fill-gaps --auto-sky -o trazas.jpg lights/
-panostack --preview lights/            # comprobación rápida, no se guarda nada
-```
-
-El informe de tomas y el registro del proceso se imprimen al final.
-
-**Unir desde su propio programa en Rust:** añada PanoStitch como dependencia
-(`panostitch = { path = "…/PanoStitch" }` en su `Cargo.toml`) y luego:
-
-```rust
-use panostitch::io;
-use panostitch::stitcher::{self, Projection, StitchParams};
-
-fn main() -> Result<(), String> {
-    let paths = vec!["a.NEF".to_string(), "b.NEF".into(), "c.NEF".into()];
-    let p = StitchParams { projection: Projection::Spherical, ..Default::default() };
-    let pano = stitcher::stitch_files(&paths, &p, true, &mut |m| println!("{m}"))?;
-    io::save_panorama("pano.tif", &pano)
-}
-```
-
-`examples/scripted.rs` es un ejemplo completo
-(`cargo run --release --example scripted -- a.NEF b.NEF c.NEF`).
-`stitch_files(paths, params, raw_half, log)` carga y une;
-`stitch(images, params, log)` une imágenes que ya están en memoria.
-Los campos de `StitchParams`, con sus valores por defecto:
-
-| Campo | Por defecto | Significado |
-|---|---|---|
-| `layout` | Layout::All | qué pares emparejar: `All`, `Sequential`, `Grid` |
-| `cols`, `snake` | 0 (todas las imágenes), `false` | disposición en rejilla |
-| `refine` | `true` | refinado global |
-| `feature_scale` | `0.5` | escala de detección |
-| `nkeypoints` | `5000` |  |
-| `denoise` | `1.5` |  |
-| `ratio` | `0.8` |  |
-| `max_distance` | `0.35` |  |
-| `model` | `Model::Homography` | `Homography`, `Affine`, `Similarity`, `Translation` |
-| `ransac_thresh` | `5.0` |  |
-| `min_inliers` | `20` |  |
-| `projection` | `Projection::Cylindrical` | cualquiera de las [Proyecciones](#7-proyecciones), p. ej. `Fisheye`, `LittlePlanet`, `Mollweide` |
-| `blend` | `Blend::Smart` | `Smart`, `Feather`, `Seam`, `Average` |
-| `sharpness` | `3.0` | modo difuminado: más alto = transiciones más estrechas |
-
-**Mosaico FITS con un TIFF estirado y un resultado FITS lineal:**
-
-```rust
-use panostitch::stitcher::{Model, Projection, StitchParams};
-
-let p = StitchParams { model: Model::Similarity, refine: false,
-                       projection: Projection::Rectilinear, denoise: 0.75, ..Default::default() };
-let mosaic = stitcher::stitch_files(&tiles, &p, false, &mut |_| {})?;
-io::save_panorama("mosaic.fits", &mosaic)?;                          // lineal
-let (black, mid, white) = stitcher::auto_stretch(&mosaic, 0.25, 2.8);
-io::save_panorama("mosaic.tif", &stitcher::hist_stretch(&mosaic, black, mid, white))?;
-```
-
-Apilado de estrellas desde código: rellene un `stacker::StackConfig` (partiendo
-de `StackConfig::default()`) y llame a
-`stacker::stack(&config, false, &progress, None)`.
-
----
-
-## 15. Archivos
-
-| Archivo | Para qué sirve |
-|---|---|
-| `panostitch` (`panostitch.exe`) | El programa (la ventana). |
-| `panostack` (`panostack.exe`) | Apilado de estrellas desde la línea de comandos (`panostack --help`). |
-| `*.panoproj`, `*.stackproj`, `*.tlproj` | Sus archivos de proyecto (donde los guarde). |
-| `ui.toml` en la carpeta de ajustes | Los interruptores de aspecto y el idioma (ver [Iniciar el programa](#2-iniciar-el-programa)). |
-| `remembered/`, `recent_projects.txt`, `last_folder.txt` en la carpeta de ajustes | Los ajustes guardados para la siguiente sesión, los proyectos recientes, la carpeta en la que empiezan los diálogos. Bórrelos para empezar de cero. |
-| `docs/manual_es.md` | Este manual (español). |
-| `docs/manual_en.md`, `docs/manual_cs.md`, `docs/manual_de.md`, `docs/manual_fr.md`, `docs/manual_pl.md` | El manual en inglés, checo, alemán, francés y polaco. |
-
-Código fuente (para compilar el programa usted mismo):
-
-| Ruta | Contenido |
-|---|---|
-| `Cargo.toml` | El proyecto y las bibliotecas que usa. |
-| `src/image.rs`, `src/io/` | Imágenes; carga y guardado (JPEG, PNG, TIFF, BMP, RAW, FITS, XISF). |
-| `src/stitcher/` | Unión: puntos clave, emparejado, colocación, refinado, proyecciones, fusión. |
-| `src/stacker/` | Apilado de estrellas. |
-| `src/finish.rs` | Posprocesado: geometría, estirados (MTF, arcsinh, GHS), balance de blancos, luz, curvas, color, detalle. |
-| `src/gui/` | La ventana: las cuatro pestañas, los diálogos de archivos, el manual integrado y los textos de la ventana en seis idiomas (`i18n_*.rs`). |
-| `src/bin/` | Los dos programas, `panostitch` y `panostack`. |
-| `tests/` | Pruebas: apilado sobre escenas nocturnas sintéticas, unión, posprocesado, formatos de archivo y las pestañas de la ventana. Ejecútelas con `cargo test --release`. |
-| `examples/scripted.rs` | Usar la unión desde su propio código Rust. |
-
----
-
-## 16. Posprocesado
-
-*Novedad en 0.4 (en desarrollo).* La pestaña **Posprocesado** hace los últimos
+La pestaña **Posprocesado** hace los últimos
 pasos sobre una imagen apilada o unida, para que no necesite otro programa:
 girar y recortar, estirar datos lineales, balance de blancos, luz, curvas,
 color, ruido, estrellas, enfoque y guardar al tamaño que quiera.
@@ -1144,7 +912,7 @@ estrellas más pequeñas en el cielo, un primer plano más claro y cálido. Pint
 la máscara con **✎ Pintar** (botón izquierdo = cielo, derecho = primer plano,
 rueda = tamaño del pincel) o deje que **◎ Detectar cielo** la encuentre (cielo
 arriba; corríjala con el pincel; para un ojo de pez circular use **◯ Círculo
-de ojo de pez**, capítulo 17), con **Todo cielo**, **Invertir** y **Vaciar**
+de ojo de pez**, capítulo 10), con **Todo cielo**, **Invertir** y **Vaciar**
 para empezar de nuevo. Luego elija **Cielo** o **Primer plano** y ajuste su
 luz, temperatura, color y detalle. **Borde suave** funde los dos aspectos en
 el borde; **Mostrar máscara** tiñe el cielo de azul y el primer plano de
@@ -1183,9 +951,11 @@ lineales: girar y recortar, extracción de fondo, calibración de color y balanc
 de blancos, para seguir procesando en otro programa. **Estirada (para ver)**
 guarda todo tal como se muestra.
 
-## 17. Timelapse
+---
 
-*Novedad en 0.4 (en desarrollo).* La pestaña **Timelapse** hace un vídeo a
+## 10. Timelapse
+
+La pestaña **Timelapse** hace un vídeo a
 partir de una secuencia de tomas: un paisaje bajo el cielo nocturno tomado
 desde un trípode, con el cielo girando sobre un primer plano quieto. Un zoom
 lento o un movimiento tipo slider a través de la toma pueden darle movimiento
@@ -1218,7 +988,7 @@ marca las partes que cambió. La toma seleccionada muestra el aspecto
 (**Mostrar el aspecto**; desactivado muestra la toma tal cual). El deflicker y
 el movimiento de cámara solo se ven en el vídeo.
 
-**Máscara:** como en Posprocesado (capítulo 16): **✎ Pintar**, **◎ Detectar
+**Máscara:** como en Posprocesado (capítulo 9): **✎ Pintar**, **◎ Detectar
 cielo**, **Todo cielo**, **Invertir**, **Vaciar**, **Borde suave**, **Mostrar
 máscara**. Una máscara sirve para todas las tomas, porque en trípode el primer
 plano no se mueve.
@@ -1261,3 +1031,259 @@ tomas, el tamaño del vídeo, los fotogramas por segundo y la duración, el
 tiempo empleado y el archivo con su tamaño, o qué salió mal. Por ejemplo, 69
 tomas RAW (24 MP) se convirtieron en un MP4 de 1080p con deflicker en
 aproximadamente medio minuto en un PC de sobremesa.
+
+---
+
+## 11. Archivos RAW
+
+Compatibles: **Canon CR2 y CR3, Nikon NEF y NRW, Sony ARW y SRF, DNG, Fuji
+RAF, Olympus ORF, Panasonic RW2, Pentax PEF, Samsung SRW**, y otros. La
+compatibilidad exacta de cámaras depende del decodificador; el integrado
+conoce la mayoría de cámaras de las dos últimas décadas, LibRaw (si está
+instalado) unas 1250.
+
+**RAW con** elige el decodificador:
+
+| Opción | Decodificador | Carácter |
+|---|---|---|
+| **auto** | el primero que funcione, en el orden de abajo; RawTherapee primero si la foto tiene un archivo `.pp3` | recomendado |
+| **built-in** | el decodificador propio del programa | siempre disponible, rápido; revelado neutro con los colores y el balance de blancos de la cámara y sin aclarado automático, así todas las tomas mantienen la misma exposición |
+| **libraw** | `dcraw_emu` (LibRaw) | parecido al integrado; para cámaras que el integrado no conoce |
+| **rawtherapee** | `rawtherapee-cli` | **usa sus ediciones de RawTherapee** guardadas en `foto.NEF.pp3`; si no, el aspecto por defecto de RawTherapee |
+| **darktable** | `darktable-cli` | el revelado por defecto de darktable (con corrección de objetivo si la hay); el más lento |
+| **dcraw** | `dcraw` | de reserva; no lee CR3 |
+
+Solo el integrado está siempre disponible; los demás aparecen cuando el
+programa correspondiente está instalado en su ordenador. El apilado de
+estrellas necesita datos lineales, así que solo usa built-in, libraw o dcraw.
+
+Los decodificadores externos escriben una imagen de 16 bits en una carpeta
+temporal que se borra después. No se escribe nada junto a sus fotos.
+
+**Consejo:** para colores coherentes en toda la panorámica, use las mismas
+ediciones (el mismo perfil `.pp3`) para todas las tomas, o use **built-in** y
+corrija los colores después.
+
+---
+
+## 12. Archivos FITS (astronomía)
+
+Los archivos que terminan en **`.fits`, `.fit` o `.fts`** se leen directamente,
+sin software adicional. Compatibles:
+
+| Contenido | Ejemplos | Cómo se leen |
+|---|---|---|
+| **Enteros de 8, 16, 32 y 64 bits, coma flotante de 32 y 64 bits** | capturas de cámara, resultados de apilado | escalados a 0…1 (16 bits sin signo: 0…65535) |
+| **Color (3 planos)** | resultados apilados de Siril, PixInsight, DSS | como RGB |
+| **Mono** | cámaras monocromas, filtros sueltos | como gris |
+| **RAW de cámara a color (Bayer)** | tomas de ZWO, ToupTek, QHY… con cabecera `BAYERPAT` (RGGB, BGGR, GRBG, GBRG) | debayerizadas; con **RAW a medio tamaño** un píxel de color por celda de 2×2 (rápido, limpio), si no interpoladas a tamaño completo |
+| **Orden de filas** | `ROWORDER` = `TOP-DOWN` o `BOTTOM-UP` (lo habitual en FITS) | la imagen se muestra del derecho |
+
+No compatibles: **archivos comprimidos por teselas (`.fz`)**. Descomprímalos
+antes, p. ej. con `funpack`. Las partes extra de un archivo (tablas, perfiles
+ICC) se ignoran; se usa la primera imagen.
+
+**Notas para mosaicos de cielo profundo:**
+
+- Use el preajuste **mosaico de cielo profundo**. Las teselas de telescopio
+  solo se desplazan y giran (rotación de campo), que es exactamente lo que
+  describe el modelo de *semejanza*.
+- **Las teselas apiladas y calibradas** se unen mejor. Las tomas cortas
+  sueltas tienen pocas estrellas visibles y mucho ruido.
+- Las tomas RAW de cámaras a color no tienen balance de blancos, así que se ven
+  verdes; el estirado no cambia el balance de color.
+- Guarde como **FITS** para seguir procesando (extracción de fondo,
+  calibración de color, estirado final) en Siril o PixInsight. La salida FITS
+  conserva los valores lineales.
+
+---
+
+## 13. Guardar
+
+Haga clic en **⬇ Guardar panorámica…** y elija un nombre de archivo. El tipo
+de archivo sigue la extensión:
+
+| Extensión | Resultado |
+|---|---|
+| `.tif` / `.tiff` | 16 bits por canal, lo mejor para editar después; se guarda **tal como se ve** (con exposición y estirado) |
+| `.png` | 16 bits por canal; tal como se ve |
+| `.jpg` | 8 bits por canal, archivo más pequeño; tal como se ve |
+| `.fits` / `.fit` / `.fts` | coma flotante de 32 bits, tres planos de color; **lineal** (con exposición y factores de brillo, pero **sin estirado** ni recorte), para software de astronomía |
+
+Cuando todas las imágenes cargadas son FITS, el nombre de archivo sugerido
+termina en `.fits`.
+
+**Tamaño de salida** (sobre el botón de guardar) fija el tamaño de la
+panorámica guardada, en % de la resolución completa de la cámara; la línea de
+debajo muestra el tamaño en píxeles (tras una vista previa). Los botones ¼, ½,
+completo y 2× son atajos. El 100 % conserva todo el detalle; los RAW cargados
+con **RAW a medio tamaño** se vuelven a leer a tamaño completo al guardar, lo
+que lleva más tiempo y memoria. El 50 % o el 25 % dan un archivo más pequeño
+rápidamente; por encima del 100 % se amplía (sin detalle nuevo).
+
+Bajo el tamaño, una estimación muestra cuánta memoria necesita el guardado y
+cuánto puede ocupar el archivo, junto a lo que hay libre. Se vuelve naranja
+(⚠) cuando no cabe; pase el ratón por encima para ver qué hacer. Entonces el
+guardado se niega con el mismo consejo en lugar de llenar la memoria, lo que
+haría que todo el ordenador dejara de responder. La carga se detiene antes, con
+un mensaje, cuando la memoria está casi llena.
+
+Una panorámica grande se renderiza en franjas de filas cuando no cabe de una
+vez en la memoria; la línea de estado cuenta entonces las franjas. Solo la
+panorámica terminada se guarda entera, en el formato del archivo (3 bytes por
+píxel para JPEG, 6 para TIFF y PNG de 16 bits), y las fotos leídas de nuevo a
+tamaño completo se guardan en media precisión. Así, un TIFF de 16 bits de
+20 000 × 8000 px necesita alrededor de 1 GB más una franja y las fotos, donde
+antes necesitaba unos 8 GB. Con la fusión **inteligente** cada franja se
+renderiza con algo de solape, así que las franjas se unen sin un escalón
+visible. El guardado nunca usa más del 85 % de la memoria.
+
+Se rechazan las panorámicas de más de 60 000 px de ancho o alto. Casi siempre
+significa que un par está mal emparejado o que la proyección no es adecuada;
+pruebe cilíndrica o esférica.
+
+Mientras la unión trabaja, la línea de estado muestra el tiempo transcurrido.
+Tras guardar, un pequeño **informe** bajo el botón de guardar lo resume:
+cuántas fotos hay en la panorámica (y cuántas no emparejaron), el tiempo de
+unión (carga, emparejado y vistas previas desde que se añadió la primera foto),
+el tiempo de guardado, el tamaño en píxeles y el archivo con su tamaño, o el
+error si el guardado falló. × lo cierra.
+
+**Lineal o estirada.** Sobre **Guardar panorámica…**, **Lineal (para
+procesar)** guarda la panorámica sin estirado (con exposición y factores de
+brillo), para software de astronomía, y **Estirada (para ver)** tal como se
+muestra. Mientras no elija, FITS y XISF son lineales y TIFF, PNG y JPEG
+estirados. Los datos lineales necesitan muchos niveles: guárdelos como FITS,
+XISF o TIFF, no como JPEG o PNG.
+
+---
+
+## 14. Solución de problemas
+
+| Problema | Qué probar |
+|---|---|
+| **No aparece ninguna ventana** | En Windows un mensaje dice por qué; en Linux y macOS inicie el programa desde una terminal y lea allí el error. La ventana necesita OpenGL 2.0 o más reciente: actualice el controlador gráfico (en PC antiguos, el del fabricante del chip gráfico). |
+| **El programa se cerró inesperadamente** | En el siguiente inicio la línea de estado lo indica. Los detalles están en `crash.log` en la carpeta de ajustes (Linux `~/.config/panostitch`, Windows `%APPDATA%\panostitch`, macOS `~/Library/Application Support/panostitch`); adjúntelo al informar del problema. |
+| **Controles cortados en el lateral** | Arrastre el borde entre un panel lateral y la imagen para ensancharlo. |
+| **«Ocupado – espere…»** | Todavía se está ejecutando un paso; espere a que cambie la línea de estado. |
+| **Una imagen se omite al cargar** | La línea de estado dice qué archivo y por qué. Para RAW, pruebe otro conversor en **RAW con**. Para FITS `.fz`, descomprima antes el archivo. |
+| **La panorámica es casi negra** | Fotos: haga clic en **Exposición automática** o suba **Exposición (EV)** (las tomas nocturnas suelen necesitar de +1,5 a +4), o edite las fotos en RawTherapee (se usan entonces sus archivos `.pp3`). FITS y otros datos lineales: haga clic en **Estirado automático**. |
+| **Las imágenes FITS se ven negras o blancas al cargar** | El estirado automático al cargar se basa en todas las imágenes FITS; una toma muy sobre- o subexpuesta puede desajustarlo. Quite esas tomas y haga clic en **Estirado automático** (o **Restablecer estirado** y ajústelo a mano). |
+| **Las imágenes FITS se ven verdes** | Las tomas RAW de cámaras a color no tienen balance de blancos. Apílelas y calibre el color antes, o corrija el color del resultado en software de astronomía. |
+| **Pocos puntos clave amarillos** | Baje el **Umbral de esquinas**; suba **Puntos clave máx.**; suba **Tamaño de detección (px)**. |
+| **Puntos clave sobre todo en hierba, cielo o ruido** | Suba **Reducir ruido (σ px)** a 2–3. |
+| **Imágenes marcadas UNLINKED** | Mírelas: ¿se solapan de verdad con otra imagen? Suba **Prueba de razón** (0,85–0,9) y **Distancia máx.** (0,4), baje **Inliers mín.**, suba **Reducir ruido (σ px)** y pulse **Emparejar** otra vez. Si sigue fallando, active **mostrar imágenes no enlazadas** y colóquelas con **Ctrl+arrastrar**. |
+| **Un agujero en el cenit, o tomas solo de cielo sin enlazar (UNLINKED)** | Use los archivos RAW (se necesitan su distancia focal y su hora), mantenga **todos los pares** y pulse **Emparejar** de nuevo: las tomas solo de cielo se emparejan entonces por sus estrellas. Cada toma de cielo necesita unas decenas de estrellas y un buen solapamiento con sus vecinas. |
+| **Filas hacia abajo (o el nadir) sin enlazar** | El suelo fotografiado de cerca se desplaza con el menor movimiento de la cámara (paralaje), y la hierba de noche es sobre todo ruido. Haga las filas del suelo con un cabezal panorámico que gire alrededor del objetivo, o tape el nadir después. |
+| **Nubes, agua u otras cosas que se mueven** | Cambian entre tomas, así que no se pueden emparejar de forma fiable (las tomas con solo nubes suelen quedar sin enlazar). Haga esas partes rápido, una tras otra, o colóquelas a mano. |
+| **Se usa un par erróneo** (líneas en todas direcciones, imágenes en el sitio equivocado) | Selecciónelo en el menú **Par** y haga clic en **Descartar par**. Con **refinar** activado, la mayoría de esos pares se descartan solos. |
+| **Fantasmas (objetos duplicados)** | Mantenga **refinar** activado y use **Fusión → inteligente** (por defecto). Los problemas restantes vienen de cosas que cambiaron entre tomas (p. ej. una linterna encendida en una sola foto), o del **paralaje**: los objetos cercanos se desplazan contra el fondo cuando la cámara no gira alrededor de su objetivo (el «punto nodal»). |
+| **Escalones de brillo visibles** | **Igualar**, y luego afinar por imagen con **Brillo (sel.)**. |
+| **Horizonte curvado** | Ajuste **Cabeceo (°)** (y **Alabeo (°)** si está inclinado). |
+| **Arriba o abajo muy estirado** | Use la proyección **esférica**; la línea de estado la sugiere cuando la panorámica llega muy arriba o abajo. |
+| **Panorámica comprimida o estirada** | Ajuste **Focal (× auto)**. |
+| **Panorámica enorme y deformada** | Un par erróneo (revise los pares), o use **esférica** / **cilíndrica** en vez de rectilínea. |
+| **Lento o sin memoria** | Active **RAW a medio tamaño** antes de cargar; baje **Tamaño de vista previa (px)**. Las imágenes a resolución completa necesitan unos 12 bytes por píxel cada una, unos 300 MB para una imagen de 24 MP. Con muchas imágenes, el emparejado de *todos los pares* tarda más; *rejilla* es más rápido si conoce la disposición. |
+| **El recorte automático deja solo una franja fina** | La panorámica está curvada. Enderécela antes con **Cabeceo (°)** y **Alabeo (°)** (y elija una proyección adecuada), luego **Recorte automático** otra vez. |
+| **Un proyecto se abre sin algunas imágenes** | La línea de estado lista los archivos que faltan. Se movieron o renombraron, y no junto con el archivo de proyecto. Devuélvalos a su sitio, o añádalos de nuevo y empareje. |
+| **Deshacer no hace nada** | Deshacer trabaja con cambios asentados; espere un momento tras el último cambio. Mientras se ejecuta un paso (*Ocupado*), deshacer espera. |
+| **Todo va lento** | Active **RAW a medio tamaño** antes de cargar (RAW y FITS de cámaras a color); baje **Tamaño de vista previa (px)**. En la pestaña de apilado, **Medio tamaño** en Conversión RAW. |
+
+---
+
+## 15. Uso sin la ventana
+
+**Apilado de estrellas desde una terminal:** `panostack` hace el mismo apilado
+que la pestaña Apilado de estrellas. `panostack --help` lista todas las
+opciones. Ejemplos:
+
+```
+panostack --mode freeze --horizon 0.62 --darks darks/ -o noche.tif lights/
+panostack --mode trails --fade in --fill-gaps --auto-sky -o trazas.jpg lights/
+panostack --preview lights/            # comprobación rápida, no se guarda nada
+```
+
+El informe de tomas y el registro del proceso se imprimen al final.
+
+**Unir desde su propio programa en Rust:** añada PanoStitch como dependencia
+(`panostitch = { path = "…/PanoStitch" }` en su `Cargo.toml`) y luego:
+
+```rust
+use panostitch::io;
+use panostitch::stitcher::{self, Projection, StitchParams};
+
+fn main() -> Result<(), String> {
+    let paths = vec!["a.NEF".to_string(), "b.NEF".into(), "c.NEF".into()];
+    let p = StitchParams { projection: Projection::Spherical, ..Default::default() };
+    let pano = stitcher::stitch_files(&paths, &p, true, &mut |m| println!("{m}"))?;
+    io::save_panorama("pano.tif", &pano)
+}
+```
+
+`examples/scripted.rs` es un ejemplo completo
+(`cargo run --release --example scripted -- a.NEF b.NEF c.NEF`).
+`stitch_files(paths, params, raw_half, log)` carga y une;
+`stitch(images, params, log)` une imágenes que ya están en memoria.
+Los campos de `StitchParams`, con sus valores por defecto:
+
+| Campo | Por defecto | Significado |
+|---|---|---|
+| `layout` | Layout::All | qué pares emparejar: `All`, `Sequential`, `Grid` |
+| `cols`, `snake` | 0 (todas las imágenes), `false` | disposición en rejilla |
+| `refine` | `true` | refinado global |
+| `feature_scale` | `0.5` | escala de detección |
+| `nkeypoints` | `5000` |  |
+| `denoise` | `1.5` |  |
+| `ratio` | `0.8` |  |
+| `max_distance` | `0.35` |  |
+| `model` | `Model::Homography` | `Homography`, `Affine`, `Similarity`, `Translation` |
+| `ransac_thresh` | `5.0` |  |
+| `min_inliers` | `20` |  |
+| `projection` | `Projection::Cylindrical` | cualquiera de las [Proyecciones](#6-proyecciones), p. ej. `Fisheye`, `LittlePlanet`, `Mollweide` |
+| `blend` | `Blend::Smart` | `Smart`, `Feather`, `Seam`, `Average` |
+| `sharpness` | `3.0` | modo difuminado: más alto = transiciones más estrechas |
+
+**Mosaico FITS con un TIFF estirado y un resultado FITS lineal:**
+
+```rust
+use panostitch::stitcher::{Model, Projection, StitchParams};
+
+let p = StitchParams { model: Model::Similarity, refine: false,
+                       projection: Projection::Rectilinear, denoise: 0.75, ..Default::default() };
+let mosaic = stitcher::stitch_files(&tiles, &p, false, &mut |_| {})?;
+io::save_panorama("mosaic.fits", &mosaic)?;                          // lineal
+let (black, mid, white) = stitcher::auto_stretch(&mosaic, 0.25, 2.8);
+io::save_panorama("mosaic.tif", &stitcher::hist_stretch(&mosaic, black, mid, white))?;
+```
+
+Apilado de estrellas desde código: rellene un `stacker::StackConfig` (partiendo
+de `StackConfig::default()`) y llame a
+`stacker::stack(&config, false, &progress, None)`.
+
+---
+
+## 16. Archivos
+
+| Archivo | Para qué sirve |
+|---|---|
+| `panostitch` (`panostitch.exe`) | El programa (la ventana). |
+| `panostack` (`panostack.exe`) | Apilado de estrellas desde la línea de comandos (`panostack --help`). |
+| `*.panoproj`, `*.stackproj`, `*.tlproj` | Sus archivos de proyecto (donde los guarde). |
+| `ui.toml` en la carpeta de ajustes | Los interruptores de aspecto y el idioma (ver [Iniciar el programa](#12-iniciar-el-programa)). |
+| `remembered/`, `recent_projects.txt`, `last_folder.txt` en la carpeta de ajustes | Los ajustes guardados para la siguiente sesión, los proyectos recientes, la carpeta en la que empiezan los diálogos. Bórrelos para empezar de cero. |
+| `docs/manual_es.md` | Este manual (español). |
+| `docs/manual_en.md`, `docs/manual_cs.md`, `docs/manual_de.md`, `docs/manual_fr.md`, `docs/manual_pl.md` | El manual en inglés, checo, alemán, francés y polaco. |
+
+Código fuente (para compilar el programa usted mismo):
+
+| Ruta | Contenido |
+|---|---|
+| `Cargo.toml` | El proyecto y las bibliotecas que usa. |
+| `src/image.rs`, `src/io/` | Imágenes; carga y guardado (JPEG, PNG, TIFF, BMP, RAW, FITS, XISF). |
+| `src/stitcher/` | Unión: puntos clave, emparejado, colocación, refinado, proyecciones, fusión. |
+| `src/stacker/` | Apilado de estrellas. |
+| `src/finish.rs` | Posprocesado: geometría, estirados (MTF, arcsinh, GHS), balance de blancos, luz, curvas, color, detalle. |
+| `src/gui/` | La ventana: las cuatro pestañas, los diálogos de archivos, el manual integrado y los textos de la ventana en seis idiomas (`i18n_*.rs`). |
+| `src/bin/` | Los dos programas, `panostitch` y `panostack`. |
+| `tests/` | Pruebas: apilado sobre escenas nocturnas sintéticas, unión, posprocesado, formatos de archivo y las pestañas de la ventana. Ejecútelas con `cargo test --release`. |
+| `examples/scripted.rs` | Usar la unión desde su propio código Rust. |

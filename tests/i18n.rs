@@ -153,7 +153,7 @@ fn every_text_is_translated() {
 fn manual_links_lead_somewhere() {
     let numbers = |l: Lang| -> Vec<String> { sections(help::manual_text(l)).iter().filter(|s| s.level == 2).filter_map(|s| s.title.split_once(". ").map(|x| x.0.to_string())).collect() };
     let en = numbers(Lang::En);
-    assert!(en.len() >= 17, "{en:?}");
+    assert!(en.len() >= 16, "{en:?}");
     for l in Lang::ALL {
         // The same chapters in every language (F1 finds a chapter by its number).
         assert_eq!(numbers(l), en, "{l:?}");
