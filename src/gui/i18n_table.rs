@@ -1223,4 +1223,7 @@ pub const T: &[(&str, &str, &str)] = &[
     ("Needs two or more matched photos.", "Potřebuje dva nebo více spárovaných snímků.", "Braucht zwei oder mehr abgeglichene Fotos."),
     ("The fit failed.", "Výpočet selhal.", "Die Anpassung ist fehlgeschlagen."),
     ("The overlaps do not show a plausible vignetting (moving clouds or light?).", "Překryvy neukazují věrohodnou vinětaci (pohyblivé mraky nebo světlo?).", "Die Überlappungen zeigen keine plausible Vignettierung (ziehende Wolken oder Licht?)."),
+    ("Appearance:", "Vzhled:", "Aussehen:"),
+    ("☼ Light", "☼ Světlý", "☼ Hell"),
+    ("Classic", "Klasický", "Klassisch"),
 ];

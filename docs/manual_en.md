@@ -1,38 +1,54 @@
-# Panorama Stitcher: User Manual
+# PanoStitch: User Manual
 
 *Other languages: [Česky](manual_cs.md) · [Deutsch](manual_de.md) · [Español](manual_es.md) · [Français](manual_fr.md) · [Polski](manual_pl.md)*
 
-A desktop program that joins overlapping photos into one panorama or mosaic:
-JPEG, TIFF, PNG, camera RAW and astronomical FITS images. Every step runs only
-when you press its button, and you can inspect and correct each result before
-going on. A second tab stacks star images into a low-noise night sky or star
-trails ([Star stacking](#13-star-stacking)).
+PanoStitch is a desktop program for landscape and night-sky photography, in
+four tabs: it joins overlapping photos into a panorama, stacks star images into
+a low-noise night sky or star trails, finishes an image (crop, stretch, colours,
+noise) and makes timelapse videos. It reads JPEG, TIFF, PNG, camera RAW, FITS
+and XISF. Every step runs only when you press its button, and you can check and
+correct each result before going on.
+
+**New here?** Read [Getting started](#1-getting-started), then the chapters of
+the tab you need. In the program, **F1** opens the chapter of the tab you are in.
 
 ---
 
 ## Contents
 
-1. [Requirements](#1-requirements)
-2. [Starting the program](#2-starting-the-program)
-3. [The window at a glance](#3-the-window-at-a-glance)
-4. [Quick start](#4-quick-start)
-5. [Step by step](#5-step-by-step)
-6. [Navigating the view](#6-navigating-the-view)
-7. [Projections](#7-projections)
-8. [RAW files](#8-raw-files)
-9. [FITS files (astronomy)](#9-fits-files-astronomy)
-10. [Saving](#10-saving)
-11. [Troubleshooting](#11-troubleshooting)
-12. [Tips for good panoramas](#12-tips-for-good-panoramas)
-13. [Star stacking](#13-star-stacking)
-14. [Use without the window](#14-use-without-the-window)
-15. [Files](#15-files)
-16. [Post-processing](#16-post-processing)
-17. [Timelapse](#17-timelapse)
+**The program**
+
+1. [Getting started](#1-getting-started)
+
+**Panorama stitcher**
+
+2. [The Panorama tab](#2-the-panorama-tab)
+3. [Quick start](#3-quick-start)
+4. [Step by step](#4-step-by-step)
+5. [Navigating the view](#5-navigating-the-view)
+6. [Projections](#6-projections)
+7. [Tips for good panoramas](#7-tips-for-good-panoramas)
+
+**The other tabs**
+
+8. [Star stacking](#8-star-stacking)
+9. [Post-processing](#9-post-processing)
+10. [Timelapse](#10-timelapse)
+
+**For all tabs**
+
+11. [RAW files](#11-raw-files)
+12. [FITS files (astronomy)](#12-fits-files-astronomy)
+13. [Saving](#13-saving)
+14. [Troubleshooting](#14-troubleshooting)
+15. [Use without the window](#15-use-without-the-window)
+16. [Files](#16-files)
 
 ---
 
-## 1. Requirements
+## 1. Getting started
+
+### 1.1 Requirements
 
 - **Nothing to install.** The program is one file, `panostitch`
   (`panostitch.exe` on Windows), plus `panostack` for star stacking from the
@@ -40,7 +56,7 @@ trails ([Star stacking](#13-star-stacking)).
   Wayland, as every desktop has.
 - **Camera RAW files** need nothing extra: a RAW decoder is built in.
   LibRaw's `dcraw_emu`, RawTherapee, darktable or dcraw are used too if you
-  have them installed (see [RAW files](#8-raw-files)).
+  have them installed (see [RAW files](#11-raw-files)).
 - **FITS and XISF files** need nothing extra.
 - **File dialogs** need nothing extra on Windows and macOS. On Linux they use
   `zenity`, `kdialog` or `yad`, whichever is installed (most desktops have
@@ -50,9 +66,7 @@ To build the program from its source code you need Rust
 (<https://rustup.rs>): `cargo build --release` makes
 `target/release/panostitch` and `target/release/panostack`.
 
----
-
-## 2. Starting the program
+### 1.2 Starting the program
 
 Double-click `panostitch`, or start it from a terminal:
 
@@ -69,99 +83,110 @@ panostitch night.stackproj          # opens in the Star stacking tab
 panostitch night.tlproj             # opens in the Timelapse tab
 ```
 
-Notes:
+- The window opens within a second or two. If no window appears, start the
+  program from a terminal: error messages are shown there.
+- Long jobs use at most 85 % of the CPU cores and leave 15 % of the memory
+  free, so the computer stays usable.
 
-- The program uses the CPU cores automatically. Long jobs use at most 85 % of
-  them and leave 15 % of the memory free, so the computer stays usable.
-- The window opens within a second or two; nothing has to be prepared first.
-- If no window appears, start the program from a terminal: error messages
-  are shown there.
-- The appearance switches (Dark, Modern, Simple) are kept in `ui.toml` in the
-  settings folder: `~/.config/panostitch` on Linux,
-  `~/Library/Application Support/panostitch` on macOS,
-  `%APPDATA%\panostitch` on Windows.
-- **☀ Day / ★ Night** (top right): Day shows only what daylight photos need
-  (landscapes, cities, day timelapses); the tools for the night sky are hidden:
-  the Star stacking tab, plate solving, the sky grid, the display modes,
-  stretching linear data, neutral background, star reduction, FITS / XISF and
-  linear saving. Hiding changes no setting: what is hidden keeps working as it
-  was set, and a line under the controls lists such settings in use (★ Show
-  switches to Night). Photos of the night sky opened in Day mode bring a hint
-  to switch. Opening a stacking project switches to Night.
-- **Advanced ▸:** in every step the rarely needed settings are in a collapsed
-  *Advanced* section (matching parameters, RAW reading, the crop in numbers,
-  the camera move of a timelapse, the stacking options beyond composition and
-  sky region). **Simple** leaves them out.
-- **Welcome window:** at the first start it asks for the language and for Day
-  or Night, and shows the tabs and how to start. *Show at start* turns it off;
-  **Tour ▾** at the top right opens it again. Each tab also has a short tour,
-  shown the first time the tab is opened (it can be turned off in it) and
-  from **Tour ▾ → This tab**.
-- **Language:** the window speaks English, Czech, German, Spanish, French or
-  Polish; the menu at the
-  top right switches at once (the first start is in English; the welcome window offers the others).
-- **Help:** **? Help** at the top right (or F1) opens this manual inside the
-  program, with contents, search and links; F1 opens the chapter of the tab
-  on show.
-- **Remembered between sessions:** the tab you were in, the stacking
-  settings, the timelapse's video settings (deflicker, camera move, output,
-  RAW via) and the stitcher's RAW settings. Files, masks and looks are not
-  remembered; a project file keeps those.
+**The first start** opens the **welcome window**: choose the language (English
+unless you pick another), the look (dark or light, modern or classic) and what
+you photograph: **☀ Day photos** or the **★ Night sky**. It then shows the tabs
+and how to start. Untick **Show at start** and it does not come again;
+**Tour ▾** at the top right opens it any time. Each tab also has a **short
+tour**, shown the first time you open the tab (it can be turned off in it) and
+from **Tour ▾ → This tab**.
+
+### 1.3 The four tabs
+
+| Tab | What it does | Chapters |
+|---|---|---|
+| **Panorama stitcher** | Joins overlapping photos into one panorama or mosaic: landscapes, cities, interiors, Milky Way panoramas up to the zenith, telescope mosaics. | [2–7](#2-the-panorama-tab) |
+| **Star stacking (landscape / trails)** | Stacks many exposures from a tripod or a telescope: a low-noise sky over a sharp landscape, star trails, deep-sky images. Shown in Night mode. | [8](#8-star-stacking) |
+| **Post-processing** | The last steps on any image: turn and crop, stretch linear data, white balance, light, curves, colour, noise, the sky and the foreground apart, saving at the size you want. | [9](#9-post-processing) |
+| **Timelapse** | Makes a video from a series of frames: one look for all of them, deflicker and a gentle camera move. | [10](#10-timelapse) |
+
+The tabs hand work on: a stack goes to Post-processing (**✎ Use in
+Post-processing**) or into a panorama as one panel (**⇄ Use in the Stitcher**);
+a saved panorama goes to Post-processing (**✎ Post-process**); and the
+Post-processing look can be the start of every timelapse frame.
+
+### 1.4 The top bar
+
+| Control | What it does |
+|---|---|
+| **☀ Day / ★ Night** | **Day** shows only what daylight photos need (landscapes, cities, interiors, day timelapses) and hides the tools for the night sky: the Star stacking tab, plate solving and the sky grid, the display modes, stretching linear data, neutral background, star reduction, FITS / XISF and linear saving. **Night** shows everything. Hiding changes no setting: what is hidden keeps working as it was set, and a line under the controls lists such settings in use (**★ Show (Night)** switches over). Night-sky photos opened in Day mode bring a hint to switch; opening a stacking project switches to Night. |
+| **Simple** | Leaves out the advanced controls. Without it, every step has a collapsed **Advanced ▸** section with the rarely needed settings: RAW reading and the matching parameters (Panorama), the stacking options beyond composition and sky region, the crop in numbers and the curves (Post-processing), the camera move (Timelapse). Hidden values keep working. |
+| **Appearance ▾** | **☾ Dark** colours and the **◆ Modern** look (rounder, roomier controls). |
+| **Tour ▾** | The short tour of the tab on show, and the welcome window. |
+| **Language** | English, Czech, German, Spanish, French or Polish; switches at once. The process log of star stacking stays in English. |
+| **? Help** (F1) | This manual, with contents, search, links and Back. F1 opens the chapter of the tab on show. |
+| **Recent projects** | The projects you opened or saved last, of every kind; a click opens one in its tab. |
+
+The choices are kept in `ui.toml` in the settings folder: `~/.config/panostitch`
+on Linux, `~/Library/Application Support/panostitch` on macOS,
+`%APPDATA%\panostitch` on Windows.
+
+### 1.5 Working comfortably
+
+- **Typing values:** every slider has a number box next to it. Click it, type a
+  value and press **Enter**.
 - **Drag and drop:** drop images or a folder onto the window to add them to
   the tab on show (Post-processing opens the first image). A dropped project
   file opens in its own tab.
-- **Recent projects** (top bar) lists the projects you opened or saved last,
-  of every kind; a click opens one in its tab.
-- File dialogs start in the folder you used last.
-- After saving, **Show in folder** (in the report, or next to Save in
-  Post-processing) opens the folder in the file manager.
+- **Remembered between sessions:** the tab you were in, the stacking settings,
+  the timelapse's video settings and the stitcher's RAW settings. Files, masks
+  and looks are not remembered; a project file keeps those.
+- File dialogs start in the folder you used last. After saving, **Show in
+  folder** opens it in the file manager.
+- **Closing the window** asks first when a job is running or work is not saved
+  in a project file.
 
 ---
 
-## 3. The window at a glance
+## 2. The Panorama tab
 
 ```
 ┌──────────────────────┬──────────────────────────────────────┬─────────────────────┐
 │ [Open…] [Save proj.] │ [Image+keypoints] [Pair matches]     │ 3 · Projection      │
-│ Images               │ [Panorama] [ + ] [ − ] [Fit]         │  projection menu    │
-│  Add Remove Clear ▲▼ │ (o) overlays  [Undo] [Redo]          │  Focal, Yaw, Pitch, │
-│  path box            │                                      │  Roll               │
-│  image list          │                                      │ 4 · Compose         │
-│  Reference           │            main view                 │  Blend, Preview size│
-│  RAW via, half size  │                                      │  Exposure,Brightness│
-│  Preset              │                                      │  show unlinked      │
-│ 1 · Features         │                                      │  Auto crop, Uncrop  │
-│                      │                                      │  Nudge ← ↑ ↓ →      │
-│ 2 · Matching         │                                      │ 5 · Stretch         │
-│  Pairs, Model, Pair  │                                      │  histogram, sliders │
-│  pair details        │  status line (red text)              │ [Preview] [Save…]   │
+│ Images               │ [Panorama] [+] [−] [Fit] overlays    │  projection, Focal, │
+│  Add Remove Clear ▲▼ │ Display, Crop, Undo, Redo            │  Yaw, Pitch, Roll   │
+│  path box            │                                      │ 4 · Compose         │
+│  image list          │                                      │  Blend, Exposure,   │
+│  Reference, Preset   │            main view                 │  Auto exposure,     │
+│  Advanced ▸ (RAW)    │                                      │  Even out, crop,    │
+│ 1 · Features         │                                      │  Nudge              │
+│ 2 · Matching         │                                      │ 5 · Stretch (Night) │
+│  Advanced ▸, Pair    │                                      │ Format, Output size │
+│                      │  status line (red text)              │ [Preview] [Save…]   │
 └──────────────────────┴──────────────────────────────────────┴─────────────────────┘
 ```
 
-- **Left column:** open and save projects, choose the images, find features, match the images.
-- **Middle:** the main view, with buttons to switch views, zoom, hide the
-  overlays, and undo or redo.
-- **Right column:** projection, exposure, blending, brightness, manual
-  placement, histogram stretch, preview and saving.
-- **Red status line** (under the view): what the program is doing, results,
-  and error messages.
+- **Left column:** open and save projects, the images, the **Reference** image
+  and a **Preset**, then step 1 (features) and step 2 (matching). Reading RAW
+  files (**RAW via**, **half size**) and the matching parameters are under
+  **Advanced ▸**.
+- **Middle:** the view (**Image + keypoints**, **Pair matches**, **Panorama**)
+  with zoom, **overlays**, **✂ Crop**, **✐ Source masks**, **◧ Fill empty
+  areas**, **⊕ Sky grid**, undo and redo.
+- **Right column:** step 3 (projection), step 4 (compose) and step 5 (stretch;
+  Night mode without Simple), then the format, the output size, the preview and
+  saving.
+- **Red status line** (under the view): what the program is doing, results and
+  error messages.
 
-The switches at the top right change the appearance: **Dark**, **Modern** (rounder,
-roomier controls) and **Simple**. Simple mode hides the detailed
-controls (feature detection and matching settings, blending, stretch,
-nudging) and keeps what most panoramas need: the images, a preset, **Run all
-steps**, the projection with focal length, yaw, pitch and roll, exposure,
-**Even out**, crop, preview and saving. The hidden settings keep their preset
-values. The program remembers the switches.
+**▶ Run all steps** does steps 1 and 2 and the preview in one go; the numbered
+steps are there to check and correct each part. In **Day** mode the stretch,
+the display modes, plate solving and the sky grid are hidden and FITS / XISF
+are not offered; **Simple** also leaves out the **Advanced ▸** sections.
 
 ---
 
-## 4. Quick start
+## 3. Quick start
 
 **Photo panorama:**
 
-1. Leave **half size** on. It is faster, and plenty for checking the result.
-2. Choose a **Preset** that fits your subject (see [Presets](#50-presets)).
+1. Leave **half size** on (left column, **Advanced ▸**). It is faster, and plenty for checking the result.
+2. Choose a **Preset** that fits your subject (see [Presets](#40-presets)).
 3. Type the folder of your photos into the path box and press **Enter**, or
    click **Add…** and select the photos. **The order does not matter.**
 4. Click **Run all steps** and wait until the status line says *Done*.
@@ -184,15 +209,15 @@ values. The program remembers the switches.
 
 ---
 
-## 5. Step by step
+## 4. Step by step
 
 **Typing values:** every slider has a number box next to it. Click the box,
 type a value and press **Enter**. The value snaps to the slider's step and
 range.
 
-### 5.0 Presets
+### 4.0 Presets
 
-The **Preset** menu (left column, under *RAW via*) sets all matching and
+The **Preset** menu (left column, under *Reference*) sets all matching and
 composing settings for a type of subject at once. Every value can still be
 changed afterwards.
 
@@ -204,7 +229,9 @@ changed afterwards.
 | **macro / microscope** | a slide or stage moved under a fixed camera | translation model (frames only shift), no refinement, rectilinear |
 | **scan / flat document** | maps, paintings, documents photographed in parts | affine model, no refinement, rectilinear |
 
-### 5.1 Images
+### 4.1 Images
+
+**RAW via** and **half size** are under **Advanced ▸** in the left column.
 
 | Control | What it does |
 |---|---|
@@ -215,7 +242,7 @@ changed afterwards.
 | **Clear all** | Removes all images. |
 | **▲ / ▼** | Moves the selected images up or down in the list. Only the *sequential* and *grid* pair modes care about the order. |
 | **Reference** | The image the others are placed around; it stays undistorted. **auto (centre)** picks the image in the middle of the group, which usually gives the most even result. |
-| **RAW via** | Which RAW converter to use; see [RAW files](#8-raw-files). Applies to images added afterwards. |
+| **RAW via** | Which RAW converter to use; see [RAW files](#11-raw-files). Applies to images added afterwards. |
 | **half size** | Decodes RAW files and colour-camera FITS files at half resolution: about 4× faster and ¼ of the memory. Applies to images added afterwards. RAW files are read again at full size when you save at an **Output size** above 50 %. |
 
 The list marks each entry:
@@ -225,12 +252,12 @@ The list marks each entry:
 | blue line | selected; the darker one is the current image (for viewing, brightness and moving) |
 | `R` | reference image |
 | `4345kp` | number of features (keypoints) found |
-| `UNLINKED` | the image could not be connected to the panorama (see [5.3](#53-step-2-matching)) |
+| `UNLINKED` | the image could not be connected to the panorama (see [4.3](#43-step-2-matching)) |
 
 Matching results are kept when you reorder images or remove other images, so
 you do not have to match again.
 
-### 5.2 Step 1: Features
+### 4.2 Step 1: Features
 
 Features (keypoints) are distinctive spots, such as corners, edges and stars,
 that can be recognised in two overlapping images.
@@ -248,7 +275,7 @@ overlap other images. Only images whose settings changed are processed again.
 Dark and linear images (night shots, FITS) are handled: detection adjusts the
 contrast internally.
 
-### 5.3 Step 2: Matching
+### 4.3 Step 2: Matching
 
 Matching finds the same keypoints in two images. Then **RANSAC** keeps only
 the matches that agree with a single geometric model (the *inliers*).
@@ -415,13 +442,13 @@ it), and a yellow cross shows where the partner of a new point should be. Tick
 images, is kept when you match again (Re-match pair replaces it), is never
 rejected by the refinement and is saved in the project.
 
-### 5.4 Step 3: Projection
+### 4.4 Step 3: Projection
 
-See [Projections](#7-projections) for what each one looks like.
+See [Projections](#6-projections) for what each one looks like.
 
 | Control | Meaning |
 |---|---|
-| **Projection menu** | 14 projections, see [Projections](#7-projections) |
+| **Projection menu** | 14 projections, see [Projections](#6-projections) |
 | **Focal (× auto)** | The focal length is estimated from the matches. This slider scales it. If the panorama looks squeezed or stretched sideways, try values between 0.8 and 1.2. |
 | **Yaw (°)** | Turns the whole panorama left or right: chooses which direction is in the centre. Useful for 360° panoramas (e.g. to put the Milky Way core in the middle instead of at the edge). |
 | **Pitch (°)** | Tilts the whole panorama up or down. Use it to **straighten a curved horizon** (for example if the camera was pointed down). |
@@ -462,12 +489,12 @@ Both are offered only where a level horizon can be straight: rectilinear,
 cylindrical, spherical, Mercator, Hammer and Mollweide, not for little planet,
 tunnel, fisheye, stereographic or the transverse projections.
 
-### 5.5 Step 4: Compose
+### 4.5 Step 4: Compose
 
 | Control | Meaning |
 |---|---|
 | **Blend** | **smart** (default): multi-band blending with deghosting. Fine detail comes from one image per spot, so there are no double images of people, lights or close objects. Brightness differences are blended over a wide zone, so there are no hard joins. Wherever overlapping images disagree (something moved), that whole area is taken from one image. **feather**: plain smooth mixing; shows ghosts where things moved. **seam**: each pixel from the most central image; no ghosts, but hard joins. **average**: plain mean; mainly for checking alignment. |
-| **Preview size (px)** | Size of the preview image (longest side). Larger is sharper but slower. Zooming in renders detail anyway (see [Navigating the view](#6-navigating-the-view)). |
+| **Preview size (px)** | Size of the preview image (longest side). Larger is sharper but slower. Zooming in renders detail anyway (see [Navigating the view](#5-navigating-the-view)). |
 | **Exposure (EV)** | Brightens or darkens the whole panorama, from −3 to +8 EV (+1 EV = twice as bright). Dark astro panoramas often need +1.5 to +4. |
 | **Brightness (sel.)** | Brightness factor of the **selected** images. |
 | **show unlinked images** | Also shows images that could not be linked, in a row below the panorama, for placing by hand. |
@@ -536,7 +563,9 @@ ragged edge; a large empty area becomes a plausible but invented sky. It is
 made up: check it before you publish, and say so where it matters
 (competitions, science).
 
-### 5.6 Step 5: Stretch
+### 4.6 Step 5: Stretch
+
+This step is shown in Night mode with **Simple** off.
 
 Astronomical images (and dark RAW renderings) are usually **linear**: the
 interesting detail sits in the darkest few percent of the brightness range and
@@ -566,7 +595,7 @@ below Low are black, above High white (for faint linear data try High around
 display mode never changes what is saved. The Star stacking result and the
 Post-processing tab have the same control.
 
-### 5.7 Undo, redo and projects
+### 4.7 Undo, redo and projects
 
 **Undo / redo:** **Undo** and **Redo** in the toolbar, or **Ctrl+Z** and
 **Ctrl+Y** (also **Ctrl+Shift+Z**). The status line says what was undone, e.g.
@@ -605,7 +634,7 @@ points: about 50 kB per image.
 
 ---
 
-## 6. Navigating the view
+## 5. Navigating the view
 
 | Action | Mouse | Keyboard | Button |
 |---|---|---|---|
@@ -646,7 +675,7 @@ resolution from the original images, so you can check fine detail and joins.
 
 ---
 
-## 7. Projections
+## 6. Projections
 
 A panorama covers more than a flat photo can show, so the program must
 *project* the view onto a flat image. Each projection distorts something:
@@ -674,159 +703,7 @@ little planet and tunnel views, Pitch decides what is in the centre.
 
 ---
 
-## 8. RAW files
-
-Supported: **Canon CR2 and CR3, Nikon NEF and NRW, Sony ARW and SRF, DNG, Fuji
-RAF, Olympus ORF, Panasonic RW2, Pentax PEF, Samsung SRW**, and others. Exact
-camera support depends on the decoder; the built-in one knows most cameras of
-the last two decades, LibRaw (if installed) about 1250.
-
-**RAW via** chooses the decoder:
-
-| Option | Decoder | Character |
-|---|---|---|
-| **auto** | the first that works, in the order below; RawTherapee first if the photo has a `.pp3` file | recommended |
-| **built-in** | the program's own decoder | always available, fast; neutral rendering with the camera's colours and white balance and no automatic brightening, so all frames keep the same exposure |
-| **libraw** | `dcraw_emu` (LibRaw) | similar to built-in; for cameras the built-in decoder does not know |
-| **rawtherapee** | `rawtherapee-cli` | **uses your RawTherapee edits** saved in `photo.NEF.pp3`; otherwise RawTherapee's default look |
-| **darktable** | `darktable-cli` | darktable's default rendering (including lens correction where available); slowest |
-| **dcraw** | `dcraw` | fallback; cannot read CR3 |
-
-Only built-in is always available; the others appear when the program is
-installed on your computer. Star stacking needs linear data, so it uses only
-built-in, libraw or dcraw.
-
-The external decoders write a 16-bit image into a temporary folder that is
-deleted afterwards. Nothing is written next to your photos.
-
-**Tip:** for consistent colours across the panorama, use the same edits (the
-same `.pp3` profile) for all frames, or use **built-in** and correct the
-colours afterwards.
-
----
-
-## 9. FITS files (astronomy)
-
-Files ending in **`.fits`, `.fit` or `.fts`** are read directly, with no extra
-software. Supported:
-
-| Content | Examples | How it is read |
-|---|---|---|
-| **8-, 16-, 32- and 64-bit integer, 32- and 64-bit float** | camera captures, stacking results | scaled to 0…1 (16-bit unsigned: 0…65535) |
-| **Colour (3 planes)** | stacked results from Siril, PixInsight, DSS | as RGB |
-| **Mono** | mono cameras, single filters | as grey |
-| **Colour camera raw (Bayer)** | frames from ZWO, ToupTek, QHY… with a `BAYERPAT` header (RGGB, BGGR, GRBG, GBRG) | debayered; with **half size** one colour pixel per 2×2 cell (fast, clean), otherwise interpolated at full size |
-| **Row order** | `ROWORDER` = `TOP-DOWN` or `BOTTOM-UP` (the FITS default) | the image is shown the right way up |
-
-Not supported: **tile-compressed files (`.fz`)**. Decompress them first, e.g.
-with `funpack`. Extra parts of a file (tables, ICC profiles) are ignored; the
-first image is used.
-
-**Notes for deep-sky mosaics:**
-
-- Use the **deep-sky mosaic** preset. Telescope tiles only shift and rotate
-  (field rotation), which the *similarity* model describes exactly.
-- **Stacked, calibrated tiles** stitch best. Single short frames have few
-  visible stars and a lot of noise.
-- Raw colour-camera frames are not white-balanced, so they look green; the
-  stretch does not change colour balance.
-- Save as **FITS** to continue processing (background extraction, colour
-  calibration, final stretch) in Siril or PixInsight. The FITS output keeps the
-  linear values.
-
----
-
-## 10. Saving
-
-Click **Save panorama…** and choose a file name. The file type follows
-the extension:
-
-| Extension | Result |
-|---|---|
-| `.tif` / `.tiff` | 16 bits per channel, best for further editing; saved **as shown** (with exposure and stretch) |
-| `.png` | 16 bits per channel; as shown |
-| `.jpg` | 8 bits per channel, smaller file; as shown |
-| `.fits` / `.fit` / `.fts` | 32-bit float, three colour planes; **linear** (exposure and brightness factors applied, but **no stretch**, no clipping), for astronomy software |
-
-When all loaded images are FITS, the suggested file name ends in `.fits`.
-
-**Output size** (above the Save button) sets how big the saved panorama is, in
-% of the photos' full camera resolution; the line below it shows the size in
-pixels (after a preview). The buttons ¼, ½, full and 2× are quick choices.
-100 % keeps all the detail; RAW files loaded with **half size** are read again
-at full size while saving, so this needs more time and memory. 50 % or 25 %
-give a smaller file quickly, above 100 % enlarges (no new detail).
-
-Below the size, an estimate shows how much memory saving needs and how big
-the file can get, next to what is free. It turns orange (⚠) when it does not
-fit; hover over it for what to do. Saving then refuses with the same advice
-instead of filling the memory, which would make the whole computer stop
-responding. Loading stops early, with a message, when the memory is almost
-full.
-
-A large panorama is rendered in bands of rows when it does not fit in memory
-in one piece; the status line then counts the bands. Only the finished
-panorama is kept whole, in the file's own format (3 bytes per pixel for JPEG,
-6 for 16-bit TIFF and PNG), and photos read again at full size are kept in
-half precision. So a 16-bit TIFF of 20,000 × 8,000 px needs about 1 GB plus
-one band and the photos, where it used to need about 8 GB. With **Smart**
-blending each band is rendered with some overlap, so the bands join without a
-visible step. Saving never uses more than 85 % of the memory.
-
-Panoramas wider or taller than 60,000 px are refused. This almost always means
-that one pair is matched wrongly or that the projection is unsuitable; try
-cylindrical or spherical.
-
-While the stitcher works, the status line shows the time elapsed. After
-saving, a small **report** under the Save button sums it up: how many photos
-are in the panorama (and how many did not match), the stitching time (loading,
-matching and previews since the first photo was added), the saving time, the
-size in pixels and the file with its size, or the error if saving failed.
-× closes it.
-
-**Linear or stretched.** Above **Save panorama…**, **Linear (for processing)**
-saves the panorama without the stretch (exposure and brightness factors
-applied), for astronomy software, and **Stretched (for viewing)** saves it as
-shown. Until you choose, FITS and XISF are linear and TIFF, PNG and JPEG
-stretched. Linear data needs many levels: use FITS, XISF or TIFF for it, not
-JPEG or PNG.
-
----
-
-## 11. Troubleshooting
-
-| Problem | What to try |
-|---|---|
-| **No window appears** | On Windows a message says why; on Linux and macOS start the program from a terminal and read the error there. The window needs OpenGL 2.0 or newer: update the graphics driver (on old PCs, the one from the maker of the graphics chip). |
-| **The program closed unexpectedly** | At the next start the status line says so. The details are in `crash.log` in the settings folder (Linux `~/.config/panostitch`, Windows `%APPDATA%\panostitch`, macOS `~/Library/Application Support/panostitch`); please attach it when you report the problem. |
-| **Controls cut off at the side** | Drag the edge between a side panel and the image wider. |
-| **"Busy – wait…"** | A step is still running; wait for the status line to change. |
-| **An image is skipped while loading** | The status line names the file and the reason. For RAW, try another converter in **RAW via**. For `.fz` FITS, decompress the file first. |
-| **Panorama is mostly black** | Photos: click **Auto exposure** or raise **Exposure (EV)** (night shots often need +1.5 to +4), or edit the photos in RawTherapee (their `.pp3` files are then used). FITS and other linear data: click **Auto stretch**. |
-| **FITS images look black or white after loading** | The automatic stretch on loading is based on all FITS images; one very over- or underexposed frame can throw it off. Remove such frames, then click **Auto stretch** (or **Reset stretch** and set it by hand). |
-| **FITS images look green** | Raw colour-camera frames are not white-balanced. Stack and colour-calibrate them first, or correct the colour of the result in astronomy software. |
-| **Few yellow keypoints** | Lower the **Corner threshold**; raise **Max keypoints**; raise **Detection size**. |
-| **Keypoints mostly on grass, sky or noise** | Raise **Denoise** to 2–3. |
-| **Images marked UNLINKED** | Look at them: do they really overlap another image? Raise **Ratio test** (0.85–0.9) and **Max distance** (0.4), lower **Min. inliers**, raise **Denoise**, then **Match** again. If it still fails, switch on **show unlinked images** and place them with **Ctrl+drag**. |
-| **A hole at the zenith, or sky-only frames UNLINKED** | Use the RAW files (their focal length and capture time are needed), keep **all pairs**, and **Match** again: sky-only frames are then matched by their stars. Each sky frame needs a few dozen stars and a good overlap with its neighbours. |
-| **Rows looking down (or the nadir) UNLINKED** | Ground shot from close by shifts with the smallest movement of the camera (parallax), and grass at night is mostly noise. Shoot the ground rows from a panoramic head that turns around the lens, or patch the nadir later. |
-| **Clouds, water, or other moving things** | They change between shots, so they cannot be matched reliably (frames showing only clouds usually stay unlinked). Shoot such parts quickly one after another, or place them by hand. |
-| **A wrong pair is used** (lines in all directions, images in the wrong place) | Select it in the **Pair** menu and click **Discard pair**. With **refine** on, most such pairs are rejected automatically. |
-| **Ghosting (doubled objects)** | Keep **refine** on and use **Blend → smart** (default). Remaining problems come from things that changed between shots (e.g. a torch switched on in only one photo), or from **parallax**: close objects shift against the background when the camera is not rotated around its lens (the "nodal point"). |
-| **Visible brightness steps** | **◌ Vignetting** (bands in a clear sky), or **Even out**, then fine-tune per image with **Brightness (sel.)**. |
-| **Horizon curved** | Adjust **Pitch** (and **Roll** if tilted). |
-| **Strongly stretched top or bottom** | Use the **spherical** projection; the status line suggests it when the panorama reaches far up or down. |
-| **Panorama squeezed or stretched** | Adjust **Focal (× auto)**. |
-| **Huge, distorted panorama** | A wrong pair (check the pairs), or use **spherical** / **cylindrical** instead of rectilinear. |
-| **Slow or out of memory** | Turn on **half size** before loading; lower **Preview size**. Full-resolution images need roughly 12 bytes per pixel each, about 300 MB for a 24 MP image. With many images, *all pairs* matching takes longer; *grid* is faster when you know the layout. |
-| **Auto crop keeps only a thin strip** | The panorama is bent. Straighten it with **Pitch** and **Roll** (and choose a suitable projection) first, then **Auto crop** again. |
-| **A project opens without some images** | The status line lists the missing files. They were moved or renamed, and not together with the project file. Put them back, or add them again and match. |
-| **Undo does nothing** | Undo works on settled changes; wait a moment after the last change. While a step runs (*Busy*), undo waits. |
-| **Everything is slow** | Turn on **half size** before loading (RAW and colour-camera FITS); lower **Preview size**. In the stacking tab, **Half size** under RAW conversion. |
-
----
-
-## 12. Tips for good panoramas
+## 7. Tips for good panoramas
 
 - **Overlap** neighbouring shots by 30–50 %, also between rows. For telescope
   mosaics, 15–25 % is usually enough.
@@ -845,9 +722,9 @@ JPEG or PNG.
 
 ---
 
-## 13. Star stacking
+## 8. Star stacking
 
-The second tab, **Star stacking (landscape / trails)**, combines many
+The **Star stacking (landscape / trails)** tab (shown in Night mode) combines many
 exposures of the same scene into one image: a low-noise sky with sharp stars,
 or star trails. It is made for landscape astrophotography: the camera stands
 on a tripod, the sky moves between the frames, the foreground does not.
@@ -889,7 +766,7 @@ and excluded ones counted), the calibration frames, the time it took, the
 result's size and the saved file with its size, or what went wrong. × closes
 it.
 
-### 13.1 Quick start
+### 8.1 Quick start
 
 1. Highlight **Light frames**, click **Add…** and choose the star shots (or
    type a file or folder path into the path box and press Enter).
@@ -909,7 +786,7 @@ it.
 5. Adjust the post-processing on the right; the result updates at once. Click
    **Save result…** to save it again with the new settings.
 
-### 13.2 Input files
+### 8.2 Input files
 
 | Entry | What to shoot |
 |---|---|
@@ -962,7 +839,9 @@ is not enough room for it, the run stops with a message before it starts:
 switch on **Half size** (a quarter of the space) or save the output on a disk
 with more free space. Masters (dark, bias, flat) are not saved either.
 
-### 13.3 Settings
+### 8.3 Settings
+
+**Composition** and **Sky region** are always shown; the other settings are under **Advanced ▸**.
 
 | Setting | What it does |
 |---|---|
@@ -976,7 +855,7 @@ with more free space. Masters (dark, bias, flat) are not saved either.
 | **Merge 4 pixels** | Adds up 2×2 pixels: brighter and less noisy, half the width and height. |
 | **Time-lapse** | Stacks every N consecutive frames into one, giving a numbered sequence of low-noise frames in a folder next to the output. |
 
-### 13.4 The views
+### 8.4 The views
 
 - **Base image**: the frame the others are aligned to; the sky region is drawn
   here. Choose a file in a group's dropdown to see it.
@@ -992,7 +871,7 @@ with more free space. Masters (dark, bias, flat) are not saved either.
   post-processing) and how long it took. **Click a frame** in the chart or
   the table to exclude it (or include it again), then click **Start** again.
 
-### 13.5 Post-processing
+### 8.5 Post-processing
 
 Applied to the stacked result at once; **Start** saves with these settings,
 **Save result…** saves again.
@@ -1009,16 +888,16 @@ Applied to the stacked result at once; **Start** saves with these settings,
 | **Tone** | **sRGB curve** (as a camera does), **MTF stretch** (black point, midtones, white point; automatic or by hand), **Arcsinh stretch** (stretch factor; keeps star colours), **GHS stretch** (generalized hyperbolic: stretch, local intensity, symmetry point) or **Linear** (no curve). For Arcsinh and GHS the black point (and GHS's symmetry point) are measured on the sky background unless you untick **Black point from the background**. |
 | **Color space** | sRGB or Adobe RGB for TIFF and JPEG output. |
 | **Save: Linear / Stretched** | **Linear (for processing)**: the file gets the light as measured (after background extraction, colour calibration and brightness), for the Post-processing tab, Siril or PixInsight; it looks dark in ordinary viewers, so use FITS, XISF or TIFF. **Stretched (for viewing)**: the file gets the image as shown, ready to view and share. Until you choose, FITS / XISF get linear data and TIFF / PNG / JPEG the stretched image. |
-| **Use in the Stitcher** | Adds the saved result to the Panorama stitcher tab, as one panel of a panorama (see 13.7). |
+| **Use in the Stitcher** | Adds the saved result to the Panorama stitcher tab, as one panel of a panorama (see 8.7). |
 
-### 13.6 Projects
+### 8.6 Projects
 
 **Save project…** writes a `.stackproj` file with the file lists, the sky
 region and every setting. **Open project…** (or `panostitch
 night.stackproj`) brings it back. Files are found by their full path, or
 relative to the project file if the folder was moved.
 
-### 13.7 Panoramas of stacked panels
+### 8.7 Panoramas of stacked panels
 
 A Milky Way panorama with low noise: shoot several frames at each position of
 the panorama (with overlap between the positions), then:
@@ -1032,7 +911,7 @@ the panorama (with overlap between the positions), then:
 Save each panel as `.tif`; the same post-processing for all panels keeps their
 brightness and colours alike.
 
-### 13.8 Tips
+### 8.8 Tips
 
 - Shoot at least 10–20 star images with the same settings, plus 10–20 noise
   images right after, without moving the camera.
@@ -1046,110 +925,13 @@ brightness and colours alike.
 - For processing in other programs, save as `.fits` and switch on **Linear
   (for processing)**.
 - From a terminal, `panostack` stacks without the window; `panostack --help`
-  lists its options (see [Use without the window](#14-use-without-the-window)).
+  lists its options (see [Use without the window](#15-use-without-the-window)).
 
 ---
 
-## 14. Use without the window
+## 9. Post-processing
 
-**Star stacking from a terminal:** `panostack` runs the same stacking as the
-Star stacking tab. `panostack --help` lists all options. Examples:
-
-```
-panostack --mode freeze --horizon 0.62 --darks darks/ -o night.tif lights/
-panostack --mode trails --fade in --fill-gaps --auto-sky -o trails.jpg lights/
-panostack --preview lights/            # quick check, nothing saved
-```
-
-The frame report and the process log are printed at the end.
-
-**Stitching from your own Rust program:** add PanoStitch as a dependency
-(`panostitch = { path = "…/PanoStitch" }` in your `Cargo.toml`), then:
-
-```rust
-use panostitch::io;
-use panostitch::stitcher::{self, Projection, StitchParams};
-
-fn main() -> Result<(), String> {
-    let paths = vec!["a.NEF".to_string(), "b.NEF".into(), "c.NEF".into()];
-    let p = StitchParams { projection: Projection::Spherical, ..Default::default() };
-    let pano = stitcher::stitch_files(&paths, &p, true, &mut |m| println!("{m}"))?;
-    io::save_panorama("pano.tif", &pano)
-}
-```
-
-`examples/scripted.rs` is a complete example
-(`cargo run --release --example scripted -- a.NEF b.NEF c.NEF`).
-`stitch_files(paths, params, raw_half, log)` loads and stitches;
-`stitch(images, params, log)` stitches images already in memory.
-The fields of `StitchParams`, with their defaults:
-
-| Field | Default | Meaning |
-|---|---|---|
-| `layout` | Layout::All | which pairs to match: `All`, `Sequential`, `Grid` |
-| `cols`, `snake` | 0 (all images), `false` | grid layout |
-| `refine` | `true` | global refinement |
-| `feature_scale` | `0.5` | detection scale |
-| `nkeypoints` | `5000` |  |
-| `denoise` | `1.5` |  |
-| `ratio` | `0.8` |  |
-| `max_distance` | `0.35` |  |
-| `model` | `Model::Homography` | `Homography`, `Affine`, `Similarity`, `Translation` |
-| `ransac_thresh` | `5.0` |  |
-| `min_inliers` | `20` |  |
-| `projection` | `Projection::Cylindrical` | any of [Projections](#7-projections), e.g. `Fisheye`, `LittlePlanet`, `Mollweide` |
-| `blend` | `Blend::Smart` | `Smart`, `Feather`, `Seam`, `Average` |
-| `sharpness` | `3.0` | feather mode: higher = narrower transitions |
-
-**FITS mosaic with a stretched TIFF and a linear FITS result:**
-
-```rust
-use panostitch::stitcher::{Model, Projection, StitchParams};
-
-let p = StitchParams { model: Model::Similarity, refine: false,
-                       projection: Projection::Rectilinear, denoise: 0.75, ..Default::default() };
-let mosaic = stitcher::stitch_files(&tiles, &p, false, &mut |_| {})?;
-io::save_panorama("mosaic.fits", &mosaic)?;                          // linear
-let (black, mid, white) = stitcher::auto_stretch(&mosaic, 0.25, 2.8);
-io::save_panorama("mosaic.tif", &stitcher::hist_stretch(&mosaic, black, mid, white))?;
-```
-
-Star stacking from code: fill a `stacker::StackConfig` (start from
-`StackConfig::default()`) and call `stacker::stack(&config, false, &progress, None)`.
-
----
-
-## 15. Files
-
-| File | Purpose |
-|---|---|
-| `panostitch` (`panostitch.exe`) | The program (the window). |
-| `panostack` (`panostack.exe`) | Star stacking from the command line (`panostack --help`). |
-| `*.panoproj`, `*.stackproj`, `*.tlproj` | Your project files (wherever you save them). |
-| `ui.toml` in the settings folder | The appearance switches (see [Starting the program](#2-starting-the-program)). |
-| `remembered/`, `recent_projects.txt`, `last_folder.txt` in the settings folder | The settings kept for the next session, the recent projects, the folder file dialogs start in. Delete them to start afresh. |
-| `docs/manual_en.md` | This manual (English). |
-| `docs/manual_cs.md`, `docs/manual_de.md`, `docs/manual_es.md`, `docs/manual_fr.md`, `docs/manual_pl.md` | The manual in Czech, German, Spanish, French and Polish. |
-
-Source code (to build the program yourself):
-
-| Path | Contents |
-|---|---|
-| `Cargo.toml` | The project and the libraries it uses. |
-| `src/image.rs`, `src/io/` | Images; loading and saving (JPEG, PNG, TIFF, BMP, RAW, FITS, XISF). |
-| `src/stitcher/` | Stitching: features, matching, placement, refinement, projections, blending. |
-| `src/stacker/` | Star stacking. |
-| `src/finish.rs` | Post-processing: geometry, stretches (MTF, arcsinh, GHS), white balance, light, curves, colour, detail. |
-| `src/gui/` | The window: the four tabs, the file dialogs, the built-in manual and the window's texts in six languages (`i18n_*.rs`). |
-| `src/bin/` | The two programs, `panostitch` and `panostack`. |
-| `tests/` | Tests: stacking on synthetic night scenes, stitching, post-processing, file formats, and the tabs of the window. Run them with `cargo test --release`. |
-| `examples/scripted.rs` | Using the stitcher from your own Rust code. |
-
----
-
-## 16. Post-processing
-
-*New in 0.4 (in development).* The **Post-processing** tab does the last
+The **Post-processing** tab does the last
 steps on a stacked or stitched image, so you don't need another program for
 them: turn and crop, stretch linear data, white balance, light, curves,
 colour, noise, stars, sharpening, and saving at the size you want.
@@ -1228,7 +1010,7 @@ needs the two treated differently, e.g. less noise and smaller stars in the
 sky, a brighter and warmer foreground. Paint the mask with **✎ Paint** (left
 button = sky, right button = foreground, mouse wheel = brush size) or let
 **◎ Detect sky** find it (sky at the top; correct it with the brush; for a
-circular fisheye use **◯ Fisheye circle**, chapter 17), with
+circular fisheye use **◯ Fisheye circle**, chapter 10), with
 **All sky**, **Invert** and **Clear** to start over. Then choose **Sky** or
 **Foreground** and set its light, temperature, colour and detail. **Soft
 edge** blends the two looks at the border; **Show mask** tints the sky blue
@@ -1265,9 +1047,11 @@ crop, background extraction, colour calibration and white balance, for
 further processing elsewhere. **Stretched (for viewing)** saves everything as
 shown.
 
-## 17. Timelapse
+---
 
-*New in 0.4 (in development).* The **Timelapse** tab makes a video from a
+## 10. Timelapse
+
+The **Timelapse** tab makes a video from a
 sequence of frames: a landscape under the night sky shot from a tripod,
 with the sky turning over a still foreground. A slow zoom or a slider-like
 move across the frame can give it a camera move.
@@ -1297,7 +1081,7 @@ look, only inside their part of the mask; • marks the parts you changed. The
 selected frame shows the look (**Show the look**; off shows the frame as it
 is). Deflicker and the camera move show only in the video.
 
-**Mask:** as in Post-processing (chapter 16): **✎ Paint**, **◎ Detect sky**,
+**Mask:** as in Post-processing (chapter 9): **✎ Paint**, **◎ Detect sky**,
 **All sky**, **Invert**, **Clear**, **Soft edge**, **Show mask**. One mask
 serves every frame, because on a tripod the foreground does not move.
 
@@ -1338,3 +1122,252 @@ kept). A report then shows the frames, the video's size, frame rate and
 length, the time it took, and the file with its size, or what went wrong.
 For example, 69 RAW frames (24 MP) became a 1080p MP4 with deflicker in about
 half a minute on a desktop PC.
+
+---
+
+## 11. RAW files
+
+Supported: **Canon CR2 and CR3, Nikon NEF and NRW, Sony ARW and SRF, DNG, Fuji
+RAF, Olympus ORF, Panasonic RW2, Pentax PEF, Samsung SRW**, and others. Exact
+camera support depends on the decoder; the built-in one knows most cameras of
+the last two decades, LibRaw (if installed) about 1250.
+
+**RAW via** chooses the decoder:
+
+| Option | Decoder | Character |
+|---|---|---|
+| **auto** | the first that works, in the order below; RawTherapee first if the photo has a `.pp3` file | recommended |
+| **built-in** | the program's own decoder | always available, fast; neutral rendering with the camera's colours and white balance and no automatic brightening, so all frames keep the same exposure |
+| **libraw** | `dcraw_emu` (LibRaw) | similar to built-in; for cameras the built-in decoder does not know |
+| **rawtherapee** | `rawtherapee-cli` | **uses your RawTherapee edits** saved in `photo.NEF.pp3`; otherwise RawTherapee's default look |
+| **darktable** | `darktable-cli` | darktable's default rendering (including lens correction where available); slowest |
+| **dcraw** | `dcraw` | fallback; cannot read CR3 |
+
+Only built-in is always available; the others appear when the program is
+installed on your computer. Star stacking needs linear data, so it uses only
+built-in, libraw or dcraw.
+
+The external decoders write a 16-bit image into a temporary folder that is
+deleted afterwards. Nothing is written next to your photos.
+
+**Tip:** for consistent colours across the panorama, use the same edits (the
+same `.pp3` profile) for all frames, or use **built-in** and correct the
+colours afterwards.
+
+---
+
+## 12. FITS files (astronomy)
+
+Files ending in **`.fits`, `.fit` or `.fts`** are read directly, with no extra
+software. Supported:
+
+| Content | Examples | How it is read |
+|---|---|---|
+| **8-, 16-, 32- and 64-bit integer, 32- and 64-bit float** | camera captures, stacking results | scaled to 0…1 (16-bit unsigned: 0…65535) |
+| **Colour (3 planes)** | stacked results from Siril, PixInsight, DSS | as RGB |
+| **Mono** | mono cameras, single filters | as grey |
+| **Colour camera raw (Bayer)** | frames from ZWO, ToupTek, QHY… with a `BAYERPAT` header (RGGB, BGGR, GRBG, GBRG) | debayered; with **half size** one colour pixel per 2×2 cell (fast, clean), otherwise interpolated at full size |
+| **Row order** | `ROWORDER` = `TOP-DOWN` or `BOTTOM-UP` (the FITS default) | the image is shown the right way up |
+
+Not supported: **tile-compressed files (`.fz`)**. Decompress them first, e.g.
+with `funpack`. Extra parts of a file (tables, ICC profiles) are ignored; the
+first image is used.
+
+**Notes for deep-sky mosaics:**
+
+- Use the **deep-sky mosaic** preset. Telescope tiles only shift and rotate
+  (field rotation), which the *similarity* model describes exactly.
+- **Stacked, calibrated tiles** stitch best. Single short frames have few
+  visible stars and a lot of noise.
+- Raw colour-camera frames are not white-balanced, so they look green; the
+  stretch does not change colour balance.
+- Save as **FITS** to continue processing (background extraction, colour
+  calibration, final stretch) in Siril or PixInsight. The FITS output keeps the
+  linear values.
+
+---
+
+## 13. Saving
+
+Click **Save panorama…** and choose a file name. The file type follows
+the extension:
+
+| Extension | Result |
+|---|---|
+| `.tif` / `.tiff` | 16 bits per channel, best for further editing; saved **as shown** (with exposure and stretch) |
+| `.png` | 16 bits per channel; as shown |
+| `.jpg` | 8 bits per channel, smaller file; as shown |
+| `.fits` / `.fit` / `.fts` | 32-bit float, three colour planes; **linear** (exposure and brightness factors applied, but **no stretch**, no clipping), for astronomy software |
+
+When all loaded images are FITS, the suggested file name ends in `.fits`.
+
+**Output size** (above the Save button) sets how big the saved panorama is, in
+% of the photos' full camera resolution; the line below it shows the size in
+pixels (after a preview). The buttons ¼, ½, full and 2× are quick choices.
+100 % keeps all the detail; RAW files loaded with **half size** are read again
+at full size while saving, so this needs more time and memory. 50 % or 25 %
+give a smaller file quickly, above 100 % enlarges (no new detail).
+
+Below the size, an estimate shows how much memory saving needs and how big
+the file can get, next to what is free. It turns orange (⚠) when it does not
+fit; hover over it for what to do. Saving then refuses with the same advice
+instead of filling the memory, which would make the whole computer stop
+responding. Loading stops early, with a message, when the memory is almost
+full.
+
+A large panorama is rendered in bands of rows when it does not fit in memory
+in one piece; the status line then counts the bands. Only the finished
+panorama is kept whole, in the file's own format (3 bytes per pixel for JPEG,
+6 for 16-bit TIFF and PNG), and photos read again at full size are kept in
+half precision. So a 16-bit TIFF of 20,000 × 8,000 px needs about 1 GB plus
+one band and the photos, where it used to need about 8 GB. With **Smart**
+blending each band is rendered with some overlap, so the bands join without a
+visible step. Saving never uses more than 85 % of the memory.
+
+Panoramas wider or taller than 60,000 px are refused. This almost always means
+that one pair is matched wrongly or that the projection is unsuitable; try
+cylindrical or spherical.
+
+While the stitcher works, the status line shows the time elapsed. After
+saving, a small **report** under the Save button sums it up: how many photos
+are in the panorama (and how many did not match), the stitching time (loading,
+matching and previews since the first photo was added), the saving time, the
+size in pixels and the file with its size, or the error if saving failed.
+× closes it.
+
+**Linear or stretched.** Above **Save panorama…**, **Linear (for processing)**
+saves the panorama without the stretch (exposure and brightness factors
+applied), for astronomy software, and **Stretched (for viewing)** saves it as
+shown. Until you choose, FITS and XISF are linear and TIFF, PNG and JPEG
+stretched. Linear data needs many levels: use FITS, XISF or TIFF for it, not
+JPEG or PNG.
+
+---
+
+## 14. Troubleshooting
+
+| Problem | What to try |
+|---|---|
+| **No window appears** | On Windows a message says why; on Linux and macOS start the program from a terminal and read the error there. The window needs OpenGL 2.0 or newer: update the graphics driver (on old PCs, the one from the maker of the graphics chip). |
+| **The program closed unexpectedly** | At the next start the status line says so. The details are in `crash.log` in the settings folder (Linux `~/.config/panostitch`, Windows `%APPDATA%\panostitch`, macOS `~/Library/Application Support/panostitch`); please attach it when you report the problem. |
+| **Controls cut off at the side** | Drag the edge between a side panel and the image wider. |
+| **"Busy – wait…"** | A step is still running; wait for the status line to change. |
+| **An image is skipped while loading** | The status line names the file and the reason. For RAW, try another converter in **RAW via**. For `.fz` FITS, decompress the file first. |
+| **Panorama is mostly black** | Photos: click **Auto exposure** or raise **Exposure (EV)** (night shots often need +1.5 to +4), or edit the photos in RawTherapee (their `.pp3` files are then used). FITS and other linear data: click **Auto stretch**. |
+| **FITS images look black or white after loading** | The automatic stretch on loading is based on all FITS images; one very over- or underexposed frame can throw it off. Remove such frames, then click **Auto stretch** (or **Reset stretch** and set it by hand). |
+| **FITS images look green** | Raw colour-camera frames are not white-balanced. Stack and colour-calibrate them first, or correct the colour of the result in astronomy software. |
+| **Few yellow keypoints** | Lower the **Corner threshold**; raise **Max keypoints**; raise **Detection size**. |
+| **Keypoints mostly on grass, sky or noise** | Raise **Denoise** to 2–3. |
+| **Images marked UNLINKED** | Look at them: do they really overlap another image? Raise **Ratio test** (0.85–0.9) and **Max distance** (0.4), lower **Min. inliers**, raise **Denoise**, then **Match** again. If it still fails, switch on **show unlinked images** and place them with **Ctrl+drag**. |
+| **A hole at the zenith, or sky-only frames UNLINKED** | Use the RAW files (their focal length and capture time are needed), keep **all pairs**, and **Match** again: sky-only frames are then matched by their stars. Each sky frame needs a few dozen stars and a good overlap with its neighbours. |
+| **Rows looking down (or the nadir) UNLINKED** | Ground shot from close by shifts with the smallest movement of the camera (parallax), and grass at night is mostly noise. Shoot the ground rows from a panoramic head that turns around the lens, or patch the nadir later. |
+| **Clouds, water, or other moving things** | They change between shots, so they cannot be matched reliably (frames showing only clouds usually stay unlinked). Shoot such parts quickly one after another, or place them by hand. |
+| **A wrong pair is used** (lines in all directions, images in the wrong place) | Select it in the **Pair** menu and click **Discard pair**. With **refine** on, most such pairs are rejected automatically. |
+| **Ghosting (doubled objects)** | Keep **refine** on and use **Blend → smart** (default). Remaining problems come from things that changed between shots (e.g. a torch switched on in only one photo), or from **parallax**: close objects shift against the background when the camera is not rotated around its lens (the "nodal point"). |
+| **Visible brightness steps** | **◌ Vignetting** (bands in a clear sky), or **Even out**, then fine-tune per image with **Brightness (sel.)**. |
+| **Horizon curved** | Adjust **Pitch** (and **Roll** if tilted). |
+| **Strongly stretched top or bottom** | Use the **spherical** projection; the status line suggests it when the panorama reaches far up or down. |
+| **Panorama squeezed or stretched** | Adjust **Focal (× auto)**. |
+| **Huge, distorted panorama** | A wrong pair (check the pairs), or use **spherical** / **cylindrical** instead of rectilinear. |
+| **Slow or out of memory** | Turn on **half size** before loading; lower **Preview size**. Full-resolution images need roughly 12 bytes per pixel each, about 300 MB for a 24 MP image. With many images, *all pairs* matching takes longer; *grid* is faster when you know the layout. |
+| **Auto crop keeps only a thin strip** | The panorama is bent. Straighten it with **Pitch** and **Roll** (and choose a suitable projection) first, then **Auto crop** again. |
+| **A project opens without some images** | The status line lists the missing files. They were moved or renamed, and not together with the project file. Put them back, or add them again and match. |
+| **Undo does nothing** | Undo works on settled changes; wait a moment after the last change. While a step runs (*Busy*), undo waits. |
+| **Everything is slow** | Turn on **half size** before loading (RAW and colour-camera FITS); lower **Preview size**. In the stacking tab, **Half size** under RAW conversion. |
+
+---
+
+## 15. Use without the window
+
+**Star stacking from a terminal:** `panostack` runs the same stacking as the
+Star stacking tab. `panostack --help` lists all options. Examples:
+
+```
+panostack --mode freeze --horizon 0.62 --darks darks/ -o night.tif lights/
+panostack --mode trails --fade in --fill-gaps --auto-sky -o trails.jpg lights/
+panostack --preview lights/            # quick check, nothing saved
+```
+
+The frame report and the process log are printed at the end.
+
+**Stitching from your own Rust program:** add PanoStitch as a dependency
+(`panostitch = { path = "…/PanoStitch" }` in your `Cargo.toml`), then:
+
+```rust
+use panostitch::io;
+use panostitch::stitcher::{self, Projection, StitchParams};
+
+fn main() -> Result<(), String> {
+    let paths = vec!["a.NEF".to_string(), "b.NEF".into(), "c.NEF".into()];
+    let p = StitchParams { projection: Projection::Spherical, ..Default::default() };
+    let pano = stitcher::stitch_files(&paths, &p, true, &mut |m| println!("{m}"))?;
+    io::save_panorama("pano.tif", &pano)
+}
+```
+
+`examples/scripted.rs` is a complete example
+(`cargo run --release --example scripted -- a.NEF b.NEF c.NEF`).
+`stitch_files(paths, params, raw_half, log)` loads and stitches;
+`stitch(images, params, log)` stitches images already in memory.
+The fields of `StitchParams`, with their defaults:
+
+| Field | Default | Meaning |
+|---|---|---|
+| `layout` | Layout::All | which pairs to match: `All`, `Sequential`, `Grid` |
+| `cols`, `snake` | 0 (all images), `false` | grid layout |
+| `refine` | `true` | global refinement |
+| `feature_scale` | `0.5` | detection scale |
+| `nkeypoints` | `5000` |  |
+| `denoise` | `1.5` |  |
+| `ratio` | `0.8` |  |
+| `max_distance` | `0.35` |  |
+| `model` | `Model::Homography` | `Homography`, `Affine`, `Similarity`, `Translation` |
+| `ransac_thresh` | `5.0` |  |
+| `min_inliers` | `20` |  |
+| `projection` | `Projection::Cylindrical` | any of [Projections](#6-projections), e.g. `Fisheye`, `LittlePlanet`, `Mollweide` |
+| `blend` | `Blend::Smart` | `Smart`, `Feather`, `Seam`, `Average` |
+| `sharpness` | `3.0` | feather mode: higher = narrower transitions |
+
+**FITS mosaic with a stretched TIFF and a linear FITS result:**
+
+```rust
+use panostitch::stitcher::{Model, Projection, StitchParams};
+
+let p = StitchParams { model: Model::Similarity, refine: false,
+                       projection: Projection::Rectilinear, denoise: 0.75, ..Default::default() };
+let mosaic = stitcher::stitch_files(&tiles, &p, false, &mut |_| {})?;
+io::save_panorama("mosaic.fits", &mosaic)?;                          // linear
+let (black, mid, white) = stitcher::auto_stretch(&mosaic, 0.25, 2.8);
+io::save_panorama("mosaic.tif", &stitcher::hist_stretch(&mosaic, black, mid, white))?;
+```
+
+Star stacking from code: fill a `stacker::StackConfig` (start from
+`StackConfig::default()`) and call `stacker::stack(&config, false, &progress, None)`.
+
+---
+
+## 16. Files
+
+| File | Purpose |
+|---|---|
+| `panostitch` (`panostitch.exe`) | The program (the window). |
+| `panostack` (`panostack.exe`) | Star stacking from the command line (`panostack --help`). |
+| `*.panoproj`, `*.stackproj`, `*.tlproj` | Your project files (wherever you save them). |
+| `ui.toml` in the settings folder | The appearance switches (see [Starting the program](#12-starting-the-program)). |
+| `remembered/`, `recent_projects.txt`, `last_folder.txt` in the settings folder | The settings kept for the next session, the recent projects, the folder file dialogs start in. Delete them to start afresh. |
+| `docs/manual_en.md` | This manual (English). |
+| `docs/manual_cs.md`, `docs/manual_de.md`, `docs/manual_es.md`, `docs/manual_fr.md`, `docs/manual_pl.md` | The manual in Czech, German, Spanish, French and Polish. |
+
+Source code (to build the program yourself):
+
+| Path | Contents |
+|---|---|
+| `Cargo.toml` | The project and the libraries it uses. |
+| `src/image.rs`, `src/io/` | Images; loading and saving (JPEG, PNG, TIFF, BMP, RAW, FITS, XISF). |
+| `src/stitcher/` | Stitching: features, matching, placement, refinement, projections, blending. |
+| `src/stacker/` | Star stacking. |
+| `src/finish.rs` | Post-processing: geometry, stretches (MTF, arcsinh, GHS), white balance, light, curves, colour, detail. |
+| `src/gui/` | The window: the four tabs, the file dialogs, the built-in manual and the window's texts in six languages (`i18n_*.rs`). |
+| `src/bin/` | The two programs, `panostitch` and `panostack`. |
+| `tests/` | Tests: stacking on synthetic night scenes, stitching, post-processing, file formats, and the tabs of the window. Run them with `cargo test --release`. |
+| `examples/scripted.rs` | Using the stitcher from your own Rust code. |

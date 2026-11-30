@@ -81,6 +81,15 @@ impl Welcome {
                 ui.selectable_value(&mut p.lang, l, super::i18n::tr_in(l, l.name()));
             }
         });
+        // The look: dark or light colours, classic or modern (rounder, roomier).
+        ui.horizontal_wrapped(|ui| {
+            ui.label(egui::RichText::new(tr("Appearance:")).weak());
+            ui.selectable_value(&mut p.dark, true, tr("☾ Dark"));
+            ui.selectable_value(&mut p.dark, false, tr("☼ Light"));
+            ui.separator();
+            ui.selectable_value(&mut p.modern, true, tr("◆ Modern"));
+            ui.selectable_value(&mut p.modern, false, tr("Classic"));
+        });
         ui.add_space(6.0);
         ui.label(egui::RichText::new(tr("What do you photograph?")).strong().size(17.0));
         ui.label(tr("PanoStitch shows the tools for that; the others stay hidden. You can switch at any time at the top right (☀ Day / ★ Night), and nothing is lost by it."));

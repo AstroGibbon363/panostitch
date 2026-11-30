@@ -7,10 +7,20 @@
   stitched with PanoStitch from the horizon up to the zenith, shown in the tunnel view.</em>
 </p>
 
-Panorama stitching and star stacking for landscape astrophotography, written in
-Rust. Joins overlapping photos (JPEG, TIFF, PNG, camera RAW, FITS, XISF) into a
-panorama or mosaic, and stacks star images (aligned stars or star trails) with
-calibration frames and sky/ground separation.
+A desktop program for landscape and night-sky photography, in four tabs:
+
+- **Panorama stitcher:** joins overlapping photos (JPEG, TIFF, PNG, camera RAW,
+  FITS, XISF) into a panorama or mosaic, from day landscapes to Milky Way
+  panoramas up to the zenith.
+- **Star stacking:** stacks star images (aligned stars or star trails) with
+  calibration frames and the sky and the landscape handled apart.
+- **Post-processing:** crop, stretch, white balance, curves, colour and noise
+  for a panorama, a stack or any photo.
+- **Timelapse:** a video from a series of frames, with deflicker and a gentle
+  camera move.
+
+**☀ Day / ★ Night** switches between the tools for daylight photos and the
+full set for the night sky.
 
 It is one small native program written in Rust, with no runtime to install.
 The `main` branch holds the latest release; development happens on the
@@ -25,7 +35,10 @@ panostitch [images or project files …]   # the window
 panostack [options] LIGHT_FRAMES_OR_FOLDER # star stacking, no window (see --help)
 ```
 
-The user manual is in `docs/` (English, Czech, German, Spanish, French, Polish) and inside the program (F1). The Timelapse tab
+**User manual:** [English](docs/manual_en.md) · [Česky](docs/manual_cs.md) ·
+[Deutsch](docs/manual_de.md) · [Español](docs/manual_es.md) ·
+[Français](docs/manual_fr.md) · [Polski](docs/manual_pl.md). The same manual is
+inside the program (F1 opens the chapter of the tab you are in). The Timelapse tab
 makes MP4 and WebM videos with ffmpeg if it is installed (optional; animated
 GIF and numbered images work without it).
 

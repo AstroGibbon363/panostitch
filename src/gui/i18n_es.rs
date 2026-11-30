@@ -1223,4 +1223,7 @@ pub const T: &[(&str, &str)] = &[
     ("Needs two or more matched photos.", "Necesita dos o más fotos emparejadas."),
     ("The fit failed.", "El ajuste falló."),
     ("The overlaps do not show a plausible vignetting (moving clouds or light?).", "Los solapes no muestran un viñeteo plausible (¿nubes o luz en movimiento?)."),
+    ("Appearance:", "Apariencia:"),
+    ("☼ Light", "☼ Claro"),
+    ("Classic", "Clásico"),
 ];

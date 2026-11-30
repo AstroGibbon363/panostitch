@@ -425,7 +425,11 @@ pub fn hidden_note(ui: &mut egui::Ui, show: Show, in_use: &[&str]) -> bool {
 }
 
 pub fn apply_style(ctx: &egui::Context, p: Prefs) {
-    ctx.set_visuals(if p.dark { egui::Visuals::dark() } else { egui::Visuals::light() });
+    // Pin egui's theme to the choice: otherwise it follows the system's theme, and
+    // the colours set here (only on the active theme) were not the ones shown at start.
+    let theme = if p.dark { egui::Theme::Dark } else { egui::Theme::Light };
+    ctx.set_theme(theme);
+    ctx.set_visuals_of(theme, if p.dark { egui::Visuals::dark() } else { egui::Visuals::light() });
     ctx.all_styles_mut(|s| {
         let r = if p.modern { 8 } else { 2 };
         for w in [&mut s.visuals.widgets.noninteractive, &mut s.visuals.widgets.inactive, &mut s.visuals.widgets.hovered, &mut s.visuals.widgets.active, &mut s.visuals.widgets.open] {
@@ -846,6 +850,7 @@ impl App {
             self.prefs = w;
             save_prefs(self.prefs);
             i18n::set_lang(self.prefs.lang);
+            apply_style(&ctx, self.prefs);
         }
         // A tab's tour the first time it is shown (after the welcome window).
         let t = self.tab.tour();
@@ -872,10 +877,10 @@ impl App {
         // F1: the manual at the chapter of the tab on show.
         if ctx.input(|i| i.key_pressed(egui::Key::F1)) {
             let ch = match self.tab {
-                Tab::Stitch => "5",
-                Tab::Stack => "13",
-                Tab::Finish => "16",
-                Tab::Timelapse => "17",
+                Tab::Stitch => "2",
+                Tab::Stack => "8",
+                Tab::Finish => "9",
+                Tab::Timelapse => "10",
             };
             self.help.show_chapter(self.prefs.lang, Some(ch));
         }
@@ -1055,4 +1060,27 @@ pub fn run(paths: Vec<String>) -> eframe::Result {
         ..Default::default()
     };
     eframe::run_native("PanoStitch", opts, Box::new(move |cc| Ok(Box::new(App::new(cc, paths)))))
+}
+
+#[cfg(test)]
+mod style_tests {
+    use super::*;
+
+    /// The saved look is the one shown, whatever the system's theme (dark chosen
+    /// on a light desktop came up light until the box was ticked again).
+    #[test]
+    fn the_chosen_look_wins_over_the_system_theme() {
+        for (dark, system) in [(true, egui::Theme::Light), (false, egui::Theme::Dark)] {
+            let ctx = egui::Context::default();
+            let p = Prefs { dark, modern: true, simple: false, night: true, welcome: false, tours: false, tours_seen: 0, lang: i18n::Lang::En };
+            apply_style(&ctx, p);
+            for _ in 0..2 {
+                let input = egui::RawInput { system_theme: Some(system), ..Default::default() };
+                let _ = ctx.run_ui(input, |_| {});
+            }
+            let s = ctx.global_style();
+            assert_eq!(s.visuals.dark_mode, dark, "dark chosen: {dark}, system: {system:?}");
+            assert_eq!(s.spacing.item_spacing.y, 6.0, "modern spacing shown");
+        }
+    }
 }

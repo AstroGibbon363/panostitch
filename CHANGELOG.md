@@ -2,12 +2,16 @@
 
 ## v0.5.0 (in development)
 
-Also contains every fix of v0.4.1 (curves crash, portrait photos upright in Star stacking, stacking messages translated, no console windows on Windows, and the others listed there) and of v0.4.2 (file names under the output path fields, the kind of distortion correction translated).
+Also contains every fix of v0.4.1 (curves crash, portrait photos upright in Star stacking, stacking messages translated, no console windows on Windows, and the others listed there) of v0.4.2 (file names under the output path fields, the kind of distortion correction translated) and of v0.4.3 (the saved Dark / Modern look shown from the start).
 
 ### Simpler window
 - **☀ Day / ★ Night** (top right): Day shows only what daylight photos need and hides the tools for the night sky (the Star stacking tab, plate solving, sky grid, display modes, stretching linear data, neutral background, star reduction, FITS / XISF, linear saving). Hiding changes no setting; a line lists hidden settings that are in use. Night photos opened in Day mode bring a hint to switch.
 - **Advanced ▸** sections in every step for the rarely needed settings (matching parameters, RAW reading, the crop in numbers, a timelapse's camera move, the stacking options beyond composition and sky region). The reference image, the features and the composing step stay in view: a day panorama goes wrong there too (stucco, people walking).
-- **Welcome window** at the first start: language (English by default), Day or Night, the tabs, how to start; it can be turned off, **Tour ▾** opens it again. A **short tour of each tab** comes the first time the tab is opened, and from **Tour ▾ → This tab**. *Dark* and *Modern* moved into an **Appearance** menu, so the top bar fits 1280 px in every language.
+- **Welcome window** at the first start: language (English by default), dark or light and modern or classic look, Day or Night, the tabs, how to start; it can be turned off, **Tour ▾** opens it again. A **short tour of each tab** comes the first time the tab is opened, and from **Tour ▾ → This tab**. *Dark* and *Modern* moved into an **Appearance** menu, so the top bar fits 1280 px in every language.
+- **The manual, rewritten by tab:** 1 Getting started (the four tabs, the top bar, the welcome window), 2–7 the Panorama tab, 8 Star stacking, 9 Post-processing, 10 Timelapse, 11–16 for all tabs (RAW, FITS, saving, troubleshooting, command line, files). It was a panorama manual with the other tabs added at the end, still described the window of v0.3 (*RAW via* and *half size* in the left column, *Dark* and *Modern* in the top bar) and called Post-processing and Timelapse *in development*. F1 opens the new chapter of each tab. All six languages; the Czech and German manuals no longer name tabs in English.
+
+### Fixes
+- **Dark and Modern at the first start:** with a light desktop theme, the saved *Dark* / *Modern* choice came up light and classic (the boxes ticked, the window not), until a box was ticked again. The window now follows the choice, not the desktop's theme.
 
 ### Panorama tab
 - **◌ Vignetting** (step 4): the photos' darker corners are measured where they overlap, together with each photo's brightness (as Hugin's photometric optimisation, robust to clouds, people and stars that moved), and taken out, so a clear blue or night sky has no bands where the photos meet. Konice (Tokina 11–20 wide open): corners 0.44 EV darker, the wedge-shaped bands in the sky gone. Saved in the project.
@@ -38,6 +42,16 @@ Also contains every fix of v0.4.1 (curves crash, portrait photos upright in Star
 ### Star stacking
 - **Normalisation** of the frames before they are combined, as in Siril: *Additive*, *Multiplicative* (the former *Unify exposure*) or *Additive with scaling* (Siril's default for stacking with rejection).
 - **Remove each frame's gradient:** a plane (a gradient of the first order, as Siril's *subsky 1*) fitted to the sky of every frame and taken out before stacking, for light pollution that changes from frame to frame. Stars and objects are left out of the fit; on landscapes only the sky region is corrected.
+
+## v0.4.3
+
+Released 2026-11-30. The manual rewritten by tab, and the saved Dark / Modern look shown right from the start.
+
+### Manual
+- **The manual, rewritten by tab:** 1 Getting started (the four tabs, the top bar, the welcome window), 2–7 the Panorama tab, 8 Star stacking, 9 Post-processing, 10 Timelapse, 11–16 for all tabs (RAW, FITS, saving, troubleshooting, command line, files). It was a panorama manual with the other tabs added at the end, still described the window of v0.3 (*RAW via* and *half size* in the left column, *Dark* and *Modern* in the top bar) and called Post-processing and Timelapse *in development*. F1 opens the new chapter of each tab. All six languages; the Czech and German manuals no longer name tabs in English.
+
+### Fixes
+- **Dark and Modern at the first start:** with a light desktop theme, the saved *Dark* / *Modern* choice came up light and classic (the boxes ticked, the window not), until a box was ticked again. The window now follows the choice, not the desktop's theme.
 
 ## v0.4.2
 
