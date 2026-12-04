@@ -1965,10 +1965,10 @@ impl StitchTab {
         }
         ui.heading(tr("1 · Features"));
         egui::Grid::new("feat").num_columns(2).show(ui, |ui| {
-            slider(ui, tr("Detection size (px)"), &mut self.p.det_px, 500..=6000, 100.0);
-            slider(ui, tr("Max keypoints"), &mut self.p.nkp, 500..=15000, 500.0);
-            slider(ui, tr("Corner threshold"), &mut self.p.thr, 0.0..=0.02, 0.0001);
-            slider(ui, tr("Denoise (σ px)"), &mut self.p.denoise, 0.0..=4.0, 0.05);
+            slider(ui, tr("Detection size (px)"), &mut self.p.det_px, 500..=6000, 100.0, Params::default().det_px);
+            slider(ui, tr("Max keypoints"), &mut self.p.nkp, 500..=15000, 500.0, Params::default().nkp);
+            slider(ui, tr("Corner threshold"), &mut self.p.thr, 0.0..=0.02, 0.0001, Params::default().thr);
+            slider(ui, tr("Denoise (σ px)"), &mut self.p.denoise, 0.0..=4.0, 0.05, Params::default().denoise);
         });
         ui.horizontal_wrapped(|ui| {
             if ui.button(tr("Detect features")).clicked() {
@@ -1984,15 +1984,15 @@ impl StitchTab {
         egui::Grid::new("match").num_columns(2).show(ui, |ui| {
             combo(ui, tr("Pairs"), &mut self.p.layout, &[Layout::All, Layout::Sequential, Layout::Grid], |l| match l { Layout::All => "all pairs", Layout::Sequential => "sequential", Layout::Grid => "grid" }); // tr
             if self.p.layout == Layout::Grid {
-                slider(ui, tr("Grid columns"), &mut self.p.cols, 1..=60, 1.0);
+                slider(ui, tr("Grid columns"), &mut self.p.cols, 1..=60, 1.0, Params::default().cols);
                 ui.label("");
                 ui.checkbox(&mut self.p.snake, tr("snake (every 2nd row reversed)"));
                 ui.end_row();
             }
-            slider(ui, tr("Ratio test"), &mut self.p.ratio, 0.5..=0.95, 0.005);
-            slider(ui, tr("Max distance"), &mut self.p.maxd, 0.1..=0.5, 0.005);
-            slider(ui, tr("RANSAC tol. (px)"), &mut self.p.tol, 0.5..=20.0, 0.1);
-            slider(ui, tr("Min. inliers"), &mut self.p.mininl, 6..=100, 1.0);
+            slider(ui, tr("Ratio test"), &mut self.p.ratio, 0.5..=0.95, 0.005, Params::default().ratio);
+            slider(ui, tr("Max distance"), &mut self.p.maxd, 0.1..=0.5, 0.005, Params::default().maxd);
+            slider(ui, tr("RANSAC tol. (px)"), &mut self.p.tol, 0.5..=20.0, 0.1, Params::default().tol);
+            slider(ui, tr("Min. inliers"), &mut self.p.mininl, 6..=100, 1.0, Params::default().mininl);
             combo(ui, tr("Model"), &mut self.p.model, &Model::ALL, |m| m.name());
             ui.label("");
             if ui.checkbox(&mut self.p.refine, tr("global refinement")).changed() && !self.pairs.is_empty() {
@@ -2055,7 +2055,7 @@ impl StitchTab {
                 self.vstate.fit = true;
                 redo = true;
             }
-            redo |= slider(ui, tr("Focal (× auto)"), &mut self.p.focal, 0.3..=3.0, 0.005);
+            redo |= slider(ui, tr("Focal (× auto)"), &mut self.p.focal, 0.3..=3.0, 0.005, Params::default().focal);
             redo |= angle(ui, tr("Yaw (°)"), &mut self.p.yaw, 180.0, false);
             redo |= angle(ui, tr("Pitch (°)"), &mut self.p.pitch, 90.0, true);
             redo |= angle(ui, tr("Roll (°)"), &mut self.p.roll, 45.0, true);
@@ -2073,13 +2073,13 @@ impl StitchTab {
         egui::Grid::new("comp").num_columns(2).show(ui, |ui| {
             if !simple {
                 redo |= combo(ui, tr("Blend"), &mut self.p.blend, &Blend::ALL, |b| b.name());
-                slider(ui, tr("Preview size (px)"), &mut self.p.prev_px, 500..=4000, 100.0);
+                slider(ui, tr("Preview size (px)"), &mut self.p.prev_px, 500..=4000, 100.0, Params::default().prev_px);
             }
-            redo |= slider(ui, tr("Exposure (EV)"), &mut self.p.ev, -3.0..=8.0, 0.05);
+            redo |= slider(ui, tr("Exposure (EV)"), &mut self.p.ev, -3.0..=8.0, 0.05, Params::default().ev);
             if !simple && self.sel < self.items.len() {
                 // Brightness applies to all selected images.
                 let mut g = self.items[self.sel].gain;
-                if slider(ui, tr("Brightness (sel.)"), &mut g, 0.3..=3.0, 0.005) {
+                if slider(ui, tr("Brightness (sel.)"), &mut g, 0.3..=3.0, 0.005, 1.0) {
                     for i in self.targets() {
                         self.items[i].gain = g;
                     }
@@ -2167,9 +2167,9 @@ impl StitchTab {
             histogram_of(ui, &it.disp, 2f32.powf(self.p.ev as f32), stretch);
         }
         egui::Grid::new("str").num_columns(2).show(ui, |ui| {
-            slider(ui, tr("Black point"), &mut self.p.black, 0.0..=0.5, 0.0005);
-            slider(ui, tr("Midtones"), &mut self.p.mid, 0.0005..=0.9995, 0.0005);
-            slider(ui, tr("White point"), &mut self.p.white, 0.5..=1.0, 0.0005);
+            slider(ui, tr("Black point"), &mut self.p.black, 0.0..=0.5, 0.0005, Params::default().black);
+            slider(ui, tr("Midtones"), &mut self.p.mid, 0.0005..=0.9995, 0.0005, Params::default().mid);
+            slider(ui, tr("White point"), &mut self.p.white, 0.5..=1.0, 0.0005, Params::default().white);
         });
         ui.horizontal_wrapped(|ui| {
             if ui.button(tr("Auto stretch")).clicked() {
@@ -2204,7 +2204,7 @@ impl StitchTab {
         });
         egui::Grid::new("outsize").num_columns(2).show(ui, |ui| {
             ui.label(tr("Output size"));
-            ui.add(egui::Slider::new(&mut self.p.out_pct, 10.0..=200.0).step_by(5.0).suffix(" %"))
+            super::dflt(ui.add(egui::Slider::new(&mut self.p.out_pct, 10.0..=200.0).step_by(5.0).suffix(" %")), &mut self.p.out_pct, Params::default().out_pct)
                 .on_hover_text(tr("Size of the saved panorama: 100 % keeps the photos' full camera resolution (RAWs loaded at half size are read again at full size when saving), 50 % halves width and height, above 100 % enlarges."));
             ui.end_row();
             ui.label("");
@@ -2838,8 +2838,8 @@ pub(crate) fn angle(ui: &mut egui::Ui, label: &str, v: &mut f64, max: f64, fine_
         if fine_centre {
             s = s.logarithmic(true).smallest_positive(0.05);
         }
-        ch |= ui.add(s).on_hover_text(tr("Drag for big changes; fine near 0°")).changed();
-        ch |= ui.add(egui::DragValue::new(v).speed(0.02).range(-max..=max).max_decimals(2).suffix("°")).on_hover_text(tr("Drag slowly for fine changes, or double-click and type")).changed();
+        ch |= super::dflt(ui.add(s), v, 0.0).on_hover_text(tr("Drag for big changes; fine near 0°")).changed();
+        ch |= super::dflt(ui.add(egui::DragValue::new(v).speed(0.02).range(-max..=max).max_decimals(2).suffix("°")), v, 0.0).on_hover_text(tr("Drag slowly for fine changes, click and type, or double-click for 0°")).changed();
         let step = if ui.input(|i| i.modifiers.shift) { 1.0 } else { 0.1 };
         if ui.small_button("◀").on_hover_text(tr("−0.1° (Shift: −1°)")).clicked() {
             *v = ((*v - step) * 100.0).round() / 100.0;

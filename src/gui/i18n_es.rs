@@ -1107,4 +1107,5 @@ pub const T: &[(&str, &str)] = &[
     ("Pair matches shows each pair: one with few inliers can be matched again, or discarded.", "Coincidencias del par muestra cada par: uno con pocos inliers puede emparejarse de nuevo o descartarse."),
     ("Yaw, Pitch and Roll level and turn the view.", "Guiñada, Cabeceo y Alabeo nivelan y giran la vista."),
     ("✂ Crop draws the part to keep.", "✂ Recortar dibuja la parte que se queda."),
+    ("Drag slowly for fine changes, click and type, or double-click for 0°", "Arrastre despacio para cambios finos, haga clic y escriba, o doble clic para 0°"),
 ];

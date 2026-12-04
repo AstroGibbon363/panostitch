@@ -1,5 +1,9 @@
 # Changes
 
+## v0.4.4 (in development)
+
+- **Double-click a slider** to set it back to its default value, in every tab (also the yaw / pitch / roll boxes: back to 0°). Thanks to frivoal ([#2](https://github.com/AstroGibbon363/panostitch/issues/2)).
+
 ## v0.4.3
 
 Released 2026-11-30. The manual rewritten by tab, and the saved Dark / Modern look shown right from the start.

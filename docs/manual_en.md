@@ -129,7 +129,7 @@ on Linux, `~/Library/Application Support/panostitch` on macOS,
 ### 1.5 Working comfortably
 
 - **Typing values:** every slider has a number box next to it. Click it, type a
-  value and press **Enter**.
+  value and press **Enter**. **Double-click** a slider to set it back to its default.
 - **Drag and drop:** drop images or a folder onto the window to add them to
   the tab on show (Post-processing opens the first image). A dropped project
   file opens in its own tab.

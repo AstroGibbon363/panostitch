@@ -1107,4 +1107,5 @@ pub const T: &[(&str, &str, &str)] = &[
     ("Pair matches shows each pair: one with few inliers can be matched again, or discarded.", "Shody párů ukážou každý pár: ten s málo inliery jde spárovat znovu, nebo zahodit.", "Paarzuordnungen zeigt jedes Paar: eines mit wenigen Inliern lässt sich neu abgleichen oder verwerfen."),
     ("Yaw, Pitch and Roll level and turn the view.", "Natočení, Sklon a Naklonění srovnají a otočí pohled.", "Gieren, Neigung und Rollen richten die Ansicht aus und drehen sie."),
     ("✂ Crop draws the part to keep.", "✂ Ořez vyznačí část, která zůstane.", "✂ Zuschnitt zieht den Teil, der bleibt."),
+    ("Drag slowly for fine changes, click and type, or double-click for 0°", "Táhněte pomalu pro jemné změny, klikněte a napište, nebo poklepejte pro 0°", "Langsam ziehen für feine Änderungen, klicken und tippen, oder doppelklicken für 0°"),
 ];

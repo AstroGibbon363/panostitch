@@ -1374,7 +1374,7 @@ fn stack_report(r: &StackResult, secs: f64, calib: &str, nlights: usize) -> supe
                     }
                     6 => {
                         ui.checkbox(&mut self.cfg.foreground.match_brightness, tr("Match brightness to the stacked ground"));
-                        ui.add(egui::Slider::new(&mut self.cfg.foreground.ev, -3.0..=3.0).step_by(0.1).text(tr("Exposure (EV)")));
+                        super::dflt(ui.add(egui::Slider::new(&mut self.cfg.foreground.ev, -3.0..=3.0).step_by(0.1).text(tr("Exposure (EV)"))), &mut self.cfg.foreground.ev, StackConfig::default().foreground.ev);
                     }
                     7 => {
                         ui.label(tr("Saved as (edit the full path here, or use the Save as row on the left):"));
@@ -1411,12 +1411,12 @@ fn stack_report(r: &StackResult, secs: f64, calib: &str, nlights: usize) -> supe
                 egui::Grid::new("sky").num_columns(2).show(ui, |ui| {
                     combo(ui, tr("Sky region"), &mut self.cfg.sky.mode, SkyMode::ALL, |v| v.name());
                     let mut g = self.cfg.sky.gradient * 100.0;
-                    if slider(ui, tr("Gradient (% height)"), &mut g, 1.0..=50.0, 1.0) {
+                    if slider(ui, tr("Gradient (% height)"), &mut g, 1.0..=50.0, 1.0, 10.0) {
                         self.cfg.sky.gradient = g / 100.0;
                     }
-                    slider(ui, tr("Brush size (% width)"), &mut self.brush, 0.5..=30.0, 0.5);
+                    slider(ui, tr("Brush size (% width)"), &mut self.brush, 0.5..=30.0, 0.5, 5.0);
                     let mut f = self.cfg.sky.feather * 100.0;
-                    if slider(ui, tr("Mask feather (% width)"), &mut f, 0.0..=10.0, 0.5) {
+                    if slider(ui, tr("Mask feather (% width)"), &mut f, 0.0..=10.0, 0.5, StackConfig::default().sky.feather * 100.0) {
                         self.cfg.sky.feather = f / 100.0;
                     }
                 });
@@ -1451,9 +1451,9 @@ fn stack_report(r: &StackResult, secs: f64, calib: &str, nlights: usize) -> supe
             Some(3) => {
                 let c = &mut self.cfg;
                 egui::Grid::new("sig").num_columns(2).show(ui, |ui| {
-                    slider(ui, tr("Sigma low"), &mut c.sigma.low, 1.0..=5.0, 0.1);
-                    slider(ui, tr("Sigma high"), &mut c.sigma.high, 1.0..=5.0, 0.1);
-                    slider(ui, tr("Iterations"), &mut c.sigma.iters, 1..=10, 1.0);
+                    slider(ui, tr("Sigma low"), &mut c.sigma.low, 1.0..=5.0, 0.1, StackConfig::default().sigma.low);
+                    slider(ui, tr("Sigma high"), &mut c.sigma.high, 1.0..=5.0, 0.1, StackConfig::default().sigma.high);
+                    slider(ui, tr("Iterations"), &mut c.sigma.iters, 1..=10, 1.0, StackConfig::default().sigma.iters);
                 });
                 note(ui, "Sigma clipping");
             }
@@ -1462,14 +1462,14 @@ fn stack_report(r: &StackResult, secs: f64, calib: &str, nlights: usize) -> supe
                 ui.checkbox(&mut c.reject.auto, tr("Reject bad frames automatically"));
                 egui::Grid::new("rej").num_columns(2).show(ui, |ui| {
                     let (mut l, mut st) = (c.reject.min_light * 100.0, c.reject.min_stars * 100.0);
-                    if slider(ui, tr("Min. light (%)"), &mut l, 10.0..=95.0, 5.0) {
+                    if slider(ui, tr("Min. light (%)"), &mut l, 10.0..=95.0, 5.0, StackConfig::default().reject.min_light * 100.0) {
                         c.reject.min_light = l / 100.0;
                     }
-                    if slider(ui, tr("Min. stars (%)"), &mut st, 10.0..=95.0, 5.0) {
+                    if slider(ui, tr("Min. stars (%)"), &mut st, 10.0..=95.0, 5.0, StackConfig::default().reject.min_stars * 100.0) {
                         c.reject.min_stars = st / 100.0;
                     }
-                    slider(ui, tr("Max. FWHM (×)"), &mut c.reject.max_fwhm, 1.1..=3.0, 0.05);
-                    slider(ui, tr("Max. elongation (×)"), &mut c.reject.max_elong, 1.05..=2.0, 0.05);
+                    slider(ui, tr("Max. FWHM (×)"), &mut c.reject.max_fwhm, 1.1..=3.0, 0.05, StackConfig::default().reject.max_fwhm);
+                    slider(ui, tr("Max. elongation (×)"), &mut c.reject.max_elong, 1.05..=2.0, 0.05, StackConfig::default().reject.max_elong);
                 });
                 note(ui, "Frame rejection");
             }
@@ -1504,7 +1504,7 @@ fn stack_report(r: &StackResult, secs: f64, calib: &str, nlights: usize) -> supe
             Some(_) => {
                 let c = &mut self.cfg;
                 ui.checkbox(&mut c.timelapse.0, tr("Time-lapse"));
-                ui.add(egui::Slider::new(&mut c.timelapse.1, 2..=200).text(tr("Frames per stack")));
+                super::dflt(ui.add(egui::Slider::new(&mut c.timelapse.1, 2..=200).text(tr("Frames per stack"))), &mut c.timelapse.1, StackConfig::default().timelapse.1);
                 ui.label(crate::trf!("{} light frames → {} frames", nstars, (nstars + 1).saturating_sub(c.timelapse.1)));
                 note(ui, "Time-lapse");
             }
@@ -1551,14 +1551,14 @@ fn stack_report(r: &StackResult, secs: f64, calib: &str, nlights: usize) -> supe
                     });
                 }
                 if rbf_ok && c.bg_model == BgModel::Rbf {
-                    ch(ui.add(egui::Slider::new(&mut c.bg_samples, 8..=40).text(tr("Samples per line"))).on_hover_text(tr("Sample boxes along the long side: more follow smaller changes of the background")), "Background extraction");
-                    ch(ui.add(egui::Slider::new(&mut c.bg_tolerance, 0.25..=4.0).logarithmic(true).text(tr("Grid tolerance"))).on_hover_text(tr("How far a sample may stand out from its neighbours before it is taken for an object (galaxy, nebula, Milky Way) and left out, with its surroundings. Higher keeps more samples; lower if objects get darkened around")), "Background extraction");
+                    ch(super::dflt(ui.add(egui::Slider::new(&mut c.bg_samples, 8..=40).text(tr("Samples per line"))), &mut c.bg_samples, StackConfig::default().bg_samples).on_hover_text(tr("Sample boxes along the long side: more follow smaller changes of the background")), "Background extraction");
+                    ch(super::dflt(ui.add(egui::Slider::new(&mut c.bg_tolerance, 0.25..=4.0).logarithmic(true).text(tr("Grid tolerance"))), &mut c.bg_tolerance, StackConfig::default().bg_tolerance).on_hover_text(tr("How far a sample may stand out from its neighbours before it is taken for an object (galaxy, nebula, Milky Way) and left out, with its surroundings. Higher keeps more samples; lower if objects get darkened around")), "Background extraction");
                     if ui.checkbox(&mut self.show_samples, tr("Show the samples")).on_hover_text(tr("On the result: green = used, red = left out")).changed() && self.show_samples {
                         self.view = ViewKind::Result;
                     }
-                    ch(ui.add(egui::Slider::new(&mut c.bg_smooth, 0.0..=1.0).step_by(0.05).text(tr("Smoothing"))).on_hover_text(tr("0 = the surface goes close to every sample, 1 = very smooth")), "Background extraction");
+                    ch(super::dflt(ui.add(egui::Slider::new(&mut c.bg_smooth, 0.0..=1.0).step_by(0.05).text(tr("Smoothing"))), &mut c.bg_smooth, StackConfig::default().bg_smooth).on_hover_text(tr("0 = the surface goes close to every sample, 1 = very smooth")), "Background extraction");
                 } else {
-                    ch(ui.add(egui::Slider::new(&mut c.bg_extraction.1, 1..=4).text(tr("Degree"))), "Background extraction");
+                    ch(super::dflt(ui.add(egui::Slider::new(&mut c.bg_extraction.1, 1..=4).text(tr("Degree"))), &mut c.bg_extraction.1, StackConfig::default().bg_extraction.1), "Background extraction");
                     if !rbf_ok {
                         ui.weak(tr("RBF is offered for All sky (deep sky); landscapes use the polynomial."));
                     }
@@ -1586,13 +1586,13 @@ fn stack_report(r: &StackResult, secs: f64, calib: &str, nlights: usize) -> supe
                             }
                         }
                     });
-                    ch(ui.add(egui::Slider::new(&mut c.manual_cal.temperature, -1.0..=1.0).step_by(0.01).text(tr("Temperature"))), "Color calibration");
-                    ch(ui.add(egui::Slider::new(&mut c.manual_cal.tint, -1.0..=1.0).step_by(0.01).text(tr("Tint"))), "Color calibration");
+                    ch(super::dflt(ui.add(egui::Slider::new(&mut c.manual_cal.temperature, -1.0..=1.0).step_by(0.01).text(tr("Temperature"))), &mut c.manual_cal.temperature, StackConfig::default().manual_cal.temperature), "Color calibration");
+                    ch(super::dflt(ui.add(egui::Slider::new(&mut c.manual_cal.tint, -1.0..=1.0).step_by(0.01).text(tr("Tint"))), &mut c.manual_cal.tint, StackConfig::default().manual_cal.tint), "Color calibration");
                 }
             }
             ch(ui.checkbox(&mut c.color_noise.0, tr("Reduce colour noise")), "Reduce colour noise");
             if c.color_noise.0 {
-                ch(ui.add(egui::Slider::new(&mut c.color_noise.1, 5.0..=100.0).step_by(5.0).text(tr("Strength"))), "Reduce colour noise");
+                ch(super::dflt(ui.add(egui::Slider::new(&mut c.color_noise.1, 5.0..=100.0).step_by(5.0).text(tr("Strength"))), &mut c.color_noise.1, StackConfig::default().color_noise.1), "Reduce colour noise");
             }
         }
         let before = c.light_pollution.filter;
@@ -1608,12 +1608,12 @@ fn stack_report(r: &StackResult, secs: f64, calib: &str, nlights: usize) -> supe
             }
         };
         if c.light_pollution.filter != Pollution::Off {
-            ch(ui.add(egui::Slider::new(&mut c.light_pollution.strength, 0.0..=100.0).step_by(1.0).text(tr("Strength"))), "Reduce light pollution");
+            ch(super::dflt(ui.add(egui::Slider::new(&mut c.light_pollution.strength, 0.0..=100.0).step_by(1.0).text(tr("Strength"))), &mut c.light_pollution.strength, StackConfig::default().light_pollution.strength), "Reduce light pollution");
             if !simple {
                 if c.light_pollution.filter == Pollution::DeepSky {
-                    ch(ui.add(egui::Slider::new(&mut c.light_pollution.degree, 1..=4).text(tr("Degree (deep sky)"))), "Reduce light pollution");
+                    ch(super::dflt(ui.add(egui::Slider::new(&mut c.light_pollution.degree, 1..=4).text(tr("Degree (deep sky)"))), &mut c.light_pollution.degree, StackConfig::default().light_pollution.degree), "Reduce light pollution");
                 } else {
-                    ch(ui.add(egui::Slider::new(&mut c.light_pollution.tiles, 6..=48).text(tr("Tiles (uneven)"))), "Reduce light pollution");
+                    ch(super::dflt(ui.add(egui::Slider::new(&mut c.light_pollution.tiles, 6..=48).text(tr("Tiles (uneven)"))), &mut c.light_pollution.tiles, StackConfig::default().light_pollution.tiles), "Reduce light pollution");
                     ch(ui.checkbox(&mut c.light_pollution.iaa, tr("I.A.A. (also the foreground)")), "Reduce light pollution");
                 }
                 ch(ui.checkbox(&mut self.show_bg, tr("Show removed background")), "Reduce light pollution");
@@ -1622,7 +1622,7 @@ fn stack_report(r: &StackResult, secs: f64, calib: &str, nlights: usize) -> supe
         if !simple {
             ch(ui.checkbox(&mut c.enhance_stars.0, tr("Enhance star light")), "Enhance star light");
             if c.enhance_stars.0 {
-                ch(ui.add(egui::Slider::new(&mut c.enhance_stars.1, 0.0..=100.0).step_by(1.0).text(tr("Strength"))), "Enhance star light");
+                ch(super::dflt(ui.add(egui::Slider::new(&mut c.enhance_stars.1, 0.0..=100.0).step_by(1.0).text(tr("Strength"))), &mut c.enhance_stars.1, StackConfig::default().enhance_stars.1), "Enhance star light");
             }
         }
         ch(ui.checkbox(&mut c.auto_brightness, tr("Auto brightness")), "Auto brightness");
@@ -1646,9 +1646,9 @@ fn stack_report(r: &StackResult, secs: f64, calib: &str, nlights: usize) -> supe
             }
             ui.checkbox(&mut c.stretch.auto, tr("Automatic stretch"));
             let mut moved = false;
-            moved |= ui.add(egui::Slider::new(&mut c.stretch.black, 0.0..=0.5).step_by(0.0005).text(tr("Black point"))).changed();
-            moved |= ui.add(egui::Slider::new(&mut c.stretch.mid, 0.0005..=0.9995).step_by(0.0005).text(tr("Midtones"))).changed();
-            moved |= ui.add(egui::Slider::new(&mut c.stretch.white, 0.5..=1.0).step_by(0.0005).text(tr("White point"))).changed();
+            moved |= super::dflt(ui.add(egui::Slider::new(&mut c.stretch.black, 0.0..=0.5).step_by(0.0005).text(tr("Black point"))), &mut c.stretch.black, StackConfig::default().stretch.black).changed();
+            moved |= super::dflt(ui.add(egui::Slider::new(&mut c.stretch.mid, 0.0005..=0.9995).step_by(0.0005).text(tr("Midtones"))), &mut c.stretch.mid, StackConfig::default().stretch.mid).changed();
+            moved |= super::dflt(ui.add(egui::Slider::new(&mut c.stretch.white, 0.5..=1.0).step_by(0.0005).text(tr("White point"))), &mut c.stretch.white, StackConfig::default().stretch.white).changed();
             if moved {
                 c.stretch.auto = false; // moving a stretch slider: by hand from now on
                 changed = Some("Tone");
@@ -1660,16 +1660,16 @@ fn stack_report(r: &StackResult, secs: f64, calib: &str, nlights: usize) -> supe
             }
             let mut moved = ui.checkbox(&mut c.stretch.auto, tr("Black point from the background")).on_hover_text(tr("Measured on the sky background; untick to set it by hand")).changed();
             if c.tone == Tone::Asinh {
-                moved |= ui.add(egui::Slider::new(&mut c.stretch.asinh, 1.0..=10000.0).logarithmic(true).text(tr("Stretch factor"))).on_hover_text(tr("1 = almost none, 10000 = very strong. Long deep-sky stacks with a faint background need several thousand")).changed();
+                moved |= super::dflt(ui.add(egui::Slider::new(&mut c.stretch.asinh, 1.0..=10000.0).logarithmic(true).text(tr("Stretch factor"))), &mut c.stretch.asinh, StackConfig::default().stretch.asinh).on_hover_text(tr("1 = almost none, 10000 = very strong. Long deep-sky stacks with a faint background need several thousand")).changed();
             } else {
-                moved |= ui.add(egui::Slider::new(&mut c.stretch.ghs_d, 0.0..=10.0).step_by(0.05).text(tr("Stretch ln(D+1)"))).on_hover_text(tr("How strong the stretch is")).changed();
-                moved |= ui.add(egui::Slider::new(&mut c.stretch.ghs_b, -5.0..=15.0).step_by(0.1).text(tr("Local intensity b"))).on_hover_text(tr("Concentrates the stretch around the symmetry point: higher = narrower, more contrast there")).changed();
+                moved |= super::dflt(ui.add(egui::Slider::new(&mut c.stretch.ghs_d, 0.0..=10.0).step_by(0.05).text(tr("Stretch ln(D+1)"))), &mut c.stretch.ghs_d, StackConfig::default().stretch.ghs_d).on_hover_text(tr("How strong the stretch is")).changed();
+                moved |= super::dflt(ui.add(egui::Slider::new(&mut c.stretch.ghs_b, -5.0..=15.0).step_by(0.1).text(tr("Local intensity b"))), &mut c.stretch.ghs_b, StackConfig::default().stretch.ghs_b).on_hover_text(tr("Concentrates the stretch around the symmetry point: higher = narrower, more contrast there")).changed();
                 if !c.stretch.auto {
-                    moved |= ui.add(egui::Slider::new(&mut c.stretch.ghs_sp, 0.0..=1.0).logarithmic(true).smallest_positive(1e-4).text(tr("Symmetry point"))).changed();
+                    moved |= super::dflt(ui.add(egui::Slider::new(&mut c.stretch.ghs_sp, 0.0..=1.0).logarithmic(true).smallest_positive(1e-4).text(tr("Symmetry point"))), &mut c.stretch.ghs_sp, StackConfig::default().stretch.ghs_sp).changed();
                 }
             }
             if !c.stretch.auto {
-                moved |= ui.add(egui::Slider::new(&mut c.stretch.black, 0.0..=0.5).logarithmic(true).smallest_positive(1e-5).text(tr("Black point"))).changed();
+                moved |= super::dflt(ui.add(egui::Slider::new(&mut c.stretch.black, 0.0..=0.5).logarithmic(true).smallest_positive(1e-5).text(tr("Black point"))), &mut c.stretch.black, StackConfig::default().stretch.black).changed();
             }
             if moved {
                 changed = Some("Tone");

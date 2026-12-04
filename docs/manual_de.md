@@ -140,7 +140,7 @@ unter Linux, `~/Library/Application Support/panostitch` unter macOS,
 ### 1.5 Bequem arbeiten
 
 - **Werte eintippen:** Jeder Schieberegler hat daneben ein Zahlenfeld.
-  Klicken Sie hinein, tippen Sie einen Wert und drücken Sie **Enter**.
+  Klicken Sie hinein, tippen Sie einen Wert und drücken Sie **Enter**. Ein **Doppelklick** auf einen Schieberegler setzt ihn auf seinen Standardwert zurück.
 - **Ziehen und Ablegen:** Bilder oder einen Ordner auf das Fenster ziehen fügt
   sie dem angezeigten Reiter hinzu (die Nachbearbeitung öffnet das erste Bild).
   Eine abgelegte Projektdatei öffnet sich in ihrem Reiter.

@@ -135,7 +135,7 @@ macOS, `%APPDATA%\panostitch` en Windows.
 ### 1.5 Trabajar con comodidad
 
 - **Escribir valores:** cada deslizador tiene una casilla numérica al lado.
-  Haga clic en ella, escriba un valor y pulse **Intro**.
+  Haga clic en ella, escriba un valor y pulse **Intro**. Un **doble clic** en un deslizador lo devuelve a su valor por defecto.
 - **Arrastrar y soltar:** suelte imágenes o una carpeta sobre la ventana para
   añadirlas a la pestaña mostrada (el Posprocesado abre la primera imagen). Un
   archivo de proyecto soltado se abre en su pestaña.

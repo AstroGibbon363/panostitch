@@ -136,7 +136,7 @@ w Linuksie, `~/Library/Application Support/panostitch` w macOS,
 ### 1.5 Wygodna praca
 
 - **Wpisywanie wartości:** każdy suwak ma obok pole liczbowe. Kliknij je,
-  wpisz wartość i naciśnij **Enter**.
+  wpisz wartość i naciśnij **Enter**. **Dwukrotne kliknięcie** suwaka przywraca jego wartość domyślną.
 - **Przeciągnij i upuść:** upuść zdjęcia lub folder na okno, aby dodać je do
   pokazanej karty (Obróbka otwiera pierwsze zdjęcie). Upuszczony plik projektu
   otwiera się na swojej karcie.

@@ -737,7 +737,7 @@ impl FinishTab {
                     for (k, l) in [tr("Crop left (%)"), tr("Crop top (%)"), tr("Crop right (%)"), tr("Crop bottom (%)")].iter().enumerate() {
                         let mut v = self.p.crop[k] * 100.0;
                         ui.label(*l);
-                        if ui.add(egui::Slider::new(&mut v, 0.0..=45.0).step_by(0.5)).changed() {
+                        if super::dflt(ui.add(egui::Slider::new(&mut v, 0.0..=45.0).step_by(0.5)), &mut v, 0.0).changed() {
                             self.p.crop[k] = v / 100.0;
                         }
                         ui.end_row();
@@ -884,31 +884,31 @@ impl FinishTab {
             ui.end_row();
             match self.p.stretch {
                 StretchMode::MtfAuto => {
-                    slider(ui, tr("Background"), &mut self.p.target, 0.05..=0.5, tr("Brightness of the sky background after stretching"));
+                    slider(ui, tr("Background"), &mut self.p.target, FinishParams::default().target, 0.05..=0.5, tr("Brightness of the sky background after stretching"));
                     ui.label("");
                     ui.checkbox(&mut self.p.unlinked, tr("Each colour on its own")).on_hover_text(tr("Measures red, green and blue separately: removes a colour cast, but can shift star colours"));
                     ui.end_row();
                 }
                 StretchMode::MtfManual => {
-                    log_slider(ui, tr("Black point"), &mut self.p.black, 0.0..=0.5, tr("Everything darker becomes black"));
-                    slider(ui, tr("Midtones"), &mut self.p.mid, 0.0001..=0.9999, tr("Lower = brighter (the value that becomes 50 % grey)"));
-                    slider(ui, tr("White point"), &mut self.p.white, 0.1..=1.0, tr("Everything brighter becomes white"));
+                    log_slider(ui, tr("Black point"), &mut self.p.black, FinishParams::default().black, 0.0..=0.5, tr("Everything darker becomes black"));
+                    slider(ui, tr("Midtones"), &mut self.p.mid, FinishParams::default().mid, 0.0001..=0.9999, tr("Lower = brighter (the value that becomes 50 % grey)"));
+                    slider(ui, tr("White point"), &mut self.p.white, FinishParams::default().white, 0.1..=1.0, tr("Everything brighter becomes white"));
                 }
                 StretchMode::Asinh => {
                     ui.label(tr("Stretch factor"));
-                    ui.add(egui::Slider::new(&mut self.p.asinh, 1.0..=10000.0).logarithmic(true)).on_hover_text(tr("1 = almost none, 10000 = very strong. Long deep-sky stacks with a faint background need several thousand"));
+                    super::dflt(ui.add(egui::Slider::new(&mut self.p.asinh, 1.0..=10000.0).logarithmic(true)), &mut self.p.asinh, FinishParams::default().asinh).on_hover_text(tr("1 = almost none, 10000 = very strong. Long deep-sky stacks with a faint background need several thousand"));
                     ui.end_row();
-                    log_slider(ui, tr("Black point"), &mut self.p.black, 0.0..=0.5, tr("Subtracted before stretching"));
+                    log_slider(ui, tr("Black point"), &mut self.p.black, FinishParams::default().black, 0.0..=0.5, tr("Subtracted before stretching"));
                 }
                 StretchMode::Ghs => {
-                    slider(ui, tr("Stretch ln(D+1)"), &mut self.p.ghs_d, 0.0..=10.0, tr("How strong the stretch is"));
-                    slider(ui, tr("Local intensity b"), &mut self.p.ghs_b, -5.0..=15.0, tr("Concentrates the stretch around the symmetry point: higher = narrower, more contrast there"));
-                    log_slider(ui, tr("Symmetry point"), &mut self.p.ghs_sp, 0.0..=1.0, tr("Brightness where the stretch is strongest (put it at the sky background: use the histogram)"));
+                    slider(ui, tr("Stretch ln(D+1)"), &mut self.p.ghs_d, FinishParams::default().ghs_d, 0.0..=10.0, tr("How strong the stretch is"));
+                    slider(ui, tr("Local intensity b"), &mut self.p.ghs_b, FinishParams::default().ghs_b, -5.0..=15.0, tr("Concentrates the stretch around the symmetry point: higher = narrower, more contrast there"));
+                    log_slider(ui, tr("Symmetry point"), &mut self.p.ghs_sp, FinishParams::default().ghs_sp, 0.0..=1.0, tr("Brightness where the stretch is strongest (put it at the sky background: use the histogram)"));
                     if !self.show.simple {
-                        log_slider(ui, tr("Protect shadows"), &mut self.p.ghs_lp, 0.0..=1.0, tr("Below this the curve is a straight line: keeps dark areas from being stretched"));
-                        slider(ui, tr("Protect highlights"), &mut self.p.ghs_hp, 0.0..=1.0, tr("Above this the curve is a straight line: keeps stars from swelling"));
+                        log_slider(ui, tr("Protect shadows"), &mut self.p.ghs_lp, FinishParams::default().ghs_lp, 0.0..=1.0, tr("Below this the curve is a straight line: keeps dark areas from being stretched"));
+                        slider(ui, tr("Protect highlights"), &mut self.p.ghs_hp, FinishParams::default().ghs_hp, 0.0..=1.0, tr("Above this the curve is a straight line: keeps stars from swelling"));
                     }
-                    log_slider(ui, tr("Black point"), &mut self.p.black, 0.0..=0.5, tr("Subtracted before stretching"));
+                    log_slider(ui, tr("Black point"), &mut self.p.black, FinishParams::default().black, 0.0..=0.5, tr("Subtracted before stretching"));
                 }
                 _ => {}
             }
@@ -1006,7 +1006,7 @@ impl FinishTab {
             ui.end_row();
             if matches!(io::ext_of(&self.out).as_str(), "jpg" | "jpeg") {
                 ui.label(tr("JPEG quality"));
-                ui.add(egui::Slider::new(&mut self.p.jpeg_quality, 50..=100));
+                super::dflt(ui.add(egui::Slider::new(&mut self.p.jpeg_quality, 50..=100)), &mut self.p.jpeg_quality, FinishParams::default().jpeg_quality);
                 ui.end_row();
             }
         });
@@ -1344,14 +1344,14 @@ fn file_name(name: &str) -> String {
 pub(crate) fn light_controls(ui: &mut egui::Ui, p: &mut FinishParams, id: &str) {
     egui::Grid::new(id).num_columns(2).show(ui, |ui| {
         ui.label(tr("Exposure (EV)"));
-        ui.add(egui::Slider::new(&mut p.exposure, -3.0..=3.0).step_by(0.05));
+        super::dflt(ui.add(egui::Slider::new(&mut p.exposure, -3.0..=3.0).step_by(0.05)), &mut p.exposure, FinishParams::default().exposure);
         ui.end_row();
-        slider(ui, tr("Contrast"), &mut p.contrast, -1.0..=1.0, tr("S-curve around the middle grey"));
-        slider(ui, tr("Highlights"), &mut p.highlights, -1.0..=1.0, tr("Bright areas (around 75 %): lower to bring back detail in bright sky or lights"));
-        slider(ui, tr("Midtones"), &mut p.midtones, -1.0..=1.0, tr("Middle brightness (around 50 %)"));
-        slider(ui, tr("Shadows"), &mut p.shadows, -1.0..=1.0, tr("Dark areas (around 25 %): raise to see into the foreground"));
-        slider(ui, tr("Whites"), &mut p.whites, -1.0..=1.0, tr("White point: raise to make the brightest parts white, lower to keep them from clipping"));
-        slider(ui, tr("Blacks"), &mut p.blacks, -1.0..=1.0, tr("Black point: lower for deeper blacks, raise to lift them"));
+        slider(ui, tr("Contrast"), &mut p.contrast, FinishParams::default().contrast, -1.0..=1.0, tr("S-curve around the middle grey"));
+        slider(ui, tr("Highlights"), &mut p.highlights, FinishParams::default().highlights, -1.0..=1.0, tr("Bright areas (around 75 %): lower to bring back detail in bright sky or lights"));
+        slider(ui, tr("Midtones"), &mut p.midtones, FinishParams::default().midtones, -1.0..=1.0, tr("Middle brightness (around 50 %)"));
+        slider(ui, tr("Shadows"), &mut p.shadows, FinishParams::default().shadows, -1.0..=1.0, tr("Dark areas (around 25 %): raise to see into the foreground"));
+        slider(ui, tr("Whites"), &mut p.whites, FinishParams::default().whites, -1.0..=1.0, tr("White point: raise to make the brightest parts white, lower to keep them from clipping"));
+        slider(ui, tr("Blacks"), &mut p.blacks, FinishParams::default().blacks, -1.0..=1.0, tr("Black point: lower for deeper blacks, raise to lift them"));
     });
     if ui.small_button(tr("Reset light")).clicked() {
         (p.exposure, p.contrast, p.highlights, p.midtones, p.shadows, p.whites, p.blacks) = (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0);
@@ -1362,15 +1362,15 @@ pub(crate) fn light_controls(ui: &mut egui::Ui, p: &mut FinishParams, id: &str) 
 pub(crate) fn detail_controls(ui: &mut egui::Ui, p: &mut FinishParams, id: &str, show: super::Show) {
     let simple = show.simple;
     egui::Grid::new(id).num_columns(2).show(ui, |ui| {
-        slider(ui, tr("Noise reduction"), &mut p.noise, 0.0..=1.0, tr("Smooths grain in flat areas (sky), keeps edges and stars"));
-        slider(ui, tr("Colour noise"), &mut p.color_noise, 0.0..=1.0, tr("Removes coloured speckles from high-ISO images, keeps the brightness detail"));
+        slider(ui, tr("Noise reduction"), &mut p.noise, FinishParams::default().noise, 0.0..=1.0, tr("Smooths grain in flat areas (sky), keeps edges and stars"));
+        slider(ui, tr("Colour noise"), &mut p.color_noise, FinishParams::default().color_noise, 0.0..=1.0, tr("Removes coloured speckles from high-ISO images, keeps the brightness detail"));
         if show.night {
-            slider(ui, tr("Star reduction"), &mut p.star_reduce, 0.0..=1.0, tr("Makes stars smaller so the Milky Way or nebula stands out"));
+            slider(ui, tr("Star reduction"), &mut p.star_reduce, FinishParams::default().star_reduce, 0.0..=1.0, tr("Makes stars smaller so the Milky Way or nebula stands out"));
         }
-        slider(ui, tr("Sharpen"), &mut p.sharpen, 0.0..=2.0, tr("Unsharp mask; check at 1:1 zoom"));
+        slider(ui, tr("Sharpen"), &mut p.sharpen, FinishParams::default().sharpen, 0.0..=2.0, tr("Unsharp mask; check at 1:1 zoom"));
         if !simple {
             ui.label(tr("Sharpen radius (px)"));
-            ui.add(egui::Slider::new(&mut p.sharpen_radius, 0.5..=5.0).step_by(0.1));
+            super::dflt(ui.add(egui::Slider::new(&mut p.sharpen_radius, 0.5..=5.0).step_by(0.1)), &mut p.sharpen_radius, FinishParams::default().sharpen_radius);
             ui.end_row();
         }
     });
@@ -1379,16 +1379,16 @@ pub(crate) fn detail_controls(ui: &mut egui::Ui, p: &mut FinishParams, id: &str,
 /// Temperature and tint sliders.
 pub(crate) fn temperature_controls(ui: &mut egui::Ui, p: &mut FinishParams, id: &str) {
     egui::Grid::new(id).num_columns(2).show(ui, |ui| {
-        slider(ui, tr("Temperature"), &mut p.temperature, -1.0..=1.0, tr("Cooler (blue) ← → warmer (yellow)"));
-        slider(ui, tr("Tint"), &mut p.tint, -1.0..=1.0, tr("Greener ← → more magenta"));
+        slider(ui, tr("Temperature"), &mut p.temperature, FinishParams::default().temperature, -1.0..=1.0, tr("Cooler (blue) ← → warmer (yellow)"));
+        slider(ui, tr("Tint"), &mut p.tint, FinishParams::default().tint, -1.0..=1.0, tr("Greener ← → more magenta"));
     });
 }
 
 /// Saturation and vibrance sliders.
 pub(crate) fn colour_controls(ui: &mut egui::Ui, p: &mut FinishParams, id: &str) {
     egui::Grid::new(id).num_columns(2).show(ui, |ui| {
-        slider(ui, tr("Saturation"), &mut p.saturation, 0.0..=2.0, tr("All colours: 0 = black and white, 1 = unchanged"));
-        slider(ui, tr("Vibrance"), &mut p.vibrance, -1.0..=1.0, tr("Dull colours more than strong ones (skin, already strong colours stay natural)"));
+        slider(ui, tr("Saturation"), &mut p.saturation, FinishParams::default().saturation, 0.0..=2.0, tr("All colours: 0 = black and white, 1 = unchanged"));
+        slider(ui, tr("Vibrance"), &mut p.vibrance, FinishParams::default().vibrance, -1.0..=1.0, tr("Dull colours more than strong ones (skin, already strong colours stay natural)"));
     });
 }
 
@@ -1398,17 +1398,17 @@ pub(crate) fn section(ui: &mut egui::Ui, title: &str, open: bool, add: impl FnOn
 }
 
 /// A labelled slider (row of a grid), double-click the value to type it.
-fn slider(ui: &mut egui::Ui, label: &str, v: &mut f64, r: std::ops::RangeInclusive<f64>, tip: &str) -> bool {
+fn slider(ui: &mut egui::Ui, label: &str, v: &mut f64, default: f64, r: std::ops::RangeInclusive<f64>, tip: &str) -> bool {
     ui.label(label).on_hover_text(tip);
-    let c = ui.add(egui::Slider::new(v, r).step_by(0.01).max_decimals(3)).on_hover_text(tip).changed();
+    let c = super::dflt(ui.add(egui::Slider::new(v, r).step_by(0.01).max_decimals(3)), v, default).on_hover_text(tip).changed();
     ui.end_row();
     c
 }
 
 /// As `slider`, fine near the low end (black points and similar small values).
-fn log_slider(ui: &mut egui::Ui, label: &str, v: &mut f64, r: std::ops::RangeInclusive<f64>, tip: &str) -> bool {
+fn log_slider(ui: &mut egui::Ui, label: &str, v: &mut f64, default: f64, r: std::ops::RangeInclusive<f64>, tip: &str) -> bool {
     ui.label(label).on_hover_text(tip);
-    let c = ui.add(egui::Slider::new(v, r).logarithmic(true).smallest_positive(1e-4).max_decimals(4)).on_hover_text(tip).changed();
+    let c = super::dflt(ui.add(egui::Slider::new(v, r).logarithmic(true).smallest_positive(1e-4).max_decimals(4)), v, default).on_hover_text(tip).changed();
     ui.end_row();
     c
 }

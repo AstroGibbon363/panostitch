@@ -139,7 +139,7 @@ sous macOS, `%APPDATA%\panostitch` sous Windows.
 ### 1.5 Travailler confortablement
 
 - **Saisir des valeurs :** chaque curseur a une case numérique à côté.
-  Cliquez dedans, tapez une valeur et appuyez sur **Entrée**.
+  Cliquez dedans, tapez une valeur et appuyez sur **Entrée**. Un **double-clic** sur un curseur le ramène à sa valeur par défaut.
 - **Glisser-déposer :** déposez des images ou un dossier sur la fenêtre pour
   les ajouter à l'onglet affiché (le Post-traitement ouvre la première image).
   Un fichier de projet déposé s'ouvre dans son onglet.

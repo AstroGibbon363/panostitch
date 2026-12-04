@@ -138,7 +138,7 @@ Linuxu, `~/Library/Application Support/panostitch` na macOS,
 ### 1.5 Pohodlná práce
 
 - **Zadávání hodnot:** každý posuvník má vedle sebe pole s číslem. Klikněte do
-  něj, napište hodnotu a stiskněte **Enter**.
+  něj, napište hodnotu a stiskněte **Enter**. **Poklepáním** na posuvník vrátíte výchozí hodnotu.
 - **Přetažení myší:** přetáhněte snímky nebo složku na okno a přidají se na
   zobrazenou kartu (Dodatečné úpravy otevřou první snímek). Přetažený soubor
   projektu se otevře na své kartě.
