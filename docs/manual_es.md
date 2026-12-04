@@ -405,7 +405,7 @@ Vea [Proyecciones](#6-proyecciones) para saber cómo es cada una.
 | **Guiñada (°)** | Gira toda la panorámica a izquierda o derecha: elige qué dirección queda en el centro. Útil en panorámicas de 360° (p. ej. para poner el núcleo de la Vía Láctea en el centro y no en el borde). |
 | **Cabeceo (°)** | Inclina toda la panorámica arriba o abajo. Úselo para **enderezar un horizonte curvado** (por ejemplo si la cámara apuntaba hacia abajo). |
 | **Alabeo (°)** | Gira toda la panorámica sobre sí misma. Úselo para nivelar un horizonte inclinado. |
-| *Control fino* | Guiñada, cabeceo y alabeo tienen cada uno un deslizador, un campo numérico y **◀ ▶**. Los deslizadores de cabeceo y alabeo son finos cerca de 0° (donde suelen estar las correcciones) y gruesos más lejos. Arrastre el campo numérico despacio para 0,02° por píxel, o haga doble clic y escriba. **◀ ▶** avanzan 0,1° (con Mayús, 1°). |
+| *Control fino* | Guiñada, cabeceo y alabeo tienen cada uno un deslizador, un campo numérico y **◀ ▶**. Los deslizadores de cabeceo y alabeo son finos cerca de 0° (donde suelen estar las correcciones) y gruesos más lejos. Arrastre el campo numérico despacio para 0,02° por píxel, o haga clic y escriba; un doble clic pone 0°. **◀ ▶** avanzan 0,1° (con Mayús, 1°). |
 | **Restablecer focal / guiñada / cabeceo / alabeo** | Devuelve estos cuatro deslizadores a sus valores por defecto. |
 
 El título de la vista muestra el tamaño de la panorámica, la focal en píxeles,

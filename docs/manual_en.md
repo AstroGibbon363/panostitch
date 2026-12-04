@@ -387,7 +387,7 @@ See [Projections](#6-projections) for what each one looks like.
 | **Yaw (°)** | Turns the whole panorama left or right: chooses which direction is in the centre. Useful for 360° panoramas (e.g. to put the Milky Way core in the middle instead of at the edge). |
 | **Pitch (°)** | Tilts the whole panorama up or down. Use it to **straighten a curved horizon** (for example if the camera was pointed down). |
 | **Roll (°)** | Rotates the whole panorama. Use it to level a sloping horizon. |
-| *Fine control* | Yaw, pitch and roll each have a slider, a number box and **◀ ▶**. The pitch and roll sliders are fine near 0° (where corrections usually are) and coarse further out. Drag the number box slowly for 0.02° per pixel, or double-click it and type. **◀ ▶** step by 0.1° (with Shift by 1°). |
+| *Fine control* | Yaw, pitch and roll each have a slider, a number box and **◀ ▶**. The pitch and roll sliders are fine near 0° (where corrections usually are) and coarse further out. Drag the number box slowly for 0.02° per pixel, or click it and type; a double-click sets 0°. **◀ ▶** step by 0.1° (with Shift by 1°). |
 | **Reset focal / yaw / pitch / roll** | Returns these four sliders to their defaults. |
 
 The view title shows the panorama size, the focal length in pixels, the field

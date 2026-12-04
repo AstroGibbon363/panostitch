@@ -397,7 +397,7 @@ Jak jednotlivé projekce vypadají, popisuje kapitola [Projekce](#6-projekce).
 | **Natočení (°)** | Otočí celou panoramu doleva nebo doprava: určuje, který směr bude uprostřed. Hodí se u 360° panoram (např. aby jádro Mléčné dráhy bylo uprostřed, ne na okraji). |
 | **Sklon (°)** | Nakloní celou panoramu nahoru nebo dolů. Slouží k **narovnání prohnutého horizontu** (například když fotoaparát mířil dolů). |
 | **Naklonění (°)** | Otočí celou panoramu. Slouží k vyrovnání šikmého horizontu. |
-| *Jemné nastavení* | Yaw, pitch a roll mají posuvník, číselné pole a **◀ ▶**. Posuvníky pitch a roll jsou jemné u 0° (kde bývají opravy) a dál hrubší. Pomalým tažením číselného pole je to 0,02° na pixel, dvojklikem do něj můžete hodnotu napsat. **◀ ▶** krokují po 0,1° (se Shiftem po 1°). |
+| *Jemné nastavení* | Yaw, pitch a roll mají posuvník, číselné pole a **◀ ▶**. Posuvníky pitch a roll jsou jemné u 0° (kde bývají opravy) a dál hrubší. Pomalým tažením číselného pole je to 0,02° na pixel, kliknutím do něj můžete hodnotu napsat; dvojklik nastaví 0°. **◀ ▶** krokují po 0,1° (se Shiftem po 1°). |
 | **Vynulovat ohnisko / natočení / sklon / naklonění** | Vrátí tyto čtyři posuvníky na výchozí hodnoty. |
 
 Titulek náhledu ukazuje velikost panoramy, ohniskovou vzdálenost v pixelech,

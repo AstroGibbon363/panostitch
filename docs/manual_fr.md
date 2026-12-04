@@ -414,7 +414,7 @@ Voir [Projections](#6-projections) pour l'aspect de chacune.
 | **Lacet (°)** | Tourne tout le panorama vers la gauche ou la droite : choisit quelle direction est au centre. Utile pour les panoramas à 360° (p. ex. pour mettre le cœur de la Voie lactée au milieu plutôt qu'au bord). |
 | **Tangage (°)** | Incline tout le panorama vers le haut ou le bas. Servez-vous-en pour **redresser un horizon courbé** (par exemple si l'appareil visait vers le bas). |
 | **Roulis (°)** | Fait pivoter tout le panorama. Servez-vous-en pour mettre de niveau un horizon penché. |
-| *Réglage fin* | Lacet, tangage et roulis ont chacun un curseur, un champ numérique et **◀ ▶**. Les curseurs de tangage et de roulis sont fins près de 0° (là où sont en général les corrections) et grossiers plus loin. Faites glisser lentement le champ numérique pour 0,02° par pixel, ou double-cliquez et tapez. **◀ ▶** avancent de 0,1° (avec Maj, de 1°). |
+| *Réglage fin* | Lacet, tangage et roulis ont chacun un curseur, un champ numérique et **◀ ▶**. Les curseurs de tangage et de roulis sont fins près de 0° (là où sont en général les corrections) et grossiers plus loin. Faites glisser lentement le champ numérique pour 0,02° par pixel, ou cliquez et tapez ; un double-clic met 0°. **◀ ▶** avancent de 0,1° (avec Maj, de 1°). |
 | **Réinitialiser focale / lacet / tangage / roulis** | Remet ces quatre curseurs à leurs valeurs par défaut. |
 
 Le titre de la vue indique la taille du panorama, la focale en pixels, le

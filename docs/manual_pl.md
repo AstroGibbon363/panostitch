@@ -401,7 +401,7 @@ Zob. [Projekcje](#6-projekcje), jak wygląda każda z nich.
 | **Odchylenie (°)** | Obraca całą panoramę w lewo lub w prawo: wybiera, który kierunek jest w środku. Przydatne w panoramach 360° (np. by umieścić centrum Drogi Mlecznej pośrodku zamiast przy krawędzi). |
 | **Pochylenie (°)** | Pochyla całą panoramę w górę lub w dół. Użyj, by **wyprostować wygięty horyzont** (np. gdy aparat był skierowany w dół). |
 | **Przechył (°)** | Obraca całą panoramę. Użyj, by wypoziomować przekrzywiony horyzont. |
-| *Dokładne ustawianie* | Odchylenie, pochylenie i przechył mają suwak, pole liczbowe i **◀ ▶**. Suwaki pochylenia i przechyłu są dokładne w pobliżu 0° (gdzie zwykle są poprawki) i zgrubne dalej. Przeciągaj pole liczbowe powoli, by zmieniać o 0,02° na piksel, albo kliknij dwukrotnie i wpisz. **◀ ▶** zmieniają o 0,1° (z Shiftem o 1°). |
+| *Dokładne ustawianie* | Odchylenie, pochylenie i przechył mają suwak, pole liczbowe i **◀ ▶**. Suwaki pochylenia i przechyłu są dokładne w pobliżu 0° (gdzie zwykle są poprawki) i zgrubne dalej. Przeciągaj pole liczbowe powoli, by zmieniać o 0,02° na piksel, albo kliknij i wpisz; dwukrotne kliknięcie ustawia 0°. **◀ ▶** zmieniają o 0,1° (z Shiftem o 1°). |
 | **Resetuj ogniskową / odchylenie / pochylenie / przechył** | Przywraca te cztery suwaki do wartości domyślnych. |
 
 Tytuł widoku pokazuje rozmiar panoramy, ogniskową w pikselach, pole widzenia
