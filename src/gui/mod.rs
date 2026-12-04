@@ -1084,7 +1084,7 @@ mod slider_tests {
         let mut v = 0.7f64;
         let mut rect = egui::Rect::NOTHING;
         let mut changed = false;
-        let mut frame = |events: Vec<egui::Event>, t: f64, v: &mut f64, rect: &mut egui::Rect, changed: &mut bool| {
+        let frame = |events: Vec<egui::Event>, t: f64, v: &mut f64, rect: &mut egui::Rect, changed: &mut bool| {
             let input = egui::RawInput { screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(400.0, 200.0))), time: Some(t), events, ..Default::default() };
             let _ = ctx.run_ui(input, |ui| {
                 let r = dflt(ui.add(egui::Slider::new(v, 0.0..=1.0)), v, 0.25);
