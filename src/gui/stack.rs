@@ -1544,7 +1544,8 @@ fn stack_report(r: &StackResult, secs: f64, calib: &str, nlights: usize) -> supe
             ch(ui.checkbox(&mut c.bg_extraction.0, tr("Background extraction")), "Background extraction");
             if c.bg_extraction.0 {
                 // RBF for frames that are all sky; landscapes keep the polynomial.
-                let rbf_ok = c.sky.mode == SkyMode::All;
+                // RBF for frames that are all sky (no sky region drawn counts as all sky).
+                let rbf_ok = matches!(c.sky.mode, SkyMode::All | SkyMode::None);
                 if rbf_ok {
                     egui::Grid::new("bgm").num_columns(2).show(ui, |ui| {
                         combo(ui, tr("Model"), &mut c.bg_model, BgModel::ALL, |v| v.name());
@@ -1555,6 +1556,9 @@ fn stack_report(r: &StackResult, secs: f64, calib: &str, nlights: usize) -> supe
                     ch(super::dflt(ui.add(egui::Slider::new(&mut c.bg_tolerance, 0.25..=4.0).logarithmic(true).text(tr("Grid tolerance"))), &mut c.bg_tolerance, StackConfig::default().bg_tolerance).on_hover_text(tr("How far a sample may stand out from its neighbours before it is taken for an object (galaxy, nebula, Milky Way) and left out, with its surroundings. Higher keeps more samples; lower if objects get darkened around")), "Background extraction");
                     if ui.checkbox(&mut self.show_samples, tr("Show the samples")).on_hover_text(tr("On the result: green = used, red = left out")).changed() && self.show_samples {
                         self.view = ViewKind::Result;
+                    }
+                    if self.show_samples && self.post.as_ref().is_none_or(|p| p.samples.is_empty()) {
+                        ui.weak(tr("No samples to show yet: run Quick preview or Start."));
                     }
                     ch(super::dflt(ui.add(egui::Slider::new(&mut c.bg_smooth, 0.0..=1.0).step_by(0.05).text(tr("Smoothing"))), &mut c.bg_smooth, StackConfig::default().bg_smooth).on_hover_text(tr("0 = the surface goes close to every sample, 1 = very smooth")), "Background extraction");
                 } else {

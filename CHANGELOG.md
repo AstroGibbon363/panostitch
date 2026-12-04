@@ -1,8 +1,11 @@
 # Changes
 
-## v0.4.4 (in development)
+## v0.4.4
+
+Released 2026-12-04. Double-click a slider for its default value; RBF background extraction without a sky region drawn.
 
 - **Double-click a slider** to set it back to its default value, in every tab (also the yaw / pitch / roll boxes: back to 0°). Thanks to frivoal ([#2](https://github.com/AstroGibbon363/panostitch/issues/2)).
+- **RBF background extraction without a sky region:** with no sky region drawn (the whole frame is sky), only the polynomial was offered and **Show the samples** showed nothing; RBF and its samples work there now, as with All sky. A note says when there are no samples to show yet.
 
 ## v0.4.3
 

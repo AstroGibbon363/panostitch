@@ -500,7 +500,8 @@ pub fn extract_background(img: &Img, wt: &Gray, degree: usize) -> Img {
 /// are all sky (deep sky), the polynomial for landscapes (the sky region's
 /// edge and the ground would bend a flexible surface).
 pub fn extract_background_cfg(img: &Img, wt: &Gray, cfg: &StackConfig) -> Img {
-    let model = if cfg.sky.mode == super::SkyMode::All { cfg.bg_model } else { BgModel::Polynomial };
+    // RBF for frames that are all sky (no sky region drawn counts as all sky).
+    let model = if matches!(cfg.sky.mode, super::SkyMode::All | super::SkyMode::None) { cfg.bg_model } else { BgModel::Polynomial };
     let b = match model {
         BgModel::Rbf => rbf_background(img, wt, cfg.bg_samples, cfg.bg_smooth, cfg.bg_tolerance),
         BgModel::Polynomial => poly_background(img, wt, cfg.bg_extraction.1),
@@ -737,7 +738,7 @@ pub struct PostResult {
 /// light pollution, star enhancement, then brightness, HDR and tone.
 pub fn postprocess(raw: &Img, wt: &Gray, cfg: &StackConfig, fwhm: f64, gain: Option<f64>) -> PostResult {
     let mut img = raw.clone();
-    let rbf = cfg.bg_extraction.0 && cfg.bg_model == BgModel::Rbf && cfg.sky.mode == super::SkyMode::All;
+    let rbf = cfg.bg_extraction.0 && cfg.bg_model == BgModel::Rbf && matches!(cfg.sky.mode, super::SkyMode::All | super::SkyMode::None);
     let long = raw.w.max(raw.h) as f64;
     let samples: Vec<(f32, f32, bool)> = if rbf {
         rbf_grid(raw, wt, cfg.bg_samples, cfg.bg_tolerance)

@@ -1108,4 +1108,6 @@ pub const T: &[(&str, &str, &str)] = &[
     ("Yaw, Pitch and Roll level and turn the view.", "Natočení, Sklon a Naklonění srovnají a otočí pohled.", "Gieren, Neigung und Rollen richten die Ansicht aus und drehen sie."),
     ("✂ Crop draws the part to keep.", "✂ Ořez vyznačí část, která zůstane.", "✂ Zuschnitt zieht den Teil, der bleibt."),
     ("Drag slowly for fine changes, click and type, or double-click for 0°", "Táhněte pomalu pro jemné změny, klikněte a napište, nebo poklepejte pro 0°", "Langsam ziehen für feine Änderungen, klicken und tippen, oder doppelklicken für 0°"),
+    ("No samples to show yet: run Quick preview or Start.", "Zatím nejsou vzorky k zobrazení: spusťte Rychlý náhled nebo Start.", "Noch keine Proben zu zeigen: Schnellvorschau oder Start ausführen."),
+    ("The samples of the reference filter (Hα, else L); each filter gets its own.", "Vzorky referenčního filtru (Hα, jinak L); každý filtr má své vlastní.", "Die Proben des Referenzfilters (Hα, sonst L); jeder Filter bekommt eigene."),
 ];

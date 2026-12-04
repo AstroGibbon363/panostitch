@@ -1108,4 +1108,6 @@ pub const T: &[(&str, &str)] = &[
     ("Yaw, Pitch and Roll level and turn the view.", "Lacet, Tangage et Roulis redressent et tournent la vue."),
     ("✂ Crop draws the part to keep.", "✂ Recadrer trace la partie à garder."),
     ("Drag slowly for fine changes, click and type, or double-click for 0°", "Glissez lentement pour un réglage fin, cliquez et tapez, ou double-cliquez pour 0°"),
+    ("No samples to show yet: run Quick preview or Start.", "Pas encore d'échantillons à montrer : lancez l'aperçu rapide ou Démarrer."),
+    ("The samples of the reference filter (Hα, else L); each filter gets its own.", "Les échantillons du filtre de référence (Hα, sinon L) ; chaque filtre a les siens."),
 ];
