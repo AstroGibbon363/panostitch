@@ -152,7 +152,7 @@ fn stitcher_tab_end_to_end() {
 
     // Correct one image by hand: turned 3° about its centre, a little barrel distortion.
     let before = w.app.stitch.t_outline(other);
-    let corr = panostitch::gui::stitch::Correction { roll: 3.0, k1: -0.02, k2: 0.0 };
+    let corr = panostitch::gui::stitch::Correction { roll: 3.0, k1: -0.02, k2: 0.0, vig: -0.5 };
     w.app.stitch.t_set_corr(other, corr);
     w.idle("correct an image");
     let after = w.app.stitch.t_outline(other);
@@ -273,6 +273,22 @@ fn stitcher_tab_end_to_end() {
     // Sloping down to the right: turned back anticlockwise (roll is clockwise).
     assert!((after.2 - before.2 + slope.atan().to_degrees()).abs() < 0.3, "roll {} → {} for a slope of {:.2}°; {}", before.2, after.2, slope.atan().to_degrees(), w.app.stitch.t_status());
     assert_eq!(after.0, before.0, "yaw stays");
+    // Two points (a straight line) give the same roll (issue #4).
+    w.app.stitch.t_set_angles(before.0, before.1, before.2);
+    w.idle("angles back");
+    w.app.stitch.t_horizon_by_hand(&[pts[0], pts[3]]);
+    w.idle("level by two points");
+    let two = w.app.stitch.t_angles();
+    assert!((two.2 - after.2).abs() < 0.3, "roll with 2 points {} vs 4 points {}; {}", two.2, after.2, w.app.stitch.t_status());
+    // Centre a point: the point clicked comes to the centre of the view (yaw, pitch; roll stays).
+    let roll = two.2;
+    let d = w.app.stitch.t_centre_at(u1, b.2 + 0.3 * (b.3 - b.2)).expect("a point of the panorama");
+    w.idle("centred");
+    let (yaw, pitch, r2) = w.app.stitch.t_angles();
+    assert_eq!(r2, roll, "roll stays");
+    let (proj, f) = w.app.stitch.t_view().unwrap();
+    let q = panostitch::stitcher::horizon::to_output(&d, proj, f, yaw, pitch, roll).unwrap();
+    assert!(q[0].abs() < 0.02 * f && q[1].abs() < 0.02 * f, "the point is now at {q:?} (f {f}); {}", w.app.stitch.t_status());
     // Not offered where every level line is bent.
     w.app.stitch.t_set_projection(Projection::LittlePlanet);
     w.idle("little planet");
@@ -737,6 +753,8 @@ fn filters_in_stacking_and_post_processing() {
     assert_eq!(c.filters.get(&dark), None, "darks serve every filter");
     c.sky.mode = panostitch::stacker::SkyMode::All;
     c.tone = panostitch::stacker::Tone::Stretch;
+    c.bg_extraction.0 = true;
+    c.bg_model = panostitch::stacker::BgModel::Rbf;
     let out = pj(&d, "nebula.fits");
     c.output = out.clone();
     w.app.stack.t_run(false);
@@ -753,6 +771,9 @@ fn filters_in_stacking_and_post_processing() {
     let kw = panostitch::io::keywords(&ha);
     assert_eq!(kw.get("NAXIS").map(|s| s.as_str()), Some("2"), "{kw:?}");
     w.until("post-processing", 60, |a| a.stack.t_post_ready());
+    // The RBF samples (of the reference filter) are there to show.
+    let samples = w.app.stack.t_samples();
+    assert!(samples.len() > 8 && samples.iter().all(|s| (0.0..=1.0).contains(&s.0) && (0.0..=1.0).contains(&s.1)), "{} samples", samples.len());
     // A stronger OIII: re-combined live, no new run.
     w.app.stack.t_cfg().combine.strength[Filter::Oiii.index()] = 3.0;
     w.until("re-combined", 60, |a| a.stack.t_post_ready());

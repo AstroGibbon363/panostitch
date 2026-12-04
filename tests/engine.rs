@@ -1492,3 +1492,23 @@ fn background_extraction_strength() {
     assert!((span(&none) - span(&img)).abs() < 1e-6);
     assert!((half.at(30, 40)[0] - img.at(30, 40)[0]).abs() < 0.003, "the level stays");
 }
+
+/// RBF background extraction (and its samples) also without a sky region
+/// drawn: the whole frame counts as sky, as with All sky.
+#[test]
+fn rbf_without_a_sky_region() {
+    let (h, w) = (120, 160);
+    let img = Img::from_fn(h, w, |y, x| {
+        let v = 0.05 + 0.1 * x as f32 / w as f32 + 0.05 * y as f32 / h as f32;
+        [v, v, v]
+    });
+    let wt = Gray::filled(h, w, 1.0);
+    let mut cfg = sk::StackConfig::default();
+    cfg.bg_extraction.0 = true;
+    cfg.bg_model = sk::BgModel::Rbf;
+    for mode in [sk::SkyMode::None, sk::SkyMode::All] {
+        cfg.sky.mode = mode;
+        let p = sk::postprocess(&img, &wt, &cfg, 2.0, None);
+        assert!(p.samples.len() > 8, "{mode:?}: {} samples", p.samples.len());
+    }
+}

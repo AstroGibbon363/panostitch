@@ -64,6 +64,9 @@ pub struct Correction {
     /// Added to the lens distortion found for it (k1·r² + k2·r⁴).
     pub k1: f64,
     pub k2: f64,
+    /// Added to its share of the vignetting correction: 0 = as the others,
+    /// −1 = none, +1 = twice as strong.
+    pub vig: f64,
 }
 
 impl Correction {
@@ -520,6 +523,10 @@ pub struct StitchTab {
     horizon: Option<HorizonLine>,
     /// Points of the horizon being marked by hand (output coordinates).
     horizon_edit: Option<Vec<Pt>>,
+    /// "Centre a point": the next click on the panorama sets yaw and pitch so it is in the centre.
+    centre_pick: bool,
+    /// A plain grid of lines over the view, to judge what is straight (issue #4).
+    view_grid: bool,
     /// Show the sky's coordinates (RA / Dec grid and names) on the panorama.
     sky_grid: bool,
 }
@@ -611,6 +618,9 @@ fn describe(a: &Snap, b: &Snap) -> String {
     if a.items.iter().zip(&b.items).any(|(x, y)| x.corr.roll != y.corr.roll) {
         return tr("turn an image").into();
     }
+    if a.items.iter().zip(&b.items).any(|(x, y)| x.corr.vig != y.corr.vig) {
+        return tr("an image's vignetting").into();
+    }
     if a.items.iter().zip(&b.items).any(|(x, y)| x.corr != y.corr) {
         return tr("an image's lens distortion").into();
     }
@@ -661,7 +671,7 @@ impl Default for StitchTab {
             status: tr("Add images to begin (any order).").into(), pathbox: String::new(), tx, rx, busy: false, preview_pending: false,
             dialog: None, tex_cache: HashMap::new(), drag: None, show: Default::default(), want_night: false,  save_format: None, selected: Default::default(), note_after: None, undo: vec![], redo: vec![], committed: None, pending: None, saved_fp: None, to_finish: vec![], disp_view: Default::default(), disp_processed: true, save_linear: None, post_after: false, crop_edit: None, cp: None, mask_edit: None, mask_tex: None, saving_to: None, last_pano: None, job_t0: None, job_is_save: false, work_secs: 0.0, save_meta: (0, 0, false), report: None,
             project: None, pending_project: None, pano_version: 0, detail: None, detail_req: None, detail_busy: false,
-            rendering_view: (Projection::Cylindrical, 1.0, [0.0; 3]), horizon: None, horizon_edit: None, sky_grid: false,
+            rendering_view: (Projection::Cylindrical, 1.0, [0.0; 3]), horizon: None, horizon_edit: None, centre_pick: false, view_grid: false, sky_grid: false,
         }
     }
 }
@@ -1404,6 +1414,7 @@ impl StitchTab {
         let p = self.p.clone();
         let outlines: Vec<Vec<Pt>> = (0..self.items.len()).map(|i| if vis.contains(&i) { outline(&g[i], self.items[i].img.h, self.items[i].img.w, p.proj, f, c, lens[i], 24) } else { vec![] }).collect();
         let lenses: Vec<Lens> = vis.iter().map(|&i| lens[i]).collect();
+        let vig_k: Vec<f64> = vis.iter().map(|&i| (1.0 + self.items[i].corr.vig).max(0.0)).collect();
         let full = bounds(&vis.iter().map(|&i| outlines[i].clone()).collect::<Vec<_>>());
         // While the crop frame is drawn, the whole panorama is shown.
         let crop = if self.crop_edit.is_some() { None } else { self.crop };
@@ -1417,7 +1428,7 @@ impl StitchTab {
         self.spawn(tr("Rendering preview…"), move |tx| {
             let sky = sky.map(|j| j.finish(tx));
             let refs: Vec<&Img> = imgs.iter().map(|a| a.as_ref()).collect();
-            let cp = ComposeParams { scale, projection: p.proj, f, c, blend: p.blend, lenses, sharpness: 3.0, deghost: 0.12, levels: None, sky, force, vignette: p.vignette };
+            let cp = ComposeParams { scale, projection: p.proj, f, c, blend: p.blend, lenses, sharpness: 3.0, deghost: 0.12, levels: None, sky, force, vignette: p.vignette, vignette_k: vig_k.clone() };
             let (mut img, cov) = compose(&refs, &gv, box_, &cp, &gains, &scales, &sizes, uncropped || p.autofill);
             if p.autofill {
                 if let Some(c) = &cov {
@@ -1469,13 +1480,14 @@ impl StitchTab {
         let sky = self.sky_job(&vis, &g);
         let force = self.force_job(&vis);
         let lenses: Vec<Lens> = vis.iter().map(|&i| lens[i]).collect();
+        let vig_k: Vec<f64> = vis.iter().map(|&i| (1.0 + self.items[i].corr.vig).max(0.0)).collect();
         let (proj, blend, vignette, tx) = (self.p.proj, self.p.blend, self.p.vignette, self.tx.clone());
         self.detail_busy = true;
         crate::sys::background(move || {
             let r = std::panic::catch_unwind(|| {
                 let sky = sky.map(|j| j.finish(&tx));
                 let refs: Vec<&Img> = imgs.iter().map(|a| a.as_ref()).collect();
-                let cp = ComposeParams { scale, projection: proj, f, c, blend, lenses, sharpness: 3.0, deghost: 0.12, levels: None, sky, force, vignette };
+                let cp = ComposeParams { scale, projection: proj, f, c, blend, lenses, sharpness: 3.0, deghost: 0.12, levels: None, sky, force, vignette, vignette_k: vig_k.clone() };
                 compose(&refs, &gv, box_, &cp, &gains, &scales, &sizes, false).0
             });
             let _ = tx.send(match r {
@@ -1607,6 +1619,9 @@ impl StitchTab {
                     t.insert("turn".into(), it.corr.roll.into());
                     t.insert("lens_k1".into(), it.corr.k1.into());
                     t.insert("lens_k2".into(), it.corr.k2.into());
+                    if it.corr.vig != 0.0 {
+                        t.insert("vignetting".into(), it.corr.vig.into());
+                    }
                 }
                 if !it.mask.is_empty() {
                     // Source mask: dabs [x, y, radius, erase (0/1)] in the image's pixels.
@@ -1640,6 +1655,7 @@ impl StitchTab {
         }
         t.insert("show unlinked images".into(), self.p.unlinked.into());
         t.insert("overlays".into(), self.overlays.into());
+        t.insert("grid".into(), self.view_grid.into());
         d.insert("toggles".into(), Value::Table(t));
         d.insert("reference".into(), (self.ref_choice.map(|r| r + 1).unwrap_or(0) as i64).into());
         let arr = |v: Vec<f64>| Value::Array(v.into_iter().map(Value::from).collect());
@@ -1750,6 +1766,7 @@ impl StitchTab {
         };
         self.p.unlinked = tb("show unlinked images").unwrap_or(self.p.unlinked);
         self.overlays = tb("overlays").unwrap_or(self.overlays);
+        self.view_grid = tb("grid").unwrap_or(self.view_grid);
         // Find the images: stored absolute path, else relative to the project file.
         let recs = d.get("images").and_then(|v| v.as_array()).cloned().unwrap_or_default();
         let mut paths = Vec::new();
@@ -1764,7 +1781,7 @@ impl StitchTab {
             let off = r.get("offset").and_then(|v| v.as_array()).map(|a| [a.first().and_then(num).unwrap_or(0.0), a.get(1).and_then(num).unwrap_or(0.0)]).unwrap_or([0.0; 2]);
             offsets.push((off, r.get("gain").and_then(num).unwrap_or(1.0)));
             let rn = |k: &str| r.get(k).and_then(num).filter(|v| v.is_finite()).unwrap_or(0.0);
-            corrs.push(Correction { roll: rn("turn"), k1: rn("lens_k1"), k2: rn("lens_k2") });
+            corrs.push(Correction { roll: rn("turn"), k1: rn("lens_k1"), k2: rn("lens_k2"), vig: rn("vignetting") });
             masks.push(
                 r.get("mask")
                     .and_then(|v| v.as_array())
@@ -1893,6 +1910,7 @@ impl StitchTab {
         let p = self.p.clone();
         let o: Vec<Vec<Pt>> = vis.iter().map(|&i| outline(&g[i], self.items[i].img.h, self.items[i].img.w, p.proj, f, c, lens[i], 24)).collect();
         let lenses: Vec<Lens> = vis.iter().map(|&i| lens[i]).collect();
+        let vig_k: Vec<f64> = vis.iter().map(|&i| (1.0 + self.items[i].corr.vig).max(0.0)).collect();
         let box_ = self.crop.unwrap_or_else(|| bounds(&o));
         let scale = self.out_scale();
         let (w, h) = (((box_.1 - box_.0 + 1.0) * scale).round().max(1.0), ((box_.3 - box_.2 + 1.0) * scale).round().max(1.0));
@@ -1948,7 +1966,7 @@ impl StitchTab {
             }
             let refs: Vec<&Source> = srcs.iter().collect();
             let sky = sky.map(|j| j.finish(tx));
-            let cp = ComposeParams { scale, projection: p.proj, f, c, blend: p.blend, lenses, sharpness: 3.0, deghost: 0.12, levels: None, sky, force, vignette: p.vignette };
+            let cp = ComposeParams { scale, projection: p.proj, f, c, blend: p.blend, lenses, sharpness: 3.0, deghost: 0.12, levels: None, sky, force, vignette: p.vignette, vignette_k: vig_k.clone() };
             let (wu, hu) = (w as usize, h as usize);
             let astro = io::is_astro(&out);
             // The panorama in the file's own format, filled band by band.
@@ -2274,11 +2292,12 @@ impl StitchTab {
             ch |= angle(ui, tr("Turn (°)"), &mut c.roll, 20.0, true);
             ch |= slider(ui, tr("Distortion k1 +"), &mut c.k1, -0.3..=0.3, 0.0005, 0.0);
             ch |= slider(ui, tr("Distortion k2 +"), &mut c.k2, -0.3..=0.3, 0.0005, 0.0);
+            ch |= slider(ui, tr("Vignetting ±"), &mut c.vig, -1.0..=1.0, 0.05, 0.0);
         });
         if let Some(fl) = found {
             ui.label(egui::RichText::new(crate::trf!("Found by the refinement: k1 = {}, k2 = {}; with the correction k1 = {}, k2 = {}.", format!("{:.4}", fl.k1), format!("{:.4}", fl.k2), format!("{:.4}", fl.k1 + c.k1), format!("{:.4}", fl.k2 + c.k2))).weak().size(12.0));
         }
-        ui.label(egui::RichText::new(tr("Turn: for a photo that sits a little rotated against its neighbours (about its own centre). k1 bends straight lines: − barrel, + pincushion. k2 acts mostly in the corners: with the opposite sign of k1 it corrects the wavy \"moustache\" distortion. Both are added to what the refinement found; they apply to all selected images.")).weak().size(12.0));
+        ui.label(egui::RichText::new(tr("Turn: for a photo that sits a little rotated against its neighbours (about its own centre). k1 bends straight lines: − barrel, + pincushion. k2 acts mostly in the corners: with the opposite sign of k1 it corrects the wavy \"moustache\" distortion. Both are added to what the refinement found. Vignetting ±: this photo's share of the vignetting correction (step 4): −1 none, 0 as the others, +1 twice as strong. All of them apply to the selected images.")).weak().size(12.0));
         let targets = self.targets();
         if ch {
             for &i in &targets {
@@ -2589,8 +2608,11 @@ impl StitchTab {
             if ui.add_enabled(ok, egui::Button::new(tr("⟷ Auto horizon"))).on_hover_text(tr("Find the horizon in the preview, smooth it with a curve of the 4th order (trees and hills count less) and set pitch and roll so that it is straight; yaw stays. The green line shows the horizon found.")).on_disabled_hover_text(off).clicked() {
                 redo |= self.auto_horizon();
             }
-            if ui.add_enabled(ok, egui::Button::selectable(self.horizon_edit.is_some(), tr("✎ Horizon by hand"))).on_hover_text(tr("Click 4 or more points along the horizon on the panorama; a curve is drawn through them. Then ✔ Level horizon sets pitch and roll so that it is straight.")).on_disabled_hover_text(off).clicked() {
+            if ui.add_enabled(ok, egui::Button::selectable(self.horizon_edit.is_some(), tr("✎ Horizon by hand"))).on_hover_text(tr("Click points along the horizon on the panorama: 2 make a straight line (they set the roll), 4 or more a curve for a horizon that bends. Then ✔ Level horizon sets pitch and roll so that it is straight.")).on_disabled_hover_text(off).clicked() {
                 self.toggle_horizon_edit();
+            }
+            if ui.add(egui::Button::selectable(self.centre_pick, tr("⊙ Centre a point"))).on_hover_text(tr("Click a point of the panorama (e.g. on the horizon): yaw and pitch turn the view so that it comes to the centre; roll stays")).clicked() {
+                self.toggle_centre_pick();
             }
         });
         if ui.button(tr("Reset focal / yaw / pitch / roll")).clicked() {
@@ -2682,6 +2704,21 @@ impl StitchTab {
                 redo = true;
             }
         });
+        // The vignetting by hand (issue #3): how much darker the corners are; the
+        // measured fall-off keeps its shape, without one it is a plain r² curve.
+        {
+            let mut ev = crate::stitcher::vignette::corner_ev(&self.p.vignette);
+            let before = ev;
+            egui::Grid::new("vig_grid").num_columns(2).show(ui, |ui| {
+                // Continuous (no step): showing a measured 0.01 EV must not round it away.
+                if slider(ui, tr("Vignetting: corners darker (EV)"), &mut ev, 0.0..=3.0, 0.0, 0.0) && (ev - before).abs() > 1e-9 {
+                    self.p.vignette = crate::stitcher::vignette::with_corner_ev(&self.p.vignette, ev);
+                }
+            });
+            if (ev - before).abs() > 1e-9 {
+                redo = true;
+            }
+        }
         ui.horizontal_wrapped(|ui| {
             if ui.button(tr("Auto crop")).clicked() {
                 self.auto_crop();
@@ -3209,6 +3246,62 @@ impl StitchTab {
         true
     }
 
+    fn toggle_centre_pick(&mut self) {
+        if self.centre_pick {
+            self.centre_pick = false;
+            return;
+        }
+        if self.pano.is_none() || self.layout.is_none() {
+            self.status = tr("Preview the panorama first.").into();
+            return;
+        }
+        if self.crop_edit.is_some() {
+            self.toggle_crop();
+        }
+        self.mask_edit = None;
+        self.horizon_edit = None;
+        self.centre_pick = true;
+        self.view = ViewKind::Pano;
+        self.status = tr("Click the point that should come to the centre of the view (Esc cancels).").into();
+    }
+
+    /// A click on the panorama while "Centre a point" is on.
+    fn centre_input(&mut self, ui: &egui::Ui, s: &super::Shown) {
+        if !ui.ctx().egui_wants_keyboard_input() && ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+            self.centre_pick = false;
+            self.status = tr("Centre a point cancelled.").into();
+            return;
+        }
+        if s.resp.hovered() {
+            ui.ctx().set_cursor_icon(egui::CursorIcon::Crosshair);
+        }
+        if !s.resp.clicked() {
+            return;
+        }
+        let Some(pos) = s.resp.interact_pointer_pos() else { return };
+        let (u, v) = s.to_image(pos);
+        self.centre_at(u, v);
+    }
+
+    /// Turn the view (yaw, pitch) so that panorama point (u, v) comes to the centre.
+    fn centre_at(&mut self, u: f64, v: f64) -> bool {
+        let Some(pv) = &self.pano else { return false };
+        let (proj, f, [y, p, r]) = pv.view;
+        let Some(d) = horizon::directions(&[[u, v]], proj, f, y, p, r).into_iter().next() else {
+            self.status = tr("That point is outside the panorama's projection.").into();
+            return false;
+        };
+        let (ny, np) = horizon::centre_on(&d);
+        let (y0, p0) = (self.p.yaw, self.p.pitch);
+        (self.p.yaw, self.p.pitch) = ((ny * 100.0).round() / 100.0, (np * 100.0).round() / 100.0);
+        self.centre_pick = false;
+        self.crop = None;
+        self.status = crate::trf!("Centred: yaw {}° → {}°, pitch {}° → {}°.", format!("{y0:.2}"), format!("{:.2}", self.p.yaw), format!("{p0:.2}"), format!("{:.2}", self.p.pitch));
+        self.note_after = Some(self.status.clone());
+        self.request_preview();
+        true
+    }
+
     fn toggle_horizon_edit(&mut self) {
         if self.horizon_edit.take().is_some() {
             return;
@@ -3223,7 +3316,8 @@ impl StitchTab {
         self.mask_edit = None;
         self.horizon_edit = Some(vec![]);
         self.view = ViewKind::Pano;
-        self.status = tr("Click 4 or more points along the horizon, spread over its length (right click removes the nearest). Then ✔ Level horizon (Enter); Esc cancels.").into();
+        self.centre_pick = false;
+        self.status = tr("Click points along the horizon, spread over its length: 2 for a straight line, 4 or more where it bends (right click removes the nearest). Then ✔ Level horizon (Enter); Esc cancels.").into();
     }
 
     /// The row under the view's buttons while the horizon is marked by hand.
@@ -3232,7 +3326,7 @@ impl StitchTab {
         let mut go = false;
         ui.horizontal_wrapped(|ui| {
             ui.colored_label(Color32::from_rgb(120, 230, 120), crate::trf!("Horizon by hand: {} point(s)", n));
-            go = ui.add_enabled(n >= 2, egui::Button::new(tr("✔ Level horizon"))).on_hover_text(tr("Enter")).on_disabled_hover_text(tr("Click at least 2 points (4 or more is better)")).clicked();
+            go = ui.add_enabled(n >= 2, egui::Button::new(tr("✔ Level horizon"))).on_hover_text(tr("Enter")).on_disabled_hover_text(tr("Click at least 2 points (2: a straight line; 4 or more for a curve)")).clicked();
             if ui.add_enabled(n > 0, egui::Button::new(tr("Clear points"))).clicked() {
                 self.horizon_edit = Some(vec![]);
             }
@@ -3849,6 +3943,9 @@ impl StitchTab {
                 self.vstate.fit = true;
             }
             ui.checkbox(&mut self.overlays, tr("overlays"));
+            if ui.add(egui::Button::selectable(self.view_grid, tr("▦ Grid"))).on_hover_text(tr("A grid of straight lines over the view, to judge whether the horizon and verticals are straight (view only)")).clicked() {
+                self.view_grid = !self.view_grid;
+            }
             let solved = self.items.iter().any(|it| matches!(it.solved, Some(Solved::Found(_))));
             if self.show.night {
             if ui
@@ -4137,6 +4234,9 @@ impl StitchTab {
         if self.sky_grid && self.show.night {
             self.draw_sky_grid(&p, &s);
         }
+        if self.view_grid {
+            draw_view_grid(&p, s.rect);
+        }
         if self.crop_edit.is_some() {
             self.crop_input(ui, &s, bounds(&outlines));
             return;
@@ -4147,6 +4247,10 @@ impl StitchTab {
         }
         if self.horizon_edit.is_some() {
             self.horizon_input(ui, &s);
+            return;
+        }
+        if self.centre_pick {
+            self.centre_input(ui, &s);
             return;
         }
         // Click selects; Ctrl + drag moves an image (with the images attached beyond it).
@@ -4380,6 +4484,20 @@ impl StitchTab {
         ok
     }
     /// Level the horizon through points (output coordinates), as marked by hand.
+    /// Centre a point (as a click with ⊙ Centre a point): its direction, for checking.
+    pub fn t_centre_at(&mut self, u: f64, v: f64) -> Option<nalgebra::Vector3<f64>> {
+        let pv = self.pano.as_ref()?;
+        let (proj, f, [y, p, r]) = pv.view;
+        let d = horizon::directions(&[[u, v]], proj, f, y, p, r).into_iter().next()?;
+        self.centre_at(u, v).then_some(d)
+    }
+    pub fn t_set_view_grid(&mut self, on: bool) {
+        self.view_grid = on;
+    }
+    /// The preview's projection and focal length (px).
+    pub fn t_view(&self) -> Option<(Projection, f64)> {
+        self.pano.as_ref().map(|pv| (pv.view.0, pv.view.1))
+    }
     pub fn t_horizon_by_hand(&mut self, pts: &[Pt]) {
         self.horizon_edit = Some(pts.to_vec());
         self.level_by_hand();
@@ -4525,5 +4643,36 @@ impl StitchTab {
     }
     pub fn t_sky_rate(&self) -> Option<f64> {
         self.layout.as_ref().and_then(|l| l.sky_rate)
+    }
+}
+
+/// A plain grid of thin lines over the view (not bent by the projection),
+/// crossing at its centre: something straight to judge the horizon against.
+fn draw_view_grid(p: &egui::Painter, rect: egui::Rect) {
+    let step = (rect.width().min(rect.height()) / 8.0).max(24.0);
+    let col = Color32::from_rgba_unmultiplied(255, 255, 255, 70);
+    let shade = Color32::from_rgba_unmultiplied(0, 0, 0, 60);
+    let c = rect.center();
+    let mut lines = Vec::new();
+    let mut k = 0.0;
+    while c.x + k <= rect.right() {
+        lines.push([Pos2::new(c.x + k, rect.top()), Pos2::new(c.x + k, rect.bottom())]);
+        if k > 0.0 {
+            lines.push([Pos2::new(c.x - k, rect.top()), Pos2::new(c.x - k, rect.bottom())]);
+        }
+        k += step;
+    }
+    k = 0.0;
+    while c.y + k <= rect.bottom() {
+        lines.push([Pos2::new(rect.left(), c.y + k), Pos2::new(rect.right(), c.y + k)]);
+        if k > 0.0 {
+            lines.push([Pos2::new(rect.left(), c.y - k), Pos2::new(rect.right(), c.y - k)]);
+        }
+        k += step;
+    }
+    for l in &lines {
+        // A dark line under a light one: visible on bright and dark skies.
+        p.line_segment([l[0] + egui::vec2(1.0, 1.0), l[1] + egui::vec2(1.0, 1.0)], Stroke::new(1.0, shade));
+        p.line_segment(*l, Stroke::new(1.0, col));
     }
 }

@@ -36,6 +36,25 @@ pub struct Vignetting {
     pub spread: f64,
 }
 
+/// The fall-off whose corners are `ev` darker (EV, ≥ 0), in the shape of `b`
+/// (a measured one, scaled), or the plain r² shape when `b` has none.
+pub fn with_corner_ev(b: &[f64; 3], ev: f64) -> [f64; 3] {
+    let now = -ln_falloff(b, 1.0) / std::f64::consts::LN_2;
+    if ev <= 0.0 {
+        return [0.0; 3];
+    }
+    if now > 1e-6 {
+        let k = ev / now;
+        return [b[0] * k, b[1] * k, b[2] * k];
+    }
+    [-ev * std::f64::consts::LN_2, 0.0, 0.0]
+}
+
+/// How much darker the corners of fall-off `b` are (EV, ≥ 0).
+pub fn corner_ev(b: &[f64; 3]) -> f64 {
+    (-ln_falloff(b, 1.0) / std::f64::consts::LN_2).max(0.0)
+}
+
 impl Vignetting {
     /// Brightness of the corners against the centre, in EV (negative: darker).
     pub fn corner_ev(&self) -> f64 {
@@ -147,4 +166,24 @@ pub fn estimate(imgs: &[&Img], g: &[M3], lenses: &[Lens], pairs: &[(usize, usize
     }
     let gains = (0..n).map(|i| (-x[i]).exp()).collect();
     Ok(Vignetting { b, gains, samples: rows.len(), spread })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The corners by hand: a measured fall-off keeps its shape and gets the
+    /// corner darkening asked for; without one, a plain r² curve; 0 = off.
+    #[test]
+    fn corners_by_hand() {
+        let measured = [-0.25, -0.05, 0.01];
+        let b = with_corner_ev(&measured, 1.0);
+        assert!((corner_ev(&b) - 1.0).abs() < 1e-9);
+        let ratio = b[1] / b[0];
+        assert!((ratio - measured[1] / measured[0]).abs() < 1e-12, "the shape is kept");
+        let plain = with_corner_ev(&[0.0; 3], 0.5);
+        assert!((corner_ev(&plain) - 0.5).abs() < 1e-9 && plain[1] == 0.0 && plain[2] == 0.0);
+        assert_eq!(with_corner_ev(&measured, 0.0), [0.0; 3]);
+        assert!((corner_ev(&measured) - (-ln_falloff(&measured, 1.0) / std::f64::consts::LN_2)).abs() < 1e-12);
+    }
 }

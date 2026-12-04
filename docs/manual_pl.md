@@ -469,9 +469,10 @@ Zob. [Projekcje](#6-projekcje), jak wygląda każda z nich.
 | **Odchylenie (°)** | Obraca całą panoramę w lewo lub w prawo: wybiera, który kierunek jest w środku. Przydatne w panoramach 360° (np. by umieścić centrum Drogi Mlecznej pośrodku zamiast przy krawędzi). |
 | **Pochylenie (°)** | Pochyla całą panoramę w górę lub w dół. Użyj, by **wyprostować wygięty horyzont** (np. gdy aparat był skierowany w dół). |
 | **Przechył (°)** | Obraca całą panoramę. Użyj, by wypoziomować przekrzywiony horyzont. |
-| *Dokładne ustawianie* | Odchylenie, pochylenie i przechył mają suwak, pole liczbowe i **◀ ▶**. Suwaki pochylenia i przechyłu są dokładne w pobliżu 0° (gdzie zwykle są poprawki) i zgrubne dalej. Przeciągaj pole liczbowe powoli, by zmieniać o 0,02° na piksel, albo kliknij dwukrotnie i wpisz. **◀ ▶** zmieniają o 0,1° (z Shiftem o 1°). |
+| *Dokładne ustawianie* | Odchylenie, pochylenie i przechył mają suwak, pole liczbowe i **◀ ▶**. Suwaki pochylenia i przechyłu są dokładne w pobliżu 0° (gdzie zwykle są poprawki) i zgrubne dalej. Przeciągaj pole liczbowe powoli, by zmieniać o 0,02° na piksel, albo kliknij i wpisz; dwukrotne kliknięcie ustawia 0°. **◀ ▶** zmieniają o 0,1° (z Shiftem o 1°). |
 | **⟷ Automatyczny horyzont** | Znajduje horyzont w podglądzie i ustawia pochylenie i przechył tak, by był prosty (odchylenie zostaje). Zob. niżej. |
 | **✎ Horyzont ręcznie** | Sam kliknij punkty wzdłuż horyzontu, potem **✔ Wypoziomuj horyzont**. Zob. niżej. |
+| **⊙ Wyśrodkuj punkt** | Kliknij punkt panoramy: yaw i pitch obracają go na środek widoku; roll zostaje. Zob. niżej. |
 | **Resetuj ogniskową / odchylenie / pochylenie / przechył** | Przywraca te cztery suwaki do wartości domyślnych. |
 
 Tytuł widoku pokazuje rozmiar panoramy, ogniskową w pikselach, pole widzenia
@@ -498,10 +499,12 @@ stosowany.
 
 **Ręczne zaznaczanie horyzontu.** Tam, gdzie sylwetka nie jest horyzontem
 (wzgórza, miasto, mgła), **✎ Horyzont ręcznie** pozwala go zaznaczyć: kliknij
-na panoramie 4 lub więcej punktów wzdłuż horyzontu, rozłożonych na jego
+na panoramie 2 lub więcej punktów wzdłuż horyzontu, rozłożonych na jego
 długości (prawy przycisk usuwa najbliższy). Przez punkty prowadzona jest krzywa
 (4. rzędu; przez 4 punkty 3. rzędu); **✔ Wypoziomuj horyzont** (lub Enter)
 poziomuje go jak wyżej, Esc anuluje.
+
+**Wystarczą dwa punkty** dla horyzontu prostego, ale pochylonego: prosta przez nie ustawia roll; 4 lub więcej śledzi horyzont, który się wygina. **⊙ Wyśrodkuj punkt**: kliknij punkt panoramy (na horyzoncie, szczyt góry, budynek), a yaw i pitch obrócą widok tak, by trafił na środek, w widoku cylindrycznym lub sferycznym na wysokość horyzontu. **▦ Siatka** nad widokiem nakłada na niego siatkę prostych linii (tylko widok), by ocenić, czy horyzont i piony wyszły proste.
 
 Oba są dostępne tylko tam, gdzie poziomy horyzont może być prosty:
 prostoliniowe, walcowe, sferyczne, Merkatora, Hammera i Mollweidego, nie dla
@@ -519,7 +522,7 @@ poprzecznych.
 | **pokaż niepołączone zdjęcia** | Pokazuje też zdjęcia, których nie udało się połączyć, w rzędzie pod panoramą, do ręcznego rozmieszczenia. |
 | **Automatyczna ekspozycja** | Ustawia **Ekspozycję** z bieżącego podglądu: typowa jasność na średnią szarość, bez przepalania więcej niż najjaśniejszych 0,5 % (gwiazdy, lampy). |
 | **Wyrównaj** | Oblicza współczynniki jasności dla każdego zdjęcia, by zakładki do siebie pasowały. |
-| **◌ Winietowanie** | Mierzy w nakładkach ciemniejsze rogi zdjęć (winietowanie) razem z jasnością każdego zdjęcia i usuwa jedno i drugie: bez pasów na czystym niebieskim lub nocnym niebie tam, gdzie zdjęcia się stykają. Jeden spadek dla wszystkich zdjęć (jeden obiektyw). Ponowne kliknięcie wyłącza; zapisuje się w projekcie. |
+| **◌ Winietowanie** | Mierzy w nakładkach ciemniejsze rogi zdjęć (winietowanie) razem z jasnością każdego zdjęcia i usuwa jedno i drugie: bez pasów na czystym niebieskim lub nocnym niebie tam, gdzie zdjęcia się stykają. Jeden spadek dla wszystkich zdjęć (jeden obiektyw). Ponowne kliknięcie wyłącza; zapisuje się w projekcie. **Winietowanie: rogi ciemniejsze (EV)** poniżej ustawia wielkość ręcznie, także bez pomiaru (wtedy prosty spadek); **Winietowanie ±** w *Popraw wybrane zdjęcie* zmienia udział jednego zdjęcia (−1 brak, +1 podwójnie). |
 | **Resetuj przesunięcia** | Cofa wszystkie ręczne przesunięcia. |
 | **Automatyczne kadrowanie** | Przycina panoramę do największego prostokąta całkowicie pokrytego zdjęciami, więc znikają czarne, postrzępione brzegi. Podgląd pokazuje wtedy przycięty wynik, a **⬇ Zapisz panoramę…** go zapisuje. Pasek stanu podaje, ile panoramy zostaje. Najpierw wyprostuj horyzont (pochylenie, przechył); wygięta panorama zostawia tylko wąski prostokąt. |
 | **Usuń kadrowanie** | Usuwa kadrowanie. Kadrowanie znika też samo, gdy zmienisz coś, co przesuwa zdjęcia (projekcja, ogniskowa, odchylenie, pochylenie, przechył, przesunięcia, dopasowanie). |

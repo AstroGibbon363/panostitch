@@ -236,6 +236,21 @@ pub fn level(dirs: &[V3], proj: Projection, yaw: f64, pitch0: f64, roll0: f64) -
     Some((p, r, before, spread(p, r)))
 }
 
+/// The yaw and pitch (degrees) that bring direction `d` (reference camera
+/// frame) to the centre of the view; the roll is kept (it turns the view about
+/// its centre). Pitch stays within ±90°, yaw within ±180°.
+pub fn centre_on(d: &V3) -> (f64, f64) {
+    let d = d.normalize();
+    // view_rotation = Rz(roll) · Ry(yaw) · Rx(pitch); the centre is the forward
+    // axis (0, 0, 1), which Rz keeps: Ry(yaw) · Rx(pitch) · d = (0, 0, 1).
+    // Rx: y' = cos p · dy + sin p · dz = 0.
+    let p = if d[2].abs() < 1e-12 { -d[1].signum() * std::f64::consts::FRAC_PI_2 } else { (-d[1] / d[2]).atan() };
+    let z1 = -p.sin() * d[1] + p.cos() * d[2];
+    // Ry: x'' = cos y · dx + sin y · z1 = 0, with z'' > 0 (in front).
+    let y = (-d[0]).atan2(z1);
+    (y.to_degrees(), p.to_degrees())
+}
+
 /// How much of the full circle (°) the directions span around the vertical axis
 /// of a view turn (360 minus the largest gap between them).
 pub fn azimuth_span(dirs: &[V3], yaw: f64, pitch: f64, roll: f64) -> f64 {
@@ -267,4 +282,23 @@ pub fn to_output(d: &V3, proj: Projection, f: f64, yaw: f64, pitch: f64, roll: f
     let q = view_rotation(yaw, pitch, roll) * d;
     let (a, b) = proj_forward(proj, q[0], q[1], q[2]);
     (a.is_finite() && b.is_finite()).then_some([a * f, b * f])
+}
+
+#[cfg(test)]
+mod tests {
+
+    /// A clicked direction comes to the centre of the view, whatever the roll.
+    #[test]
+    fn a_point_is_brought_to_the_centre() {
+        for (k, d) in [V3::new(0.3, -0.2, 0.9), V3::new(-0.8, 0.4, -0.5), V3::new(0.0, -1.0, 0.1), V3::new(0.2, 0.1, -1.0)].iter().enumerate() {
+            let (y, p) = centre_on(d);
+            assert!(p.abs() <= 90.0 && y.abs() <= 180.0, "{k}: {y} {p}");
+            for roll in [0.0, 17.0, -40.0] {
+                let q = view_rotation(y, p, roll) * d.normalize();
+                assert!((q - V3::new(0.0, 0.0, 1.0)).norm() < 1e-9, "{k}, roll {roll}: {q:?}");
+            }
+        }
+    }
+
+    use super::*;
 }

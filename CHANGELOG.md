@@ -2,7 +2,7 @@
 
 ## v0.5.0 (in development)
 
-Also contains every fix of v0.4.1 (curves crash, portrait photos upright in Star stacking, stacking messages translated, no console windows on Windows, and the others listed there) of v0.4.2 (file names under the output path fields, the kind of distortion correction translated) of v0.4.3 (the saved Dark / Modern look shown from the start) and of v0.4.4 (double-click a slider for its default, #2).
+Also contains every fix of v0.4.1 (curves crash, portrait photos upright in Star stacking, stacking messages translated, no console windows on Windows, and the others listed there) of v0.4.2 (file names under the output path fields, the kind of distortion correction translated) of v0.4.3 (the saved Dark / Modern look shown from the start) and of v0.4.4 (double-click a slider for its default, #2; RBF without a sky region).
 
 ### Simpler window
 - **☀ Day / ★ Night** (top right): Day shows only what daylight photos need and hides the tools for the night sky (the Star stacking tab, plate solving, sky grid, display modes, stretching linear data, neutral background, star reduction, FITS / XISF, linear saving). Hiding changes no setting; a line lists hidden settings that are in use. Night photos opened in Day mode bring a hint to switch.
@@ -14,6 +14,8 @@ Also contains every fix of v0.4.1 (curves crash, portrait photos upright in Star
 - **Dark and Modern at the first start:** with a light desktop theme, the saved *Dark* / *Modern* choice came up light and classic (the boxes ticked, the window not), until a box was ticked again. The window now follows the choice, not the desktop's theme.
 
 ### Panorama tab
+- **Vignetting by hand** (thanks to frivoal, [#3](https://github.com/AstroGibbon363/panostitch/issues/3)): **Vignetting: corners darker (EV)** under ◌ Vignetting shows the fall-off measured and sets it by hand, also without measuring (a plain r² fall-off then); **Vignetting ±** in *Correct selected image* gives a photo more, less or none of it (saved in the project).
+- **Easier horizon** (thanks to frivoal, [#4](https://github.com/AstroGibbon363/panostitch/issues/4)): **✎ Horizon by hand** takes 2 points as well (a straight line: it sets the roll; 4 or more for a horizon that bends); **⊙ Centre a point** turns the view (yaw, pitch; roll stays) so that the point clicked comes to the centre; **▦ Grid** lays a plain grid of straight lines over the view to judge the horizon and the verticals (view only, remembered).
 - **◌ Vignetting** (step 4): the photos' darker corners are measured where they overlap, together with each photo's brightness (as Hugin's photometric optimisation, robust to clouds, people and stars that moved), and taken out, so a clear blue or night sky has no bands where the photos meet. Konice (Tokina 11–20 wide open): corners 0.44 EV darker, the wedge-shaped bands in the sky gone. Saved in the project.
 - **Control points by hand**, as in PTGui: **✚ Control points…** opens two images side by side, each with its own zoom; click the same point in both (clicks can snap to the centre of the nearest star). Two points are enough; lines show how well each point fits, and a cross where the partner of a new point should be. The pair replaces any other result for the two images, is kept by a new matching run, is never rejected by the refinement, and is saved in the project. For pairs the matching missed or got wrong (low-contrast sky, the grass under the tripod).
 - **Source masks:** **✐ Source masks** paints, on the panorama, where a chosen image must be used (a tree or a person that moved, a car, a ghost). Shift+click picks the image under the cursor (again: the next one there); left drag paints, right drag erases. Any number of images can have a mask; the masks are shown tinted and numbered, have a soft edge, belong to their image (they stay put when the projection or crop changes), are undoable and saved in the project. All blend modes respect them.
@@ -45,6 +47,8 @@ Also contains every fix of v0.4.1 (curves crash, portrait photos upright in Star
 - **Mono frames are kept in one channel:** a third of the memory and less time (42 Hα frames of 16 MP: 31 s → 18.5 s). Mono images are saved as one plane in FITS and XISF.
 - **Debayer options:** Colour filter array (FITS / XISF) from the header, a given pattern (RGGB, BGGR, GRBG, GBRG) or Mono; Half size debayers colour FITS / XISF as super-pixels.
 - **Mono and filter data:** a fourth preset, **Narrowband / mono (telescope)**; as soon as the lights are mono or carry filters, the settings that do not apply are hidden (colour calibration, colour noise and colour space for one mono filter; light pollution, foreground and time-lapse; white balance and demosaicing for non-RAW frames). Nothing is switched off, a setting in use stays shown, **Show all** brings everything back.
+- **Simple stays simple:** with Simple on, the stacking tab keeps to the palette and a strength per filter; levels, green / magenta, plain stacks, colour space, normalisation and the frames' gradients are left out (shown while in use). The Deep sky preset normalises the frames (additive with scaling), as the Narrowband one.
+- **RBF background samples shown** (Show the samples): they were missing with filters (the background is taken from each filter; the reference filter's samples are shown) and RBF was not offered without a sky region drawn (that counts as all sky now).
 - **Background extraction strength** (0–100 %, Star stacking and Post-processing): only part of the gradient found is taken out, for a nebula or galaxy that fills the frame and that the model would darken.
 - **Single frames stretched before stacking:** the base frame view has its own Display menu; linear frames (FITS, XISF) start auto-stretched, to judge focus, clouds and tracking before stacking (view only).
 - **After stacking:** the right panel lists its steps numbered in the order they run; **Save the plain stacks only** keeps just the calibrated, stacked data (linear).
@@ -55,9 +59,12 @@ Also contains every fix of v0.4.1 (curves crash, portrait photos upright in Star
 - **Normalisation** of the frames before they are combined, as in Siril: *Additive*, *Multiplicative* (the former *Unify exposure*) or *Additive with scaling* (Siril's default for stacking with rejection).
 - **Remove each frame's gradient:** a plane (a gradient of the first order, as Siril's *subsky 1*) fitted to the sky of every frame and taken out before stacking, for light pollution that changes from frame to frame. Stars and objects are left out of the fit; on landscapes only the sky region is corrected.
 
-## v0.4.4 (in development)
+## v0.4.4
+
+Released 2026-12-04. Double-click a slider for its default value; RBF background extraction without a sky region drawn.
 
 - **Double-click a slider** to set it back to its default value, in every tab (also the yaw / pitch / roll boxes: back to 0°). Thanks to frivoal ([#2](https://github.com/AstroGibbon363/panostitch/issues/2)).
+- **RBF background extraction without a sky region:** with no sky region drawn (the whole frame is sky), only the polynomial was offered and **Show the samples** showed nothing; RBF and its samples work there now, as with All sky. A note says when there are no samples to show yet.
 
 ## v0.4.3
 

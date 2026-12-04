@@ -487,9 +487,10 @@ Wie die einzelnen Projektionen aussehen, beschreibt das Kapitel
 | **Gieren (°)** | Dreht das ganze Panorama nach links oder rechts: bestimmt, welche Richtung in der Mitte liegt. Nützlich bei 360°-Panoramen (z. B. damit das Zentrum der Milchstraße in der Mitte statt am Rand liegt). |
 | **Neigung (°)** | Neigt das ganze Panorama nach oben oder unten. Damit **begradigen Sie einen gebogenen Horizont** (etwa wenn die Kamera nach unten zeigte). |
 | **Rollen (°)** | Dreht das ganze Panorama. Damit richten Sie einen schiefen Horizont aus. |
-| *Feineinstellung* | Yaw, Pitch und Roll haben je einen Regler, ein Zahlenfeld und **◀ ▶**. Die Regler für Pitch und Roll sind nahe 0° fein (wo Korrekturen meist liegen) und weiter außen grob. Langsames Ziehen am Zahlenfeld ergibt 0,02° pro Pixel; per Doppelklick lässt sich der Wert eintippen. **◀ ▶** gehen in Schritten von 0,1° (mit Umschalt 1°). |
+| *Feineinstellung* | Yaw, Pitch und Roll haben je einen Regler, ein Zahlenfeld und **◀ ▶**. Die Regler für Pitch und Roll sind nahe 0° fein (wo Korrekturen meist liegen) und weiter außen grob. Langsames Ziehen am Zahlenfeld ergibt 0,02° pro Pixel; per Klick lässt sich der Wert eintippen; ein Doppelklick setzt 0°. **◀ ▶** gehen in Schritten von 0,1° (mit Umschalt 1°). |
 | **⟷ Auto-Horizont** | Findet den Horizont in der Vorschau und stellt Neigung und Rollen so ein, dass er gerade ist (Gieren bleibt). Siehe unten. |
 | **✎ Horizont von Hand** | Klicken Sie selbst Punkte entlang des Horizonts, dann **✔ Horizont ausrichten**. Siehe unten. |
+| **⊙ Punkt zentrieren** | Klicken Sie auf einen Punkt des Panoramas: Yaw und Pitch drehen ihn in die Mitte der Ansicht; Roll bleibt. Siehe unten. |
 | **Brennweite / Gieren / Neigen / Rollen zurücksetzen** | Setzt diese vier Regler zurück. |
 
 Der Titel der Ansicht zeigt Panoramagröße, Brennweite in Pixeln, Bildwinkel des
@@ -517,10 +518,12 @@ aus, daher wird dort ein Rollen über 8° nicht angewendet.
 
 **Den Horizont von Hand markieren.** Wo die Silhouette nicht der Horizont ist
 (Hügel, eine Stadt, Nebel), markieren Sie ihn mit **✎ Horizont von Hand**:
-klicken Sie 4 oder mehr Punkte entlang des Horizonts im Panorama, über seine
+klicken Sie 2 oder mehr Punkte entlang des Horizonts im Panorama, über seine
 Länge verteilt (Rechtsklick entfernt den nächsten). Eine Kurve wird durch sie
 gelegt (4. Ordnung; durch 4 Punkte 3. Ordnung); **✔ Horizont ausrichten** (oder
 Eingabe) richtet ihn wie oben aus, Esc bricht ab.
+
+**Zwei Punkte genügen** für einen Horizont, der gerade, aber geneigt ist: die Gerade durch sie setzt den Roll; 4 oder mehr folgen einem gebogenen Horizont. **⊙ Punkt zentrieren**: Klicken Sie auf einen Punkt des Panoramas (am Horizont, eine Bergspitze, ein Gebäude), und Yaw und Pitch drehen die Ansicht so, dass er in die Mitte kommt, bei zylindrischer oder sphärischer Ansicht auf Horizonthöhe. **▦ Gitter** über der Ansicht legt ein Gitter gerader Linien darüber (nur Ansicht), um zu beurteilen, ob Horizont und Senkrechte gerade geworden sind.
 
 Beides gibt es nur, wo ein waagerechter Horizont gerade sein kann: geradlinig,
 zylindrisch, sphärisch, Mercator, Hammer und Mollweide, nicht für Little
@@ -537,7 +540,7 @@ Planet, Tunnel, Fischauge, stereografisch oder die transversalen Projektionen.
 | **nicht verbundene Bilder zeigen** | Zeigt auch nicht verbundene Bilder in einer Reihe unter dem Panorama, zum Platzieren von Hand. |
 | **Automatische Belichtung** | Setzt **Belichtung** anhand der aktuellen Vorschau: typische Helligkeit auf Mittelgrau, ohne mehr als die hellsten 0,5 % (Sterne, Lampen) zu beschneiden. |
 | **Angleichen** | Berechnet Helligkeitsfaktoren je Bild, damit die Überlappungen zusammenpassen. |
-| **◌ Vignettierung** | Misst die dunkleren Ecken der Fotos (Vignettierung) in den Überlappungen, zusammen mit der Helligkeit jedes Fotos, und entfernt beides: keine Streifen in klarem blauem oder nächtlichem Himmel, wo sich die Fotos treffen. Ein Verlauf für alle Fotos (ein Objektiv). Erneut klicken schaltet es ab; es wird im Projekt gespeichert. |
+| **◌ Vignettierung** | Misst die dunkleren Ecken der Fotos (Vignettierung) in den Überlappungen, zusammen mit der Helligkeit jedes Fotos, und entfernt beides: keine Streifen in klarem blauem oder nächtlichem Himmel, wo sich die Fotos treffen. Ein Verlauf für alle Fotos (ein Objektiv). Erneut klicken schaltet es ab; es wird im Projekt gespeichert. **Vignettierung: Ecken dunkler (EV)** darunter setzt die Stärke von Hand, auch ohne Messung (dann ein einfacher Abfall); **Vignettierung ±** unter *Ausgewähltes Bild korrigieren* ändert den Anteil eines Fotos (−1 keine, +1 doppelt). |
 | **Verschiebungen zurücksetzen** | Macht alle manuellen Verschiebungen rückgängig. |
 | **Automatisch beschneiden** | Beschneidet das Panorama auf das größte Rechteck, das vollständig von Bildern bedeckt ist, sodass die schwarzen, ausgefransten Ränder verschwinden. Die Vorschau zeigt dann das beschnittene Ergebnis, und **Panorama speichern…** speichert es. Die Statuszeile nennt, wie viel vom Panorama erhalten bleibt. Richten Sie zuerst den Horizont aus (Pitch, Roll); von einem gebogenen Panorama bleibt nur ein schmaler Streifen. |
 | **Zuschnitt aufheben** | Hebt den Beschnitt auf. Der Beschnitt wird auch automatisch aufgehoben, wenn Sie etwas ändern, das die Bilder verschiebt (Projektion, Brennweite, Yaw, Pitch, Roll, Verschiebungen, Zuordnung). |

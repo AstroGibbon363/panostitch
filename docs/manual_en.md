@@ -453,9 +453,10 @@ See [Projections](#6-projections) for what each one looks like.
 | **Yaw (°)** | Turns the whole panorama left or right: chooses which direction is in the centre. Useful for 360° panoramas (e.g. to put the Milky Way core in the middle instead of at the edge). |
 | **Pitch (°)** | Tilts the whole panorama up or down. Use it to **straighten a curved horizon** (for example if the camera was pointed down). |
 | **Roll (°)** | Rotates the whole panorama. Use it to level a sloping horizon. |
-| *Fine control* | Yaw, pitch and roll each have a slider, a number box and **◀ ▶**. The pitch and roll sliders are fine near 0° (where corrections usually are) and coarse further out. Drag the number box slowly for 0.02° per pixel, or double-click it and type. **◀ ▶** step by 0.1° (with Shift by 1°). |
+| *Fine control* | Yaw, pitch and roll each have a slider, a number box and **◀ ▶**. The pitch and roll sliders are fine near 0° (where corrections usually are) and coarse further out. Drag the number box slowly for 0.02° per pixel, or click it and type; a double-click sets 0°. **◀ ▶** step by 0.1° (with Shift by 1°). |
 | **⟷ Auto horizon** | Finds the horizon in the preview and sets pitch and roll so that it is straight (yaw stays). See below. |
 | **✎ Horizon by hand** | Click points along the horizon yourself, then **✔ Level horizon**. See below. |
+| **⊙ Centre a point** | Click a point of the panorama: yaw and pitch turn it to the centre of the view; roll stays. See below. |
 | **Reset focal / yaw / pitch / roll** | Returns these four sliders to their defaults. |
 
 The view title shows the panorama size, the focal length in pixels, the field
@@ -480,10 +481,12 @@ horizon: in a panorama narrower than 90° a slope of the land would look like a
 tilt, so a roll of more than 8° is not applied there.
 
 **Marking the horizon by hand.** Where the skyline is not the horizon (hills,
-a town, fog), **✎ Horizon by hand** lets you mark it: click 4 or more points
+a town, fog), **✎ Horizon by hand** lets you mark it: click 2 or more points
 along it on the panorama, spread over its length (right click removes the
 nearest one). A curve is drawn through them (of the 4th order; through 4 points
 the 3rd); **✔ Level horizon** (or Enter) levels it as above, Esc cancels.
+
+**Two points are enough** for a horizon that is straight but tilted: the line through them sets the roll; 4 or more follow a horizon that bends. **⊙ Centre a point**: click a point of the panorama (on the horizon, a mountain top, a building) and yaw and pitch turn the view so that it comes to the centre, at the horizon's height in a cylindrical or spherical view. **▦ Grid** above the view lays a grid of straight lines over it (view only), to judge whether the horizon and the verticals came out straight.
 
 Both are offered only where a level horizon can be straight: rectilinear,
 cylindrical, spherical, Mercator, Hammer and Mollweide, not for little planet,
@@ -500,7 +503,7 @@ tunnel, fisheye, stereographic or the transverse projections.
 | **show unlinked images** | Also shows images that could not be linked, in a row below the panorama, for placing by hand. |
 | **Auto exposure** | Sets **Exposure** from the current preview: typical brightness to middle grey, without clipping more than the brightest 0.5 % (stars, lamps). |
 | **Even out** | Computes per-image brightness factors that make the overlaps match. |
-| **◌ Vignetting** | Measures the photos' darker corners (vignetting) where they overlap, together with each photo's brightness, and takes both out: no bands in a clear blue or night sky where the photos meet. One fall-off for all photos (one lens). Click again to switch it off; it is saved in the project. |
+| **◌ Vignetting** | Measures the photos' darker corners (vignetting) where they overlap, together with each photo's brightness, and takes both out: no bands in a clear blue or night sky where the photos meet. One fall-off for all photos (one lens). Click again to switch it off; it is saved in the project. **Vignetting: corners darker (EV)** below sets the amount by hand, also without measuring (a plain fall-off then); **Vignetting ±** in *Correct selected image* changes one photo's share (−1 none, +1 twice). |
 | **Reset moves** | Undoes all manual moves. |
 | **Auto crop** | Cuts the panorama to the largest rectangle that is completely covered by images, so the black, ragged edges disappear. The preview then shows the cropped result, and **Save panorama…** saves it. The status line says how much of the panorama is kept. Straighten the horizon (Pitch, Roll) first; a bent panorama leaves only a thin rectangle. |
 | **Uncrop** | Removes the crop. The crop is also removed automatically when you change anything that moves the images (projection, focal, yaw, pitch, roll, moves, matching). |

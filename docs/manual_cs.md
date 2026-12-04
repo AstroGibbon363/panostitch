@@ -461,9 +461,10 @@ Jak jednotlivé projekce vypadají, popisuje kapitola [Projekce](#6-projekce).
 | **Natočení (°)** | Otočí celou panoramu doleva nebo doprava: určuje, který směr bude uprostřed. Hodí se u 360° panoram (např. aby jádro Mléčné dráhy bylo uprostřed, ne na okraji). |
 | **Sklon (°)** | Nakloní celou panoramu nahoru nebo dolů. Slouží k **narovnání prohnutého horizontu** (například když fotoaparát mířil dolů). |
 | **Naklonění (°)** | Otočí celou panoramu. Slouží k vyrovnání šikmého horizontu. |
-| *Jemné nastavení* | Yaw, pitch a roll mají posuvník, číselné pole a **◀ ▶**. Posuvníky pitch a roll jsou jemné u 0° (kde bývají opravy) a dál hrubší. Pomalým tažením číselného pole je to 0,02° na pixel, dvojklikem do něj můžete hodnotu napsat. **◀ ▶** krokují po 0,1° (se Shiftem po 1°). |
+| *Jemné nastavení* | Yaw, pitch a roll mají posuvník, číselné pole a **◀ ▶**. Posuvníky pitch a roll jsou jemné u 0° (kde bývají opravy) a dál hrubší. Pomalým tažením číselného pole je to 0,02° na pixel, kliknutím do něj můžete hodnotu napsat; dvojklik nastaví 0°. **◀ ▶** krokují po 0,1° (se Shiftem po 1°). |
 | **⟷ Auto obzor** | Najde obzor v náhledu a nastaví sklon a naklonění tak, aby byl rovný (natočení zůstane). Viz níže. |
 | **✎ Obzor ručně** | Klikněte body podél obzoru sami, pak **✔ Srovnat obzor**. Viz níže. |
+| **⊙ Vystředit bod** | Klikněte na bod panoramatu: yaw a pitch ho otočí doprostřed náhledu; roll zůstane. Viz níže. |
 | **Vynulovat ohnisko / natočení / sklon / naklonění** | Vrátí tyto čtyři posuvníky na výchozí hodnoty. |
 
 Titulek náhledu ukazuje velikost panoramy, ohniskovou vzdálenost v pixelech,
@@ -487,10 +488,12 @@ v panoramatu užším než 90° by svah vypadal jako náklon, proto se tam naklo
 větší než 8° nepoužije.
 
 **Ruční označení obzoru.** Kde silueta není obzor (kopce, město, mlha),
-**✎ Obzor ručně** ho dovolí označit: klikněte na panoramatu 4 nebo více bodů
+**✎ Obzor ručně** ho dovolí označit: klikněte na panoramatu 2 nebo více bodů
 podél obzoru, rozložených po jeho délce (pravé tlačítko odebere nejbližší).
 Body se proloží křivka (4. řádu; přes 4 body 3. řádu); **✔ Srovnat obzor**
 (nebo Enter) ho srovná jako výše, Esc zruší.
+
+**Dva body stačí** pro obzor, který je rovný, ale nakloněný: přímka přes ně nastaví roll; 4 a více bodů sledují obzor, který se ohýbá. **⊙ Vystředit bod**: klikněte na bod panoramatu (na obzoru, vrcholu hory, budově) a yaw a pitch otočí náhled tak, aby se dostal doprostřed, ve válcovém nebo sférickém zobrazení do výšky obzoru. **▦ Mřížka** nad náhledem přes něj položí mřížku rovných čar (jen pro zobrazení), abyste posoudili, zda jsou obzor a svislice rovné.
 
 Obojí je k dispozici jen tam, kde může být vodorovný obzor rovný: přímočará,
 válcová, sférická, Mercatorova, Hammerova a Mollweideova projekce, ne little
@@ -507,7 +510,7 @@ planet, tunel, rybí oko, stereografická ani příčné projekce.
 | **ukázat nepropojené obrázky** | Ukáže i snímky, které se nepodařilo propojit, v řadě pod panoramou, aby je šlo umístit ručně. |
 | **Automatická expozice** | Nastaví **Expozice** podle aktuálního náhledu: typický jas na střední šedou, aniž by se přepálilo víc než nejjasnějších 0,5 % (hvězdy, lampy). |
 | **Vyrovnat** | Spočítá jasové faktory snímků tak, aby si překryvy odpovídaly. |
-| **◌ Vinětace** | Změří v překryvech tmavší rohy snímků (vinětaci) spolu s jasem každého snímku a obojí odstraní: žádné pruhy na čisté modré nebo noční obloze tam, kde se snímky potkávají. Jeden průběh pro všechny snímky (jeden objektiv). Dalším kliknutím se vypne; ukládá se do projektu. |
+| **◌ Vinětace** | Změří v překryvech tmavší rohy snímků (vinětaci) spolu s jasem každého snímku a obojí odstraní: žádné pruhy na čisté modré nebo noční obloze tam, kde se snímky potkávají. Jeden průběh pro všechny snímky (jeden objektiv). Dalším kliknutím se vypne; ukládá se do projektu. **Vinětace: rohy tmavší (EV)** pod tím nastaví míru ručně, i bez měření (pak prostý pokles k rohům); **Vinětace ±** v *Opravit vybraný snímek* změní podíl jednoho snímku (−1 žádná, +1 dvojnásobná). |
 | **Vynulovat posuny** | Zruší všechna ruční posunutí. |
 | **Automatický ořez** | Ořízne panoramu na největší obdélník, který je celý pokrytý snímky, takže zmizí černé zubaté okraje. Náhled pak ukazuje oříznutý výsledek a **Uložit panorama…** ho uloží. Stavový řádek uvede, kolik panoramy zůstalo. Nejdřív narovnejte horizont (Pitch, Roll); z prohnuté panoramy zbude jen úzký pruh. |
 | **Zrušit ořez** | Zruší ořez. Ořez se zruší i automaticky, když změníte cokoli, co snímky posune (projekci, ohnisko, yaw, pitch, roll, ruční posuny, párování). |

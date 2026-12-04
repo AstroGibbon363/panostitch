@@ -487,9 +487,10 @@ Voir [Projections](#6-projections) pour l'aspect de chacune.
 | **Lacet (°)** | Tourne tout le panorama vers la gauche ou la droite : choisit quelle direction est au centre. Utile pour les panoramas à 360° (p. ex. pour mettre le cœur de la Voie lactée au milieu plutôt qu'au bord). |
 | **Tangage (°)** | Incline tout le panorama vers le haut ou le bas. Servez-vous-en pour **redresser un horizon courbé** (par exemple si l'appareil visait vers le bas). |
 | **Roulis (°)** | Fait pivoter tout le panorama. Servez-vous-en pour mettre de niveau un horizon penché. |
-| *Réglage fin* | Lacet, tangage et roulis ont chacun un curseur, un champ numérique et **◀ ▶**. Les curseurs de tangage et de roulis sont fins près de 0° (là où sont en général les corrections) et grossiers plus loin. Faites glisser lentement le champ numérique pour 0,02° par pixel, ou double-cliquez et tapez. **◀ ▶** avancent de 0,1° (avec Maj, de 1°). |
+| *Réglage fin* | Lacet, tangage et roulis ont chacun un curseur, un champ numérique et **◀ ▶**. Les curseurs de tangage et de roulis sont fins près de 0° (là où sont en général les corrections) et grossiers plus loin. Faites glisser lentement le champ numérique pour 0,02° par pixel, ou cliquez et tapez ; un double-clic met 0°. **◀ ▶** avancent de 0,1° (avec Maj, de 1°). |
 | **⟷ Horizon auto** | Trouve l'horizon dans l'aperçu et règle le tangage et le roulis pour qu'il soit droit (le lacet reste). Voir plus bas. |
 | **✎ Horizon à la main** | Cliquez vous-même des points le long de l'horizon, puis **✔ Redresser l'horizon**. Voir plus bas. |
+| **⊙ Centrer un point** | Cliquez un point du panorama : le lacet et le tangage l'amènent au centre de la vue ; le roulis reste. Voir plus bas. |
 | **Réinitialiser focale / lacet / tangage / roulis** | Remet ces quatre curseurs à leurs valeurs par défaut. |
 
 Le titre de la vue indique la taille du panorama, la focale en pixels, le
@@ -516,10 +517,12 @@ pas appliqué.
 
 **Marquer l'horizon à la main.** Là où la silhouette n'est pas l'horizon
 (collines, ville, brouillard), **✎ Horizon à la main** permet de le marquer :
-cliquez 4 points ou plus le long de l'horizon sur le panorama, répartis sur sa
+cliquez 2 points ou plus le long de l'horizon sur le panorama, répartis sur sa
 longueur (clic droit retire le plus proche). Une courbe passe par eux (du 4e
 ordre ; par 4 points, du 3e) ; **✔ Redresser l'horizon** (ou Entrée) le
 redresse comme ci-dessus, Échap annule.
+
+**Deux points suffisent** pour un horizon droit mais incliné : la droite qui les relie règle le roulis ; 4 ou plus suivent un horizon qui se courbe. **⊙ Centrer un point** : cliquez un point du panorama (sur l'horizon, un sommet, un bâtiment) et le lacet et le tangage tournent la vue pour qu'il vienne au centre, à la hauteur de l'horizon dans une vue cylindrique ou sphérique. **▦ Grille** au-dessus de la vue y superpose une grille de lignes droites (affichage seulement), pour juger si l'horizon et les verticales sont devenus droits.
 
 Les deux ne sont proposés que là où un horizon de niveau peut être droit :
 rectiligne, cylindrique, sphérique, Mercator, Hammer et Mollweide, pas pour
@@ -537,7 +540,7 @@ transverses.
 | **montrer les images non reliées** | Montre aussi les images qui n'ont pas pu être reliées, sur une rangée sous le panorama, pour les placer à la main. |
 | **Exposition automatique** | Règle l'**Exposition** d'après l'aperçu actuel : la luminosité typique en gris moyen, sans écrêter plus que les 0,5 % les plus brillants (étoiles, lampes). |
 | **Égaliser** | Calcule des facteurs de luminosité par image pour que les recouvrements concordent. |
-| **◌ Vignetage** | Mesure les coins plus sombres des photos (vignetage) dans les recouvrements, avec la luminosité de chaque photo, et retire les deux : pas de bandes dans un ciel bleu ou nocturne dégagé là où les photos se rejoignent. Une seule courbe pour toutes les photos (un objectif). Cliquer à nouveau le désactive ; il est enregistré dans le projet. |
+| **◌ Vignetage** | Mesure les coins plus sombres des photos (vignetage) dans les recouvrements, avec la luminosité de chaque photo, et retire les deux : pas de bandes dans un ciel bleu ou nocturne dégagé là où les photos se rejoignent. Une seule courbe pour toutes les photos (un objectif). Cliquer à nouveau le désactive ; il est enregistré dans le projet. **Vignetage : coins plus sombres (EV)** en dessous règle la quantité à la main, même sans mesure (une chute simple alors) ; **Vignetage ±** dans *Corriger l'image choisie* change la part d'une photo (−1 aucune, +1 double). |
 | **Réinitialiser les décalages** | Annule tous les déplacements manuels. |
 | **Recadrage automatique** | Coupe le panorama au plus grand rectangle entièrement couvert d'images, les bords noirs et irréguliers disparaissent. L'aperçu montre alors le résultat recadré, et **⬇ Enregistrer le panorama…** l'enregistre. La ligne d'état indique quelle part est gardée. Redressez d'abord l'horizon (tangage, roulis) ; un panorama courbé ne laisse qu'un rectangle étroit. |
 | **Annuler le recadrage** | Retire le recadrage. Il est aussi retiré automatiquement quand vous changez quoi que ce soit qui déplace les images (projection, focale, lacet, tangage, roulis, déplacements, appariement). |

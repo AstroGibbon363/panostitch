@@ -42,7 +42,10 @@ pub fn controls(ui: &mut egui::Ui, cc: &mut CombineCfg, have: &[Filter], auto: &
         *cc = CombineCfg::palette(name).unwrap();
         (cc.strength, cc.crop) = keep;
     }
+    // Simple (`advanced` off): the palette and the strengths; what the palette sets is shown only when changed.
+    if advanced || cc.even != base.even {
     ui.checkbox(&mut cc.even, tr("Even out the filters' levels")).on_hover_text(tr("Scales each filter so its bright signal matches the reference (Hα, else L): SII and OIII are often several times fainter. The strengths below act on top."));
+    }
     for &f in have {
         let a = auto.iter().find(|x| x.0 == f).map(|x| x.1);
         let i = f.index();
@@ -58,8 +61,12 @@ pub fn controls(ui: &mut egui::Ui, cc: &mut CombineCfg, have: &[Filter], auto: &
     if cc.strength.iter().any(|&v| v != 1.0) && ui.small_button(tr("↺ Strengths to 1")).clicked() {
         cc.strength = [1.0; 7];
     }
-    super::dflt(ui.add(egui::Slider::new(&mut cc.green, 0.0..=1.0).step_by(0.05).text(tr("Reduce green"))), &mut cc.green, base.green).on_hover_text(tr("Takes green down where it stands above red and blue (SCNR): SHO's strong Hα in green turns gold and blue"));
-    super::dflt(ui.add(egui::Slider::new(&mut cc.magenta, 0.0..=1.0).step_by(0.05).text(tr("Reduce magenta"))), &mut cc.magenta, base.magenta).on_hover_text(tr("Takes out magenta (red and blue above green): the magenta stars of SHO"));
+    if advanced || cc.green != base.green {
+        super::dflt(ui.add(egui::Slider::new(&mut cc.green, 0.0..=1.0).step_by(0.05).text(tr("Reduce green"))), &mut cc.green, base.green).on_hover_text(tr("Takes green down where it stands above red and blue (SCNR): SHO's strong Hα in green turns gold and blue"));
+    }
+    if advanced || cc.magenta != base.magenta {
+        super::dflt(ui.add(egui::Slider::new(&mut cc.magenta, 0.0..=1.0).step_by(0.05).text(tr("Reduce magenta"))), &mut cc.magenta, base.magenta).on_hover_text(tr("Takes out magenta (red and blue above green): the magenta stars of SHO"));
+    }
     if advanced {
         egui::CollapsingHeader::new(egui::RichText::new(tr("Advanced")).weak()).id_salt(("combine_adv", id)).show(ui, |ui| {
             let mut code = cc.code.clone();

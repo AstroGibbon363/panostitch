@@ -478,9 +478,10 @@ Vea [Proyecciones](#6-proyecciones) para saber cómo es cada una.
 | **Guiñada (°)** | Gira toda la panorámica a izquierda o derecha: elige qué dirección queda en el centro. Útil en panorámicas de 360° (p. ej. para poner el núcleo de la Vía Láctea en el centro y no en el borde). |
 | **Cabeceo (°)** | Inclina toda la panorámica arriba o abajo. Úselo para **enderezar un horizonte curvado** (por ejemplo si la cámara apuntaba hacia abajo). |
 | **Alabeo (°)** | Gira toda la panorámica sobre sí misma. Úselo para nivelar un horizonte inclinado. |
-| *Control fino* | Guiñada, cabeceo y alabeo tienen cada uno un deslizador, un campo numérico y **◀ ▶**. Los deslizadores de cabeceo y alabeo son finos cerca de 0° (donde suelen estar las correcciones) y gruesos más lejos. Arrastre el campo numérico despacio para 0,02° por píxel, o haga doble clic y escriba. **◀ ▶** avanzan 0,1° (con Mayús, 1°). |
+| *Control fino* | Guiñada, cabeceo y alabeo tienen cada uno un deslizador, un campo numérico y **◀ ▶**. Los deslizadores de cabeceo y alabeo son finos cerca de 0° (donde suelen estar las correcciones) y gruesos más lejos. Arrastre el campo numérico despacio para 0,02° por píxel, o haga clic y escriba; un doble clic pone 0°. **◀ ▶** avanzan 0,1° (con Mayús, 1°). |
 | **⟷ Horizonte automático** | Encuentra el horizonte en la vista previa y ajusta cabeceo y alabeo para que quede recto (la guiñada se mantiene). Ver abajo. |
 | **✎ Horizonte a mano** | Haga clic usted en puntos a lo largo del horizonte y luego **✔ Nivelar horizonte**. Ver abajo. |
+| **⊙ Centrar un punto** | Haga clic en un punto de la panorámica: yaw y pitch lo giran al centro de la vista; roll se mantiene. Ver abajo. |
 | **Restablecer focal / guiñada / cabeceo / alabeo** | Devuelve estos cuatro deslizadores a sus valores por defecto. |
 
 El título de la vista muestra el tamaño de la panorámica, la focal en píxeles,
@@ -506,11 +507,13 @@ menos de 90° una pendiente del terreno parecería una inclinación, por eso all
 no se aplica un alabeo de más de 8°.
 
 **Marcar el horizonte a mano.** Donde la silueta no es el horizonte (colinas,
-una ciudad, niebla), **✎ Horizonte a mano** permite marcarlo: haga clic en 4 o
+una ciudad, niebla), **✎ Horizonte a mano** permite marcarlo: haga clic en 2 o
 más puntos a lo largo del horizonte en la panorámica, repartidos por su
 longitud (clic derecho quita el más cercano). Se traza una curva por ellos (de
 4.º orden; por 4 puntos, de 3.º); **✔ Nivelar horizonte** (o Intro) lo nivela
 como arriba, Esc cancela.
+
+**Bastan dos puntos** para un horizonte recto pero inclinado: la recta que pasa por ellos fija el roll; 4 o más siguen un horizonte que se curva. **⊙ Centrar un punto**: haga clic en un punto de la panorámica (en el horizonte, una cumbre, un edificio) y yaw y pitch giran la vista para que quede en el centro, a la altura del horizonte en una vista cilíndrica o esférica. **▦ Cuadrícula** sobre la vista pone encima una cuadrícula de líneas rectas (solo la vista), para juzgar si el horizonte y las verticales han quedado rectos.
 
 Ambos se ofrecen solo donde un horizonte nivelado puede ser recto:
 rectilínea, cilíndrica, esférica, Mercator, Hammer y Mollweide, no para
@@ -528,7 +531,7 @@ transversas.
 | **mostrar imágenes no enlazadas** | Muestra también las imágenes que no se pudieron enlazar, en una fila bajo la panorámica, para colocarlas a mano. |
 | **Exposición automática** | Fija la **Exposición** a partir de la vista previa actual: el brillo típico a gris medio, sin recortar más del 0,5 % más brillante (estrellas, farolas). |
 | **Igualar** | Calcula factores de brillo por imagen para que los solapes coincidan. |
-| **◌ Viñeteo** | Mide las esquinas más oscuras de las fotos (viñeteo) en los solapes, junto con el brillo de cada foto, y quita ambos: sin bandas en un cielo azul o nocturno despejado donde se unen las fotos. Una sola caída para todas las fotos (un objetivo). Otro clic lo desactiva; se guarda en el proyecto. |
+| **◌ Viñeteo** | Mide las esquinas más oscuras de las fotos (viñeteo) en los solapes, junto con el brillo de cada foto, y quita ambos: sin bandas en un cielo azul o nocturno despejado donde se unen las fotos. Una sola caída para todas las fotos (un objetivo). Otro clic lo desactiva; se guarda en el proyecto. **Viñeteo: esquinas más oscuras (EV)** debajo fija la cantidad a mano, también sin medir (entonces una caída simple); **Viñeteo ±** en *Corregir la imagen elegida* cambia la parte de una foto (−1 ninguna, +1 el doble). |
 | **Restablecer desplazamientos** | Deshace todos los desplazamientos manuales. |
 | **Recorte automático** | Recorta la panorámica al mayor rectángulo cubierto por completo por imágenes, así desaparecen los bordes negros e irregulares. La vista previa muestra entonces el resultado recortado, y **⬇ Guardar panorámica…** lo guarda. La línea de estado dice cuánto se conserva. Enderece antes el horizonte (cabeceo, alabeo); una panorámica curvada deja solo un rectángulo estrecho. |
 | **Quitar recorte** | Quita el recorte. El recorte también se quita solo cuando cambia algo que mueve las imágenes (proyección, focal, guiñada, cabeceo, alabeo, desplazamientos, emparejado). |

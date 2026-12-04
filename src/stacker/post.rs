@@ -500,7 +500,8 @@ pub fn extract_background(img: &Img, wt: &Gray, degree: usize) -> Img {
 /// are all sky (deep sky), the polynomial for landscapes (the sky region's
 /// edge and the ground would bend a flexible surface).
 pub fn extract_background_cfg(img: &Img, wt: &Gray, cfg: &StackConfig) -> Img {
-    let model = if cfg.sky.mode == super::SkyMode::All { cfg.bg_model } else { BgModel::Polynomial };
+    // RBF for frames that are all sky (no sky region drawn counts as all sky).
+    let model = if matches!(cfg.sky.mode, super::SkyMode::All | super::SkyMode::None) { cfg.bg_model } else { BgModel::Polynomial };
     let b = match model {
         BgModel::Rbf => rbf_background(img, wt, cfg.bg_samples, cfg.bg_smooth, cfg.bg_tolerance),
         BgModel::Polynomial => poly_background(img, wt, cfg.bg_extraction.1),
@@ -740,7 +741,7 @@ pub struct PostResult {
 /// light pollution, star enhancement, then brightness, HDR and tone.
 pub fn postprocess(raw: &Img, wt: &Gray, cfg: &StackConfig, fwhm: f64, gain: Option<f64>) -> PostResult {
     let mut img = raw.clone();
-    let rbf = cfg.bg_extraction.0 && cfg.bg_model == BgModel::Rbf && cfg.sky.mode == super::SkyMode::All;
+    let rbf = cfg.bg_extraction.0 && cfg.bg_model == BgModel::Rbf && matches!(cfg.sky.mode, super::SkyMode::All | super::SkyMode::None);
     let long = raw.w.max(raw.h) as f64;
     let samples: Vec<(f32, f32, bool)> = if rbf {
         rbf_grid(raw, wt, cfg.bg_samples, cfg.bg_tolerance)
@@ -825,7 +826,18 @@ pub fn finish_result(raw: &Img, wt: &Gray, chans: Option<&super::channels::Align
         c
     };
     let ones = Gray::filled(img.h, img.w, 1.0);
-    Ok(postprocess(&img, &ones, &pc, fwhm, None))
+    let mut res = postprocess(&img, &ones, &pc, fwhm, None);
+    // The background was extracted from each filter before combining: the samples
+    // shown are those of the reference filter (Hα, else L), on the same cut frame.
+    if !cfg.plain && cfg.bg_extraction.0 && cfg.bg_model == BgModel::Rbf {
+        let r = al.channels.iter().find(|c| c.filter == al.reference).unwrap_or(&al.channels[0]);
+        let rimg = r.img.map(|v| [v, v, v]);
+        let long = rimg.w.max(rimg.h) as f64;
+        res.samples = rbf_grid(&rimg, &ones, cfg.bg_samples, cfg.bg_tolerance)
+            .map(|g| g.p.iter().zip(&g.keep).map(|(q, &k)| ((q.0 * long / rimg.w as f64) as f32, (q.1 * long / rimg.h as f64) as f32, k)).collect())
+            .unwrap_or_default();
+    }
+    Ok(res)
 }
 
 pub fn save_result(res: &super::StackResult, cfg: &StackConfig) -> Result<String, String> {

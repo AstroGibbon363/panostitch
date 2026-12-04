@@ -497,6 +497,8 @@ pub struct ComposeParams {
     pub force: Option<std::sync::Arc<Vec<Option<std::sync::Arc<Gray>>>>>,
     /// The photos' vignetting, taken out (see `vignette`; zeros: none).
     pub vignette: [f64; 3],
+    /// Each rendered photo's share of it (1 = as `vignette`, 0 = none; missing: 1).
+    pub vignette_k: Vec<f64>,
 }
 
 /// A dab of a source mask: a disc in the photo's own pixels (1-based), adding
@@ -627,7 +629,7 @@ impl ComposeParams {
 
 impl Default for ComposeParams {
     fn default() -> Self {
-        Self { scale: 1.0, projection: Projection::Rectilinear, f: 1000.0, c: [0.0, 0.0], blend: Blend::Feather, lenses: Vec::new(), sharpness: 1.0, deghost: 0.12, levels: None, sky: None, force: None, vignette: [0.0; 3] }
+        Self { scale: 1.0, projection: Projection::Rectilinear, f: 1000.0, c: [0.0, 0.0], blend: Blend::Feather, lenses: Vec::new(), sharpness: 1.0, deghost: 0.12, levels: None, sky: None, force: None, vignette: [0.0; 3], vignette_k: Vec::new() }
     }
 }
 
@@ -705,7 +707,8 @@ impl<S: Sample> Sampler<'_, S> {
         if let Some(d) = shift {
             col = [(col[0] + d[0]).max(0.0), (col[1] + d[1]).max(0.0), (col[2] + d[2]).max(0.0)];
         }
-        let v = if p.vignette == [0.0; 3] { 1.0 } else { (-super::vignette::ln_falloff(&p.vignette, super::vignette::radius2(ox, oy, h, w))).exp() };
+        let k = p.vignette_k.get(i).copied().unwrap_or(1.0);
+        let v = if p.vignette == [0.0; 3] || k == 0.0 { 1.0 } else { (-k * super::vignette::ln_falloff(&p.vignette, super::vignette::radius2(ox, oy, h, w))).exp() };
         let col = col.scale((self.gains[i] * v) as f32);
         Some((col, wt, dist))
     }

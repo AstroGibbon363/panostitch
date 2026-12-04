@@ -576,6 +576,7 @@ fn stack_report(r: &StackResult, secs: f64, calib: &str, nlights: usize) -> supe
                 c.model = Model::Similarity;
                 c.bg_extraction = (true, 2);
                 c.color_calibration = true;
+                c.normalize = Normalize::AdditiveScaling;
                 c.tone = Tone::Stretch;
                 tr("the whole frame is sky; frames only shift and turn; gradients removed, colours calibrated, automatic stretch. Save as .fits for further processing.")
             }
@@ -1324,7 +1325,7 @@ fn stack_report(r: &StackResult, secs: f64, calib: &str, nlights: usize) -> supe
         let none = self.files[0].iter().filter(|p| !self.cfg.filters.contains_key(*p) && !self.cfg.excluded.contains(*p) && !self.raw_filter.contains_key(*p)).count();
         if none > 0 {
             ui.colored_label(Color32::from_rgb(220, 130, 0), crate::trf!("⚠ {} light frame(s) without a filter: choose a light frame, then its Filter below.", none));
-        } else if fs.len() >= 2 {
+        } else if fs.len() >= 2 && !self.show.simple {
             ui.weak(tr("Each filter is stacked with its own calibration frames (or those chosen here) and the darks of its exposure, then they are combined: see Combine on the right."));
         }
     }
@@ -1766,7 +1767,8 @@ fn stack_report(r: &StackResult, secs: f64, calib: &str, nlights: usize) -> supe
                     self.filter_choice(ui, self.group);
                 }
                 match self.group {
-                    0 => {
+                    // Normalisation and the frames' gradients: advanced (shown in Simple only while in use).
+                    0 if !self.show.simple || self.cfg.normalize != Normalize::Off || self.cfg.frame_gradient => {
                         ui.horizontal(|ui| {
                             ui.label(tr("Normalisation"));
                             egui::ComboBox::from_id_salt("normalize").selected_text(tr(self.cfg.normalize.name())).show_ui(ui, |ui| {
@@ -1948,16 +1950,21 @@ fn stack_report(r: &StackResult, secs: f64, calib: &str, nlights: usize) -> supe
             ui.add_space(6.0);
         }
         ui.heading(tr("After stacking"));
-        ui.horizontal_wrapped(|ui| {
-            ui.radio_value(&mut self.cfg.plain, false, tr("Process the stack"));
-            ui.radio_value(&mut self.cfg.plain, true, tr("Save the plain stacks only"));
-        });
+        // Plain stacks are for Siril / PixInsight users: not in Simple (unless chosen).
+        if !self.show.simple || self.cfg.plain {
+            ui.horizontal_wrapped(|ui| {
+                ui.radio_value(&mut self.cfg.plain, false, tr("Process the stack"));
+                ui.radio_value(&mut self.cfg.plain, true, tr("Save the plain stacks only"));
+            });
+        }
         let plain = self.cfg.plain;
-        ui.weak(if plain {
-            tr("Only the calibrated, stacked data is saved, linear, for Siril or PixInsight; with filters, each filter's stack on its own (aligned to each other).")
-        } else {
-            tr("These steps run in this order, on the result at once. Start saves with them; Save result… saves again.")
-        });
+        if !self.show.simple || plain {
+            ui.weak(if plain {
+                tr("Only the calibrated, stacked data is saved, linear, for Siril or PixInsight; with filters, each filter's stack on its own (aligned to each other).")
+            } else {
+                tr("These steps run in this order, on the result at once. Start saves with them; Save result… saves again.")
+            });
+        }
         // Mono / filter data: what does not apply is hidden (never while in use).
         let telescope = self.shown_grey || !self.light_filters().0.is_empty();
         if telescope {
@@ -2006,7 +2013,8 @@ fn stack_report(r: &StackResult, secs: f64, calib: &str, nlights: usize) -> supe
             }
             if c.bg_extraction.0 {
                 // RBF for frames that are all sky; landscapes keep the polynomial.
-                let rbf_ok = c.sky.mode == SkyMode::All;
+                // RBF for frames that are all sky (no sky region drawn counts as all sky).
+                let rbf_ok = matches!(c.sky.mode, SkyMode::All | SkyMode::None);
                 if rbf_ok {
                     egui::Grid::new("bgm").num_columns(2).show(ui, |ui| {
                         combo(ui, tr("Model"), &mut c.bg_model, BgModel::ALL, |v| v.name());
@@ -2017,6 +2025,13 @@ fn stack_report(r: &StackResult, secs: f64, calib: &str, nlights: usize) -> supe
                     ch(super::dflt(ui.add(egui::Slider::new(&mut c.bg_tolerance, 0.25..=4.0).logarithmic(true).text(tr("Grid tolerance"))), &mut c.bg_tolerance, StackConfig::default().bg_tolerance).on_hover_text(tr("How far a sample may stand out from its neighbours before it is taken for an object (galaxy, nebula, Milky Way) and left out, with its surroundings. Higher keeps more samples; lower if objects get darkened around")), "Background extraction");
                     if ui.checkbox(&mut self.show_samples, tr("Show the samples")).on_hover_text(tr("On the result: green = used, red = left out")).changed() && self.show_samples {
                         self.view = ViewKind::Result;
+                    }
+                    if self.show_samples {
+                        if self.post.as_ref().is_none_or(|p| p.samples.is_empty()) {
+                            ui.weak(tr("No samples to show yet: run Quick preview or Start."));
+                        } else if combines {
+                            ui.weak(tr("The samples of the reference filter (Hα, else L); each filter gets its own."));
+                        }
                     }
                     ch(super::dflt(ui.add(egui::Slider::new(&mut c.bg_smooth, 0.0..=1.0).step_by(0.05).text(tr("Smoothing"))), &mut c.bg_smooth, StackConfig::default().bg_smooth).on_hover_text(tr("0 = the surface goes close to every sample, 1 = very smooth")), "Background extraction");
                 } else {
@@ -2111,7 +2126,7 @@ fn stack_report(r: &StackResult, secs: f64, calib: &str, nlights: usize) -> supe
         let tone_label = num(tr("Tone"));
         egui::Grid::new("tone").num_columns(2).show(ui, |ui| {
             combo(ui, &tone_label, &mut c.tone, Tone::ALL, |v| v.name());
-            if !grey {
+            if !grey && (!simple || c.color_space != ColorSpace::Srgb) {
                 combo(ui, tr("Color space"), &mut c.color_space, ColorSpace::ALL, |v| v.name());
             }
         });
@@ -2567,6 +2582,13 @@ impl StackTab {
     }
     pub fn t_result(&self) -> Option<&StackResult> {
         self.result.as_deref()
+    }
+    pub fn t_set_show_samples(&mut self, on: bool) {
+        self.show_samples = on;
+    }
+    /// The RBF background samples on show (x, y fractions, used).
+    pub fn t_samples(&self) -> Vec<(f32, f32, bool)> {
+        self.post.as_ref().map(|p| p.samples.clone()).unwrap_or_default()
     }
     pub fn t_post_ready(&self) -> bool {
         self.post.is_some() && !self.post_busy
