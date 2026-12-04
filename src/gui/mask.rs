@@ -20,6 +20,10 @@ const OVERLAY_W: usize = 800;
 /// What the overlay was made for: mask revision, turn and crop, sizes.
 type OverlayKey = (u64, [u64; 8], (usize, usize), (usize, usize));
 
+/// The brush size and the sky circle a mask editor starts with (% of the width / radius).
+const BRUSH: f64 = 4.0;
+const SKY_RADIUS: f64 = 85.0;
+
 pub struct MaskEditor {
     pub local: Local,
     /// Painting with the mouse (the view does not pan with the left button then).
@@ -41,7 +45,7 @@ pub struct MaskEditor {
 
 impl MaskEditor {
     pub fn new(show: bool) -> Self {
-        Self { local: Local::default(), painting: false, show, brush: 4.0, rev: 0, overlay: None, detecting: None, message: None, circle: None, sky_radius: 85.0 }
+        Self { local: Local::default(), painting: false, show, brush: BRUSH, rev: 0, overlay: None, detecting: None, message: None, circle: None, sky_radius: SKY_RADIUS }
     }
 
     /// Make the mask fit an image of `w × h` (a new, empty one if the shape changed).
@@ -149,17 +153,17 @@ impl MaskEditor {
         });
         egui::Grid::new(ui.scope_id().with("mask_grid")).num_columns(2).show(ui, |ui| {
             ui.label(tr("Brush size (% width)"));
-            ui.add(egui::Slider::new(&mut self.brush, 0.5..=30.0).logarithmic(true));
+            super::dflt(ui.add(egui::Slider::new(&mut self.brush, 0.5..=30.0).logarithmic(true)), &mut self.brush, BRUSH);
             ui.end_row();
             ui.label(tr("Soft edge (% width)"));
             let mut f = self.local.feather * 100.0;
-            if ui.add(egui::Slider::new(&mut f, 0.0..=25.0).step_by(0.5)).on_hover_text(tr("How softly the sky and foreground looks blend at the mask's edge. Large values give a gradual change (with the fisheye circle: a radial gradient)")).changed() {
+            if super::dflt(ui.add(egui::Slider::new(&mut f, 0.0..=25.0).step_by(0.5)), &mut f, Local::default().feather * 100.0).on_hover_text(tr("How softly the sky and foreground looks blend at the mask's edge. Large values give a gradual change (with the fisheye circle: a radial gradient)")).changed() {
                 self.local.feather = f / 100.0;
             }
             ui.end_row();
             if self.circle.is_some() {
                 ui.label(tr("Sky circle (% radius)"));
-                if ui.add(egui::Slider::new(&mut self.sky_radius, 30.0..=100.0).step_by(1.0)).on_hover_text(tr("How much of the fisheye's image circle is sky; the ring outside it is foreground. Changing it redraws the mask (brush corrections are lost)")).changed() {
+                if super::dflt(ui.add(egui::Slider::new(&mut self.sky_radius, 30.0..=100.0).step_by(1.0)), &mut self.sky_radius, SKY_RADIUS).on_hover_text(tr("How much of the fisheye's image circle is sky; the ring outside it is foreground. Changing it redraws the mask (brush corrections are lost)")).changed() {
                     if let Some(img) = &source {
                         self.apply_circle(img.w, img.h);
                     }

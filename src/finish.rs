@@ -16,7 +16,7 @@
 //! so the saved file matches the preview.
 
 use crate::image::{blur, luminance, quantiles, resize, Bits, Gray, Image, Img, Rgb};
-use crate::stacker::{calibrate_color, extract_background, linear_to_srgb, srgb_to_linear};
+use crate::stacker::{calibrate_color, linear_to_srgb, srgb_to_linear};
 use crate::stitcher::mtf;
 use serde::{Deserialize, Serialize};
 
@@ -111,6 +111,8 @@ pub struct FinishParams {
 
     // Linear data
     pub bg_extraction: bool,
+    /// How much of the background model is taken out (0…1).
+    pub bg_strength: f64,
     pub color_calibration: bool,
     pub stretch: StretchMode,
     /// Use the inverse curve (Arcsinh, GHS): compresses instead of stretching.
@@ -179,6 +181,7 @@ impl Default for FinishParams {
             auto_crop: true,
             crop: [0.0; 4],
             bg_extraction: false,
+            bg_strength: 1.0,
             color_calibration: false,
             stretch: StretchMode::Off,
             inverse: false,
@@ -847,7 +850,7 @@ pub fn prepare(src: &Img, p: &FinishParams) -> Img {
     if p.stretch != StretchMode::Off && (p.bg_extraction || p.color_calibration) {
         let wt = Image::filled(img.h, img.w, 1.0f32);
         if p.bg_extraction {
-            img = extract_background(&img, &wt, 2);
+            img = crate::stacker::subtract_background(&img, crate::stacker::poly_background(&img, &wt, 2), p.bg_strength);
         }
         if p.color_calibration {
             img = calibrate_color(&img, &wt);

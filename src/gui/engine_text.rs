@@ -51,6 +51,26 @@ const TEMPLATES: &[&str] = &[
     "Master dark: {}/{} {}", // tr
     "Master flat: {}/{} {}", // tr
     "Master flat dark: {}/{} {}", // tr
+    // Lights of several filters (stacked filter by filter, then combined).
+    "Filter {} ({}/{}): {}", // tr
+    "Combining the filters…", // tr
+    "{} light frame(s) have no filter, among frames of {}: set their filter.", // tr
+    "Lights of several filters are combined into one image: star trails, time-lapse and Align only work with one filter.", // tr
+    "No stacks to combine.", // tr
+    "Two stacks are marked {}: each filter once.", // tr
+    "Finding the stars of {}…", // tr
+    "Too few stars in the {} stack ({}) to align the others to it.", // tr
+    "Aligning {} to {}…", // tr
+    "{} could not be aligned to {}: {}", // tr
+    "{} aligned to {}: {} stars, error {} px", // tr
+    "Cut to the common area: {}×{} of {}×{} px", // tr
+    "The stacks do not overlap.", // tr
+    "The stacks overlap in only {} % of the frame: are they of the same object?", // tr
+    "A palette code has three letters (red, green, blue), e.g. SHO; \"{}\" has {}.", // tr
+    "\"{}\" is not a filter letter (L, R, G, B, H, O, S).", // tr
+    "Nothing goes into {}.", // tr
+    "The palette needs a {} stack.", // tr
+    "{} needs a {} stack.", // tr
 ];
 
 /// Values of `msg` read with `template` (pieces between the {} in order; the

@@ -116,6 +116,29 @@ fn bytes_per(bitpix: i64) -> Result<usize, String> {
 
 /// Read the first image of a FITS file as RGB (see the module comment).
 pub fn read_fits(path: &str, half: bool) -> Result<Img, String> {
+    read_fits_cfa(path, half, super::Cfa::Auto)
+}
+
+/// The header keywords of the first image of a FITS file (only the header is read).
+pub fn keywords(path: &str) -> Result<HashMap<String, String>, String> {
+    use std::io::Read;
+    let mut f = std::fs::File::open(path).map_err(|e| format!("{}: {e}", basename(path)))?;
+    let mut bytes = Vec::new();
+    let mut block = vec![0u8; 2880];
+    // The primary header (a few blocks; up to 100 here).
+    for _ in 0..100 {
+        f.read_exact(&mut block).map_err(|e| format!("{}: {e}", basename(path)))?;
+        bytes.extend_from_slice(&block);
+        if block.chunks(80).any(|c| c.starts_with(b"END ") || c == b"END") {
+            break;
+        }
+    }
+    let (hdr, _) = fits_header(&bytes, 0)?;
+    Ok(hdr.into_iter().map(|(k, v)| (k, v.as_str().trim().to_string())).collect())
+}
+
+/// As `read_fits`, with the colour filter array given (`Cfa::Auto`: from the header).
+pub fn read_fits_cfa(path: &str, half: bool, cfa: super::Cfa) -> Result<Img, String> {
     let bytes = std::fs::read(path).map_err(|e| format!("{}: {e}", basename(path)))?;
     let mut pos = 0usize;
     loop {
@@ -129,7 +152,7 @@ pub fn read_fits(path: &str, half: bool) -> Result<Img, String> {
         let n: usize = if naxis == 0 { 0 } else { dims.iter().product() };
         let xt = hdr.get("XTENSION").map(|v| v.as_str()).unwrap_or_else(|| "IMAGE".into());
         if naxis >= 2 && n > 0 && xt.trim() == "IMAGE" {
-            return fits_image(&bytes, data, &hdr, bitpix, &dims, half);
+            return fits_image(&bytes, data, &hdr, bitpix, &dims, half, cfa);
         }
         if xt.trim() == "BINTABLE" && hdr.get("ZIMAGE") == Some(&Value::Bool(true)) {
             return Err(format!("{} is tile-compressed (.fz); decompress it first (e.g. with funpack).", basename(path)));
@@ -143,7 +166,7 @@ pub fn read_fits(path: &str, half: bool) -> Result<Img, String> {
     }
 }
 
-fn fits_image(bytes: &[u8], data: usize, hdr: &Header, bitpix: i64, dims: &[usize], half: bool) -> Result<Img, String> {
+fn fits_image(bytes: &[u8], data: usize, hdr: &Header, bitpix: i64, dims: &[usize], half: bool, cfa: super::Cfa) -> Result<Img, String> {
     let n: usize = dims.iter().product();
     let bp = bytes_per(bitpix)?;
     if data + n * bp > bytes.len() {
@@ -201,7 +224,8 @@ fn fits_image(bytes: &[u8], data: usize, hdr: &Header, bitpix: i64, dims: &[usiz
         .or_else(|| hdr.get("COLORTYP"))
         .map(|v| v.as_str().trim().to_uppercase())
         .unwrap_or_default();
-    let mut img = if planes == 1 && ["RGGB", "BGGR", "GRBG", "GBRG"].contains(&pat.as_str()) {
+    let bayer = ["RGGB", "BGGR", "GRBG", "GBRG"];
+    let pat = if bayer.contains(&pat.as_str()) {
         let mut p: Vec<u8> = pat.bytes().collect();
         // Bayer offsets shift the pattern by one row / column.
         if hdr.get("XBAYROFF").and_then(|v| v.as_i64()).unwrap_or(0) % 2 != 0 {
@@ -210,7 +234,13 @@ fn fits_image(bytes: &[u8], data: usize, hdr: &Header, bitpix: i64, dims: &[usiz
         if hdr.get("YBAYROFF").and_then(|v| v.as_i64()).unwrap_or(0) % 2 != 0 {
             p = vec![p[2], p[3], p[0], p[1]];
         }
-        debayer(&plane(0), std::str::from_utf8(&p).unwrap(), half)
+        String::from_utf8(p).unwrap()
+    } else {
+        String::new()
+    };
+    let pat = cfa.pattern(&pat);
+    let mut img = if planes == 1 && bayer.contains(&pat.as_str()) {
+        debayer(&plane(0), &pat, half)
     } else if planes >= 3 {
         let (r, g, b) = (plane(0), plane(1), plane(2));
         Img::from_fn(h, w, |i, j| [r.at(i, j), g.at(i, j), b.at(i, j)])
@@ -268,6 +298,7 @@ impl Card {
 
 /// Write `img` as a 32-bit float FITS file with three colour planes (bottom
 /// row first, the FITS default), so astronomy software can process it further.
+/// A grey image (three equal channels: a mono camera's) gets one plane.
 pub fn write_fits(path: &str, img: &Img) -> Result<(), String> {
     write_fits_with(path, img, &[])
 }
@@ -275,6 +306,7 @@ pub fn write_fits(path: &str, img: &Img) -> Result<(), String> {
 /// As `write_fits`, with more header cards (e.g. sky coordinates).
 pub fn write_fits_with(path: &str, img: &Img, extra: &[Card]) -> Result<(), String> {
     let (h, w) = (img.h, img.w);
+    let planes = if super::is_grey(img) { 1 } else { 3 };
     fn card(k: &str, v: &str, string: bool) -> String {
         let val = if string { format!("{:<20}", format!("'{v}'")) } else { format!("{v:>20}") };
         format!("{:<80}", format!("{:<8}= {val}", k))
@@ -282,10 +314,12 @@ pub fn write_fits_with(path: &str, img: &Img, extra: &[Card]) -> Result<(), Stri
     let mut header = String::new();
     header += &card("SIMPLE", "T", false);
     header += &card("BITPIX", "-32", false);
-    header += &card("NAXIS", "3", false);
+    header += &card("NAXIS", if planes == 1 { "2" } else { "3" }, false);
     header += &card("NAXIS1", &w.to_string(), false);
     header += &card("NAXIS2", &h.to_string(), false);
-    header += &card("NAXIS3", "3", false);
+    if planes == 3 {
+        header += &card("NAXIS3", "3", false);
+    }
     header += &card("BZERO", "0.0", false);
     header += &card("BSCALE", "1.0", false);
     header += &card("ROWORDER", "BOTTOM-UP", true);
@@ -296,8 +330,8 @@ pub fn write_fits_with(path: &str, img: &Img, extra: &[Card]) -> Result<(), Stri
     header += &format!("{:<80}", "END");
     let pad = 2880 * header.len().div_ceil(2880) - header.len();
     header += &" ".repeat(pad);
-    let mut data: Vec<u8> = Vec::with_capacity(12 * h * w);
-    for c in 0..3 {
+    let mut data: Vec<u8> = Vec::with_capacity(4 * planes * h * w);
+    for c in 0..planes {
         for y in (0..h).rev() {
             for x in 0..w {
                 let v = img.at(y, x)[c];

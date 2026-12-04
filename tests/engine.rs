@@ -1346,3 +1346,149 @@ fn vignetting_is_found_in_the_overlaps() {
     let v0 = vignette::estimate(&refs, &g, &[st::Lens::default(); 4], &[(0, 1), (1, 2), (2, 3)], 0).unwrap();
     assert!(vignette::ln_falloff(&v0.b, 1.0).abs() < 0.03, "{:?}", v0.b);
 }
+
+/// Mono frames (a mono camera) are kept as one channel and stack to the same
+/// result as the same frames kept in colour.
+#[test]
+fn mono_frames_stack_on_one_channel() {
+    let sc = scene(300, 4);
+    let grey: Vec<Img> = (1..=6)
+        .map(|k| frame(&sc, k, 0.002, 0.0, 300 + k as u64, 1.0, 1.1).map(|c| {
+            let l = luminance(c);
+            [l, l, l]
+        }))
+        .collect();
+    // The same frames with a trace of colour: kept in three channels.
+    let tinted: Vec<Img> = grey.iter().map(|im| im.map(|c| [c[0], c[1], c[2] + 1e-3])).collect();
+    let (mut cfg, lookup, _d1) = memstack(grey);
+    cfg.sky = sk::Sky { mode: sk::SkyMode::All, ..line_sky() };
+    cfg.bg_extraction.0 = false;
+    cfg.color_calibration = false;
+    let mono = run(&cfg, &lookup);
+    assert!(mono.log.iter().any(|l| l.contains("mono frames")), "{:?}", mono.log);
+    assert!(mono.raw.px.iter().all(|p| p[0] == p[1] && p[1] == p[2]));
+    let (mut cfg2, lookup2, _d2) = memstack(tinted);
+    cfg2.sky = cfg.sky.clone();
+    cfg2.bg_extraction.0 = false;
+    cfg2.color_calibration = false;
+    let colour = run(&cfg2, &lookup2);
+    assert!(!colour.log.iter().any(|l| l.contains("mono frames")));
+    let worst = mono.raw.px.iter().zip(&colour.raw.px).map(|(a, b)| (a[0] - b[0]).abs()).fold(0.0f32, f32::max);
+    assert!(worst < 2e-3, "mono and colour stacks differ by {worst}");
+}
+
+/// Lights of three filters are stacked filter by filter (each with its own
+/// flat, the shared darks of the right exposure), aligned, cut and combined;
+/// each filter's stack is saved too.
+#[test]
+fn filters_are_stacked_apart_and_combined() {
+    use sk::channels::Filter;
+    let sc = scene(300, 9);
+    let grey = |im: Img, g: f32| im.map(|c| {
+        let l = luminance(c) * g;
+        [l, l, l]
+    });
+    let mut imgs = Vec::new();
+    let mut tags = Vec::new();
+    for (fi, (f, g)) in [(Filter::Ha, 1.0f32), (Filter::Oiii, 0.4), (Filter::Sii, 0.1)].into_iter().enumerate() {
+        for k in 1..=5 {
+            // A different pointing per filter (dither / another night).
+            imgs.push(grey(frame(&sc, k + 3 * fi, 0.002, 0.0, 500 + (10 * fi + k) as u64, 1.0, 1.1), g));
+            tags.push(f);
+        }
+    }
+    let (mut cfg, mut lookup, dir) = memstack(imgs);
+    for (p, f) in cfg.stars.clone().iter().zip(&tags) {
+        cfg.filters.insert(p.clone(), *f);
+    }
+    // Shared darks: 300 s (the lights' exposure, in the names) and 60 s (would spoil it).
+    for (name, v) in [("mem/dark_300s.tif", 0.0f32), ("mem/dark_60s.tif", 0.5)] {
+        lookup.insert(name.into(), Img::filled(H, W, [v; 3]));
+        cfg.darks.push(name.into());
+    }
+    let lights: Vec<String> = cfg.stars.iter().map(|p| p.replace(".tif", "_300s.tif")).collect();
+    for (old, new) in cfg.stars.clone().iter().zip(&lights) {
+        let im = lookup.remove(old).unwrap();
+        lookup.insert(new.clone(), im);
+        let f = cfg.filters.remove(old).unwrap();
+        cfg.filters.insert(new.clone(), f);
+    }
+    cfg.stars = lights;
+    assert_eq!(sk::matching_darks(&cfg.darks, &cfg.stars), vec!["mem/dark_300s.tif".to_string()]);
+    cfg.sky = sk::Sky { mode: sk::SkyMode::All, ..line_sky() };
+    cfg.output = dir.path().join("nebula.tif").to_string_lossy().to_string();
+    let r = run(&cfg, &lookup);
+    let al = r.channels.as_ref().expect("filters combined");
+    assert_eq!(al.channels.len(), 3);
+    assert_eq!(al.reference, Filter::Ha);
+    let k = al.auto_factors(true);
+    assert!((k[1] - 2.5).abs() < 0.6 && (k[2] - 10.0).abs() < 3.0, "auto strengths {k:?}");
+    assert_eq!(r.saved.len(), 4, "{:?}", r.saved);
+    for f in ["Ha", "OIII", "SII"] {
+        assert!(dir.path().join(format!("nebula_{f}.fits")).is_file(), "{f} stack saved");
+    }
+    assert!(r.log.iter().any(|l| l.contains("aligned to Ha")), "{:?}", r.log);
+    // A light without a filter among filtered ones is refused.
+    let mut c2 = cfg.clone();
+    c2.filters.remove(&c2.stars[0]);
+    let loader = |p: &str| lookup.get(p).cloned().ok_or_else(|| format!("no frame {p}"));
+    let err = sk::stack(&c2, false, &no_progress, Some(&loader)).err().expect("refused");
+    assert!(err.contains("no filter"), "{err}");
+}
+
+/// Where each filter's calibration frames come from: its own, else the shared
+/// ones (Auto); flats of another filter (one set taken through L for all); none.
+/// And a numbered filter wheel's header ("1") is kept for mapping by hand.
+#[test]
+fn calibration_per_filter() {
+    use sk::channels::Filter;
+    use sk::{CalKind, CalSource};
+    let mut cfg = sk::StackConfig::default();
+    let flats = vec!["flat_L.fits".to_string(), "flat_Ha.fits".to_string(), "flat_any.fits".to_string()];
+    cfg.filters.insert(flats[0].clone(), Filter::L);
+    cfg.filters.insert(flats[1].clone(), Filter::Ha);
+    // Auto: Hα has its own; OIII has none, so the shared one.
+    assert_eq!(cfg.calibration_for(Filter::Ha, CalKind::Flat, &flats), (vec![flats[1].clone()], CalSource::Own));
+    assert_eq!(cfg.calibration_for(Filter::Oiii, CalKind::Flat, &flats), (vec![flats[2].clone()], CalSource::Shared));
+    // No shared flats: OIII gets none by itself …
+    let two = flats[..2].to_vec();
+    assert_eq!(cfg.calibration_for(Filter::Oiii, CalKind::Flat, &two).1, CalSource::None);
+    // … unless told to use L's.
+    cfg.cal_source.insert((Filter::Oiii, CalKind::Flat), CalSource::From(Filter::L));
+    assert_eq!(cfg.calibration_for(Filter::Oiii, CalKind::Flat, &two), (vec![flats[0].clone()], CalSource::From(Filter::L)));
+    cfg.cal_source.insert((Filter::Ha, CalKind::Flat), CalSource::None);
+    assert!(cfg.calibration_for(Filter::Ha, CalKind::Flat, &flats).0.is_empty());
+    for s in [CalSource::Auto, CalSource::Own, CalSource::Shared, CalSource::From(Filter::Sii), CalSource::None] {
+        assert_eq!(CalSource::from_key(&s.key()), Some(s));
+    }
+    // A filter wheel that writes its position: not a filter, but kept as text.
+    let dir = tempfile::tempdir().unwrap();
+    let p = dir.path().join("light_001.fits").to_string_lossy().to_string();
+    io::fits::write_fits_with(&p, &Img::filled(8, 8, [0.1; 3]), &[io::fits::Card::text("FILTER", "1", "")]).unwrap();
+    assert_eq!(io::filter_of(&p), None);
+    assert_eq!(io::filter_text(&p).as_deref(), Some("1"));
+    let q = dir.path().join("light_002.fits").to_string_lossy().to_string();
+    io::fits::write_fits_with(&q, &Img::filled(8, 8, [0.1; 3]), &[io::fits::Card::text("FILTER", "H-Alpha 3nm", "")]).unwrap();
+    assert_eq!(io::filter_of(&q), Some(Filter::Ha));
+}
+
+/// Background extraction strength: 0 leaves the image, 1 takes the whole
+/// gradient out, 0.5 half of it (the mean level stays).
+#[test]
+fn background_extraction_strength() {
+    let (h, w) = (60, 80);
+    let img = Img::from_fn(h, w, |_, x| {
+        let v = 0.1 + 0.1 * x as f32 / w as f32;
+        [v, v, v]
+    });
+    let wt = Gray::filled(h, w, 1.0);
+    let model = sk::poly_background(&img, &wt, 1);
+    let span = |im: &Img| im.at(30, w - 1)[0] - im.at(30, 0)[0];
+    let full = sk::subtract_background(&img, model.clone(), 1.0);
+    let half = sk::subtract_background(&img, model.clone(), 0.5);
+    let none = sk::subtract_background(&img, model, 0.0);
+    assert!(span(&full).abs() < 0.003, "{}", span(&full));
+    assert!((span(&half) - span(&img) / 2.0).abs() < 0.003, "{} of {}", span(&half), span(&img));
+    assert!((span(&none) - span(&img)).abs() < 1e-6);
+    assert!((half.at(30, 40)[0] - img.at(30, 40)[0]).abs() < 0.003, "the level stays");
+}

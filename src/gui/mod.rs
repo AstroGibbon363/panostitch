@@ -1,6 +1,7 @@
 //! The window (egui): the "Panorama stitcher" and "Star stacking" tabs, a
 //! zoomable image view, and native file dialogs.
 
+pub mod combine;
 pub mod dialogs;
 pub mod engine_text;
 pub mod finish;
@@ -169,10 +170,10 @@ pub fn view_stretch_ui(ui: &mut egui::Ui, id: &str, v: &mut crate::finish::ViewS
         // The name before its slider (as "Display" before its menu), slider and value kept together.
         room(ui, slider_w(ui, tr("Low")));
         ui.label(tr("Low")).on_hover_text(tip);
-        ui.add(egui::Slider::new(&mut v.low, 0.0..=1.0).logarithmic(true).smallest_positive(1e-5).max_decimals(5)).on_hover_text(tip);
+        dflt(ui.add(egui::Slider::new(&mut v.low, 0.0..=1.0).logarithmic(true).smallest_positive(1e-5).max_decimals(5)), &mut v.low, 0.0).on_hover_text(tip);
         room(ui, slider_w(ui, tr("High")) + 30.0);
         ui.label(tr("High")).on_hover_text(tip);
-        ui.add(egui::Slider::new(&mut v.high, 0.0..=1.0).logarithmic(true).smallest_positive(1e-4).max_decimals(5)).on_hover_text(tip);
+        dflt(ui.add(egui::Slider::new(&mut v.high, 0.0..=1.0).logarithmic(true).smallest_positive(1e-4).max_decimals(5)), &mut v.high, 1.0).on_hover_text(tip);
         if v.low >= v.high {
             v.low = (v.high * 0.5).max(0.0);
         }
@@ -240,12 +241,23 @@ pub fn clamp_safe(x: f64, lo: f64, hi: f64) -> f64 {
     if lo <= hi { x.clamp(lo, hi) } else { (lo + hi) / 2.0 }
 }
 
-/// A slider with a label (row of a grid).
-pub fn slider<N: egui::emath::Numeric>(ui: &mut egui::Ui, label: &str, v: &mut N, r: std::ops::RangeInclusive<N>, step: f64) -> bool {
+/// A slider with a label (row of a grid); a double-click sets `default`.
+pub fn slider<N: egui::emath::Numeric>(ui: &mut egui::Ui, label: &str, v: &mut N, r: std::ops::RangeInclusive<N>, step: f64, default: N) -> bool {
     ui.label(label);
-    let c = ui.add(egui::Slider::new(v, r).step_by(step)).changed();
+    let c = dflt(ui.add(egui::Slider::new(v, r).step_by(step)), v, default).changed();
     ui.end_row();
     c
+}
+
+/// A double-click on a slider (or a value box) sets `v` back to `default`; the
+/// response then reports a change, so the preview and undo follow. Issue #2.
+pub fn dflt<T: Copy + PartialEq>(r: egui::Response, v: &mut T, default: T) -> egui::Response {
+    let mut r = r;
+    if r.double_clicked() && *v != default {
+        *v = default;
+        r.mark_changed();
+    }
+    r
 }
 
 /// A combo box over named values (row of a grid).
@@ -1060,6 +1072,43 @@ pub fn run(paths: Vec<String>) -> eframe::Result {
         ..Default::default()
     };
     eframe::run_native("PanoStitch", opts, Box::new(move |cc| Ok(Box::new(App::new(cc, paths)))))
+}
+
+#[cfg(test)]
+mod slider_tests {
+    use super::*;
+
+    /// Issue #2: two quick clicks on a slider set its default value, and the
+    /// response says it changed.
+    #[test]
+    fn double_click_resets_a_slider() {
+        let ctx = egui::Context::default();
+        let mut v = 0.7f64;
+        let mut rect = egui::Rect::NOTHING;
+        let mut changed = false;
+        let mut frame = |events: Vec<egui::Event>, t: f64, v: &mut f64, rect: &mut egui::Rect, changed: &mut bool| {
+            let input = egui::RawInput { screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(400.0, 200.0))), time: Some(t), events, ..Default::default() };
+            let _ = ctx.run_ui(input, |ui| {
+                let r = dflt(ui.add(egui::Slider::new(v, 0.0..=1.0)), v, 0.25);
+                *rect = r.rect;
+                *changed |= r.changed();
+            });
+        };
+        frame(vec![], 0.0, &mut v, &mut rect, &mut changed);
+        let at = egui::pos2(rect.left() + 0.9 * rect.width().min(150.0), rect.center().y);
+        let press = |down| egui::Event::PointerButton { pos: at, button: egui::PointerButton::Primary, pressed: down, modifiers: Default::default() };
+        let mut t = 0.1;
+        frame(vec![egui::Event::PointerMoved(at)], t, &mut v, &mut rect, &mut changed);
+        for _ in 0..2 {
+            t += 0.05;
+            frame(vec![press(true)], t, &mut v, &mut rect, &mut changed);
+            t += 0.05;
+            frame(vec![press(false)], t, &mut v, &mut rect, &mut changed);
+        }
+        frame(vec![], t + 0.05, &mut v, &mut rect, &mut changed);
+        assert_eq!(v, 0.25, "back to the default");
+        assert!(changed);
+    }
 }
 
 #[cfg(test)]

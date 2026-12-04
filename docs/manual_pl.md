@@ -136,7 +136,7 @@ w Linuksie, `~/Library/Application Support/panostitch` w macOS,
 ### 1.5 Wygodna praca
 
 - **Wpisywanie wartości:** każdy suwak ma obok pole liczbowe. Kliknij je,
-  wpisz wartość i naciśnij **Enter**.
+  wpisz wartość i naciśnij **Enter**. **Dwukrotne kliknięcie** suwaka przywraca jego wartość domyślną.
 - **Przeciągnij i upuść:** upuść zdjęcia lub folder na okno, aby dodać je do
   pokazanej karty (Obróbka otwiera pierwsze zdjęcie). Upuszczony plik projektu
   otwiera się na swojej karcie.
@@ -890,6 +890,8 @@ zapisywane.
 
 ### 8.4 Widoki
 
+**Wyświetlanie** nad klatką bazową pokazuje pojedynczą klatkę rozciągniętą: pliki liniowe (FITS, XISF) zaczynają rozciągnięte automatycznie, więc przed stackowaniem ocenisz ostrość, chmury, prowadzenie i kadr; są też Log, Asinh i pozostałe tryby. Tylko widok: w stosie nic się nie zmienia.
+
 - **Klatka bazowa**: klatka, do której wyrównywane są pozostałe; tu rysuje się
   obszar nieba. Wybierz plik z listy grupy, by go zobaczyć.
 - **Wynik**: stack po obróbce. Przeciągaj, by przesuwać, kółko myszy do
@@ -906,6 +908,11 @@ zapisywane.
   uwzględnić), potem znów kliknij **▶ Start**.
 
 ### 8.5 Obróbka
+
+Prawy panel ma tytuł **Po stackowaniu**: jego kroki są ponumerowane
+w kolejności, w jakiej działają. **Przetwórz stos** je stosuje; **Zapisz
+tylko surowe stosy** zapisuje tylko skalibrowane, zestackowane dane,
+liniowo, dla Siril lub PixInsight (z filtrami stos każdego filtra osobno).
 
 Stosowana od razu do stackowanego wyniku; **▶ Start** zapisuje z tymi
 ustawieniami, **⬇ Zapisz wynik…** zapisuje ponownie.
@@ -961,6 +968,66 @@ utrzymuje jednakową jasność i kolory.
   obróbki)**.
 - Z terminala `panostack` stackuje bez okna; `panostack --help` wymienia jego
   opcje (zob. [Użycie bez okna](#15-użycie-bez-okna)).
+
+### 8.9 Filtry i wąskie pasmo (kamery mono)
+
+Kamera mono rejestruje kolor przez filtry: L, R, G, B lub wąskopasmowe Hα,
+OIII i SII. Dodaj całą noc jako klatki light (wystarczy folder):
+
+- **Sortowanie:** pliki, których nagłówek FITS (IMAGETYP) lub nazwa mówi
+  *dark*, *flat*, *bias* lub *flat dark*, same trafiają do swoich grup.
+- **Filtry:** każda klatka light i flat dostaje filtr z nagłówka (FILTER)
+  lub z nazwy pliku (…_OIII_…, …FILTER-Ha…). Pod listą wejść wiersz dla
+  każdego filtra pokazuje jego klatki oraz to, jakie flaty i darki dostaje.
+  Aby ustawić filtr ręcznie, wybierz plik na liście rozwijanej jego grupy,
+  a potem **Filtr pliku …** poniżej (i **… dla pozostałych … bez filtra**).
+- **Nazwy filtrów, których program nie zna:** nagłówek taki jak *Ha 7nm*
+  lub *Antlia SII 3nm* jest odczytywany; koło filtrowe, które zapisuje tylko
+  swoją pozycję (*FILTER = '1'*), pokazuje pomarańczowy wiersz dla każdej
+  pozycji, *FILTER „1”: 42 klatek*, gdzie raz wybierasz jej filtr dla
+  wszystkich.
+- **Kalibracja dla każdego filtra:** wiersz każdego filtra pokazuje, skąd
+  pochodzą jego flaty, darki, bias i flat darki, a każdy jest wyborem:
+  **Auto** (własne, zrobione przez niego, inaczej te bez filtra), **Własne**,
+  **Wspólne** (te bez filtra), **te od innego filtra** (np. jeden zestaw
+  flatów przez L dla wszystkich filtrów) lub **Brak**. Działają więc oba
+  przypadki: flaty dla każdego filtra albo jeden zestaw dla wszystkich. Filtr
+  bez flatów lub darków jest pokazany na pomarańczowo. Darki kilku ekspozycji
+  są dobierane do ekspozycji klatek light.
+
+Przy dwóch lub więcej filtrach **Start** stackuje każdy filtr osobno (mono:
+jedna trzecia pamięci i czasu), wyrównuje stosy względem siebie według
+gwiazd (do Hα, inaczej L), przycina je do obszaru wspólnego dla wszystkich
+(inaczej krawędzie dałyby kolorowe pasy) i łączy. Jak, ustala krok **Połącz
+filtry** po prawej:
+
+| Element | Co robi |
+|---|---|
+| **Paleta** | **SHO** (paleta Hubble'a: SII czerwony, Hα zielony, OIII niebieski), **HOO** (dwa filtry, blisko prawdziwych kolorów), **HSO**, **HOS**, **OHS**; **RGB**, **LRGB** (jasność z L), **HaRGB** (Hα dodane do czerwieni), **HaLRGB**. Oferowane są tylko palety, na które pozwalają filtry; niepasująca jest zastępowana pasującą. |
+| **Wyrównaj poziomy filtrów** | SII i OIII są często kilka razy słabsze niż Hα; każdy filtr jest skalowany tak, by jego jasny sygnał pasował. Znaleziony współczynnik widać obok filtra (*auto ×2,40*). |
+| **Siła** każdego filtra | Dodatkowo: wzmocnij słaby filtr, okiełznaj silny. |
+| **Zmniejsz zieleń** | Silne Hα z SHO trafia do zieleni; jej zmniejszenie daje obraz złoty i niebieski. |
+| **Zmniejsz magentę** | Czyści magentowe gwiazdy SHO. |
+| **Zaawansowane** | **Kod**: dowolne trzy litery dla czerwieni, zieleni i błękitu (H, O, S, L, R, G, B); **Luminancja**: z kolorów, ze stosu L lub syntetyczna (wszystkie filtry); **Hα do czerwieni**, **Hα do luminancji**; **Przytnij do obszaru wspólnego dla wszystkich filtrów**; **Własna mieszanka**: czerwień, zieleń i błękit, każdy jako ważona mieszanka filtrów. |
+
+Wynik nadąża za każdą zmianą od razu, bez ponownego stackowania. Ekstrakcja
+tła działa na każdym filtrze przed połączeniem; kalibracja kolorów jest
+wyłączona dla palet wąskopasmowych (walczyłaby z paletą) i włączona dla
+RGB. Oprócz obrazu kolorowego zapisywany jest stos każdego filtra, mono,
+wyrównany i przycięty tak samo (*nazwa_Ha.fits*, *nazwa_OIII.fits* …). Stosy
+zrobione gdzie indziej łączy karta Obróbka ([Połącz kanały](#9-obróbka)).
+
+**Dane mono i z filtrami.** Ustawienie **Wąskie pasmo / mono (teleskop)**
+ustawia cały kadr jako niebo, klatki, które tylko się przesuwają i obracają
+(normalizowane względem siebie), ekstrakcję tła RBF, brak kalibracji kolorów,
+automatyczne rozciąganie i paletę pasującą do filtrów. Gdy tylko klatki light
+są mono lub mają filtry, ustawienia, które nie dotyczą, są ukrywane:
+kalibracja kolorów, szum kolorów i przestrzeń barw przy jednym filtrze mono
+(wynik jest szary), zanieczyszczenie światłem, obraz pierwszego planu
+i timelapse (narzędzia krajobrazowe) oraz balans bieli i demozaikowanie, gdy
+klatki nie są plikami RAW z aparatu. Ukrycie niczego nie wyłącza, a używane
+ustawienie zostaje widoczne; **Pokaż wszystko** (u góry prawego panelu)
+przywraca wszystko.
 
 ---
 
@@ -1081,6 +1148,15 @@ jaka była).
 i kadrowanie, ekstrakcję tła, kalibrację kolorów i balans bieli, do dalszej
 obróbki gdzie indziej. **Rozciągnięty (do oglądania)** zapisuje wszystko tak,
 jak jest pokazane.
+
+**Połącz kanały** (tryb Noc, u góry po lewej) łączy stosy mono kilku
+filtrów zrobione tutaj lub w innym programie (FITS, XISF, TIFF): **Dodaj
+stosy…**, sprawdź filtr każdego (odczytany z nagłówka lub nazwy), potem
+**◐ Połącz**. Są wyrównywane według gwiazd, przycinane do wspólnego
+obszaru, a obraz kolorowy otwiera się jako dane liniowe, więc działają na
+nim wszystkie kroki poniżej. Paleta, siły i Zaawansowane są takie same jak
+na karcie Stackowanie gwiazd ([8.9](#89-filtry-i-wąskie-pasmo-kamery-mono));
+zmiana łączy obraz ponownie i zachowuje pozostałe ustawienia.
 
 ---
 
@@ -1220,6 +1296,15 @@ pomijane; używany jest pierwszy obraz.
 - Zapisz jako **FITS**, by kontynuować obróbkę (ekstrakcja tła, kalibracja
   kolorów, końcowe rozciąganie) w Sirilu lub PixInsight. Wynik FITS zachowuje
   wartości liniowe.
+
+**Matryca filtrów barwnych.** Klatki kolorowych kamer astronomicznych są
+debayerowane według wzoru podanego w nagłówku (BAYERPAT). W Stackowaniu
+gwiazd ustawia go ręcznie **Konwersja RAW** (Zaawansowane) → **Matryca
+filtrów barwnych (FITS / XISF)**: **Z pliku**, wzór (RGGB, BGGR, GRBG, GBRG)
+dla plików bez niego albo **Mono (bez debayeru)** dla kamery mono, której
+pliki podają wzór. **Połowa rozmiaru** debayeruje jako superpiksele: jeden
+piksel koloru na 2×2, bez interpolacji. Obrazy mono są zapisywane w FITS
+i XISF jako jedna płaszczyzna.
 
 ---
 
@@ -1398,6 +1483,8 @@ Stackowanie gwiazd z kodu: wypełnij `stacker::StackConfig` (zaczynając od
 | `docs/manual_en.md`, `docs/manual_cs.md`, `docs/manual_de.md`, `docs/manual_es.md`, `docs/manual_fr.md` | Podręcznik po angielsku, czesku, niemiecku, hiszpańsku i francusku. |
 
 Kod źródłowy (by samemu zbudować program):
+
+**Siła** pod Ekstrakcją tła (także w Obróbce) ustala, ile znalezionego gradientu jest usuwane: przy dużej mgławicy lub galaktyce wypełniającej kadr model bierze jej część za tło i ją przyciemnia; mniejsza siła (np. 50 %) zachowuje więcej. **Pokaż próbki** pokazuje, które pola zostały użyte.
 
 | Ścieżka | Zawartość |
 |---|---|

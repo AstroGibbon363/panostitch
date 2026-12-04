@@ -15,6 +15,7 @@
 //! The frames are kept as 16-bit floats, in RAM or (if they do not fit) in a
 //! temporary file next to the output, which is deleted when the run is done.
 
+pub mod channels;
 pub mod post;
 pub mod run;
 
@@ -70,8 +71,11 @@ named_enum!(Fade { Off => "Off", In => "Fade in", Out => "Fade out", Both => "Bo
 pub struct RawOpts {
     pub wb: WhiteBalance,
     pub quality: u32,
+    /// Half size; for colour FITS / XISF frames: super-pixel debayering (one colour pixel per 2×2).
     pub half: bool,
     pub decoder: RawDecoder,
+    /// Colour filter array of FITS / XISF frames: from the header, mono, or a given pattern.
+    pub cfa: crate::io::Cfa,
 }
 #[derive(Clone, Debug)]
 pub struct Sigma {
@@ -195,9 +199,100 @@ pub struct StackConfig {
     /// sensor's own orientation. The sky region is drawn on the upright frame.
     /// Off for setups saved before (their sky region was drawn on the sensor's).
     pub upright: bool,
+    /// The filter of each light and calibration frame (by path); frames not
+    /// listed have none (calibration frames without one serve every filter).
+    /// Lights of two or more filters are stacked filter by filter and combined.
+    pub filters: std::collections::HashMap<String, channels::Filter>,
+    /// Where each filter's calibration frames come from (missing: Auto).
+    pub cal_source: std::collections::HashMap<(channels::Filter, CalKind), CalSource>,
+    /// How much of the background model is taken out (0…1; 1 = all).
+    pub bg_strength: f64,
+    /// How the filters' stacks become one colour image.
+    pub combine: channels::CombineCfg,
+    /// Save the plain stacks only: no background extraction, colour work or
+    /// stretch, and no combining (each filter's stack on its own).
+    pub plain: bool,
+}
+
+/// A kind of calibration frame.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum CalKind {
+    Dark,
+    Bias,
+    Flat,
+    FlatDark,
+}
+
+impl CalKind {
+    pub const ALL: [CalKind; 4] = [CalKind::Dark, CalKind::Bias, CalKind::Flat, CalKind::FlatDark];
+    pub fn key(self) -> &'static str {
+        match self {
+            CalKind::Dark => "darks",
+            CalKind::Bias => "bias",
+            CalKind::Flat => "flats",
+            CalKind::FlatDark => "flat darks",
+        }
+    }
+}
+
+/// Where a filter's calibration frames of one kind come from.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub enum CalSource {
+    /// Its own (frames of its filter), else the shared ones (without a filter), else none.
+    #[default]
+    Auto,
+    /// Only frames of its own filter.
+    Own,
+    /// The frames without a filter.
+    Shared,
+    /// Another filter's (e.g. flats taken through L for every filter).
+    From(channels::Filter),
+    /// None of this kind.
+    None,
+}
+
+impl CalSource {
+    pub fn key(self) -> String {
+        match self {
+            CalSource::Auto => "auto".into(),
+            CalSource::Own => "own".into(),
+            CalSource::Shared => "shared".into(),
+            CalSource::From(f) => format!("from {}", f.name()),
+            CalSource::None => "none".into(),
+        }
+    }
+    pub fn from_key(s: &str) -> Option<CalSource> {
+        Some(match s {
+            "auto" => CalSource::Auto,
+            "own" => CalSource::Own,
+            "shared" => CalSource::Shared,
+            "none" => CalSource::None,
+            _ => CalSource::From(channels::Filter::parse(s.strip_prefix("from ")?)?),
+        })
+    }
 }
 
 impl StackConfig {
+    /// The calibration frames of `kind` (from `list`) that lights of filter `f`
+    /// get, and where they came from (Auto resolved: own, shared or none).
+    pub fn calibration_for(&self, f: channels::Filter, kind: CalKind, list: &[String]) -> (Vec<String>, CalSource) {
+        let of = |g: Option<channels::Filter>| -> Vec<String> { list.iter().filter(|p| self.filters.get(*p).copied() == g).cloned().collect() };
+        match self.cal_source.get(&(f, kind)).copied().unwrap_or_default() {
+            CalSource::Auto => {
+                let own = of(Some(f));
+                if !own.is_empty() {
+                    return (own, CalSource::Own);
+                }
+                let shared = of(None);
+                if shared.is_empty() { (shared, CalSource::None) } else { (shared, CalSource::Shared) }
+            }
+            CalSource::Own => (of(Some(f)), CalSource::Own),
+            CalSource::Shared => (of(None), CalSource::Shared),
+            CalSource::From(g) => (of(Some(g)), CalSource::From(g)),
+            CalSource::None => (Vec::new(), CalSource::None),
+        }
+    }
+
     /// Whether the file `path` gets the linear data (else the stretched image).
     pub fn saves_linear(&self, path: &str) -> bool {
         self.save_linear.unwrap_or_else(|| crate::io::is_astro(path))
@@ -215,7 +310,7 @@ impl Default for StackConfig {
             flatdarks: vec![],
             output: String::new(),
             excluded: vec![],
-            raw: RawOpts { wb: WhiteBalance::Camera, quality: 3, half: false, decoder: RawDecoder::Auto },
+            raw: RawOpts { wb: WhiteBalance::Camera, quality: 3, half: false, decoder: RawDecoder::Auto, cfa: crate::io::Cfa::Auto },
             normalize: Normalize::Off,
             frame_gradient: false,
             homogenize_vignetting: false,
@@ -252,6 +347,11 @@ impl Default for StackConfig {
             trails: (Fade::Off, false),
             foreground: Foreground { path: String::new(), match_brightness: true, ev: 0.0 },
             upright: true,
+            filters: Default::default(),
+            combine: Default::default(),
+            cal_source: Default::default(),
+            bg_strength: 1.0,
+            plain: false,
         }
     }
 }
@@ -468,6 +568,7 @@ pub fn load_linear(path: &str, cfg: &StackConfig, preview: bool) -> Result<Img, 
         wb: cfg.raw.wb,
         quality: Some(cfg.raw.quality),
         orient: false,
+        cfa: cfg.raw.cfa,
     };
     let mut img = crate::io::load_any(path, &opt)?;
     if ["jpg", "jpeg", "png", "bmp"].contains(&ext.as_str()) {
@@ -497,6 +598,9 @@ pub struct FrameStore {
     pub w: usize,
     pub h: usize,
     pub k: usize,
+    /// Channels kept per pixel: 3 (colour) or 1 (mono: a third of the memory;
+    /// reads give the value in all three).
+    pub ch: usize,
     data: Storage,
     // The pixel memory (inside `data`, which owns it; the heap / mapping does not move).
     ptr: *mut u16,
@@ -516,13 +620,19 @@ impl FrameStore {
     /// the store is dropped on Windows. The disk space is checked first, and
     /// reserved on Linux, so a full disk gives a message instead of a crash.
     pub fn new(h: usize, w: usize, k: usize, dir: &std::path::Path) -> Result<Self, String> {
-        let n = 3 * w * h * k;
+        Self::with_channels(h, w, k, 3, dir)
+    }
+
+    /// As `new`, with `ch` channels per pixel (1: mono, 3: colour).
+    pub fn with_channels(h: usize, w: usize, k: usize, ch: usize, dir: &std::path::Path) -> Result<Self, String> {
+        assert!(ch == 1 || ch == 3);
+        let n = ch * w * h * k;
         let bytes = 2 * n;
         let avail = available_memory();
         if (bytes as f64) < 0.5 * avail {
             let mut v = vec![0u16; n];
             let ptr = v.as_mut_ptr();
-            return Ok(Self { w, h, k, data: Storage::Ram(v), ptr, len: n, place: format!("in memory ({})", gb(bytes as f64)) });
+            return Ok(Self { w, h, k, ch, data: Storage::Ram(v), ptr, len: n, place: format!("in memory ({})", gb(bytes as f64)) });
         }
         let dir = if dir.is_dir() { dir.to_path_buf() } else { std::env::temp_dir() };
         let free = available_disk(&dir);
@@ -565,7 +675,7 @@ impl FrameStore {
             None
         };
         let place = format!("in a temporary file in {} ({}, deleted when done)", dir.display(), gb(bytes as f64));
-        Ok(Self { w, h, k, data: Storage::Map(map, keep), ptr, len: n, place })
+        Ok(Self { w, h, k, ch, data: Storage::Map(map, keep), ptr, len: n, place })
     }
 
     /// Memory the frames will take when kept in memory (0 on disk).
@@ -587,12 +697,16 @@ impl FrameStore {
     /// Value of channel `c` of pixel (x, y) (0-based) of frame `k`.
     #[inline]
     pub fn get(&self, k: usize, x: usize, y: usize, c: usize) -> f32 {
-        f16::from_bits(self.slice()[((k * self.h + y) * self.w + x) * 3 + c]).to_f32()
+        f16::from_bits(self.slice()[((k * self.h + y) * self.w + x) * self.ch + c.min(self.ch - 1)]).to_f32()
     }
     #[inline]
     pub fn pixel(&self, k: usize, x: usize, y: usize) -> Rgb {
-        let i = ((k * self.h + y) * self.w + x) * 3;
+        let i = ((k * self.h + y) * self.w + x) * self.ch;
         let s = self.slice();
+        if self.ch == 1 {
+            let v = f16::from_bits(s[i]).to_f32();
+            return [v, v, v];
+        }
         [f16::from_bits(s[i]).to_f32(), f16::from_bits(s[i + 1]).to_f32(), f16::from_bits(s[i + 2]).to_f32()]
     }
     /// Store `img` as frame `k`.
@@ -607,9 +721,16 @@ impl FrameStore {
     pub fn store_shared(&self, k: usize, img: &Img) {
         let (w, h) = (self.w, self.h);
         assert!(k < self.k && img.w == w && img.h == h, "frame {k} does not fit the store");
-        let off = k * h * w * 3;
+        let ch = self.ch;
+        let off = k * h * w * ch;
         // SAFETY: the range of frame k lies inside the buffer and no other thread writes it.
-        let dst = unsafe { std::slice::from_raw_parts_mut(self.ptr.add(off), h * w * 3) };
+        let dst = unsafe { std::slice::from_raw_parts_mut(self.ptr.add(off), h * w * ch) };
+        if ch == 1 {
+            for (q, p) in dst.iter_mut().zip(img.px.iter()) {
+                *q = f16::from_f32(p[0]).to_bits();
+            }
+            return;
+        }
         for (q, p) in dst.chunks_exact_mut(3).zip(img.px.iter()) {
             q[0] = f16::from_f32(p[0]).to_bits();
             q[1] = f16::from_f32(p[1]).to_bits();
@@ -660,23 +781,27 @@ impl FrameStore {
         let (sx, sy) = (wx.iter().sum::<f32>(), wy.iter().sum::<f32>());
         let s = self.slice();
         let base = k as usize * self.h * self.w;
+        let ch = self.ch;
         let mut out = [0f32; 3];
-        for c in 0..3 {
+        for c in 0..ch {
             let mut acc = 0f32;
             for j in 0..6 {
                 let yy = (y0 + j as i64 - 2 - 1) as usize;
                 let mut row = 0f32;
-                let roff = (base + yy * self.w) * 3 + c;
+                let roff = (base + yy * self.w) * ch + c;
                 for i in 0..6 {
                     let xx = (x0 + i as i64 - 2 - 1) as usize;
-                    row += wx[i] * f16::from_bits(s[roff + 3 * xx]).to_f32();
+                    row += wx[i] * f16::from_bits(s[roff + ch * xx]).to_f32();
                 }
                 acc += wy[j] * row;
             }
             acc /= sx * sy;
-            let g = |xx: i64, yy: i64| f16::from_bits(s[(base + (yy - 1) as usize * self.w + (xx - 1) as usize) * 3 + c]).to_f32();
+            let g = |xx: i64, yy: i64| f16::from_bits(s[(base + (yy - 1) as usize * self.w + (xx - 1) as usize) * ch + c]).to_f32();
             let (a, b, d, e) = (g(x0, y0), g(x0 + 1, y0), g(x0, y0 + 1), g(x0 + 1, y0 + 1));
             out[c] = acc.clamp(a.min(b).min(d).min(e), a.max(b).max(d).max(e));
+        }
+        if ch == 1 {
+            out = [out[0]; 3];
         }
         Some(out)
     }
@@ -687,11 +812,14 @@ impl FrameStore {
         out.px.par_chunks_mut(w).enumerate().for_each(|(y, row)| {
             let mut v = vec![0f32; ks.len()];
             for (x, p) in row.iter_mut().enumerate() {
-                for c in 0..3 {
+                for c in 0..self.ch {
                     for (t, &k) in ks.iter().enumerate() {
                         v[t] = self.get(k, x, y, c);
                     }
                     p[c] = f(&mut v);
+                }
+                if self.ch == 1 {
+                    *p = [p[0]; 3];
                 }
             }
         });
@@ -790,6 +918,11 @@ pub type Loader<'a> = &'a (dyn Fn(&str) -> Result<Img, String> + Sync);
 pub type Progress<'a> = &'a (dyn Fn(&str) -> Result<(), String> + Sync);
 
 /// Median of several frames (None if there are none).
+/// True when every pixel has three equal channels (a mono camera's frame).
+pub fn is_mono(img: &Img) -> bool {
+    img.px.par_iter().all(|p| p[0] == p[1] && p[1] == p[2])
+}
+
 pub fn master(paths: &[String], load: Loader, dir: &std::path::Path, progress: Progress, what: &str) -> Result<Option<Img>, String> {
     if paths.is_empty() {
         return Ok(None);
@@ -797,7 +930,7 @@ pub fn master(paths: &[String], load: Loader, dir: &std::path::Path, progress: P
     progress(&format!("Master {what}: 1/{} {}", paths.len(), crate::io::basename(&paths[0])))?;
     let first = load(&paths[0])?;
     let (h, w) = (first.h, first.w);
-    let d = FrameStore::new(h, w, paths.len(), dir)?;
+    let d = FrameStore::with_channels(h, w, paths.len(), if is_mono(&first) { 1 } else { 3 }, dir)?;
     d.store_shared(0, &first);
     drop(first);
     // The others several at a time, as many as the free memory allows (decoding needs a few full-size copies).
@@ -1742,6 +1875,8 @@ pub fn combine(d: &FrameStore, ks: &[usize], frames: &[&FrameInfo], wt: &Gray, c
     let fade = trail_fade(fade_kind(cfg), kn);
     let fill = mode == Mode::Trails && gaps.is_some() && steps > 0;
     let sel = cfg.selective;
+    // Mono frames: one channel is combined and copied to the other two.
+    let nc = d.ch;
     let mut out = Img::new(h, w);
     let done = std::sync::atomic::AtomicUsize::new(0);
     out.px.par_chunks_mut(w * 4).enumerate().for_each(|(chunk, rows)| {
@@ -1764,7 +1899,7 @@ pub fn combine(d: &FrameStore, ks: &[usize], frames: &[&FrameInfo], wt: &Gray, c
                         let (px, py) = warps[k].mapto(bx, by);
                         let s = if lz { d.sample_lanczos(ks[k], px, py) } else { d.sample(ks[k], px, py) };
                         let Some(s) = s else { continue };
-                        for c in 0..3 {
+                        for c in 0..nc {
                             sky[c][ns] = s[c] * gains[k][c] + offs[k][c];
                         }
                         ns += 1;
@@ -1773,7 +1908,7 @@ pub fn combine(d: &FrameStore, ks: &[usize], frames: &[&FrameInfo], wt: &Gray, c
                 if (mode == Mode::Freeze && m < 1.0) || mode == Mode::Trails {
                     for k in 0..kn {
                         let p = d.pixel(ks[k], x, y);
-                        for c in 0..3 {
+                        for c in 0..nc {
                             gnd[c][ng] = p[c] * gains[k][c] + offs[k][c];
                         }
                         ng += 1;
@@ -1797,7 +1932,7 @@ pub fn combine(d: &FrameStore, ks: &[usize], frames: &[&FrameInfo], wt: &Gray, c
                     }
                 }
                 let mut val = [0f32; 3];
-                for c in 0..3 {
+                for c in 0..nc {
                     val[c] = match mode {
                         Mode::Trails => {
                             let t = if m > 0.0 { (0..ng).map(|k| fade[k] * gnd[c][k]).fold(f32::MIN, f32::max).max(gap[c]) } else { 0.0 };
@@ -1829,6 +1964,9 @@ pub fn combine(d: &FrameStore, ks: &[usize], frames: &[&FrameInfo], wt: &Gray, c
                             }
                         }
                     };
+                }
+                if nc == 1 {
+                    val = [val[0]; 3];
                 }
                 *outp = val;
             }

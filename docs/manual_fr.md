@@ -139,7 +139,7 @@ sous macOS, `%APPDATA%\panostitch` sous Windows.
 ### 1.5 Travailler confortablement
 
 - **Saisir des valeurs :** chaque curseur a une case numérique à côté.
-  Cliquez dedans, tapez une valeur et appuyez sur **Entrée**.
+  Cliquez dedans, tapez une valeur et appuyez sur **Entrée**. Un **double-clic** sur un curseur le ramène à sa valeur par défaut.
 - **Glisser-déposer :** déposez des images ou un dossier sur la fenêtre pour
   les ajouter à l'onglet affiché (le Post-traitement ouvre la première image).
   Un fichier de projet déposé s'ouvre dans son onglet.
@@ -922,6 +922,8 @@ flat) ne sont pas enregistrés non plus.
 
 ### 8.4 Les vues
 
+**Affichage** au-dessus de l'image de base montre une image seule étirée : les fichiers linéaires (FITS, XISF) commencent étirés automatiquement, pour juger la mise au point, les nuages, le suivi et le cadrage avant l'empilement ; Log, Asinh et les autres modes sont là aussi. Affichage seulement : rien ne change dans l'empilement.
+
 - **Image de référence** : l'image sur laquelle les autres sont alignées ; la
   zone du ciel se dessine ici. Choisissez un fichier dans la liste d'un groupe
   pour le voir.
@@ -940,6 +942,12 @@ flat) ne sont pas enregistrés non plus.
   la réinclure), puis à nouveau sur **▶ Démarrer**.
 
 ### 8.5 Post-traitement
+
+Le panneau de droite s'intitule **Après l'empilement** : ses étapes sont
+numérotées dans l'ordre où elles s'appliquent. **Traiter l'empilement** les
+applique ; **Enregistrer seulement les empilements bruts** n'enregistre que
+les données calibrées et empilées, linéaires, pour Siril ou PixInsight (avec
+des filtres, l'empilement de chaque filtre à part).
 
 Appliqué aussitôt au résultat empilé ; **▶ Démarrer** enregistre avec ces
 réglages, **⬇ Enregistrer le résultat…** enregistre à nouveau.
@@ -997,6 +1005,70 @@ panneaux garde leur luminosité et leurs couleurs identiques.
   **Linéaire (pour traitement)**.
 - Depuis un terminal, `panostack` empile sans la fenêtre ; `panostack --help`
   liste ses options (voir [Utilisation sans la fenêtre](#15-utilisation-sans-la-fenêtre)).
+
+### 8.9 Filtres et bande étroite (caméras mono)
+
+Une caméra mono prend la couleur à travers des filtres : L, R, G, B, ou bande
+étroite Hα, OIII et SII. Ajoutez toute la nuit comme images de lumière (un
+dossier suffit) :
+
+- **Tri :** les fichiers dont l'en-tête FITS (IMAGETYP) ou le nom dit
+  *dark*, *flat*, *bias* ou *flat dark* vont d'eux-mêmes dans leurs groupes.
+- **Filtres :** chaque image de lumière et chaque flat prend son filtre dans
+  l'en-tête (FILTER) ou le nom du fichier (…_OIII_…, …FILTER-Ha…). Sous la
+  liste d'entrée, une ligne par filtre montre ses images et les flats et
+  darks qu'il reçoit. Pour fixer un filtre à la main, choisissez le fichier
+  dans la liste déroulante de son groupe, puis **Filtre de …** dessous (et
+  **… pour les … autres sans filtre**).
+- **Noms de filtre que le programme ne connaît pas :** un en-tête comme
+  *Ha 7nm* ou *Antlia SII 3nm* est lu ; une roue à filtres qui n'écrit que sa
+  position (*FILTER = '1'*) affiche une ligne orange par position, *FILTER
+  « 1 » : 42 images*, où vous choisissez son filtre une fois pour toutes.
+- **Calibration par filtre :** la ligne de chaque filtre montre d'où viennent
+  ses flats, darks, bias et flat darks, et chacun est un choix : **Auto** (les
+  siens, pris à travers lui, sinon ceux sans filtre), **Propres**, **Communs**
+  (ceux sans filtre), **ceux d'un autre filtre** (p. ex. un jeu de flats pris
+  avec L pour tous les filtres) ou **Aucun**. Les deux cas fonctionnent donc :
+  des flats par filtre, ou un jeu pour tous. Un filtre resté sans flats ou
+  darks est affiché en orange. Les darks de plusieurs temps de pose sont
+  choisis selon le temps de pose des images de lumière.
+
+Avec deux filtres ou plus, **Démarrer** empile chaque filtre à part (mono :
+un tiers de la mémoire et du temps), aligne les empilements entre eux sur
+leurs étoiles (sur Hα, sinon L), les recadre sur la zone que tous couvrent
+(sinon les bords montreraient des bandes colorées) et les combine. L'étape
+**Combiner les filtres** à droite règle comment :
+
+| Élément | Ce qu'il fait |
+|---|---|
+| **Palette** | **SHO** (la palette Hubble : SII rouge, Hα vert, OIII bleu), **HOO** (deux filtres, proche des vraies couleurs), **HSO**, **HOS**, **OHS** ; **RGB**, **LRGB** (luminosité de L), **HaRGB** (Hα ajouté au rouge), **HaLRGB**. Seules les palettes que les filtres permettent sont proposées ; une palette qui ne convient pas est remplacée par une qui convient. |
+| **Égaliser les niveaux des filtres** | SII et OIII sont souvent plusieurs fois plus faibles que Hα ; chaque filtre est mis à l'échelle pour que son signal lumineux corresponde. Le facteur trouvé s'affiche à côté du filtre (*auto ×2,40*). |
+| **Force** de chaque filtre | En plus : renforcez un filtre faible, modérez un fort. |
+| **Réduire le vert** | Le fort Hα du SHO tombe dans le vert ; le réduire rend l'image or et bleu. |
+| **Réduire le magenta** | Nettoie les étoiles magenta du SHO. |
+| **Avancé** | **Code** : trois lettres quelconques pour rouge, vert et bleu (H, O, S, L, R, G, B) ; **Luminance** : depuis les couleurs, l'empilement L, ou synthétique (tous les filtres) ; **Hα dans le rouge**, **Hα dans la luminance** ; **Recadrer sur la zone couverte par tous les filtres** ; **Mélange personnel** : rouge, vert et bleu, chacun comme mélange pondéré des filtres. |
+
+Le résultat suit chaque changement aussitôt, sans réempiler. L'extraction du
+fond se fait sur chaque filtre avant la combinaison ; la calibration des
+couleurs est désactivée pour les palettes bande étroite (elle lutterait
+contre la palette) et activée pour RGB. En plus de l'image couleur,
+l'empilement de chaque filtre est enregistré, mono, aligné et recadré comme
+elle (*nom_Ha.fits*, *nom_OIII.fits* …). Les empilements faits ailleurs se
+combinent dans l'onglet Post-traitement ([Combiner les
+canaux](#9-post-traitement)).
+
+**Données mono et filtres.** Le préréglage **Bande étroite / mono
+(télescope)** règle toute l'image comme ciel, des images qui ne font que se
+décaler et tourner (normalisées entre elles), l'extraction du fond RBF, pas de
+calibration des couleurs, l'étirement automatique et une palette qui convient
+aux filtres. Dès que les images de lumière sont mono ou portent des filtres,
+les réglages qui ne s'appliquent pas sont masqués : calibration des couleurs,
+bruit de couleur et espace colorimétrique pour un seul filtre mono (le
+résultat est gris), pollution lumineuse, image de premier plan et timelapse
+(outils de paysage), ainsi que balance des blancs et dématriçage quand les
+images ne sont pas des RAW d'appareil photo. Masquer ne désactive rien, et un
+réglage utilisé reste affiché ; **Tout afficher** (en haut du panneau de
+droite) ramène tout.
 
 ---
 
@@ -1124,6 +1196,16 @@ choisi), **Linéaire (pour traitement)** sous le nom du fichier n'enregistre que
 les étapes linéaires : rotation et recadrage, extraction du fond, calibration
 des couleurs et balance des blancs, pour la suite du traitement ailleurs.
 **Étirée (pour la visualisation)** enregistre tout tel qu'affiché.
+
+**Combiner les canaux** (mode Nuit, en haut à gauche) combine des
+empilements mono de plusieurs filtres faits ici ou dans un autre programme
+(FITS, XISF, TIFF) : **Ajouter des empilements…**, vérifiez le filtre de
+chacun (lu dans l'en-tête ou le nom), puis **◐ Combiner**. Ils sont alignés
+sur leurs étoiles, recadrés sur la zone commune, et l'image couleur s'ouvre
+comme données linéaires, de sorte que toutes les étapes ci-dessous
+s'appliquent. La palette, les forces et Avancé sont ceux de l'onglet
+Empilement d'étoiles ([8.9](#89-filtres-et-bande-étroite-caméras-mono)) ; un
+changement recombine l'image et garde les autres réglages.
 
 ---
 
@@ -1271,6 +1353,16 @@ utilisée.
 - Enregistrez en **FITS** pour continuer le traitement (extraction du fond,
   calibration des couleurs, étirement final) dans Siril ou PixInsight. La
   sortie FITS garde les valeurs linéaires.
+
+**Matrice de filtres couleur.** Les images des caméras astro couleur sont
+débayérisées selon le motif indiqué par leur en-tête (BAYERPAT). Dans
+Empilement d'étoiles, **Conversion RAW** (Avancé) → **Matrice de filtres
+couleur (FITS / XISF)** le règle à la main : **Depuis le fichier**, un motif
+(RGGB, BGGR, GRBG, GBRG) pour les fichiers qui n'en ont pas, ou **Mono (sans
+débayérisation)** pour une caméra mono dont les fichiers en indiquent un.
+**Demi-taille** débayérise en super-pixels : un pixel couleur par 2×2, sans
+interpolation. Les images mono sont enregistrées en un seul plan en FITS et
+XISF.
 
 ---
 
@@ -1453,6 +1545,8 @@ partir de `StackConfig::default()`) et appelez
 | `docs/manual_en.md`, `docs/manual_cs.md`, `docs/manual_de.md`, `docs/manual_es.md`, `docs/manual_pl.md` | Le manuel en anglais, tchèque, allemand, espagnol et polonais. |
 
 Code source (pour compiler le programme vous-même) :
+
+**Force** sous Extraction du fond (aussi dans Post-traitement) règle quelle part du gradient trouvé est retirée : sur une grande nébuleuse ou galaxie qui remplit l'image, le modèle en prend une partie pour du fond et l'assombrit ; une force plus basse (p. ex. 50 %) en garde davantage. **Afficher les échantillons** montre quelles cases ont servi.
 
 | Chemin | Contenu |
 |---|---|

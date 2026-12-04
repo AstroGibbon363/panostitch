@@ -71,6 +71,44 @@ fn find_image(xml: &str) -> Option<(String, String)> {
 
 /// Read the first image of an XISF file as RGB (see the module comment).
 pub fn read_xisf(path: &str, half: bool) -> Result<Img, String> {
+    read_xisf_cfa(path, half, super::Cfa::Auto)
+}
+
+/// The XML header of an XISF file (only the header is read).
+fn header_xml(path: &str) -> Result<String, String> {
+    use std::io::Read;
+    let name = basename(path);
+    let mut f = std::fs::File::open(path).map_err(|e| format!("{name}: {e}"))?;
+    let mut head = [0u8; 16];
+    f.read_exact(&mut head).map_err(|e| format!("{name}: {e}"))?;
+    if &head[..8] != b"XISF0100" {
+        return Err(format!("{name} is not an XISF file."));
+    }
+    let hlen = u32::from_le_bytes([head[8], head[9], head[10], head[11]]) as usize;
+    let mut xml = vec![0u8; hlen.min(16 << 20)];
+    f.read_exact(&mut xml).map_err(|e| format!("{name}: {e}"))?;
+    Ok(String::from_utf8_lossy(&xml).to_string())
+}
+
+/// The FITS keywords an XISF file carries (FITSKeyword elements).
+pub fn keywords(path: &str) -> Result<HashMap<String, String>, String> {
+    let xml = header_xml(path)?;
+    let mut out = HashMap::new();
+    let mut rest = xml.as_str();
+    while let Some(s) = rest.find("<FITSKeyword") {
+        let r = &rest[s + 12..];
+        let gt = r.find('>').unwrap_or(r.len());
+        let a = xml_attrs(&r[..gt]);
+        if let (Some(k), Some(v)) = (a.get("name"), a.get("value")) {
+            out.insert(k.trim().to_uppercase(), v.trim().trim_matches('\'').trim().to_string());
+        }
+        rest = &r[gt..];
+    }
+    Ok(out)
+}
+
+/// As `read_xisf`, with the colour filter array given (`Cfa::Auto`: from the header).
+pub fn read_xisf_cfa(path: &str, half: bool, cfa: super::Cfa) -> Result<Img, String> {
     let name = basename(path);
     let bytes = std::fs::read(path).map_err(|e| format!("{name}: {e}"))?;
     if bytes.len() < 16 || &bytes[..8] != b"XISF0100" {
@@ -167,6 +205,7 @@ pub fn read_xisf(path: &str, half: bool) -> Result<Img, String> {
             xml_attrs(&rest[..gt]).get("pattern").map(|p| p.to_uppercase()).unwrap_or_default()
         })
         .unwrap_or_default();
+    let pat = cfa.pattern(if ["RGGB", "BGGR", "GRBG", "GBRG"].contains(&pat.as_str()) { &pat } else { "" });
     if c == 1 && ["RGGB", "BGGR", "GRBG", "GBRG"].contains(&pat.as_str()) {
         return Ok(debayer(&plane(0), &pat, half));
     }
@@ -306,8 +345,10 @@ pub fn write_xisf_with(path: &str, img: &Img, cards: &[super::fits::Card]) -> Re
     let (h, w) = (img.h, img.w);
     let esc = |t: &str| t.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;");
     let keywords: String = cards.iter().map(|c| format!("<FITSKeyword name=\"{}\" value=\"{}\" comment=\"{}\"/>\n", esc(&c.key), esc(&c.value), esc(&c.comment))).collect();
-    let mut data: Vec<f32> = Vec::with_capacity(3 * h * w);
-    for c in 0..3 {
+    // A grey image (a mono camera's) is written as one plane.
+    let planes = if super::is_grey(img) { 1 } else { 3 };
+    let mut data: Vec<f32> = Vec::with_capacity(planes * h * w);
+    for c in 0..planes {
         for p in &img.px {
             let v = p[c];
             data.push(if v.is_finite() { v.max(0.0) } else { 0.0 });
@@ -317,7 +358,8 @@ pub fn write_xisf_with(path: &str, img: &Img, cards: &[super::fits::Card]) -> Re
     let stamp = chrono::Utc::now().format("%Y-%m-%dT%H:%M:%SZ").to_string();
     let header = |pos: usize| {
         format!(
-            "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<xisf version=\"1.0\" xmlns=\"http://www.pixinsight.com/xisf\" xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" xsi:schemaLocation=\"http://www.pixinsight.com/xisf http://pixinsight.com/xisf/xisf-1.0.xsd\">\n<Image geometry=\"{w}:{h}:3\" sampleFormat=\"Float32\" bounds=\"0:{hi}\" colorSpace=\"RGB\" pixelStorage=\"Planar\" byteOrder=\"little\" location=\"attachment:{pos}:{}\">\n{keywords}</Image>\n<Metadata>\n<Property id=\"XISF:CreationTime\" type=\"TimePoint\" value=\"{stamp}\"/>\n<Property id=\"XISF:CreatorApplication\" type=\"String\">PanoStitch</Property>\n</Metadata>\n</xisf>",
+            "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<xisf version=\"1.0\" xmlns=\"http://www.pixinsight.com/xisf\" xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" xsi:schemaLocation=\"http://www.pixinsight.com/xisf http://pixinsight.com/xisf/xisf-1.0.xsd\">\n<Image geometry=\"{w}:{h}:{planes}\" sampleFormat=\"Float32\" bounds=\"0:{hi}\" colorSpace=\"{}\" pixelStorage=\"Planar\" byteOrder=\"little\" location=\"attachment:{pos}:{}\">\n{keywords}</Image>\n<Metadata>\n<Property id=\"XISF:CreationTime\" type=\"TimePoint\" value=\"{stamp}\"/>\n<Property id=\"XISF:CreatorApplication\" type=\"String\">PanoStitch</Property>\n</Metadata>\n</xisf>",
+            if planes == 1 { "Gray" } else { "RGB" },
             4 * data.len()
         )
     };

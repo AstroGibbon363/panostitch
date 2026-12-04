@@ -77,11 +77,54 @@ pub struct LoadOptions {
     /// calibration needs every frame as the sensor recorded it, and cameras tag
     /// darks and flats inconsistently (e.g. shot pointing up).
     pub orient: bool,
+    /// Colour filter array of FITS / XISF files from astro cameras: from the
+    /// header (BAYERPAT), none (mono), or a given Bayer pattern.
+    pub cfa: Cfa,
+}
+
+/// The colour filter array of a FITS / XISF file (camera RAW files are decoded
+/// by their decoder).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub enum Cfa {
+    /// As the header says (BAYERPAT / ColorFilterArray); no pattern: mono.
+    #[default]
+    Auto,
+    /// Never debayer: a mono camera (a BAYERPAT written by mistake is ignored).
+    Mono,
+    Rggb,
+    Bggr,
+    Grbg,
+    Gbrg,
+}
+
+impl Cfa {
+    pub const ALL: [Cfa; 6] = [Cfa::Auto, Cfa::Mono, Cfa::Rggb, Cfa::Bggr, Cfa::Grbg, Cfa::Gbrg];
+    pub fn name(self) -> &'static str {
+        match self {
+            Cfa::Auto => "From the file", // tr
+            Cfa::Mono => "Mono (no debayer)", // tr
+            Cfa::Rggb => "RGGB",
+            Cfa::Bggr => "BGGR",
+            Cfa::Grbg => "GRBG",
+            Cfa::Gbrg => "GBRG",
+        }
+    }
+    pub fn from_name(s: &str) -> Option<Cfa> {
+        Cfa::ALL.into_iter().find(|c| c.name() == s)
+    }
+    /// The pattern to debayer with, given the header's (already corrected for offsets); "" = mono.
+    pub fn pattern(self, header: &str) -> String {
+        match self {
+            Cfa::Auto => header.to_string(),
+            Cfa::Mono => String::new(),
+            c => c.name().to_string(),
+        }
+    }
 }
 
 impl Default for LoadOptions {
     fn default() -> Self {
-        Self { decoder: RawDecoder::Auto, half: false, linear: false, wb: WhiteBalance::Camera, quality: None, orient: true }
+        Self { decoder: RawDecoder::Auto, half: false, linear: false, wb: WhiteBalance::Camera, quality: None, orient: true, cfa: Cfa::Auto }
     }
 }
 
@@ -90,10 +133,10 @@ pub fn load_any(path: &str, opt: &LoadOptions) -> Result<Img, String> {
     let e = ext_of(path);
     let e = e.as_str();
     if FITS_EXTS.contains(&e) {
-        return fits::read_fits(path, opt.half);
+        return fits::read_fits_cfa(path, opt.half, opt.cfa);
     }
     if XISF_EXTS.contains(&e) {
-        return xisf::read_xisf(path, opt.half);
+        return xisf::read_xisf_cfa(path, opt.half, opt.cfa);
     }
     if RAW_EXTS.contains(&e) {
         return raw::load_raw(path, opt);
@@ -248,4 +291,90 @@ pub fn debayer(m: &crate::image::Gray, pat: &str, half: bool) -> Img {
         let val = |ch: usize| if ch == own { m.at(i, j) } else { acc[ch] / cnt[ch].max(1e-6) };
         [val(0), val(1), val(2)]
     })
+}
+
+/// The FITS keywords of a FITS or XISF file (header only); empty for other files or on errors.
+pub fn keywords(path: &str) -> std::collections::HashMap<String, String> {
+    match ext_of(path).as_str() {
+        "fits" | "fit" | "fts" => fits::keywords(path).unwrap_or_default(),
+        "xisf" => xisf::keywords(path).unwrap_or_default(),
+        _ => Default::default(),
+    }
+}
+
+/// The filter a frame was taken through: the FILTER keyword, else a filter
+/// name in the file name ("…_OIII_…").
+pub fn filter_of(path: &str) -> Option<crate::stacker::channels::Filter> {
+    use crate::stacker::channels::Filter;
+    keywords(path).get("FILTER").and_then(|f| Filter::parse_loose(f)).or_else(|| Filter::in_name(&basename(path)))
+}
+
+/// The FILTER keyword as the header writes it (also when it names no known
+/// filter, e.g. a filter wheel's position "1"); None without one.
+pub fn filter_text(path: &str) -> Option<String> {
+    keywords(path).get("FILTER").map(|f| f.trim().to_string()).filter(|f| !f.is_empty())
+}
+
+/// What kind of frame a file is (light, dark, flat, bias, flat-dark).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FrameKind {
+    Light,
+    Dark,
+    Flat,
+    Bias,
+    FlatDark,
+}
+
+/// The kind of a frame: the IMAGETYP keyword ("Light Frame", "Master Flat" …),
+/// else words in the file name ("masterDark_…", "flat_001"); None when unknown.
+pub fn frame_kind(path: &str) -> Option<FrameKind> {
+    let read = |s: &str| -> Option<FrameKind> {
+        let s: String = s.to_lowercase().chars().filter(|c| c.is_ascii_alphabetic()).collect();
+        Some(if (s.contains("flat") && s.contains("dark")) || s.contains("darkflat") {
+            FrameKind::FlatDark
+        } else if s.contains("dark") {
+            FrameKind::Dark
+        } else if s.contains("flat") {
+            FrameKind::Flat
+        } else if s.contains("bias") || s.contains("offset") {
+            FrameKind::Bias
+        } else {
+            return None;
+        })
+    };
+    if let Some(t) = keywords(path).get("IMAGETYP") {
+        let l = t.to_lowercase();
+        return read(&l).or(if l.contains("light") || l.contains("object") || l.contains("science") { Some(FrameKind::Light) } else { None });
+    }
+    read(&basename(path))
+}
+
+/// True when every pixel has three equal channels (saved as one plane in FITS / XISF).
+pub fn is_grey(img: &Img) -> bool {
+    use rayon::prelude::*;
+    img.px.par_iter().all(|p| p[0] == p[1] && p[1] == p[2])
+}
+
+/// Exposure time of a frame in seconds: EXPTIME / EXPOSURE, else a time in the
+/// file name ("…_300.00s_…", "EXPOSURE-120.00s").
+pub fn exposure_of(path: &str) -> Option<f64> {
+    let k = keywords(path);
+    if let Some(v) = k.get("EXPTIME").or_else(|| k.get("EXPOSURE")).and_then(|v| v.parse::<f64>().ok()) {
+        return Some(v);
+    }
+    let name = basename(path);
+    let b = name.as_bytes();
+    // A number right before an "s" that ends a word.
+    for (i, _) in name.match_indices('s') {
+        if i + 1 < b.len() && b[i + 1].is_ascii_alphanumeric() {
+            continue;
+        }
+        let start = name[..i].rfind(|c: char| !(c.is_ascii_digit() || c == '.')).map(|j| j + 1).unwrap_or(0);
+        if start < i {
+            if let Ok(v) = name[start..i].parse::<f64>() {
+                return Some(v);
+            }
+        }
+    }
+    None
 }

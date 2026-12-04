@@ -138,7 +138,7 @@ Linuxu, `~/Library/Application Support/panostitch` na macOS,
 ### 1.5 Pohodlná práce
 
 - **Zadávání hodnot:** každý posuvník má vedle sebe pole s číslem. Klikněte do
-  něj, napište hodnotu a stiskněte **Enter**.
+  něj, napište hodnotu a stiskněte **Enter**. **Poklepáním** na posuvník vrátíte výchozí hodnotu.
 - **Přetažení myší:** přetáhněte snímky nebo složku na okno a přidají se na
   zobrazenou kartu (Dodatečné úpravy otevřou první snímek). Přetažený soubor
   projektu se otevře na své kartě.
@@ -864,6 +864,8 @@ bias, flat) se neukládají.
 
 ### 8.4 Zobrazení
 
+**Zobrazení** nad základním snímkem ukáže jednotlivý snímek roztažený: lineární soubory (FITS, XISF) začínají automaticky roztažené, takže ještě před skládáním posoudíte ostrost, mraky, vedení a záběr; jsou tu i Logaritmus, Asinh a další režimy. Jen pro zobrazení: na stacku se nic nemění.
+
 - **Základní snímek**: snímek, ke kterému se ostatní zarovnávají; zde se kreslí
   oblast oblohy. Kliknutím na soubor v seznamu vstupů ho zobrazíte.
 - **Výsledek**: výsledek po dodatečném zpracování. Tažením posouváte, kolečkem
@@ -879,6 +881,11 @@ bias, flat) se neukládají.
   tabulce ho vyřadíte (nebo znovu zařadíte); potom znovu klikněte na **Start**.
 
 ### 8.5 Dodatečné zpracování
+
+Pravý panel má nadpis **Po skládání**: jeho kroky jsou očíslované v pořadí,
+v jakém proběhnou. **Zpracovat stack** je použije; **Uložit jen holé stacky**
+uloží jen kalibrovaná složená data, lineárně, pro Siril nebo PixInsight
+(s filtry stack každého filtru zvlášť).
 
 Použije se na výsledek hned; **Start** ukládá s tímto nastavením, **Save
 result…** uloží znovu.
@@ -931,6 +938,63 @@ udrží jejich jas a barvy stejné.
   (for processing)**.
 - Z terminálu skládá bez okna `panostack`; `panostack --help` vypíše jeho
   volby (viz [Použití bez okna](#15-použití-bez-okna)).
+
+### 8.9 Filtry a úzkopásmové snímky (mono kamery)
+
+Mono kamera snímá barvu přes filtry: L, R, G, B, nebo úzkopásmové Hα, OIII
+a SII. Přidejte celou noc jako snímky oblohy (stačí složka):
+
+- **Třídění:** soubory, jejichž hlavička FITS (IMAGETYP) nebo název říká
+  *dark*, *flat*, *bias* nebo *flat dark*, se samy přesunou do svých skupin.
+- **Filtry:** každý snímek oblohy a flat dostane filtr z hlavičky (FILTER)
+  nebo z názvu souboru (…_OIII_…, …FILTER-Ha…). Pod seznamem vstupů ukazuje
+  řádek pro každý filtr jeho snímky a které flaty a darky dostane. Filtr
+  ručně nastavíte tak, že soubor zvolíte v rozbalovacím seznamu jeho skupiny
+  a pak níže **Filtr snímku** (a **… pro ostatních … bez filtru**).
+- **Názvy filtrů, které program nezná:** hlavička jako *Ha 7nm* nebo
+  *Antlia SII 3nm* se přečte; filtrové kolo, které zapisuje jen svou pozici
+  (*FILTER = '1'*), ukáže oranžový řádek pro každou pozici, *FILTER „1“: 42
+  snímků*, kde jí jednou zvolíte filtr pro všechny.
+- **Kalibrace po filtrech:** řádek každého filtru ukazuje, odkud se berou jeho
+  flaty, darky, bias a flat darky, a každá položka je volba: **Auto** (jeho
+  vlastní, pořízené přes něj, jinak ty bez filtru), **Vlastní**, **Společné**
+  (ty bez filtru), **ty od jiného filtru** (např. jedna sada flatů přes L pro
+  všechny filtry), nebo **Žádné**. Fungují tak obě sestavy: flaty pro každý
+  filtr, nebo jedna sada pro všechny. Filtr, který zůstane bez flatů nebo
+  darků, je oranžově. Darky několika expozic se vyberou podle expozice snímků
+  oblohy.
+
+Se dvěma a více filtry **Start** složí každý filtr zvlášť (mono: třetina
+paměti a času), stacky navzájem zarovná podle hvězd (na Hα, jinak L), ořízne
+na plochu, kterou pokrývají všechny (okraje by jinak ukázaly barevné pruhy),
+a spojí je. Jak, nastavuje krok **Spojit filtry** vpravo:
+
+| Ovládací prvek | Co dělá |
+|---|---|
+| **Paleta** | **SHO** (paleta Hubble: SII červená, Hα zelená, OIII modrá), **HOO** (dva filtry, blízko skutečným barvám), **HSO**, **HOS**, **OHS**; **RGB**, **LRGB** (jas z L), **HaRGB** (Hα přidané do červené), **HaLRGB**. Nabízí se jen palety, které filtry dovolí; paleta, která nesedí, se nahradí takovou, která sedí. |
+| **Vyrovnat úrovně filtrů** | SII a OIII bývají několikrát slabší než Hα; každý filtr se upraví tak, aby jeho jasný signál odpovídal. Nalezený činitel je vedle filtru (*auto ×2,40*). |
+| **Síla** každého filtru | Navíc k tomu: slabý filtr zesílíte, silný zkrotíte. |
+| **Ubrat zelenou** | Silné Hα z SHO padne do zelené; její ubrání změní obrázek ve zlatou a modrou. |
+| **Ubrat purpurovou** | Vyčistí purpurové hvězdy SHO. |
+| **Pokročilé** | **Kód**: libovolná tři písmena pro červenou, zelenou a modrou (H, O, S, L, R, G, B); **Jas**: z barev, ze stacku L, nebo syntetický (všechny filtry); **Hα do červené**, **Hα do jasu**; **Oříznout na plochu, kterou pokrývají všechny filtry**; **Vlastní směs**: červená, zelená a modrá každá jako vážená směs filtrů. |
+
+Výsledek se mění s každou změnou hned, bez nového skládání. Extrakce pozadí
+proběhne na každém filtru před spojením; kalibrace barev je pro úzkopásmové
+palety vypnutá (bojovala by s paletou) a pro RGB zapnutá. Kromě barevného
+obrázku se uloží i stack každého filtru, mono, zarovnaný a oříznutý stejně
+(*název_Ha.fits*, *název_OIII.fits* …). Stacky udělané jinde spojíte na kartě
+Dodatečné úpravy ([Spojit kanály](#9-dodatečné-úpravy)).
+
+**Mono data a filtry.** Předvolba **Úzkopásmové / mono (dalekohled)**
+nastaví celý snímek jako oblohu, snímky, které se jen posouvají a otáčejí
+(normalizované navzájem), extrakci pozadí RBF, bez kalibrace barev,
+automatické roztažení a paletu, která sedí filtrům. Jakmile jsou snímky oblohy
+mono nebo mají filtry, nastavení, která se nehodí, se skryjí: kalibrace barev,
+barevný šum a barevný prostor u jednoho mono filtru (výsledek je šedý),
+světelné znečištění, snímek popředí a timelapse (nástroje pro krajinu)
+a vyvážení bílé a demozaikování, když snímky nejsou RAW z fotoaparátu.
+Skrytím se nic nevypíná a použité nastavení zůstane vidět; **Ukázat vše**
+(nahoře v pravém panelu) vrátí vše.
 
 ---
 
@@ -1045,6 +1109,15 @@ funguje na lineárních i roztažených obrázcích. **Redukce šumu** upravuje 
 **Lineární (ke zpracování)** pod názvem souboru uloží jen lineární kroky:
 otočení a ořez, extrakci pozadí, kalibraci barev a vyvážení bílé, pro další
 zpracování jinde. **Roztažené (k prohlížení)** uloží vše, jak je zobrazeno.
+
+**Spojit kanály** (režim Noc, nahoře vlevo) spojí mono stacky několika
+filtrů udělané zde nebo v jiném programu (FITS, XISF, TIFF): **Přidat
+stacky…**, zkontrolujte filtr každého (načte se z hlavičky nebo z názvu),
+pak **◐ Spojit**. Zarovnají se podle hvězd, oříznou na společnou plochu
+a barevný obrázek se otevře jako lineární data, takže na něm fungují všechny
+kroky níže. Paleta, síly a Pokročilé jsou stejné jako na kartě Skládání
+hvězd ([8.9](#89-filtry-a-úzkopásmové-snímky-mono-kamery)); změna obrázek
+znovu spojí a ostatní úpravy zachová.
 
 ---
 
@@ -1185,6 +1258,14 @@ se ignorují; použije se první obrázek.
 - Uložte jako **FITS**, pokud chcete pokračovat ve zpracování (odstranění
   gradientu, kalibrace barev, finální roztažení) v Sirilu nebo PixInsightu.
   Výstup FITS zachovává lineární hodnoty.
+
+**Barevná maska.** Snímky barevných astrokamer se debayerují podle vzoru,
+který uvádí jejich hlavička (BAYERPAT). Ve Skládání hvězd ho nastaví ručně
+**Převod RAW** (Pokročilé) → **Barevná maska (FITS / XISF)**: **Ze souboru**,
+vzor (RGGB, BGGR, GRBG, GBRG) pro soubory bez něj, nebo **Mono (bez
+debayeru)** pro mono kameru, jejíž soubory vzor uvádějí. **Poloviční
+velikost** debayeruje jako superpixely: jeden barevný pixel na 2×2, bez
+interpolace. Mono obrázky se ve FITS a XISF ukládají jako jedna rovina.
 
 ---
 
@@ -1358,6 +1439,8 @@ Skládání hvězd z kódu: vyplňte `stacker::StackConfig` (začněte od
 | `docs/manual_en.md`, `docs/manual_de.md`, `docs/manual_es.md`, `docs/manual_fr.md`, `docs/manual_pl.md` | Příručka v angličtině, němčině, španělštině, francouzštině a polštině. |
 
 Zdrojový kód (pro vlastní sestavení programu):
+
+**Síla** pod Extrakcí pozadí (také v Dodatečných úpravách) určuje, kolik z nalezeného gradientu se odebere: u velké mlhoviny nebo galaxie přes celý snímek vezme model její část za pozadí a ztmaví ji; nižší síla (např. 50 %) jí víc zachová. **Ukázat vzorky** ukáže, které čtverce se použily.
 
 | Cesta | Obsah |
 |---|---|

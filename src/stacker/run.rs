@@ -23,6 +23,10 @@ pub struct StackResult {
     pub log: Vec<String>,
     pub mask: Option<Bits>,
     pub preview: bool,
+    /// Lights of several filters: their stacks, aligned and cut to the common
+    /// area (the image is their combination; changing the palette re-combines
+    /// them without stacking again).
+    pub channels: Option<super::channels::Aligned>,
 }
 
 pub fn mode_of(cfg: &StackConfig) -> Mode {
@@ -92,11 +96,9 @@ fn plural(n: usize, one: &str, many: &str) -> String {
     if n == 1 { one.to_string() } else { many.to_string() }
 }
 
-/// Stack the star images described by `cfg`. `preview` makes a quick, small
-/// version from up to PREVIEW_FRAMES images and saves nothing. `progress` is
-/// called along the way and may return an error to cancel; `loader` replaces
-/// reading files (tests).
-pub fn stack(cfg: &StackConfig, preview: bool, progress: Progress, loader: Option<Loader>) -> Result<StackResult, String> {
+/// One stack: the light frames of `cfg` (one filter, or a colour camera's).
+/// `save`: write the output file (not for a filter of a combination).
+fn stack_one(cfg: &StackConfig, preview: bool, progress: Progress, loader: Option<Loader>, save: bool) -> Result<StackResult, String> {
     let mut cfg = cfg.clone();
     let mut log: Vec<String> = Vec::new();
     let t_start = Instant::now();
@@ -206,7 +208,9 @@ pub fn stack(cfg: &StackConfig, preview: bool, progress: Progress, loader: Optio
         let pct = (100.0 * wt.px.iter().filter(|v| **v >= 0.5).count() as f64 / wt.len() as f64).round() as i64;
         note(&mut log, format!("Sky region ({}): {pct} % of the frame", cfg.sky.mode.name()));
     }
-    let store = FrameStore::new(h, w, cand.len(), &dir)?;
+    // Mono frames (a mono camera, or one filter of it) keep one channel: a third of the memory and time.
+    let mono = is_mono(&img0);
+    let store = FrameStore::with_channels(h, w, cand.len(), if mono { 1 } else { 3 }, &dir)?;
     let measure = |fi: &mut FrameInfo, k: usize, mut img: Img| -> Result<(), String> {
         if (img.h, img.w) != (h, w) {
             return Err(format!("{} is {}×{}, the base image {}×{}.", basename(&fi.path), img.w, img.h, w, h));
@@ -310,7 +314,8 @@ pub fn stack(cfg: &StackConfig, preview: bool, progress: Progress, loader: Optio
     note(
         &mut log,
         format!(
-            "Loaded, calibrated and measured {ncand} frames{}{}{}; {h}×{w} px; base: {bstars} stars, FWHM {bfwhm:.1} px; frames kept {}",
+            "Loaded, calibrated and measured {ncand} {}frames{}{}{}; {h}×{w} px; base: {bstars} stars, FWHM {bfwhm:.1} px; frames kept {}",
+            if mono { "mono " } else { "" },
             if aligned { format!(", aligned to {}", basename(&infos[base_i].path)) } else { String::new() },
             if cfg.dynamic_noise { ", dynamic hot pixels replaced" } else { "" },
             if cfg.merge4 { ", 2×2 pixels merged" } else { "" },
@@ -540,7 +545,7 @@ pub fn stack(cfg: &StackConfig, preview: bool, progress: Progress, loader: Optio
     progress("Post-processing…")?;
     let pp = postprocess(&stacked, &wt, &cfg, base_fwhm, None);
     note(&mut log, format!("Post-processing: {}; brightness ×{:.3}", postprocess_summary(&cfg), pp.gain));
-    if !preview && mode != Mode::AlignOnly && !cfg.timelapse.0 {
+    if save && !preview && mode != Mode::AlignOnly && !cfg.timelapse.0 {
         if cfg.output.is_empty() {
             return Err("No output file.".into());
         }
@@ -583,6 +588,191 @@ pub fn stack(cfg: &StackConfig, preview: bool, progress: Progress, loader: Optio
         log,
         mask,
         preview,
+        channels: None,
+    })
+}
+
+/// The settings for a plain stack: nothing after the stacking but the linear data.
+pub(crate) fn plain_settings(c: &mut StackConfig) {
+    c.bg_extraction.0 = false;
+    c.color_calibration = false;
+    c.color_noise.0 = false;
+    c.light_pollution.filter = Pollution::Off;
+    c.enhance_stars.0 = false;
+    c.auto_brightness = false;
+    c.hdr = false;
+    c.tone = Tone::Linear;
+    c.save_linear = Some(true);
+}
+
+/// The dark frames for lights of one exposure: when the darks have several
+/// exposures (their headers or names say so), those within 2 % of the lights'
+/// (darks of unknown exposure are kept); all of them when none fits.
+pub fn matching_darks(darks: &[String], lights: &[String]) -> Vec<String> {
+    let ex: Vec<Option<f64>> = darks.iter().map(|d| crate::io::exposure_of(d)).collect();
+    let mut known: Vec<f64> = ex.iter().flatten().copied().collect();
+    known.sort_by(|a, b| a.total_cmp(b));
+    known.dedup_by(|a, b| (*a - *b).abs() <= 0.02 * b.abs());
+    if known.len() < 2 {
+        return darks.to_vec();
+    }
+    let Some(le) = lights.iter().find_map(|l| crate::io::exposure_of(l)) else { return darks.to_vec() };
+    let keep: Vec<String> = darks.iter().zip(&ex).filter(|(_, e)| e.is_none_or(|e| (e - le).abs() <= 0.02 * le)).map(|(d, _)| d.clone()).collect();
+    if keep.iter().any(|d| crate::io::exposure_of(d).is_some()) { keep } else { darks.to_vec() }
+}
+
+/// Stack the star images described by `cfg`. `preview` makes a quick, small
+/// version from up to PREVIEW_FRAMES images and saves nothing. `progress` is
+/// called along the way and may return an error to cancel; `loader` replaces
+/// reading files (tests).
+///
+/// Lights of two or more filters (`cfg.filters`) are stacked filter by filter,
+/// each with its own calibration frames (or those without a filter), then
+/// aligned to each other, cut to their common area and combined (`cfg.combine`).
+pub fn stack(cfg: &StackConfig, preview: bool, progress: Progress, loader: Option<Loader>) -> Result<StackResult, String> {
+    use super::channels::{self as ch, Filter};
+    let used: Vec<String> = cfg.stars.iter().filter(|p| !cfg.excluded.contains(p)).cloned().collect();
+    let mut fset: Vec<Filter> = used.iter().filter_map(|p| cfg.filters.get(p).copied()).collect();
+    fset.sort();
+    fset.dedup();
+    if fset.len() < 2 {
+        let mut c = cfg.clone();
+        c.darks = matching_darks(&c.darks, &used);
+        if c.plain {
+            plain_settings(&mut c);
+        }
+        return stack_one(&c, preview, progress, loader, true);
+    }
+    let untagged = used.iter().filter(|p| !cfg.filters.contains_key(*p)).count();
+    if untagged > 0 {
+        return Err(format!(
+            "{untagged} light frame(s) have no filter, among frames of {}: set their filter.",
+            fset.iter().map(|f| f.name()).collect::<Vec<_>>().join(", ")
+        ));
+    }
+    if cfg.composition == Composition::StarTrails || cfg.timelapse.0 || cfg.align_mode == AlignMode::AlignOnly {
+        return Err("Lights of several filters are combined into one image: star trails, time-lapse and Align only work with one filter.".into());
+    }
+    // A palette that needs a filter not at hand (SHO with Hα and OIII only): the one they suggest.
+    let mut cfg = cfg.clone();
+    let mut palette_note = None;
+    if !cfg.combine.fits(&fset) {
+        let s = cfg.combine.for_filters(&fset).ok_or_else(|| format!("The palette needs a {} stack.", if cfg.combine.code.is_empty() { "?" } else { &cfg.combine.code }))?;
+        palette_note = Some(format!("Palette {} needs other filters; using {}", cfg.combine.code, s.code));
+        cfg.combine = s;
+    }
+    let cfg = &cfg;
+    let t0 = Instant::now();
+    let n = fset.len();
+    let mut chs: Vec<ch::Channel> = Vec::new();
+    let (mut report, mut log) = (Vec::new(), Vec::new());
+    let mut fwhm = f64::NAN;
+    let mut base = String::new();
+    for (k, &f) in fset.iter().enumerate() {
+        let of = |p: &String| cfg.filters.get(p) == Some(&f);
+        let pick = |kind: CalKind, v: &[String]| cfg.calibration_for(f, kind, v).0;
+        let mut c = cfg.clone();
+        c.stars = cfg.stars.iter().filter(|p| of(p)).cloned().collect();
+        let lights: Vec<String> = c.stars.iter().filter(|p| !cfg.excluded.contains(p)).cloned().collect();
+        c.darks = matching_darks(&pick(CalKind::Dark, &cfg.darks), &lights);
+        c.bias = pick(CalKind::Bias, &cfg.bias);
+        c.flats = pick(CalKind::Flat, &cfg.flats);
+        c.flatdarks = pick(CalKind::FlatDark, &cfg.flatdarks);
+        c.base = cfg.base.clone().filter(|b| c.stars.contains(b));
+        c.sky.mode = SkyMode::All;
+        c.foreground.path.clear();
+        plain_settings(&mut c);
+        let fp = |m: &str| progress(&format!("Filter {} ({}/{n}): {m}", f.name(), k + 1));
+        let r = stack_one(&c, preview, &fp, loader, false).map_err(|e| format!("{}: {e}", f.name()))?;
+        log.push(format!("── {} ──", f.name()));
+        log.extend(r.log.iter().cloned());
+        report.extend(r.report.iter().cloned());
+        if chs.is_empty() || f == Filter::Ha || f == Filter::L {
+            fwhm = r.fwhm;
+            base = r.base.clone();
+        }
+        chs.push(ch::Channel { filter: f, img: r.raw.map(|p| p[0]), label: basename(&r.base) });
+    }
+    let mut t_step = Instant::now();
+    let mut note = |log: &mut Vec<String>, msg: String| {
+        log.push(format!("{:>6.1} s  {msg}", t_step.elapsed().as_secs_f64()));
+        t_step = Instant::now();
+    };
+    log.push("── combined ──".into());
+    if let Some(n) = palette_note {
+        note(&mut log, n);
+    }
+    let al = ch::align(&chs, cfg.combine.crop, &|m| progress(m))?;
+    for l in &al.notes {
+        note(&mut log, l.clone());
+    }
+    let dir = Path::new(&cfg.output).parent().map(|d| d.to_path_buf()).unwrap_or_default();
+    let stem = Path::new(&cfg.output).file_stem().and_then(|s| s.to_str()).unwrap_or("stacked").to_string();
+    let ext = if is_astro(&cfg.output) { crate::io::ext_of(&cfg.output) } else { "fits".to_string() };
+    let mut saved = Vec::new();
+    if !preview {
+        if cfg.output.is_empty() {
+            return Err("No output file.".into());
+        }
+        // Each filter's stack, linear and aligned to the others (mono FITS / XISF).
+        for c in &al.channels {
+            let p = dir.join(format!("{stem}_{}.{ext}", c.filter.name())).to_string_lossy().to_string();
+            progress(&format!("Saving {}…", basename(&p)))?;
+            save_panorama(&p, &c.img.map(|v| [v, v, v]))?;
+            saved.push(p);
+        }
+    }
+    let ri = al.channels.iter().position(|c| c.filter == al.reference).unwrap_or(0);
+    let (image, linear, raw, gain, background, stretch) = if cfg.plain {
+        let img = al.channels[ri].img.map(|v| [v, v, v]);
+        (img.clone(), img.clone(), img, 1.0, None, None)
+    } else {
+        progress("Combining the filters…")?;
+        let combined = combine_channels(&al, cfg)?;
+        note(
+            &mut log,
+            format!(
+                "Combined: {}{}{}",
+                cfg.combine.code,
+                if cfg.combine.mix.is_some() { " (own mix)" } else { "" },
+                if cfg.bg_extraction.0 { format!("; background extracted from each filter ({})", cfg.bg_model.name().to_lowercase()) } else { String::new() }
+            ),
+        );
+        let mut pc = cfg.clone();
+        pc.bg_extraction.0 = false;
+        pc.sky.mode = SkyMode::All;
+        let ones = Gray::filled(combined.h, combined.w, 1.0);
+        progress("Post-processing…")?;
+        let pp = postprocess(&combined, &ones, &pc, fwhm, None);
+        note(&mut log, format!("Post-processing: {}; brightness ×{:.3}", postprocess_summary(&pc), pp.gain));
+        if !preview {
+            progress(&format!("Saving {}…", basename(&cfg.output)))?;
+            crate::io::save_panorama(&cfg.output, if pc.saves_linear(&cfg.output) { &pp.linear } else { &pp.image })?;
+            saved.push(cfg.output.clone());
+        }
+        (pp.image, pp.linear, combined, pp.gain, pp.background, pp.stretch)
+    };
+    if !saved.is_empty() {
+        note(&mut log, format!("Saved {} files in {}", saved.len(), dir.display()));
+    }
+    log.push(format!("{:>6.1} s  in total", t0.elapsed().as_secs_f64()));
+    let (h, w) = (raw.h, raw.w);
+    Ok(StackResult {
+        image,
+        linear,
+        report,
+        gain,
+        saved,
+        base,
+        background,
+        stretch,
+        raw,
+        weight: Gray::filled(h, w, 1.0),
+        fwhm,
+        log,
+        mask: None,
+        preview,
+        channels: Some(al),
     })
 }
 
@@ -612,4 +802,25 @@ pub fn report_text_with(infos: &[FrameInfo], head: [&str; 8], status: &dyn Fn(St
         );
     }
     s
+}
+
+/// The filters' stacks as one colour image: each one's background extracted
+/// first (when on: on the aligned, cut stacks), then combined by `cfg.combine`.
+/// Used by the run and, on a small copy, live by the window.
+pub fn combine_channels(al: &super::channels::Aligned, cfg: &StackConfig) -> Result<Img, String> {
+    if !cfg.bg_extraction.0 {
+        return al.combine(&cfg.combine);
+    }
+    let mut bc = cfg.clone();
+    bc.sky.mode = SkyMode::All;
+    let mut al = al.clone();
+    {
+        use rayon::prelude::*;
+        al.channels.par_iter_mut().for_each(|c| {
+            let img = c.img.map(|v| [v, v, v]);
+            let ones = Gray::filled(img.h, img.w, 1.0);
+            c.img = extract_background_cfg(&img, &ones, &bc).map(|p| p[0]);
+        });
+    }
+    al.combine(&cfg.combine)
 }

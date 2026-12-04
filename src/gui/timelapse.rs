@@ -710,7 +710,7 @@ impl TimelapseTab {
             ui.end_row();
             if self.s.deflicker != Deflicker::Off && !self.show.simple {
                 ui.label(tr("Smoothing"));
-                ui.add(egui::Slider::new(&mut self.s.deflicker_window, 3..=31).suffix(tr(" frames"))).on_hover_text(tr("Brightness is evened out over this many neighbouring frames"));
+                super::dflt(ui.add(egui::Slider::new(&mut self.s.deflicker_window, 3..=31).suffix(tr(" frames"))), &mut self.s.deflicker_window, Settings::default().deflicker_window).on_hover_text(tr("Brightness is evened out over this many neighbouring frames"));
                 ui.end_row();
             }
         });
@@ -734,7 +734,7 @@ impl TimelapseTab {
             egui::CollapsingHeader::new(egui::RichText::new(tr("Camera move")).strong()).id_salt("tl_move").default_open(moving).show(ui, |ui| {
                 egui::Grid::new("tl_motion").num_columns(2).show(ui, |ui| {
                     ui.label(tr("Slider move"));
-                    ui.add(egui::Slider::new(&mut self.s.pan, 0.0..=20.0).step_by(0.5).suffix(" %")).on_hover_text(tr("As if the camera rode on a slider: the video shows a part this much smaller than the frame and moves it across the frame (0 = no move)"));
+                    super::dflt(ui.add(egui::Slider::new(&mut self.s.pan, 0.0..=20.0).step_by(0.5).suffix(" %")), &mut self.s.pan, Settings::default().pan).on_hover_text(tr("As if the camera rode on a slider: the video shows a part this much smaller than the frame and moves it across the frame (0 = no move)"));
                     ui.end_row();
                     if self.s.pan > 0.0 {
                         ui.label(tr("Direction"));
@@ -746,7 +746,7 @@ impl TimelapseTab {
                         ui.end_row();
                     }
                     ui.label(tr("Slow zoom in"));
-                    ui.add(egui::Slider::new(&mut self.s.zoom, 0.0..=30.0).step_by(0.5).suffix(" %")).on_hover_text(tr("Zoom in slowly over the whole video (0 = still)"));
+                    super::dflt(ui.add(egui::Slider::new(&mut self.s.zoom, 0.0..=30.0).step_by(0.5).suffix(" %")), &mut self.s.zoom, Settings::default().zoom).on_hover_text(tr("Zoom in slowly over the whole video (0 = still)"));
                     ui.end_row();
             });
             if self.s.pan > 0.0 || self.s.zoom > 0.0 {
@@ -817,7 +817,7 @@ impl TimelapseTab {
             let jpeg = self.s.format == Format::Sequence && matches!(io::ext_of(&self.s.out).as_str(), "jpg" | "jpeg");
             if self.s.format.needs_ffmpeg() || jpeg {
                 ui.label(tr("Quality"));
-                ui.add(egui::Slider::new(&mut self.s.quality, 30..=100)).on_hover_text(tr("Higher = better picture, bigger file"));
+                super::dflt(ui.add(egui::Slider::new(&mut self.s.quality, 30..=100)), &mut self.s.quality, Settings::default().quality).on_hover_text(tr("Higher = better picture, bigger file"));
                 ui.end_row();
             }
             ui.label("");
@@ -825,7 +825,7 @@ impl TimelapseTab {
             ui.end_row();
             if !self.show.simple {
                 ui.label(tr("Hold last frame"));
-                ui.add(egui::Slider::new(&mut self.s.hold_last, 0.0..=5.0).suffix(" s").step_by(0.5));
+                super::dflt(ui.add(egui::Slider::new(&mut self.s.hold_last, 0.0..=5.0).suffix(" s").step_by(0.5)), &mut self.s.hold_last, Settings::default().hold_last);
                 ui.end_row();
             }
         });

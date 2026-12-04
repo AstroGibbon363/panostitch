@@ -10,6 +10,7 @@ use super::{image_view, texture, View};
 use crate::finish::{self, identity_curve, FinishParams, Local, Measured, StretchMode, ViewStretch};
 use crate::image::Img;
 use crate::io::{self, basename};
+use crate::stacker::channels::{self as chn, CombineCfg, Filter};
 use crate::sys::gb;
 use egui::{Color32, Pos2, Rect, Stroke};
 use serde::{Deserialize, Serialize};
@@ -46,6 +47,10 @@ struct Preview {
 
 enum Msg {
     Loaded(u64, Result<Loaded, String>),
+    /// Combine channels: the stacks aligned and cut.
+    Aligned(Result<Arc<chn::Aligned>, String>),
+    /// Combine channels: their colour image (keeps the adjustments).
+    Combined(Result<Loaded, String>),
     Preview(u64, Result<Box<Preview>, String>),
     Saved(Result<(String, Box<Settings>), String>),
 }
@@ -129,6 +134,16 @@ pub struct FinishTab {
     sampling: bool,
     sample_from: Option<(f64, f64)>,
     curve_ch: usize,
+    /// Combine channels: the mono stacks and their filters.
+    chan_files: Vec<(String, Filter)>,
+    /// Their stacks aligned and cut (after ◐ Combine).
+    chans: Option<Arc<chn::Aligned>>,
+    pub combine: CombineCfg,
+    /// A combination is being made; another was asked for meanwhile.
+    combining: bool,
+    combine_again: bool,
+    /// The image open is a combination of channels (palette changes keep the adjustments).
+    combined_open: bool,
 }
 
 impl Default for FinishTab {
@@ -138,6 +153,12 @@ impl Default for FinishTab {
             show: Default::default(), want_night: false,
             path: String::new(),
             path_edit: String::new(),
+            chan_files: Vec::new(),
+            chans: None,
+            combine: CombineCfg::default(),
+            combining: false,
+            combine_again: false,
+            combined_open: false,
             full: None,
             proxy: None,
             scale: 1.0,
@@ -216,7 +237,7 @@ impl FinishTab {
         self.full.is_some() && (self.linear || io::is_astro(&self.path))
     }
     pub fn busy(&self) -> bool {
-        self.loading || self.previewing || self.saving
+        self.loading || self.previewing || self.saving || self.combining
     }
     pub fn has_image(&self) -> bool {
         self.full.is_some()
@@ -254,6 +275,7 @@ impl FinishTab {
         }
         self.loading = true;
         self.gen += 1;
+        self.combined_open = false;
         self.status = crate::trf!("Loading {} …", basename(&path));
         let (tx, gen) = (self.tx.clone(), self.gen);
         crate::sys::background(move || {
@@ -269,6 +291,122 @@ impl FinishTab {
         });
     }
 
+    /// Combine channels: load the mono stacks, align them on their stars and cut them.
+    fn align_channels(&mut self) {
+        if self.loading || self.saving || self.combining {
+            self.status = tr("Wait until the current image is loaded or saved.").into();
+            return;
+        }
+        let files = self.chan_files.clone();
+        let crop = self.combine.crop;
+        self.loading = true;
+        self.status = crate::trf!("Aligning {} stacks…", files.len());
+        let tx = self.tx.clone();
+        crate::sys::background(move || {
+            let r = std::panic::catch_unwind(|| -> Result<Arc<chn::Aligned>, String> {
+                let mut chs = Vec::new();
+                for (p, f) in &files {
+                    let img = io::load_any(p, &io::LoadOptions::default())?;
+                    // A mono stack (or the brightness of a colour one).
+                    let g = img.map(|c| if c[0] == c[1] && c[1] == c[2] { c[0] } else { crate::image::luminance(c) });
+                    chs.push(chn::Channel { filter: *f, img: g, label: basename(p) });
+                }
+                Ok(Arc::new(chn::align(&chs, crop, &|_| Ok(()))?))
+            })
+            .unwrap_or_else(|_| Err(panic_text()));
+            let _ = tx.send(Msg::Aligned(r));
+        });
+    }
+
+    /// Combine channels: the colour image of the aligned stacks by the palette (in the background).
+    fn recombine(&mut self) {
+        let Some(al) = self.chans.clone() else { return };
+        if self.combining {
+            self.combine_again = true;
+            return;
+        }
+        self.combining = true;
+        let (cfg, tx) = (self.combine.clone(), self.tx.clone());
+        let first = self.chan_files.first().map(|c| c.0.clone()).unwrap_or_default();
+        crate::sys::background(move || {
+            let r = std::panic::catch_unwind(|| -> Result<Loaded, String> {
+                let full = al.combine(&cfg)?;
+                let long = full.w.max(full.h);
+                let scale = if long > PREVIEW_EDGE { PREVIEW_EDGE as f64 / long as f64 } else { 1.0 };
+                let proxy = if scale < 1.0 { crate::image::resize(&full, scale) } else { full.clone() };
+                // Named after the palette, next to the first stack (FITS: linear data).
+                let dir = std::path::Path::new(&first).parent().map(|d| d.to_path_buf()).unwrap_or_default();
+                let path = dir.join(format!("combined_{}.fits", if cfg.mix.is_some() { "mix".to_string() } else { cfg.code.clone() })).to_string_lossy().to_string();
+                Ok(Loaded { path, full: Arc::new(full), proxy: Arc::new(proxy), scale })
+            })
+            .unwrap_or_else(|_| Err(panic_text()));
+            let _ = tx.send(Msg::Combined(r));
+        });
+    }
+
+    /// The Combine channels section: the stacks with their filters, ◐ Combine, and the palette.
+    fn combine_section(&mut self, ui: &mut egui::Ui) {
+        ui.label(egui::RichText::new(tr("Mono stacks of several filters (FITS, XISF, TIFF; from here or another program): aligned on their stars, cut to the area all of them cover and combined into one colour image, which opens below as linear data.")).weak().size(12.0));
+        let mut remove = None;
+        let mut changed = false;
+        for (k, (p, f)) in self.chan_files.iter_mut().enumerate() {
+            ui.horizontal(|ui| {
+                egui::ComboBox::from_id_salt(("chanf", k)).selected_text(f.name()).width(60.0).show_ui(ui, |ui| {
+                    for o in Filter::ALL {
+                        changed |= ui.selectable_value(f, o, o.name()).changed();
+                    }
+                });
+                ui.label(basename(p)).on_hover_text(p.as_str());
+                if ui.small_button("✕").on_hover_text(tr("Remove this stack")).clicked() {
+                    remove = Some(k);
+                }
+            });
+        }
+        if let Some(k) = remove {
+            self.chan_files.remove(k);
+            changed = true;
+        }
+        if changed {
+            self.chans = None;
+        }
+        ui.horizontal_wrapped(|ui| {
+            if ui.button(tr("Add stacks…")).on_hover_text(tr("One mono stack per filter: Hα, OIII, SII, L, R, G, B")).clicked() && self.dialog.is_none() {
+                let (tx, rx) = channel();
+                std::thread::spawn(move || {
+                    let r = dialogs::open_files(tr("Add stacks"), true, Some((tr("Images"), io::image_exts())));
+                    let _ = tx.send(r.map(Picked::Files).unwrap_or(Picked::NoTool));
+                });
+                self.dialog = Some((rx, "chan"));
+            }
+            let mut fs: Vec<Filter> = self.chan_files.iter().map(|c| c.1).collect();
+            fs.sort();
+            fs.dedup();
+            let ok = self.chan_files.len() >= 2 && fs.len() == self.chan_files.len();
+            if ui.add_enabled(ok && !self.loading, egui::Button::new(tr("◐ Combine"))).on_hover_text(tr("Align the stacks and combine them (two or more, each filter once)")).clicked() {
+                if self.chans.is_none() {
+                    if let Some(c) = CombineCfg::suggest(&fs) {
+                        let keep = self.combine.strength;
+                        self.combine = c;
+                        self.combine.strength = keep;
+                    }
+                }
+                self.align_channels();
+            }
+        });
+        if let Some(al) = self.chans.clone() {
+            let have: Vec<Filter> = al.channels.iter().map(|c| c.filter).collect();
+            let auto: Vec<(Filter, f32)> = have.iter().copied().zip(al.auto_factors(self.combine.even)).collect();
+            let crop = self.combine.crop;
+            let (ch, _) = super::combine::controls(ui, &mut self.combine, &have, &auto, self.show.advanced(), "finish");
+            if self.combine.crop != crop {
+                // The cut is made when aligning.
+                self.align_channels();
+            } else if ch {
+                self.recombine();
+            }
+        }
+    }
+
     fn default_out(path: &str, linear: bool) -> String {
         let p = std::path::Path::new(path);
         let dir = p.parent().map(|d| d.to_path_buf()).unwrap_or_default();
@@ -279,6 +417,41 @@ impl FinishTab {
     fn poll(&mut self, ctx: &egui::Context) {
         while let Ok(m) = self.rx.try_recv() {
             match m {
+                Msg::Aligned(r) => {
+                    self.loading = false;
+                    match r {
+                        Ok(al) => {
+                            self.status = crate::trf!("{} stacks aligned: {}", al.channels.len(), al.notes.iter().map(|n| super::engine_text::tr_msg(n)).collect::<Vec<_>>().join("; "));
+                            self.chans = Some(al);
+                            self.recombine();
+                        }
+                        Err(e) => self.status = crate::trf!("Cannot combine: {}", super::engine_text::tr_msg(&e)),
+                    }
+                }
+                Msg::Combined(r) => {
+                    self.combining = false;
+                    match r {
+                        Ok(l) if self.combined_open && self.full.as_ref().is_some_and(|f| (f.w, f.h) == (l.full.w, l.full.h)) => {
+                            // A new palette or strength: the same image otherwise, the adjustments stay.
+                            self.full = Some(l.full);
+                            self.proxy = Some(l.proxy);
+                            self.gen += 1;
+                            self.shown = None;
+                            self.before_tex = None;
+                        }
+                        Ok(l) => {
+                            self.gen += 1;
+                            self.combined_open = true;
+                            self.loading = true;
+                            let _ = self.tx.send(Msg::Loaded(self.gen, Ok(l)));
+                        }
+                        Err(e) => self.status = crate::trf!("Cannot combine: {}", super::engine_text::tr_msg(&e)),
+                    }
+                    if self.combine_again {
+                        self.combine_again = false;
+                        self.recombine();
+                    }
+                }
                 Msg::Loaded(gen, r) if gen == self.gen => {
                     self.loading = false;
                     match r {
@@ -358,6 +531,20 @@ impl FinishTab {
                         if let Some(f) = f.first() {
                             self.open(&f.clone());
                         }
+                    }
+                    Picked::Files(f) if what == "chan" => {
+                        for p in f {
+                            if self.chan_files.iter().any(|c| c.0 == p) {
+                                continue;
+                            }
+                            // The filter from the header or name, else the first not yet used.
+                            let used: Vec<Filter> = self.chan_files.iter().map(|c| c.1).collect();
+                            let f = io::filter_of(&p).filter(|f| !used.contains(f)).or_else(|| [Filter::Ha, Filter::Oiii, Filter::Sii, Filter::L, Filter::R, Filter::G, Filter::B].into_iter().find(|f| !used.contains(f)));
+                            if let Some(f) = f {
+                                self.chan_files.push((p, f));
+                            }
+                        }
+                        self.chans = None;
                     }
                     Picked::Save(Some(p)) => {
                         self.out = p;
@@ -670,6 +857,10 @@ impl FinishTab {
             }
         });
         ui.checkbox(&mut self.keep, tr("Keep settings for the next image")).on_hover_text(tr("Give several images (e.g. panorama panels) the same look: open the next one without resetting the adjustments"));
+        if self.show.night {
+            let open = !self.chan_files.is_empty();
+            egui::CollapsingHeader::new(egui::RichText::new(tr("Combine channels")).strong()).id_salt("fin_combine").default_open(open).show(ui, |ui| self.combine_section(ui));
+        }
         if self.full.is_some() {
             let list = self.preset_list();
             ui.horizontal_wrapped(|ui| {
@@ -737,7 +928,7 @@ impl FinishTab {
                     for (k, l) in [tr("Crop left (%)"), tr("Crop top (%)"), tr("Crop right (%)"), tr("Crop bottom (%)")].iter().enumerate() {
                         let mut v = self.p.crop[k] * 100.0;
                         ui.label(*l);
-                        if ui.add(egui::Slider::new(&mut v, 0.0..=45.0).step_by(0.5)).changed() {
+                        if super::dflt(ui.add(egui::Slider::new(&mut v, 0.0..=45.0).step_by(0.5)), &mut v, 0.0).changed() {
                             self.p.crop[k] = v / 100.0;
                         }
                         ui.end_row();
@@ -884,31 +1075,31 @@ impl FinishTab {
             ui.end_row();
             match self.p.stretch {
                 StretchMode::MtfAuto => {
-                    slider(ui, tr("Background"), &mut self.p.target, 0.05..=0.5, tr("Brightness of the sky background after stretching"));
+                    slider(ui, tr("Background"), &mut self.p.target, FinishParams::default().target, 0.05..=0.5, tr("Brightness of the sky background after stretching"));
                     ui.label("");
                     ui.checkbox(&mut self.p.unlinked, tr("Each colour on its own")).on_hover_text(tr("Measures red, green and blue separately: removes a colour cast, but can shift star colours"));
                     ui.end_row();
                 }
                 StretchMode::MtfManual => {
-                    log_slider(ui, tr("Black point"), &mut self.p.black, 0.0..=0.5, tr("Everything darker becomes black"));
-                    slider(ui, tr("Midtones"), &mut self.p.mid, 0.0001..=0.9999, tr("Lower = brighter (the value that becomes 50 % grey)"));
-                    slider(ui, tr("White point"), &mut self.p.white, 0.1..=1.0, tr("Everything brighter becomes white"));
+                    log_slider(ui, tr("Black point"), &mut self.p.black, FinishParams::default().black, 0.0..=0.5, tr("Everything darker becomes black"));
+                    slider(ui, tr("Midtones"), &mut self.p.mid, FinishParams::default().mid, 0.0001..=0.9999, tr("Lower = brighter (the value that becomes 50 % grey)"));
+                    slider(ui, tr("White point"), &mut self.p.white, FinishParams::default().white, 0.1..=1.0, tr("Everything brighter becomes white"));
                 }
                 StretchMode::Asinh => {
                     ui.label(tr("Stretch factor"));
-                    ui.add(egui::Slider::new(&mut self.p.asinh, 1.0..=10000.0).logarithmic(true)).on_hover_text(tr("1 = almost none, 10000 = very strong. Long deep-sky stacks with a faint background need several thousand"));
+                    super::dflt(ui.add(egui::Slider::new(&mut self.p.asinh, 1.0..=10000.0).logarithmic(true)), &mut self.p.asinh, FinishParams::default().asinh).on_hover_text(tr("1 = almost none, 10000 = very strong. Long deep-sky stacks with a faint background need several thousand"));
                     ui.end_row();
-                    log_slider(ui, tr("Black point"), &mut self.p.black, 0.0..=0.5, tr("Subtracted before stretching"));
+                    log_slider(ui, tr("Black point"), &mut self.p.black, FinishParams::default().black, 0.0..=0.5, tr("Subtracted before stretching"));
                 }
                 StretchMode::Ghs => {
-                    slider(ui, tr("Stretch ln(D+1)"), &mut self.p.ghs_d, 0.0..=10.0, tr("How strong the stretch is"));
-                    slider(ui, tr("Local intensity b"), &mut self.p.ghs_b, -5.0..=15.0, tr("Concentrates the stretch around the symmetry point: higher = narrower, more contrast there"));
-                    log_slider(ui, tr("Symmetry point"), &mut self.p.ghs_sp, 0.0..=1.0, tr("Brightness where the stretch is strongest (put it at the sky background: use the histogram)"));
+                    slider(ui, tr("Stretch ln(D+1)"), &mut self.p.ghs_d, FinishParams::default().ghs_d, 0.0..=10.0, tr("How strong the stretch is"));
+                    slider(ui, tr("Local intensity b"), &mut self.p.ghs_b, FinishParams::default().ghs_b, -5.0..=15.0, tr("Concentrates the stretch around the symmetry point: higher = narrower, more contrast there"));
+                    log_slider(ui, tr("Symmetry point"), &mut self.p.ghs_sp, FinishParams::default().ghs_sp, 0.0..=1.0, tr("Brightness where the stretch is strongest (put it at the sky background: use the histogram)"));
                     if !self.show.simple {
-                        log_slider(ui, tr("Protect shadows"), &mut self.p.ghs_lp, 0.0..=1.0, tr("Below this the curve is a straight line: keeps dark areas from being stretched"));
-                        slider(ui, tr("Protect highlights"), &mut self.p.ghs_hp, 0.0..=1.0, tr("Above this the curve is a straight line: keeps stars from swelling"));
+                        log_slider(ui, tr("Protect shadows"), &mut self.p.ghs_lp, FinishParams::default().ghs_lp, 0.0..=1.0, tr("Below this the curve is a straight line: keeps dark areas from being stretched"));
+                        slider(ui, tr("Protect highlights"), &mut self.p.ghs_hp, FinishParams::default().ghs_hp, 0.0..=1.0, tr("Above this the curve is a straight line: keeps stars from swelling"));
                     }
-                    log_slider(ui, tr("Black point"), &mut self.p.black, 0.0..=0.5, tr("Subtracted before stretching"));
+                    log_slider(ui, tr("Black point"), &mut self.p.black, FinishParams::default().black, 0.0..=0.5, tr("Subtracted before stretching"));
                 }
                 _ => {}
             }
@@ -945,6 +1136,12 @@ impl FinishTab {
                 ui.checkbox(&mut self.p.bg_extraction, tr("Background extraction")).on_hover_text(tr("Before stretching: removes smooth gradients (light pollution, moon)"));
                 ui.checkbox(&mut self.p.color_calibration, tr("Colour calibration")).on_hover_text(tr("Before stretching: neutral sky background, average star white"));
             });
+            if self.p.bg_extraction {
+                let mut pc = self.p.bg_strength * 100.0;
+                if super::dflt(ui.add(egui::Slider::new(&mut pc, 0.0..=100.0).step_by(5.0).suffix(" %").text(tr("Strength"))), &mut pc, 100.0).on_hover_text(tr("How much of the gradient found is taken out: lower when a large nebula or galaxy gets darkened around (the model took part of it for background)")).changed() {
+                    self.p.bg_strength = pc / 100.0;
+                }
+            }
         }
     }
 
@@ -1006,7 +1203,7 @@ impl FinishTab {
             ui.end_row();
             if matches!(io::ext_of(&self.out).as_str(), "jpg" | "jpeg") {
                 ui.label(tr("JPEG quality"));
-                ui.add(egui::Slider::new(&mut self.p.jpeg_quality, 50..=100));
+                super::dflt(ui.add(egui::Slider::new(&mut self.p.jpeg_quality, 50..=100)), &mut self.p.jpeg_quality, FinishParams::default().jpeg_quality);
                 ui.end_row();
             }
         });
@@ -1286,7 +1483,7 @@ fn change_label(a: &Snap, b: &Snap) -> String {
     if p.crop != q.crop {
         v.push("crop");
     }
-    if (p.stretch, p.inverse, p.keep_colour, p.target, p.unlinked, p.black, p.mid, p.white, p.asinh, p.bg_extraction, p.color_calibration) != (q.stretch, q.inverse, q.keep_colour, q.target, q.unlinked, q.black, q.mid, q.white, q.asinh, q.bg_extraction, q.color_calibration)
+    if (p.stretch, p.inverse, p.keep_colour, p.target, p.unlinked, p.black, p.mid, p.white, p.asinh, p.bg_extraction, p.color_calibration, p.bg_strength) != (q.stretch, q.inverse, q.keep_colour, q.target, q.unlinked, q.black, q.mid, q.white, q.asinh, q.bg_extraction, q.color_calibration, q.bg_strength)
         || (p.ghs_d, p.ghs_b, p.ghs_sp, p.ghs_lp, p.ghs_hp) != (q.ghs_d, q.ghs_b, q.ghs_sp, q.ghs_lp, q.ghs_hp)
     {
         v.push("stretch");
@@ -1344,14 +1541,14 @@ fn file_name(name: &str) -> String {
 pub(crate) fn light_controls(ui: &mut egui::Ui, p: &mut FinishParams, id: &str) {
     egui::Grid::new(id).num_columns(2).show(ui, |ui| {
         ui.label(tr("Exposure (EV)"));
-        ui.add(egui::Slider::new(&mut p.exposure, -3.0..=3.0).step_by(0.05));
+        super::dflt(ui.add(egui::Slider::new(&mut p.exposure, -3.0..=3.0).step_by(0.05)), &mut p.exposure, FinishParams::default().exposure);
         ui.end_row();
-        slider(ui, tr("Contrast"), &mut p.contrast, -1.0..=1.0, tr("S-curve around the middle grey"));
-        slider(ui, tr("Highlights"), &mut p.highlights, -1.0..=1.0, tr("Bright areas (around 75 %): lower to bring back detail in bright sky or lights"));
-        slider(ui, tr("Midtones"), &mut p.midtones, -1.0..=1.0, tr("Middle brightness (around 50 %)"));
-        slider(ui, tr("Shadows"), &mut p.shadows, -1.0..=1.0, tr("Dark areas (around 25 %): raise to see into the foreground"));
-        slider(ui, tr("Whites"), &mut p.whites, -1.0..=1.0, tr("White point: raise to make the brightest parts white, lower to keep them from clipping"));
-        slider(ui, tr("Blacks"), &mut p.blacks, -1.0..=1.0, tr("Black point: lower for deeper blacks, raise to lift them"));
+        slider(ui, tr("Contrast"), &mut p.contrast, FinishParams::default().contrast, -1.0..=1.0, tr("S-curve around the middle grey"));
+        slider(ui, tr("Highlights"), &mut p.highlights, FinishParams::default().highlights, -1.0..=1.0, tr("Bright areas (around 75 %): lower to bring back detail in bright sky or lights"));
+        slider(ui, tr("Midtones"), &mut p.midtones, FinishParams::default().midtones, -1.0..=1.0, tr("Middle brightness (around 50 %)"));
+        slider(ui, tr("Shadows"), &mut p.shadows, FinishParams::default().shadows, -1.0..=1.0, tr("Dark areas (around 25 %): raise to see into the foreground"));
+        slider(ui, tr("Whites"), &mut p.whites, FinishParams::default().whites, -1.0..=1.0, tr("White point: raise to make the brightest parts white, lower to keep them from clipping"));
+        slider(ui, tr("Blacks"), &mut p.blacks, FinishParams::default().blacks, -1.0..=1.0, tr("Black point: lower for deeper blacks, raise to lift them"));
     });
     if ui.small_button(tr("Reset light")).clicked() {
         (p.exposure, p.contrast, p.highlights, p.midtones, p.shadows, p.whites, p.blacks) = (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0);
@@ -1362,15 +1559,15 @@ pub(crate) fn light_controls(ui: &mut egui::Ui, p: &mut FinishParams, id: &str) 
 pub(crate) fn detail_controls(ui: &mut egui::Ui, p: &mut FinishParams, id: &str, show: super::Show) {
     let simple = show.simple;
     egui::Grid::new(id).num_columns(2).show(ui, |ui| {
-        slider(ui, tr("Noise reduction"), &mut p.noise, 0.0..=1.0, tr("Smooths grain in flat areas (sky), keeps edges and stars"));
-        slider(ui, tr("Colour noise"), &mut p.color_noise, 0.0..=1.0, tr("Removes coloured speckles from high-ISO images, keeps the brightness detail"));
+        slider(ui, tr("Noise reduction"), &mut p.noise, FinishParams::default().noise, 0.0..=1.0, tr("Smooths grain in flat areas (sky), keeps edges and stars"));
+        slider(ui, tr("Colour noise"), &mut p.color_noise, FinishParams::default().color_noise, 0.0..=1.0, tr("Removes coloured speckles from high-ISO images, keeps the brightness detail"));
         if show.night {
-            slider(ui, tr("Star reduction"), &mut p.star_reduce, 0.0..=1.0, tr("Makes stars smaller so the Milky Way or nebula stands out"));
+            slider(ui, tr("Star reduction"), &mut p.star_reduce, FinishParams::default().star_reduce, 0.0..=1.0, tr("Makes stars smaller so the Milky Way or nebula stands out"));
         }
-        slider(ui, tr("Sharpen"), &mut p.sharpen, 0.0..=2.0, tr("Unsharp mask; check at 1:1 zoom"));
+        slider(ui, tr("Sharpen"), &mut p.sharpen, FinishParams::default().sharpen, 0.0..=2.0, tr("Unsharp mask; check at 1:1 zoom"));
         if !simple {
             ui.label(tr("Sharpen radius (px)"));
-            ui.add(egui::Slider::new(&mut p.sharpen_radius, 0.5..=5.0).step_by(0.1));
+            super::dflt(ui.add(egui::Slider::new(&mut p.sharpen_radius, 0.5..=5.0).step_by(0.1)), &mut p.sharpen_radius, FinishParams::default().sharpen_radius);
             ui.end_row();
         }
     });
@@ -1379,16 +1576,16 @@ pub(crate) fn detail_controls(ui: &mut egui::Ui, p: &mut FinishParams, id: &str,
 /// Temperature and tint sliders.
 pub(crate) fn temperature_controls(ui: &mut egui::Ui, p: &mut FinishParams, id: &str) {
     egui::Grid::new(id).num_columns(2).show(ui, |ui| {
-        slider(ui, tr("Temperature"), &mut p.temperature, -1.0..=1.0, tr("Cooler (blue) ← → warmer (yellow)"));
-        slider(ui, tr("Tint"), &mut p.tint, -1.0..=1.0, tr("Greener ← → more magenta"));
+        slider(ui, tr("Temperature"), &mut p.temperature, FinishParams::default().temperature, -1.0..=1.0, tr("Cooler (blue) ← → warmer (yellow)"));
+        slider(ui, tr("Tint"), &mut p.tint, FinishParams::default().tint, -1.0..=1.0, tr("Greener ← → more magenta"));
     });
 }
 
 /// Saturation and vibrance sliders.
 pub(crate) fn colour_controls(ui: &mut egui::Ui, p: &mut FinishParams, id: &str) {
     egui::Grid::new(id).num_columns(2).show(ui, |ui| {
-        slider(ui, tr("Saturation"), &mut p.saturation, 0.0..=2.0, tr("All colours: 0 = black and white, 1 = unchanged"));
-        slider(ui, tr("Vibrance"), &mut p.vibrance, -1.0..=1.0, tr("Dull colours more than strong ones (skin, already strong colours stay natural)"));
+        slider(ui, tr("Saturation"), &mut p.saturation, FinishParams::default().saturation, 0.0..=2.0, tr("All colours: 0 = black and white, 1 = unchanged"));
+        slider(ui, tr("Vibrance"), &mut p.vibrance, FinishParams::default().vibrance, -1.0..=1.0, tr("Dull colours more than strong ones (skin, already strong colours stay natural)"));
     });
 }
 
@@ -1398,17 +1595,17 @@ pub(crate) fn section(ui: &mut egui::Ui, title: &str, open: bool, add: impl FnOn
 }
 
 /// A labelled slider (row of a grid), double-click the value to type it.
-fn slider(ui: &mut egui::Ui, label: &str, v: &mut f64, r: std::ops::RangeInclusive<f64>, tip: &str) -> bool {
+fn slider(ui: &mut egui::Ui, label: &str, v: &mut f64, default: f64, r: std::ops::RangeInclusive<f64>, tip: &str) -> bool {
     ui.label(label).on_hover_text(tip);
-    let c = ui.add(egui::Slider::new(v, r).step_by(0.01).max_decimals(3)).on_hover_text(tip).changed();
+    let c = super::dflt(ui.add(egui::Slider::new(v, r).step_by(0.01).max_decimals(3)), v, default).on_hover_text(tip).changed();
     ui.end_row();
     c
 }
 
 /// As `slider`, fine near the low end (black points and similar small values).
-fn log_slider(ui: &mut egui::Ui, label: &str, v: &mut f64, r: std::ops::RangeInclusive<f64>, tip: &str) -> bool {
+fn log_slider(ui: &mut egui::Ui, label: &str, v: &mut f64, default: f64, r: std::ops::RangeInclusive<f64>, tip: &str) -> bool {
     ui.label(label).on_hover_text(tip);
-    let c = ui.add(egui::Slider::new(v, r).logarithmic(true).smallest_positive(1e-4).max_decimals(4)).on_hover_text(tip).changed();
+    let c = super::dflt(ui.add(egui::Slider::new(v, r).logarithmic(true).smallest_positive(1e-4).max_decimals(4)), v, default).on_hover_text(tip).changed();
     ui.end_row();
     c
 }
@@ -1506,6 +1703,24 @@ fn curve_editor(ui: &mut egui::Ui, pts: &mut Vec<[f64; 2]>, hist: Option<&[f32]>
 /// Hooks for the headless window tests (tests/gui.rs).
 #[doc(hidden)]
 impl FinishTab {
+    /// Combine channels with these stacks (tests): aligned and combined in the background.
+    pub fn t_combine(&mut self, files: Vec<(String, Filter)>) {
+        self.chan_files = files;
+        let fs: Vec<Filter> = self.chan_files.iter().map(|c| c.1).collect();
+        if let Some(c) = CombineCfg::suggest(&fs) {
+            self.combine = c;
+        }
+        self.align_channels();
+    }
+    pub fn t_combine_cfg(&mut self) -> &mut CombineCfg {
+        &mut self.combine
+    }
+    pub fn t_recombine(&mut self) {
+        self.recombine();
+    }
+    pub fn t_image_size(&self) -> Option<(usize, usize)> {
+        self.full.as_ref().map(|f| (f.w, f.h))
+    }
     pub fn t_set_display(&mut self, v: crate::finish::ViewStretch) {
         self.display = v;
     }

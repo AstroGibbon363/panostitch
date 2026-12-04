@@ -129,7 +129,7 @@ on Linux, `~/Library/Application Support/panostitch` on macOS,
 ### 1.5 Working comfortably
 
 - **Typing values:** every slider has a number box next to it. Click it, type a
-  value and press **Enter**.
+  value and press **Enter**. **Double-click** a slider to set it back to its default.
 - **Drag and drop:** drop images or a folder onto the window to add them to
   the tab on show (Post-processing opens the first image). A dropped project
   file opens in its own tab.
@@ -857,6 +857,8 @@ with more free space. Masters (dark, bias, flat) are not saved either.
 
 ### 8.4 The views
 
+**Display** above the base frame shows a single frame stretched: linear files (FITS, XISF) start auto-stretched, so you can judge focus, clouds, tracking and framing before stacking; Log, Asinh and the other modes are there too. View only: nothing changes in the stack.
+
 - **Base image**: the frame the others are aligned to; the sky region is drawn
   here. Choose a file in a group's dropdown to see it.
 - **Result**: the stack after post-processing. Drag to pan, mouse wheel to
@@ -872,6 +874,11 @@ with more free space. Masters (dark, bias, flat) are not saved either.
   the table to exclude it (or include it again), then click **Start** again.
 
 ### 8.5 Post-processing
+
+The right panel is titled **After stacking**: its steps are numbered in the
+order they run. **Process the stack** applies them; **Save the plain stacks
+only** saves just the calibrated, stacked data, linear, for Siril or
+PixInsight (with filters, each filter's stack on its own).
 
 Applied to the stacked result at once; **Start** saves with these settings,
 **Save result…** saves again.
@@ -926,6 +933,64 @@ brightness and colours alike.
   (for processing)**.
 - From a terminal, `panostack` stacks without the window; `panostack --help`
   lists its options (see [Use without the window](#15-use-without-the-window)).
+
+### 8.9 Filters and narrowband (mono cameras)
+
+A mono camera takes the colour through filters: L, R, G, B, or narrowband
+Hα, OIII and SII. Add the whole night as light frames (a folder works):
+
+- **Sorting:** files whose FITS header (IMAGETYP) or name says *dark*,
+  *flat*, *bias* or *flat dark* go to their own groups by themselves.
+- **Filters:** each light frame and flat gets its filter from the header
+  (FILTER) or the file name (…_OIII_…, …FILTER-Ha…). Under the input list a
+  line per filter shows its frames and which flats and darks it gets. To set
+  a filter by hand, choose the file in its group's dropdown, then **Filter**
+  below (and **… for the other … without a filter**).
+- **Filter names the program does not know:** a header like *Ha 7nm* or
+  *Antlia SII 3nm* is read; a filter wheel that writes only its position
+  (*FILTER = '1'*) shows an orange line per position, *FILTER “1”: 42 frames*,
+  where you choose its filter once for all of them.
+- **Calibration per filter:** the line of each filter shows where its flats,
+  darks, bias and flat darks come from, and each is a choice: **Auto** (its
+  own, taken through it, else those without a filter), **Own**, **Shared**
+  (those without a filter), **those of another filter** (e.g. one set of
+  flats taken through L for every filter), or **None**. So both setups work:
+  flats per filter, or one set for all. A filter left without flats or darks
+  is shown in orange. Darks of several exposures are matched to the lights'
+  exposure.
+
+With two or more filters, **Start** stacks each filter on its own (mono: a
+third of the memory and time), aligns the stacks to each other on their stars
+(to Hα, else L), cuts them to the area all of them cover (the edges would
+otherwise show coloured stripes) and combines them. The step **Combine the
+filters** on the right sets how:
+
+| Control | What it does |
+|---|---|
+| **Palette** | **SHO** (the Hubble palette: SII red, Hα green, OIII blue), **HOO** (two filters, close to the true colours), **HSO**, **HOS**, **OHS**; **RGB**, **LRGB** (brightness from L), **HaRGB** (Hα added to red), **HaLRGB**. Only palettes the filters allow are offered; a palette that does not fit is replaced by one that does. |
+| **Even out the filters' levels** | SII and OIII are often several times fainter than Hα; each filter is scaled so its bright signal matches. The factor found is shown next to the filter (*auto ×2.40*). |
+| **Strength** of each filter | On top of that: raise a faint filter, tame a strong one. |
+| **Reduce green** | SHO's strong Hα lands in green; reducing it turns the image gold and blue. |
+| **Reduce magenta** | Cleans the magenta stars of SHO. |
+| **Advanced** | **Code**: any three letters for red, green and blue (H, O, S, L, R, G, B); **Luminance**: from the colours, the L stack, or synthetic (all filters); **Hα into red**, **Hα into luminance**; **Cut to the area all filters cover**; **Own mix**: each of red, green and blue as a weighted mix of the filters. |
+
+The result follows every change at once, without stacking again. Background
+extraction runs on each filter before they are combined; colour calibration
+is off for narrowband palettes (it would fight the palette) and on for RGB.
+Besides the colour image, each filter's stack is saved, mono, aligned and cut
+like it (*name_Ha.fits*, *name_OIII.fits* …). Stacks made elsewhere are
+combined in the Post-processing tab ([Combine channels](#9-post-processing)).
+
+**Mono and filter data.** The preset **Narrowband / mono (telescope)** sets
+the whole frame as sky, frames that only shift and turn (normalised to each
+other), RBF background extraction, no colour calibration, the automatic
+stretch, and a palette that fits the filters. As soon as the light frames are
+mono or carry filters, the settings that do not apply are hidden: colour
+calibration, colour noise and colour space for one mono filter (the result is
+grey), light pollution, the foreground image and time-lapse (landscape
+tools), and white balance and demosaicing when the frames are not camera RAW.
+Hiding switches nothing off, and a setting in use stays shown; **Show all**
+(top of the right panel) brings everything back.
 
 ---
 
@@ -1046,6 +1111,15 @@ brightness stays exactly as it was).
 crop, background extraction, colour calibration and white balance, for
 further processing elsewhere. **Stretched (for viewing)** saves everything as
 shown.
+
+**Combine channels** (Night mode, at the top on the left) combines mono
+stacks of several filters made here or in another program (FITS, XISF,
+TIFF): **Add stacks…**, check the filter of each (read from the header or the
+name), then **◐ Combine**. They are aligned on their stars, cut to the area
+all of them cover, and the colour image opens as linear data, so every step
+below works on it. The palette, strengths and Advanced settings are those of
+the Star stacking tab ([8.9](#89-filters-and-narrowband-mono-cameras)); a
+change re-combines the image and keeps the other adjustments.
 
 ---
 
@@ -1184,6 +1258,14 @@ first image is used.
 - Save as **FITS** to continue processing (background extraction, colour
   calibration, final stretch) in Siril or PixInsight. The FITS output keeps the
   linear values.
+
+**Colour filter array.** Frames of colour astro cameras are debayered by the
+pattern their header names (BAYERPAT). In Star stacking, **RAW conversion**
+(Advanced) → **Colour filter array (FITS / XISF)** sets it by hand: **From the
+file**, a pattern (RGGB, BGGR, GRBG, GBRG) for files without one, or **Mono (no
+debayer)** for a mono camera whose files claim a pattern. **Half size**
+debayers as super-pixels: one colour pixel per 2×2, no interpolation. Mono
+images are saved as one plane in FITS and XISF.
 
 ---
 
@@ -1359,6 +1441,8 @@ Star stacking from code: fill a `stacker::StackConfig` (start from
 | `docs/manual_cs.md`, `docs/manual_de.md`, `docs/manual_es.md`, `docs/manual_fr.md`, `docs/manual_pl.md` | The manual in Czech, German, Spanish, French and Polish. |
 
 Source code (to build the program yourself):
+
+**Strength** under Background extraction (also in Post-processing) sets how much of the gradient found is taken out: on a large nebula or galaxy that fills the frame the model takes part of it for background and darkens it; a lower strength (e.g. 50 %) keeps more of it. **Show the samples** shows which boxes were used.
 
 | Path | Contents |
 |---|---|

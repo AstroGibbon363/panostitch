@@ -140,7 +140,7 @@ unter Linux, `~/Library/Application Support/panostitch` unter macOS,
 ### 1.5 Bequem arbeiten
 
 - **Werte eintippen:** Jeder Schieberegler hat daneben ein Zahlenfeld.
-  Klicken Sie hinein, tippen Sie einen Wert und drücken Sie **Enter**.
+  Klicken Sie hinein, tippen Sie einen Wert und drücken Sie **Enter**. Ein **Doppelklick** auf einen Schieberegler setzt ihn auf seinen Standardwert zurück.
 - **Ziehen und Ablegen:** Bilder oder einen Ordner auf das Fenster ziehen fügt
   sie dem angezeigten Reiter hinzu (die Nachbearbeitung öffnet das erste Bild).
   Eine abgelegte Projektdatei öffnet sich in ihrem Reiter.
@@ -926,6 +926,8 @@ Platz speichern. Auch Master (Dark, Bias, Flat) werden nicht gespeichert.
 
 ### 8.4 Die Ansichten
 
+**Anzeige** über dem Basisbild zeigt ein einzelnes Bild gestreckt: Lineare Dateien (FITS, XISF) beginnen automatisch gestreckt, sodass Sie Fokus, Wolken, Nachführung und Bildausschnitt schon vor dem Stacken beurteilen; Log, Asinh und die anderen Modi gibt es auch. Nur die Ansicht: Am Stack ändert sich nichts.
+
 - **Basisbild**: das Bild, an dem ausgerichtet wird; hier wird die
   Himmelsregion eingezeichnet. Ein Klick auf eine Datei in der Eingabeliste
   zeigt sie an.
@@ -944,6 +946,12 @@ Platz speichern. Auch Master (Dark, Bias, Flat) werden nicht gespeichert.
   aus (oder wieder ein); danach erneut **Start** klicken.
 
 ### 8.5 Nachbearbeitung
+
+Das rechte Feld heißt **Nach dem Stacken**: Seine Schritte sind in der
+Reihenfolge nummeriert, in der sie laufen. **Stack bearbeiten** wendet sie
+an; **Nur die reinen Stacks speichern** speichert nur die kalibrierten,
+gestackten Daten, linear, für Siril oder PixInsight (mit Filtern den Stack
+jedes Filters für sich).
 
 Wird sofort auf das Ergebnis angewendet; **Start** speichert mit diesen
 Einstellungen, **Ergebnis speichern…** speichert erneut.
@@ -1002,6 +1010,68 @@ Teilbilder hält Helligkeit und Farben gleich.
   **Linear (zur Bearbeitung)** einschalten.
 - Im Terminal stackt `panostack` ohne Fenster; `panostack --help` zeigt die
   Optionen (siehe [Verwendung ohne Fenster](#15-verwendung-ohne-fenster)).
+
+### 8.9 Filter und Schmalband (Monokameras)
+
+Eine Monokamera nimmt die Farbe durch Filter auf: L, R, G, B oder Schmalband
+Hα, OIII und SII. Fügen Sie die ganze Nacht als Lights hinzu (ein Ordner
+genügt):
+
+- **Sortieren:** Dateien, deren FITS-Header (IMAGETYP) oder Name *Dark*,
+  *Flat*, *Bias* oder *Flat-Dark* sagt, kommen von selbst in ihre Gruppen.
+- **Filter:** Jedes Light und Flat bekommt seinen Filter aus dem Header
+  (FILTER) oder dem Dateinamen (…_OIII_…, …FILTER-Ha…). Unter der
+  Eingabeliste zeigt eine Zeile je Filter seine Bilder und welche Flats und
+  Darks er bekommt. Einen Filter von Hand setzen: die Datei in der
+  Auswahlliste ihrer Gruppe wählen, dann darunter **Filter von …** (und
+  **… für die übrigen … ohne Filter**).
+- **Filternamen, die das Programm nicht kennt:** ein Header wie *Ha 7nm*
+  oder *Antlia SII 3nm* wird gelesen; ein Filterrad, das nur seine Position
+  schreibt (*FILTER = '1'*), zeigt je Position eine orange Zeile, *FILTER „1“:
+  42 Bilder*, in der Sie seinen Filter einmal für alle wählen.
+- **Kalibrierung je Filter:** Die Zeile jedes Filters zeigt, woher seine
+  Flats, Darks, Bias und Flat-Darks kommen, und jede ist eine Auswahl:
+  **Auto** (seine eigenen, durch ihn aufgenommen, sonst die ohne Filter),
+  **Eigene**, **Gemeinsame** (die ohne Filter), **die eines anderen Filters**
+  (z. B. ein Satz Flats durch L für alle Filter) oder **Keine**. So gehen beide
+  Arten: Flats je Filter oder ein Satz für alle. Ein Filter ohne Flats oder
+  Darks wird orange angezeigt. Darks mehrerer Belichtungszeiten werden nach
+  der Belichtung der Lights ausgewählt.
+
+Mit zwei oder mehr Filtern stackt **Start** jeden Filter für sich (mono: ein
+Drittel des Speichers und der Zeit), richtet die Stacks an ihren Sternen
+zueinander aus (an Hα, sonst L), schneidet sie auf die Fläche zu, die alle
+abdecken (die Ränder zeigten sonst farbige Streifen), und kombiniert sie.
+Wie, legt der Schritt **Filter kombinieren** rechts fest:
+
+| Element | Was es macht |
+|---|---|
+| **Palette** | **SHO** (die Hubble-Palette: SII rot, Hα grün, OIII blau), **HOO** (zwei Filter, nah an den echten Farben), **HSO**, **HOS**, **OHS**; **RGB**, **LRGB** (Helligkeit aus L), **HaRGB** (Hα im Rot ergänzt), **HaLRGB**. Angeboten werden nur Paletten, die die Filter erlauben; eine unpassende wird durch eine passende ersetzt. |
+| **Pegel der Filter angleichen** | SII und OIII sind oft um ein Mehrfaches schwächer als Hα; jeder Filter wird so skaliert, dass sein helles Signal passt. Der gefundene Faktor steht neben dem Filter (*auto ×2,40*). |
+| **Stärke** jedes Filters | Zusätzlich: einen schwachen Filter anheben, einen starken zähmen. |
+| **Grün verringern** | Das starke Hα von SHO landet im Grün; es zu verringern macht das Bild gold und blau. |
+| **Magenta verringern** | Säubert die magentafarbenen Sterne von SHO. |
+| **Erweitert** | **Code**: beliebige drei Buchstaben für Rot, Grün und Blau (H, O, S, L, R, G, B); **Luminanz**: aus den Farben, dem L-Stack oder synthetisch (alle Filter); **Hα ins Rot**, **Hα in die Luminanz**; **Auf die Fläche zuschneiden, die alle Filter abdecken**; **Eigene Mischung**: Rot, Grün und Blau je als gewichtete Mischung der Filter. |
+
+Das Ergebnis folgt jeder Änderung sofort, ohne erneutes Stacken. Die
+Hintergrundextraktion läuft auf jedem Filter vor dem Kombinieren; die
+Farbkalibrierung ist für Schmalband-Paletten aus (sie kämpfte gegen die
+Palette) und für RGB an. Neben dem Farbbild wird der Stack jedes Filters
+gespeichert, mono, ausgerichtet und zugeschnitten wie dieses
+(*Name_Ha.fits*, *Name_OIII.fits* …). Anderswo gemachte Stacks kombiniert der
+Reiter Nachbearbeitung ([Kanäle kombinieren](#9-nachbearbeitung)).
+
+**Mono- und Filterdaten.** Die Vorgabe **Schmalband / Mono (Teleskop)**
+setzt das ganze Bild als Himmel, Bilder, die sich nur verschieben und drehen
+(aufeinander normalisiert), RBF-Hintergrundextraktion, keine
+Farbkalibrierung, die automatische Streckung und eine zu den Filtern passende
+Palette. Sobald die Lights mono sind oder Filter tragen, werden die
+Einstellungen ausgeblendet, die nicht passen: Farbkalibrierung, Farbrauschen
+und Farbraum bei einem einzelnen Monofilter (das Ergebnis ist grau),
+Lichtverschmutzung, Vordergrundbild und Zeitraffer (Landschaftswerkzeuge)
+sowie Weißabgleich und Demosaicing, wenn die Bilder kein Kamera-RAW sind.
+Ausblenden schaltet nichts ab, und eine benutzte Einstellung bleibt sichtbar;
+**Alles zeigen** (oben im rechten Feld) holt alles zurück.
 
 ---
 
@@ -1127,6 +1197,16 @@ speichert **Linear (zur Bearbeitung)** unter dem Dateinamen nur die linearen
 Schritte: Drehen und Zuschneiden, Hintergrundextraktion, Farbkalibrierung und
 Weißabgleich, zur Weiterverarbeitung anderswo. **Gestreckt (zum Ansehen)**
 speichert alles wie gezeigt.
+
+**Kanäle kombinieren** (Nacht-Modus, oben links) kombiniert Mono-Stacks
+mehrerer Filter von hier oder aus einem anderen Programm (FITS, XISF, TIFF):
+**Stacks hinzufügen…**, den Filter jedes Stacks prüfen (aus dem Header oder
+dem Namen gelesen), dann **◐ Kombinieren**. Sie werden an ihren Sternen
+ausgerichtet, auf die gemeinsame Fläche zugeschnitten, und das Farbbild
+öffnet sich als lineare Daten, sodass jeder Schritt darunter darauf wirkt.
+Palette, Stärken und Erweitert sind die des Reiters Sterne stacken
+([8.9](#89-filter-und-schmalband-monokameras)); eine Änderung kombiniert das
+Bild neu und behält die übrigen Einstellungen.
 
 ---
 
@@ -1270,6 +1350,15 @@ ICC-Profile) werden ignoriert; verwendet wird das erste Bild.
 - Speichern Sie als **FITS**, um in Siril oder PixInsight weiterzuarbeiten
   (Gradientenentfernung, Farbkalibrierung, endgültige Streckung). Die
   FITS-Ausgabe behält die linearen Werte.
+
+**Farbfilter-Matrix.** Bilder farbiger Astrokameras werden nach dem Muster
+debayert, das ihr Header nennt (BAYERPAT). In Sterne stacken setzt
+**RAW-Konvertierung** (Erweitert) → **Farbfilter-Matrix (FITS / XISF)** es von
+Hand: **Aus der Datei**, ein Muster (RGGB, BGGR, GRBG, GBRG) für Dateien ohne
+eines, oder **Mono (kein Debayer)** für eine Monokamera, deren Dateien ein
+Muster angeben. **Halbe Größe** debayert als Superpixel: ein Farbpixel je
+2×2, ohne Interpolation. Mono-Bilder werden in FITS und XISF als eine Ebene
+gespeichert.
 
 ---
 
@@ -1448,6 +1537,8 @@ Sterne stacken im Code: einen `stacker::StackConfig` füllen (ausgehend von
 | `docs/manual_en.md`, `docs/manual_cs.md`, `docs/manual_es.md`, `docs/manual_fr.md`, `docs/manual_pl.md` | Das Handbuch auf Englisch, Tschechisch, Spanisch, Französisch und Polnisch. |
 
 Quellcode (um das Programm selbst zu bauen):
+
+**Stärke** unter Hintergrundextraktion (auch in der Nachbearbeitung) legt fest, wie viel vom gefundenen Gradienten entfernt wird: Bei einem großen Nebel oder einer Galaxie, die das Bild füllt, hält das Modell einen Teil davon für Hintergrund und dunkelt ihn ab; eine geringere Stärke (z. B. 50 %) behält mehr davon. **Proben anzeigen** zeigt, welche Felder benutzt wurden.
 
 | Pfad | Inhalt |
 |---|---|

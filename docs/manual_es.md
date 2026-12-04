@@ -135,7 +135,7 @@ macOS, `%APPDATA%\panostitch` en Windows.
 ### 1.5 Trabajar con comodidad
 
 - **Escribir valores:** cada deslizador tiene una casilla numérica al lado.
-  Haga clic en ella, escriba un valor y pulse **Intro**.
+  Haga clic en ella, escriba un valor y pulse **Intro**. Un **doble clic** en un deslizador lo devuelve a su valor por defecto.
 - **Arrastrar y soltar:** suelte imágenes o una carpeta sobre la ventana para
   añadirlas a la pestaña mostrada (el Posprocesado abre la primera imagen). Un
   archivo de proyecto soltado se abre en su pestaña.
@@ -910,6 +910,8 @@ tampoco se guardan.
 
 ### 8.4 Las vistas
 
+**Visualización** sobre la toma base muestra una toma suelta estirada: los archivos lineales (FITS, XISF) empiezan con estirado automático, así puede juzgar el enfoque, las nubes, el seguimiento y el encuadre antes de apilar; también están Log, Asinh y los demás modos. Solo la vista: el apilado no cambia.
+
 - **Toma base**: la toma a la que se alinean las demás; aquí se dibuja la
   región del cielo. Elija un archivo en la lista de un grupo para verlo.
 - **Resultado**: el apilado tras el posprocesado. Arrastre para desplazar,
@@ -926,6 +928,12 @@ tampoco se guardan.
   volver a incluirla), y luego otra vez en **▶ Iniciar**.
 
 ### 8.5 Posprocesado
+
+El panel derecho se titula **Después del apilado**: sus pasos están
+numerados en el orden en que se aplican. **Procesar el apilado** los aplica;
+**Guardar solo los apilados en bruto** guarda solo los datos calibrados y
+apilados, lineales, para Siril o PixInsight (con filtros, el apilado de cada
+filtro por separado).
 
 Se aplica al resultado apilado al instante; **▶ Iniciar** guarda con estos
 ajustes, **⬇ Guardar resultado…** guarda de nuevo.
@@ -983,6 +991,66 @@ mantiene iguales su brillo y sus colores.
   (para procesar)**.
 - Desde una terminal, `panostack` apila sin la ventana; `panostack --help`
   lista sus opciones (ver [Uso sin la ventana](#15-uso-sin-la-ventana)).
+
+### 8.9 Filtros y banda estrecha (cámaras mono)
+
+Una cámara mono toma el color a través de filtros: L, R, G, B o banda
+estrecha Hα, OIII y SII. Añada toda la noche como lights (basta una carpeta):
+
+- **Clasificación:** los archivos cuya cabecera FITS (IMAGETYP) o nombre dice
+  *dark*, *flat*, *bias* o *flat dark* pasan solos a sus grupos.
+- **Filtros:** cada light y cada flat toma su filtro de la cabecera (FILTER)
+  o del nombre del archivo (…_OIII_…, …FILTER-Ha…). Bajo la lista de entrada,
+  una línea por filtro muestra sus tomas y qué flats y darks recibe. Para
+  fijar un filtro a mano, elija el archivo en la lista desplegable de su
+  grupo y luego **Filtro de …** abajo (y **… para los otros … sin filtro**).
+- **Nombres de filtro que el programa no conoce:** se lee una cabecera como
+  *Ha 7nm* o *Antlia SII 3nm*; una rueda de filtros que solo escribe su
+  posición (*FILTER = '1'*) muestra una línea naranja por posición, *FILTER
+  «1»: 42 tomas*, donde elige su filtro una vez para todas.
+- **Calibración por filtro:** la línea de cada filtro muestra de dónde vienen
+  sus flats, darks, bias y flat darks, y cada uno es una elección: **Auto**
+  (los suyos, tomados a través de él; si no, los que no tienen filtro),
+  **Propios**, **Compartidos** (los que no tienen filtro), **los de otro
+  filtro** (p. ej. un juego de flats tomado con L para todos los filtros) o
+  **Ninguno**. Así funcionan ambos casos: flats por filtro o un juego para
+  todos. Un filtro sin flats o darks se muestra en naranja. Los darks de
+  varias exposiciones se eligen según la exposición de los lights.
+
+Con dos o más filtros, **Iniciar** apila cada filtro por separado (mono: un
+tercio de la memoria y del tiempo), alinea los apilados entre sí por sus
+estrellas (con Hα, si no L), los recorta al área que cubren todos (si no, los
+bordes mostrarían franjas de color) y los combina. Cómo, lo fija el paso
+**Combinar los filtros** a la derecha:
+
+| Control | Qué hace |
+|---|---|
+| **Paleta** | **SHO** (la paleta Hubble: SII rojo, Hα verde, OIII azul), **HOO** (dos filtros, cerca de los colores reales), **HSO**, **HOS**, **OHS**; **RGB**, **LRGB** (brillo de L), **HaRGB** (Hα añadido al rojo), **HaLRGB**. Solo se ofrecen las paletas que los filtros permiten; una que no encaja se sustituye por otra que sí. |
+| **Igualar los niveles de los filtros** | SII y OIII suelen ser varias veces más débiles que Hα; cada filtro se escala para que su señal brillante iguale. El factor hallado aparece junto al filtro (*auto ×2,40*). |
+| **Intensidad** de cada filtro | Además: suba un filtro débil, modere uno fuerte. |
+| **Reducir el verde** | El fuerte Hα del SHO cae en el verde; reducirlo vuelve la imagen dorada y azul. |
+| **Reducir el magenta** | Limpia las estrellas magenta del SHO. |
+| **Avanzado** | **Código**: tres letras cualesquiera para rojo, verde y azul (H, O, S, L, R, G, B); **Luminancia**: de los colores, del apilado L o sintética (todos los filtros); **Hα en el rojo**, **Hα en la luminancia**; **Recortar al área que cubren todos los filtros**; **Mezcla propia**: rojo, verde y azul, cada uno como mezcla ponderada de los filtros. |
+
+El resultado sigue cada cambio al momento, sin volver a apilar. La
+extracción de fondo se hace en cada filtro antes de combinarlos; la
+calibración de color está desactivada para paletas de banda estrecha
+(lucharía contra la paleta) y activada para RGB. Además de la imagen en
+color se guarda el apilado de cada filtro, mono, alineado y recortado igual
+(*nombre_Ha.fits*, *nombre_OIII.fits* …). Los apilados hechos en otro sitio se
+combinan en la pestaña Posprocesado ([Combinar canales](#9-posprocesado)).
+
+**Datos mono y con filtros.** El preajuste **Banda estrecha / mono
+(telescopio)** fija toda la imagen como cielo, tomas que solo se desplazan y
+giran (normalizadas entre sí), extracción de fondo RBF, sin calibración de
+color, el estirado automático y una paleta que encaja con los filtros. En
+cuanto los lights son mono o llevan filtros, se ocultan los ajustes que no
+aplican: calibración de color, ruido de color y espacio de color con un solo
+filtro mono (el resultado es gris), contaminación lumínica, la imagen de primer
+plano y el timelapse (herramientas de paisaje), y el balance de blancos y el
+demosaico cuando las tomas no son RAW de cámara. Ocultar no desactiva nada, y
+un ajuste en uso sigue visible; **Mostrar todo** (arriba en el panel derecho)
+lo devuelve todo.
 
 ---
 
@@ -1106,6 +1174,16 @@ brillo queda exactamente igual).
 lineales: girar y recortar, extracción de fondo, calibración de color y balance
 de blancos, para seguir procesando en otro programa. **Estirada (para ver)**
 guarda todo tal como se muestra.
+
+**Combinar canales** (modo Noche, arriba a la izquierda) combina apilados
+mono de varios filtros hechos aquí o en otro programa (FITS, XISF, TIFF):
+**Añadir apilados…**, revise el filtro de cada uno (se lee de la cabecera o
+del nombre) y luego **◐ Combinar**. Se alinean por sus estrellas, se recortan
+al área común y la imagen en color se abre como datos lineales, de modo que
+todos los pasos de abajo actúan sobre ella. La paleta, las intensidades y
+Avanzado son los de la pestaña Apilado de estrellas
+([8.9](#89-filtros-y-banda-estrecha-cámaras-mono)); un cambio vuelve a
+combinar la imagen y conserva los demás ajustes.
 
 ---
 
@@ -1251,6 +1329,15 @@ ICC) se ignoran; se usa la primera imagen.
 - Guarde como **FITS** para seguir procesando (extracción de fondo,
   calibración de color, estirado final) en Siril o PixInsight. La salida FITS
   conserva los valores lineales.
+
+**Matriz de filtros de color.** Las tomas de cámaras astronómicas en color se
+debayerizan según el patrón que indica su cabecera (BAYERPAT). En Apilado de
+estrellas, **Conversión RAW** (Avanzado) → **Matriz de filtros de color (FITS
+/ XISF)** lo fija a mano: **Del archivo**, un patrón (RGGB, BGGR, GRBG, GBRG)
+para archivos sin él, o **Mono (sin debayer)** para una cámara mono cuyos
+archivos indiquen uno. **Medio tamaño** debayeriza como superpíxeles: un
+píxel de color por cada 2×2, sin interpolación. Las imágenes mono se guardan
+como un solo plano en FITS y XISF.
 
 ---
 
@@ -1431,6 +1518,8 @@ de `StackConfig::default()`) y llame a
 | `docs/manual_en.md`, `docs/manual_cs.md`, `docs/manual_de.md`, `docs/manual_fr.md`, `docs/manual_pl.md` | El manual en inglés, checo, alemán, francés y polaco. |
 
 Código fuente (para compilar el programa usted mismo):
+
+**Intensidad** bajo Extracción de fondo (también en Posprocesado) fija cuánto del gradiente encontrado se quita: con una gran nebulosa o galaxia que llena la imagen, el modelo toma parte de ella por fondo y la oscurece; una intensidad menor (p. ej. 50 %) conserva más. **Mostrar las muestras** enseña qué cuadros se usaron.
 
 | Ruta | Contenido |
 |---|---|

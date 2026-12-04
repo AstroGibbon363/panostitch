@@ -693,3 +693,84 @@ fn control_points_and_source_masks() {
     w.idle("undo");
     assert!(w.app.stitch.t_masks()[1].is_empty(), "{}", w.app.stitch.t_status());
 }
+
+/// A night of a mono camera: lights of two filters, a master flat and a master
+/// dark dropped as one folder are sorted into their groups and filters; Start
+/// stacks each filter and combines them (HOO: SHO needs SII); a palette change
+/// re-combines without stacking again; Post-processing combines the saved
+/// filter stacks too.
+#[test]
+fn filters_in_stacking_and_post_processing() {
+    use panostitch::io::fits::{write_fits_with, Card};
+    use panostitch::stacker::channels::Filter;
+    let dir = tempfile::tempdir().unwrap();
+    let d = dir.path().to_string_lossy().to_string();
+    let mut all = Vec::new();
+    for (k, img) in star_frames(8).into_iter().enumerate() {
+        let (f, g) = if k < 4 { ("Ha", 1.0f32) } else { ("OIII", 0.4) };
+        let grey = img.map(|c| {
+            let l = c[1] * g;
+            [l, l, l]
+        });
+        let p = pj(&d, &format!("light_{k:02}_300s.fits"));
+        write_fits_with(&p, &grey, &[Card::text("IMAGETYP", "LIGHT", ""), Card::text("FILTER", f, ""), Card::num("EXPTIME", 300.0, "")]).unwrap();
+        all.push(p);
+    }
+    let (h, w_) = (300, 420);
+    let flat = pj(&d, "masterFlat_FILTER-Ha.fits");
+    write_fits_with(&flat, &Img::filled(h, w_, [1.0; 3]), &[Card::text("IMAGETYP", "Master Flat", "")]).unwrap();
+    let dark = pj(&d, "masterDark_300s.fits");
+    write_fits_with(&dark, &Img::filled(h, w_, [0.0; 3]), &[Card::text("IMAGETYP", "Master Dark", ""), Card::num("EXPTIME", 300.0, "")]).unwrap();
+    all.push(flat.clone());
+    all.push(dark.clone());
+
+    let mut w = Win::new(vec![]);
+    w.app.show_stack(true);
+    w.app.stack.t_add(0, all.clone());
+    w.idle("base preview");
+    let files = w.app.stack.t_files().clone();
+    assert_eq!((files[0].len(), files[2].len(), files[4].len()), (8, 1, 1), "{}", w.app.stack.t_status());
+    let c = w.app.stack.t_cfg();
+    assert_eq!(c.filters.get(&all[0]), Some(&Filter::Ha));
+    assert_eq!(c.filters.get(&all[7]), Some(&Filter::Oiii));
+    assert_eq!(c.filters.get(&flat), Some(&Filter::Ha), "the flat's filter from its name");
+    assert_eq!(c.filters.get(&dark), None, "darks serve every filter");
+    c.sky.mode = panostitch::stacker::SkyMode::All;
+    c.tone = panostitch::stacker::Tone::Stretch;
+    let out = pj(&d, "nebula.fits");
+    c.output = out.clone();
+    w.app.stack.t_run(false);
+    w.idle("start");
+    let r = w.app.stack.t_result().unwrap_or_else(|| panic!("no result: {}", w.app.stack.t_status()));
+    let al = r.channels.as_ref().expect("the filters combined");
+    assert_eq!(al.channels.iter().map(|c| c.filter).collect::<Vec<_>>(), vec![Filter::Ha, Filter::Oiii]);
+    assert_eq!(r.saved.len(), 3, "{:?}", r.saved);
+    let stack_size = (al.channels[0].img.w, al.channels[0].img.h);
+    assert_eq!(w.app.stack.t_cfg().combine.code, "HOO", "SHO needs SII: the palette became HOO");
+    assert!(!w.app.stack.t_cfg().color_calibration, "no colour calibration for a narrowband palette");
+    // Each filter's stack is saved mono (one plane).
+    let ha = pj(&d, "nebula_Ha.fits");
+    let kw = panostitch::io::keywords(&ha);
+    assert_eq!(kw.get("NAXIS").map(|s| s.as_str()), Some("2"), "{kw:?}");
+    w.until("post-processing", 60, |a| a.stack.t_post_ready());
+    // A stronger OIII: re-combined live, no new run.
+    w.app.stack.t_cfg().combine.strength[Filter::Oiii.index()] = 3.0;
+    w.until("re-combined", 60, |a| a.stack.t_post_ready());
+    assert!(!w.app.stack.t_status().starts_with("Error"), "{}", w.app.stack.t_status());
+
+    // Post-processing: Combine channels from the saved filter stacks.
+    w.app.show_finish();
+    let oiii = pj(&d, "nebula_OIII.fits");
+    w.app.finish.t_combine(vec![(ha.clone(), Filter::Ha), (oiii, Filter::Oiii)]);
+    w.idle("combine channels");
+    w.idle("preview");
+    let size = w.app.finish.t_image_size().unwrap_or_else(|| panic!("nothing opened: {}", w.app.finish.t_status()));
+    // Aligned again (a fraction of a pixel): a few pixels more of the edges go.
+    assert!(size.0 <= stack_size.0 && size.0 + 12 >= stack_size.0 && size.1 <= stack_size.1 && size.1 + 12 >= stack_size.1, "{size:?} of {stack_size:?}");
+    assert_eq!(w.app.finish.t_combine_cfg().code, "HOO");
+    // Another palette re-combines and keeps the image open.
+    w.app.finish.t_combine_cfg().code = "OHH".into();
+    w.app.finish.t_recombine();
+    w.idle("re-combine");
+    assert!(w.app.finish.t_image_size().is_some(), "{}", w.app.finish.t_status());
+}

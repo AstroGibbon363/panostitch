@@ -2,7 +2,7 @@
 
 ## v0.5.0 (in development)
 
-Also contains every fix of v0.4.1 (curves crash, portrait photos upright in Star stacking, stacking messages translated, no console windows on Windows, and the others listed there) of v0.4.2 (file names under the output path fields, the kind of distortion correction translated) and of v0.4.3 (the saved Dark / Modern look shown from the start).
+Also contains every fix of v0.4.1 (curves crash, portrait photos upright in Star stacking, stacking messages translated, no console windows on Windows, and the others listed there) of v0.4.2 (file names under the output path fields, the kind of distortion correction translated) of v0.4.3 (the saved Dark / Modern look shown from the start) and of v0.4.4 (double-click a slider for its default, #2).
 
 ### Simpler window
 - **☀ Day / ★ Night** (top right): Day shows only what daylight photos need and hides the tools for the night sky (the Star stacking tab, plate solving, sky grid, display modes, stretching linear data, neutral background, star reduction, FITS / XISF, linear saving). Hiding changes no setting; a line lists hidden settings that are in use. Night photos opened in Day mode bring a hint to switch.
@@ -39,9 +39,25 @@ Also contains every fix of v0.4.1 (curves crash, portrait photos upright in Star
 - **Clearer controls:** *Save linear / stretched* are radio buttons (a highlighted label next to a plain one did not read as a choice); **Low** and **High** stand before their sliders; the *Simple* switch lost its ✓ (it looked ticked when off); zoom is **+** / **−** in the Panorama toolbar, so it takes fewer lines; the pair message is readable size; Post-processing's output size reads *full size* instead of *0 px*, and the output file field shows the whole path on hover.
 - **Display modes:** the *Display* menu with **Low** / **High** above the preview moves to the next line on a narrow window instead of running under the panel on the right (also in v0.4.1, as the fixes below).
 
+### Filters and narrowband (mono cameras)
+- **Lights of several filters** (L, R, G, B, Hα, OIII, SII) are stacked filter by filter and combined into one colour image. Each light and flat gets its filter from the FITS header (FILTER) or the file name; a folder of a whole night added as light frames sorts its darks, flats, bias and flat-darks into their groups (IMAGETYP or name). Header names with extras (*Ha 7nm*, *Antlia SII 3nm*) are read; a filter wheel that writes only its position (*FILTER = '1'*) is mapped once for all its frames. Folder names are not used. **Calibration per filter:** each filter's flats, darks, bias and flat-darks are a choice: Auto (its own, else those without a filter), own, shared, another filter's (one set of flats for all) or none; a filter left without flats or darks shows in orange. Darks of several exposures are matched to the lights' exposure (for any run).
+- **Combine the filters:** the stacks are aligned to each other on their stars (to Hα, else L) and cut to the area all of them cover. Palettes SHO, HOO, HSO, HOS, OHS, RGB, LRGB, HaRGB, HaLRGB; in Advanced any three-letter code, luminance from L or synthetic, Hα into red and into luminance, an own weight mix. **Even out the filters' levels** scales each filter to the reference (SII and OIII are often several times fainter), with a strength per filter on top; **Reduce green** (SCNR) gives SHO its gold-and-blue look, **Reduce magenta** cleans its stars. Every change re-combines live, without stacking again. Each filter's stack is saved too, aligned and cut. NGC 6979 (120 frames of 300 s, Hα / OIII / SII): 42 s.
+- **Mono frames are kept in one channel:** a third of the memory and less time (42 Hα frames of 16 MP: 31 s → 18.5 s). Mono images are saved as one plane in FITS and XISF.
+- **Debayer options:** Colour filter array (FITS / XISF) from the header, a given pattern (RGGB, BGGR, GRBG, GBRG) or Mono; Half size debayers colour FITS / XISF as super-pixels.
+- **Mono and filter data:** a fourth preset, **Narrowband / mono (telescope)**; as soon as the lights are mono or carry filters, the settings that do not apply are hidden (colour calibration, colour noise and colour space for one mono filter; light pollution, foreground and time-lapse; white balance and demosaicing for non-RAW frames). Nothing is switched off, a setting in use stays shown, **Show all** brings everything back.
+- **Background extraction strength** (0–100 %, Star stacking and Post-processing): only part of the gradient found is taken out, for a nebula or galaxy that fills the frame and that the model would darken.
+- **Single frames stretched before stacking:** the base frame view has its own Display menu; linear frames (FITS, XISF) start auto-stretched, to judge focus, clouds and tracking before stacking (view only).
+- **After stacking:** the right panel lists its steps numbered in the order they run; **Save the plain stacks only** keeps just the calibrated, stacked data (linear).
+- **Post-processing: Combine channels** combines mono stacks made anywhere (FITS, XISF, TIFF) with the same palettes and controls; the result opens as linear data.
+- Manual: new section 8.9 (all six languages).
+
 ### Star stacking
 - **Normalisation** of the frames before they are combined, as in Siril: *Additive*, *Multiplicative* (the former *Unify exposure*) or *Additive with scaling* (Siril's default for stacking with rejection).
 - **Remove each frame's gradient:** a plane (a gradient of the first order, as Siril's *subsky 1*) fitted to the sky of every frame and taken out before stacking, for light pollution that changes from frame to frame. Stars and objects are left out of the fit; on landscapes only the sky region is corrected.
+
+## v0.4.4 (in development)
+
+- **Double-click a slider** to set it back to its default value, in every tab (also the yaw / pitch / roll boxes: back to 0°). Thanks to frivoal ([#2](https://github.com/AstroGibbon363/panostitch/issues/2)).
 
 ## v0.4.3
 

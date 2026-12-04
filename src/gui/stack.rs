@@ -13,6 +13,7 @@ use super::dialogs::{self, Picked};
 use super::{combo, image_view, slider, texture, View};
 use crate::image::{resize, Bits, Gray, Img};
 use crate::io::{self, basename};
+use crate::stacker::channels::{self as chn, Filter, Lum};
 use crate::stacker::*;
 use crate::stitcher::Model;
 use crate::sys::gb;
@@ -25,7 +26,7 @@ pub const PROJECT_EXT: &str = ".stackproj";
 const GROUP_KEYS: [&str; 7] = ["stars", "base", "darks", "bias", "flats", "flatdarks", "foreground"];
 const DEM: [(u32, &str); 7] = [(3, "AHD"), (11, "DHT"), (12, "AAHD"), (4, "DCB"), (2, "PPG"), (1, "VNG"), (0, "Bilinear")];
 const WB: [(io::WhiteBalance, &str); 3] = [(io::WhiteBalance::Camera, "Camera"), (io::WhiteBalance::Auto, "Average of image"), (io::WhiteBalance::Daylight, "Daylight")]; // tr
-const STACK_PRESETS: [&str; 3] = ["Milky Way landscape", "Star trails", "Deep sky (telescope)"]; // tr
+const STACK_PRESETS: [&str; 4] = ["Milky Way landscape", "Star trails", "Deep sky (telescope)", "Narrowband / mono (telescope)"]; // tr
 
 /// Sequator's names for the input groups (simple mode; also the keys of the explanations).
 const GROUPS: [&str; 8] = ["Star images", "Base image", "Noise images", "Bias images", "Vignetting images", "Flat-dark images", "Foreground image", "Output"]; // tr
@@ -52,8 +53,11 @@ enum Msg {
     /// A file's preview, and its size (h, w) as loaded at half size.
     Preview(String, Arc<Img>, (usize, usize)),
     Sky(Bits, String),
-    Result(Box<StackResult>, Img, Gray, String),
+    /// A run's result, its stack at screen size (and its filters' stacks at screen size).
+    Result(Box<StackResult>, Img, Gray, Option<Arc<chn::Aligned>>, String),
     Post(u64, PostResult),
+    /// The live post-processing could not be done (e.g. the palette needs a filter that is missing).
+    PostErr(u64, String),
     Status(String),
     Error(String),
 }
@@ -86,6 +90,20 @@ pub struct StackTab {
     /// The last result, shared: the views and saving read it without copying its images.
     result: Option<Arc<StackResult>>,
     raw_small: Option<(Img, Gray, f64)>,
+    /// The filters' stacks at screen size (a run that combined filters): re-combined live.
+    chan_small: Option<Arc<chn::Aligned>>,
+    /// The FILTER header of frames whose filter it does not name (a wheel position "1"):
+    /// mapped to a filter once for all of them.
+    raw_filter: std::collections::HashMap<String, String>,
+    /// The frame shown is grey (a mono camera's).
+    shown_grey: bool,
+    /// How the base frame / a chosen light is shown (view only): AutoStretch for
+    /// linear files until the user picks a mode; and the mode its texture was made with.
+    base_view: crate::finish::ViewStretch,
+    base_view_user: bool,
+    base_tex_view: Option<crate::finish::ViewStretch>,
+    /// Show the options that do not apply to mono / filter data too.
+    show_all: bool,
     post: Option<PostResult>,
     post_key: u64,
     /// The result's display mode (Siril-like), or as processed.
@@ -135,7 +153,7 @@ impl Default for StackTab {
         cfg.sky.gradient = 0.1;
         Self {
             run_info: None, report: None, to_stitcher: vec![], to_finish: vec![], files: Default::default(), group: 0, cfg, shown: None, disp: None, frame_dims: None, disp_tex: None, overlay_tex: None,
-            aux: false, show_stars: false, brush: 5.0, view: ViewKind::Base, vstate: View::default(), result: None, raw_small: None,
+            aux: false, show_stars: false, brush: 5.0, view: ViewKind::Base, vstate: View::default(), result: None, raw_small: None, chan_small: None, raw_filter: Default::default(), shown_grey: false, show_all: false, base_view: Default::default(), base_view_user: false, base_tex_view: None,
             post: None, post_key: 0, disp_view: Default::default(), disp_processed: true, post_busy: false, show_bg: false, show_samples: false, cal_pick: None, cal_drag: None, res_tex: None, running: false, loading: false,
             cancel: Arc::new(AtomicBool::new(false)), progress: Arc::new(Mutex::new(Progress::default())),
             status: tr("Add light frames to begin. Choose a group, then Add… (or type a path).").into(), pathbox: String::new(), name_edit: None, tx, rx, dialog: None,
@@ -199,6 +217,34 @@ impl StackTab {
             return;
         }
         let ps: Vec<String> = ps.into_iter().filter(|p| !self.files[g].contains(p)).collect();
+        // Files added as light frames go to their own group when their header or
+        // name says they are darks, flats, bias or flat-darks (a whole night's folder).
+        let mut ps = ps;
+        let mut moved = String::new();
+        if g == 0 {
+            let mut other: [Vec<String>; 7] = Default::default();
+            ps.retain(|p| {
+                let to = match io::frame_kind(p) {
+                    Some(io::FrameKind::Dark) => 2,
+                    Some(io::FrameKind::Bias) => 3,
+                    Some(io::FrameKind::Flat) => 4,
+                    Some(io::FrameKind::FlatDark) => 5,
+                    _ => return true,
+                };
+                other[to].push(p.clone());
+                false
+            });
+            for (k, v) in other.into_iter().enumerate() {
+                let v: Vec<String> = v.into_iter().filter(|p| !self.files[k].contains(p)).collect();
+                if !v.is_empty() {
+                    moved += &crate::trf!(" {} to {}.", v.len(), group_name(k, self.show.simple));
+                    self.tag_filters(k, &v);
+                    self.files[k].extend(v);
+                    self.files[k].sort();
+                }
+            }
+        }
+        self.tag_filters(g, &ps);
         let n = ps.len();
         match g {
             1 => {
@@ -218,9 +264,55 @@ impl StackTab {
                 self.cfg.output = std::path::Path::new(f).parent().unwrap_or(std::path::Path::new(".")).join("stacked.tif").to_string_lossy().to_string();
             }
         }
-        self.status = crate::trf!("Added {} file(s) to {}.", n, group_name(g, self.show.simple));
+        self.status = crate::trf!("Added {} file(s) to {}.", n, group_name(g, self.show.simple)) + &moved;
         self.cfg.excluded.retain(|p| self.files[0].contains(p));
         self.show_preview(self.base());
+    }
+
+    /// The filter of each new light frame, flat or flat-dark, from its header
+    /// (FILTER) or name; darks and bias serve every filter unless set by hand.
+    fn tag_filters(&mut self, g: usize, ps: &[String]) {
+        if ![0, 4, 5].contains(&g) {
+            return;
+        }
+        for p in ps {
+            match io::filter_of(p) {
+                Some(f) => {
+                    self.cfg.filters.insert(p.clone(), f);
+                }
+                None => {
+                    if let Some(t) = io::filter_text(p) {
+                        self.raw_filter.insert(p.clone(), t);
+                    }
+                }
+            }
+        }
+    }
+
+    /// The filters of the light frames in use (sorted), and how many have none.
+    fn light_filters(&self) -> (Vec<Filter>, usize) {
+        let used: Vec<&String> = self.files[0].iter().filter(|p| !self.cfg.excluded.contains(*p)).collect();
+        let mut fs: Vec<Filter> = used.iter().filter_map(|p| self.cfg.filters.get(*p).copied()).collect();
+        fs.sort();
+        fs.dedup();
+        let none = used.iter().filter(|p| !self.cfg.filters.contains_key(**p)).count();
+        (fs, none)
+    }
+
+    /// Mono or filter data (a telescope's): the colour and landscape options do
+    /// not apply and are hidden (unless in use, or "Show all").
+    fn mono_data(&self) -> bool {
+        !self.show_all && (self.shown_grey || !self.light_filters().0.is_empty())
+    }
+
+    /// The light frames are not camera RAW (FITS, XISF, TIFF …): white balance and demosaicing do not apply.
+    fn no_raw(&self) -> bool {
+        self.files[0].first().is_some_and(|p| !io::is_raw(p))
+    }
+
+    /// Lights of two or more filters: they are combined into one colour image.
+    fn combines(&self) -> bool {
+        self.light_filters().0.len() >= 2
     }
 
     fn show_preview(&mut self, path: Option<String>) {
@@ -279,6 +371,16 @@ impl StackTab {
                 return;
             }
         }
+        // The palette must fit the filters at hand (SHO needs SII; with Hα and OIII: HOO).
+        let (fs, _) = self.light_filters();
+        if fs.len() >= 2 {
+            if let Some(c) = self.cfg.combine.for_filters(&fs) {
+                if c != self.cfg.combine {
+                    self.cfg.color_calibration = super::combine::broadband(&c.code);
+                    self.cfg.combine = c;
+                }
+            }
+        }
         let cfg = self.settings();
         self.running = true;
         self.running_preview = preview;
@@ -301,11 +403,34 @@ impl StackTab {
         *prog.lock().unwrap_or_else(|e| e.into_inner()) = Progress { msg: tr("Starting…").into(), done: 0.0, total, start: Some(std::time::Instant::now()) };
         crate::sys::background(move || {
             let t0 = std::time::Instant::now();
-            let progress = |m: &str| -> Result<(), String> {
+            let progress = |m_full: &str| -> Result<(), String> {
                 if cancel.load(Ordering::Relaxed) {
                     return Err("Cancelled.".into());
                 }
                 let mut p = prog.lock().unwrap_or_else(|e| e.into_inner());
+                // A filter's part of a combined run: "Filter Ha (1/3): …" – its share of the bar.
+                let part = m_full.strip_prefix("Filter ").and_then(|r| {
+                    let (_, r) = r.split_once(" (")?;
+                    let (k, r) = r.split_once('/')?;
+                    let (n, msg) = r.split_once("): ")?;
+                    Some((k.parse::<f64>().ok()?, n.parse::<f64>().ok()?, msg))
+                });
+                if let Some((k, n, msg)) = part {
+                    let inner = if msg.starts_with("Master ") {
+                        0.03
+                    } else if msg.starts_with("Loading, calibrating, aligning") {
+                        msg.split(':').nth(1).and_then(|t| t.trim().split_once('/')).and_then(|(a, b)| Some(0.05 + 0.6 * a.parse::<f64>().ok()? / b.parse::<f64>().ok()?)).unwrap_or(0.05)
+                    } else if let Some(r) = msg.strip_prefix("Combining: ") {
+                        0.65 + 0.35 * r.trim_end_matches(" %").parse::<f64>().unwrap_or(0.0) / 100.0
+                    } else {
+                        0.0
+                    };
+                    let d = ((k - 1.0 + inner) / n.max(1.0)) * 0.95 * p.total;
+                    p.done = d.max(p.done).min(p.total);
+                    p.msg = super::engine_text::tr_msg(m_full);
+                    return Ok(());
+                }
+                let m = m_full;
                 // Where in the run this message is.
                 let frac = |s: &str| -> Option<(f64, f64)> {
                     let t = s.split(':').nth(1)?.split_whitespace().next()?;
@@ -344,9 +469,10 @@ impl StackTab {
                     let nexcl = r.report.iter().filter(|fi| fi.status == Status::Excluded).count();
                     let s = crate::trf!("{}{} frame(s) stacked{}{}. Brightness ×{}.{} ({} s)", if preview { tr("Quick preview: ") } else { tr("Done: ") }, nused, if rej.is_empty() { String::new() } else { crate::trf!(", {} left out ({}{}) – see Frame report", rej.len(), rej.iter().take(2).map(|fi| format!("{}: {}", basename(&fi.path), super::engine_text::tr_msg(&fi.reason))).collect::<Vec<_>>().join("; "), if rej.len() > 2 { "; …" } else { "" }) }, if nexcl > 0 { crate::trf!(", {} excluded by you", nexcl) } else { String::new() }, format!("{:.2}", r.gain), if r.saved.is_empty() { String::new() } else if r.saved.len() == 1 { crate::trf!(" Saved {}.", r.saved[0]) } else { crate::trf!(" Saved {} files.", r.saved.len()) }, t0.elapsed().as_secs());
                     let fw = r.fwhm * f;
+                    let small = r.channels.as_ref().map(|a| Arc::new(a.resized(f)));
                     let mut r = r;
                     r.fwhm = fw.max(r.fwhm * 0.0 + fw);
-                    Msg::Result(Box::new(r), raw, w, s)
+                    Msg::Result(Box::new(r), raw, w, small, s)
                 }
                 Err(e) => Msg::Error(if cancel.load(Ordering::Relaxed) { "Cancelled.".into() } else { e }),
             };
@@ -390,6 +516,7 @@ fn stack_report(r: &StackResult, secs: f64, calib: &str, nlights: usize) -> supe
 
 /// Starting points for typical subjects; every setting can still be changed.
     fn apply_preset(&mut self, name: &str) -> &'static str {
+        let fs = self.light_filters().0;
         let c = &mut self.cfg;
         // Common: sigma clipping, automatic frame rejection, auto brightness, no extras.
         c.composition = Composition::AlignStars;
@@ -429,6 +556,20 @@ fn stack_report(r: &StackResult, secs: f64, calib: &str, nlights: usize) -> supe
                 }
                 tr("no alignment, the brightest value per pixel, the gaps between frames filled; sky region detected automatically (or draw it). Try Trail fade for a comet look.")
             }
+            "Narrowband / mono (telescope)" => {
+                c.sky.mode = SkyMode::All;
+                c.model = Model::Similarity;
+                c.bg_extraction = (true, 2);
+                c.bg_model = BgModel::Rbf;
+                c.color_noise.0 = false;
+                c.normalize = Normalize::AdditiveScaling;
+                c.auto_brightness = false;
+                c.tone = Tone::Stretch;
+                if let Some(cc) = c.combine.for_filters(&fs) {
+                    c.combine = cc;
+                }
+                tr("the whole frame is sky; frames only shift and turn and are normalised to each other; RBF background extraction, no colour calibration, automatic stretch. Filters are stacked one by one and combined with a palette that fits them (Combine on the right).")
+            }
             _ => {
                 // Deep sky (telescope)
                 c.sky.mode = SkyMode::All;
@@ -444,6 +585,7 @@ fn stack_report(r: &StackResult, secs: f64, calib: &str, nlights: usize) -> supe
     fn post_fingerprint(&self) -> u64 {
         let c = &self.cfg;
         hash_str(&format!("{:?}{:?}{:?}{:?}{:?}{:?}{:?}{:?}{:?}{:?}{:?}{:?}{:?}{:?}{:?}{:?}{}{:?}{:?}{:?}{:?}", c.bg_model, c.bg_samples, c.bg_smooth, c.bg_tolerance, c.color_cal, c.manual_cal.temperature, c.manual_cal.tint, c.manual_cal.background, c.manual_cal.white, c.bg_extraction, c.color_calibration, c.color_noise, c.light_pollution, c.enhance_stars, c.auto_brightness, c.hdr, c.tone.name(), c.stretch, c.color_space, c.sky.mode, self.raw_small.as_ref().map(|r| r.0.w)))
+            ^ hash_str(&format!("{:?}{}{}{}", c.combine, c.plain, self.chan_small.is_some(), c.bg_strength))
     }
 
     fn poll(&mut self) {
@@ -451,6 +593,12 @@ fn stack_report(r: &StackResult, secs: f64, calib: &str, nlights: usize) -> supe
             match m {
                 Msg::Preview(p, img, hw) => {
                     self.loading = false;
+                    self.shown_grey = io::is_grey(&img);
+                    // Linear data (FITS / XISF) looks black as it is: shown auto-stretched,
+                    // unless a display mode was chosen.
+                    if !self.base_view_user {
+                        self.base_view.mode = if io::is_astro(&p) { crate::finish::Display::AutoStretch } else { crate::finish::Display::Linear };
+                    }
                     self.frame_dims = Some((p.clone(), hw));
                     self.shown = Some(p);
                     self.disp = Some(img);
@@ -467,7 +615,8 @@ fn stack_report(r: &StackResult, secs: f64, calib: &str, nlights: usize) -> supe
                     self.cfg.sky.mode = SkyMode::IrregularMask;
                     self.status = s;
                 }
-                Msg::Result(r, raw, w, s) => {
+                Msg::Result(r, raw, w, small, s) => {
+                    self.chan_small = small;
                     self.running = false;
                     if let Some((t0, calib)) = self.run_info.take() {
                         self.report = Some(Self::stack_report(&r, t0.elapsed().as_secs_f64(), &calib, self.files[0].len()));
@@ -504,6 +653,11 @@ fn stack_report(r: &StackResult, secs: f64, calib: &str, nlights: usize) -> supe
                     self.post_key = key;
                     self.res_tex = None;
                 }
+                Msg::PostErr(key, e) => {
+                    self.post_busy = false;
+                    self.post_key = key;
+                    self.status = crate::trf!("Error: {}", super::engine_text::tr_msg(&e));
+                }
                 Msg::Status(s) => self.status = s,
                 Msg::Error(e) => {
                     let cancelled = e == "Cancelled.";
@@ -531,11 +685,12 @@ fn stack_report(r: &StackResult, secs: f64, calib: &str, nlights: usize) -> supe
             let key = self.post_fingerprint();
             if key != self.post_key && !self.post_busy {
                 self.post_busy = true;
-                let (raw, w, fw, cfg, tx) = (raw.clone(), w.clone(), *fw, self.cfg.clone(), self.tx.clone());
+                let (raw, w, fw, cfg, tx, chans) = (raw.clone(), w.clone(), *fw, self.cfg.clone(), self.tx.clone(), self.chan_small.clone());
                 crate::sys::background(move || {
-                    let p = std::panic::catch_unwind(|| postprocess(&raw, &w, &cfg, fw, None));
+                    let p = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| finish_result(&raw, &w, chans.as_deref(), &cfg, fw)));
                     let _ = tx.send(match p {
-                        Ok(p) => Msg::Post(key, p),
+                        Ok(Ok(p)) => Msg::Post(key, p),
+                        Ok(Err(e)) => Msg::PostErr(key, e),
                         Err(_) => Msg::Error(tr("post-processing failed").into()),
                     });
                 });
@@ -586,6 +741,7 @@ fn stack_report(r: &StackResult, secs: f64, calib: &str, nlights: usize) -> supe
             ("background samples", c.bg_samples as f64, Box::new(|c, v| c.bg_samples = (v as usize).clamp(6, 60))),
             ("background smoothing", c.bg_smooth, Box::new(|c, v| c.bg_smooth = v.clamp(0.0, 1.0))),
             ("background tolerance", c.bg_tolerance, Box::new(|c, v| c.bg_tolerance = v.clamp(0.25, 4.0))),
+            ("background strength", c.bg_strength, Box::new(|c, v| c.bg_strength = v.clamp(0.0, 1.0))),
             ("asinh factor", c.stretch.asinh, Box::new(|c, v| c.stretch.asinh = v)),
             ("ghs stretch", c.stretch.ghs_d, Box::new(|c, v| c.stretch.ghs_d = v)),
             ("ghs local intensity", c.stretch.ghs_b, Box::new(|c, v| c.stretch.ghs_b = v)),
@@ -598,6 +754,17 @@ fn stack_report(r: &StackResult, secs: f64, calib: &str, nlights: usize) -> supe
             ("white point", c.stretch.white, Box::new(|c, v| c.stretch.white = v)),
             ("enhance strength", c.enhance_stars.1, Box::new(|c, v| c.enhance_stars.1 = v)),
             ("time-lapse frames", c.timelapse.1 as f64, Box::new(|c, v| c.timelapse.1 = v as usize)),
+            ("ha into red", c.combine.ha_red as f64, Box::new(|c, v| c.combine.ha_red = v.clamp(0.0, 1.0) as f32)),
+            ("ha into luminance", c.combine.ha_lum as f64, Box::new(|c, v| c.combine.ha_lum = v.clamp(0.0, 1.0) as f32)),
+            ("reduce magenta", c.combine.magenta as f64, Box::new(|c, v| c.combine.magenta = v.clamp(0.0, 1.0) as f32)),
+            ("reduce green", c.combine.green as f64, Box::new(|c, v| c.combine.green = v.clamp(0.0, 1.0) as f32)),
+            ("strength L", c.combine.strength[0] as f64, Box::new(|c, v| c.combine.strength[0] = v.clamp(0.1, 10.0) as f32)),
+            ("strength R", c.combine.strength[1] as f64, Box::new(|c, v| c.combine.strength[1] = v.clamp(0.1, 10.0) as f32)),
+            ("strength G", c.combine.strength[2] as f64, Box::new(|c, v| c.combine.strength[2] = v.clamp(0.1, 10.0) as f32)),
+            ("strength B", c.combine.strength[3] as f64, Box::new(|c, v| c.combine.strength[3] = v.clamp(0.1, 10.0) as f32)),
+            ("strength Ha", c.combine.strength[4] as f64, Box::new(|c, v| c.combine.strength[4] = v.clamp(0.1, 10.0) as f32)),
+            ("strength OIII", c.combine.strength[5] as f64, Box::new(|c, v| c.combine.strength[5] = v.clamp(0.1, 10.0) as f32)),
+            ("strength SII", c.combine.strength[6] as f64, Box::new(|c, v| c.combine.strength[6] = v.clamp(0.1, 10.0) as f32)),
             ("foreground ev", c.foreground.ev, Box::new(|c, v| c.foreground.ev = v)),
         ];
         let tg: Vec<(&'static str, &mut bool)> = vec![
@@ -609,6 +776,7 @@ fn stack_report(r: &StackResult, secs: f64, calib: &str, nlights: usize) -> supe
             ("color calibration", &mut c.color_calibration), ("colour noise", &mut c.color_noise.0),
             ("automatic stretch", &mut c.stretch.auto), ("enhance star light", &mut c.enhance_stars.0),
             ("merge 4 pixels", &mut c.merge4), ("time-lapse", &mut c.timelapse.0), ("upright", &mut c.upright),
+            ("plain stacks", &mut c.plain), ("even out levels", &mut c.combine.even), ("cut to common area", &mut c.combine.crop),
             ("auxiliary highlight", &mut self.aux), ("show stars", &mut self.show_stars), ("show background", &mut self.show_bg),
         ];
         (tg, sl)
@@ -636,6 +804,10 @@ fn stack_report(r: &StackResult, secs: f64, calib: &str, nlights: usize) -> supe
             ("interpolation", c.interpolation.name().into()),
             ("trail fade", c.trails.0.name().into()),
             ("raw decoder", c.raw.decoder.name().into()),
+            ("colour filter array", c.raw.cfa.name().into()),
+            ("palette code", c.combine.code.clone()),
+            ("luminance", c.combine.lum.name().into()),
+            ("own mix", c.combine.mix.map(|m| m.iter().flatten().map(|v| format!("{v}")).collect::<Vec<_>>().join(",")).unwrap_or_default()),
         ]
     }
 
@@ -664,6 +836,19 @@ fn stack_report(r: &StackResult, secs: f64, calib: &str, nlights: usize) -> supe
             "save as" => c.save_linear = match v { "linear" => Some(true), "stretched" => Some(false), _ => None },
             "interpolation" => c.interpolation = Interpolation::from_name(v).unwrap_or(c.interpolation),
             "trail fade" => c.trails.0 = Fade::from_name(v).unwrap_or(c.trails.0),
+            "colour filter array" => c.raw.cfa = io::Cfa::from_name(v).unwrap_or(c.raw.cfa),
+            "palette code" => c.combine.code = v.to_uppercase(),
+            "luminance" => c.combine.lum = Lum::ALL.into_iter().find(|l| l.name() == v).unwrap_or(c.combine.lum),
+            "own mix" => {
+                let n: Vec<f32> = v.split(',').filter_map(|x| x.trim().parse().ok()).collect();
+                c.combine.mix = (n.len() == 21).then(|| {
+                    let mut m = [[0f32; 7]; 3];
+                    for (i, x) in n.into_iter().enumerate() {
+                        m[i / 7][i % 7] = x;
+                    }
+                    m
+                });
+            }
             "raw decoder" => {
                 if let Some(d) = io::RawDecoder::from_name(v).filter(|d| *d == io::RawDecoder::Auto || io::available_raw_decoders().contains(d)) {
                     c.raw.decoder = d;
@@ -684,12 +869,24 @@ fn stack_report(r: &StackResult, secs: f64, calib: &str, nlights: usize) -> supe
         let mut slt: Table = sl.into_iter().map(|(k, v, _)| (k.to_string(), Value::from(v))).collect();
         slt.insert("brush".into(), brush.into());
         d.insert("sliders".into(), Value::Table(slt));
+        // Where each filter's calibration frames come from (only the ones not on Auto).
+        let cal: Table = self.cfg.cal_source.iter().map(|((f, k), v)| (format!("{} {}", f.name(), k.key()), Value::from(v.key()))).collect();
+        d.insert("calibration sources".into(), Value::Table(cal));
         d
     }
 
     /// Set the menus, toggles and sliders from [`StackTab::settings_table`]; what is missing stays.
     pub fn apply_settings(&mut self, d: &toml::Table) {
         let tbl = |k: &str| d.get(k).and_then(|v| v.as_table()).cloned().unwrap_or_default();
+        if let Some(cal) = d.get("calibration sources").and_then(|v| v.as_table()) {
+            self.cfg.cal_source.clear();
+            for (k, v) in cal {
+                let (Some((f, kind)), Some(v)) = (k.split_once(' '), v.as_str()) else { continue };
+                if let (Some(f), Some(kind), Some(v)) = (Filter::parse(f), CalKind::ALL.into_iter().find(|c| c.key() == kind), CalSource::from_key(v)) {
+                    self.cfg.cal_source.insert((f, kind), v);
+                }
+            }
+        }
         for (k, v) in tbl("menus") {
             if let Some(v) = v.as_str() {
                 self.set_menu(&k, v);
@@ -748,7 +945,15 @@ fn stack_report(r: &StackResult, secs: f64, calib: &str, nlights: usize) -> supe
         let mut d = Table::new();
         d.insert("format".into(), "PanoStitch stacking project".into());
         d.insert("version".into(), 2.into());
-        d.insert("files".into(), Value::Table((0..7).map(|g| (GROUP_KEYS[g].to_string(), Value::Array(self.files[g].iter().map(|p| fref(p)).collect()))).collect()));
+        let filters = self.cfg.filters.clone();
+        let fentry = |p: &String| {
+            let mut v = fref(p);
+            if let (Some(f), Value::Table(t)) = (filters.get(p), &mut v) {
+                t.insert("filter".into(), f.name().into());
+            }
+            v
+        };
+        d.insert("files".into(), Value::Table((0..7).map(|g| (GROUP_KEYS[g].to_string(), Value::Array(self.files[g].iter().map(fentry).collect()))).collect()));
         let excl: Vec<Value> = self.files[0].iter().enumerate().filter(|(_, p)| self.cfg.excluded.contains(p)).map(|(k, _)| Value::from((k + 1) as i64)).collect();
         d.insert("excluded".into(), Value::Array(excl));
         d.extend(self.settings_table());
@@ -806,13 +1011,39 @@ fn stack_report(r: &StackResult, secs: f64, calib: &str, nlights: usize) -> supe
         let mut missing = Vec::new();
         let files = d.get("files").and_then(|v| v.as_table()).cloned().unwrap_or_default();
         let mut found_stars: Vec<Option<String>> = Vec::new();
+        self.cfg.filters.clear();
         for g in 0..7 {
             let recs = files.get(GROUP_KEYS[g]).and_then(|v| v.as_array()).cloned().unwrap_or_default();
-            let fs: Vec<Option<String>> = recs.iter().map(|r| { let (f, ap) = resolve(r); if f.is_none() { missing.push(basename(&ap)); } f }).collect();
+            let fs: Vec<Option<String>> = recs
+                .iter()
+                .map(|r| {
+                    let (f, ap) = resolve(r);
+                    match &f {
+                        None => missing.push(basename(&ap)),
+                        Some(p) => {
+                            if let Some(fl) = r.get("filter").and_then(|v| v.as_str()).and_then(Filter::parse) {
+                                self.cfg.filters.insert(p.clone(), fl);
+                            }
+                        }
+                    }
+                    f
+                })
+                .collect();
             if g == 0 {
                 found_stars = fs.clone();
             }
             self.files[g] = fs.into_iter().flatten().collect();
+        }
+        // Frames whose FILTER header names no known filter (shown grouped, to be mapped once).
+        self.raw_filter.clear();
+        for g in [0, 4, 5] {
+            for p in &self.files[g] {
+                if !self.cfg.filters.contains_key(p) {
+                    if let Some(t) = io::filter_text(p) {
+                        self.raw_filter.insert(p.clone(), t);
+                    }
+                }
+            }
         }
         self.cfg.excluded = d.get("excluded").and_then(|v| v.as_array()).map(|a| a.iter().filter_map(|k| k.as_integer()).filter_map(|k| found_stars.get(k as usize - 1).cloned().flatten()).collect()).unwrap_or_default();
         // The output need not exist yet: keep its absolute path if that folder exists.
@@ -838,6 +1069,7 @@ fn stack_report(r: &StackResult, secs: f64, calib: &str, nlights: usize) -> supe
         self.disp = None;
         self.result = None;
         self.raw_small = None;
+        self.chan_small = None;
         self.post = None;
         self.project = Some(path.to_string());
         self.group = 0;
@@ -990,6 +1222,146 @@ fn stack_report(r: &StackResult, secs: f64, calib: &str, nlights: usize) -> supe
         egui::CentralPanel::default().show(ui, |ui| self.center(ui, ctx));
     }
 
+    /// One line per filter of the light frames: how many, and where its flats,
+    /// darks, bias and flat-darks come from (a choice each: Auto, own, shared,
+    /// another filter's, none). Frames whose FILTER header names no known filter
+    /// are grouped by it, to be mapped once.
+    fn filter_lines(&mut self, ui: &mut egui::Ui) {
+        let (fs, _) = self.light_filters();
+        // Untagged frames with a FILTER header the program does not know.
+        let mut raws: Vec<(String, usize)> = Vec::new();
+        for p in &self.files[0] {
+            if self.cfg.filters.contains_key(p) || self.cfg.excluded.contains(p) {
+                continue;
+            }
+            if let Some(t) = self.raw_filter.get(p) {
+                match raws.iter_mut().find(|r| &r.0 == t) {
+                    Some(r) => r.1 += 1,
+                    None => raws.push((t.clone(), 1)),
+                }
+            }
+        }
+        let mut map: Option<(String, Filter)> = None;
+        for (t, n) in &raws {
+            ui.horizontal_wrapped(|ui| {
+                ui.colored_label(Color32::from_rgb(220, 130, 0), crate::trf!("⚠ FILTER “{}”: {} frames, filter:", t, n));
+                egui::ComboBox::from_id_salt(("rawf", t.as_str())).selected_text(tr("choose…")).show_ui(ui, |ui| {
+                    for f in Filter::ALL {
+                        if ui.selectable_label(false, f.name()).clicked() {
+                            map = Some((t.clone(), f));
+                        }
+                    }
+                });
+            });
+        }
+        if let Some((t, f)) = map {
+            // Every frame (lights and calibration) with this FILTER header.
+            let ps: Vec<String> = self.raw_filter.iter().filter(|(_, v)| **v == t).map(|(k, _)| k.clone()).collect();
+            for p in ps {
+                self.cfg.filters.insert(p, f);
+            }
+        }
+        if fs.is_empty() {
+            return;
+        }
+        let groups = [(CalKind::Flat, 4usize, tr("flat:")), (CalKind::Dark, 2, tr("dark:")), (CalKind::Bias, 3, tr("bias:")), (CalKind::FlatDark, 5, tr("flat-dark:"))];
+        let mut set: Option<((Filter, CalKind), CalSource)> = None;
+        egui::Grid::new("filters").num_columns(2 + groups.len()).spacing([6.0, 2.0]).show(ui, |ui| {
+            for &f in &fs {
+                let n = self.files[0].iter().filter(|p| self.cfg.filters.get(*p) == Some(&f) && !self.cfg.excluded.contains(*p)).count();
+                ui.label(egui::RichText::new(format!("  {}", f.name())).strong());
+                ui.label(egui::RichText::new(crate::trf!("{} frames", n)).weak());
+                for (kind, g, label) in groups {
+                    if self.files[g].is_empty() {
+                        continue;
+                    }
+                    let list = &self.files[g];
+                    let count = |src: Option<Filter>| list.iter().filter(|p| self.cfg.filters.get(*p).copied() == src).count();
+                    let (got, src) = self.cfg.calibration_for(f, kind, list);
+                    let text = match src {
+                        CalSource::Own => crate::trf!("{} own", got.len()),
+                        CalSource::Shared => crate::trf!("{} shared", got.len()),
+                        CalSource::From(o) => crate::trf!("{} of {}", got.len(), o.name()),
+                        _ => tr("none").to_string(),
+                    };
+                    let missing = got.is_empty() && matches!(kind, CalKind::Flat | CalKind::Dark);
+                    let shown = egui::RichText::new(format!("{label} {text}"));
+                    let shown = if missing { shown.color(Color32::from_rgb(220, 130, 0)) } else { shown };
+                    let cur = self.cfg.cal_source.get(&(f, kind)).copied().unwrap_or_default();
+                    egui::ComboBox::from_id_salt(("calsrc", f.index(), g)).selected_text(shown).show_ui(ui, |ui| {
+                        let mut opt = |ui: &mut egui::Ui, v: CalSource, t: String| {
+                            if ui.selectable_label(cur == v, t).clicked() {
+                                set = Some(((f, kind), v));
+                            }
+                        };
+                        opt(ui, CalSource::Auto, tr("Auto (own, else shared)").to_string());
+                        if count(Some(f)) > 0 {
+                            opt(ui, CalSource::Own, crate::trf!("Own ({})", count(Some(f))));
+                        }
+                        if count(None) > 0 {
+                            opt(ui, CalSource::Shared, crate::trf!("Shared, without a filter ({})", count(None)));
+                        }
+                        for o in Filter::ALL {
+                            if o != f && count(Some(o)) > 0 {
+                                opt(ui, CalSource::From(o), crate::trf!("Those of {} ({})", o.name(), count(Some(o))));
+                            }
+                        }
+                        opt(ui, CalSource::None, tr("None").to_string());
+                    })
+                    .response
+                    .on_hover_text(tr("Where this filter's calibration frames come from. Auto: its own (taken through it), else those without a filter (shared). Flats should match the filter (dust, vignetting); darks and bias usually serve every filter."));
+                }
+                ui.end_row();
+            }
+        });
+        if let Some((k, v)) = set {
+            if v == CalSource::Auto {
+                self.cfg.cal_source.remove(&k);
+            } else {
+                self.cfg.cal_source.insert(k, v);
+            }
+        }
+        let none = self.files[0].iter().filter(|p| !self.cfg.filters.contains_key(*p) && !self.cfg.excluded.contains(*p) && !self.raw_filter.contains_key(*p)).count();
+        if none > 0 {
+            ui.colored_label(Color32::from_rgb(220, 130, 0), crate::trf!("⚠ {} light frame(s) without a filter: choose a light frame, then its Filter below.", none));
+        } else if fs.len() >= 2 {
+            ui.weak(tr("Each filter is stacked with its own calibration frames (or those chosen here) and the darks of its exposure, then they are combined: see Combine on the right."));
+        }
+    }
+
+    /// The filter of the file shown from group `g` (lights, darks, bias, flats, flat-darks).
+    fn filter_choice(&mut self, ui: &mut egui::Ui, g: usize) {
+        let Some(sh) = self.shown.clone().filter(|s| self.files[g].contains(s)) else { return };
+        let none_label = if g == 0 { tr("– none") } else { tr("– all filters") };
+        let mut cur = self.cfg.filters.get(&sh).copied();
+        let before = cur;
+        ui.horizontal_wrapped(|ui| {
+            ui.label(crate::trf!("Filter of {}:", basename(&sh)));
+            egui::ComboBox::from_id_salt(("filtpick", g)).selected_text(cur.map(|f| f.name()).unwrap_or(none_label)).show_ui(ui, |ui| {
+                ui.selectable_value(&mut cur, None, none_label);
+                for f in Filter::ALL {
+                    ui.selectable_value(&mut cur, Some(f), f.name());
+                }
+            });
+        })
+        .response
+        .on_hover_text(tr("Read from the FITS header (FILTER) or the file name when added. Calibration frames without a filter serve every filter that has none of its own."));
+        if cur != before {
+            match cur {
+                Some(f) => self.cfg.filters.insert(sh.clone(), f),
+                None => self.cfg.filters.remove(&sh),
+            };
+        }
+        let untagged: Vec<String> = self.files[g].iter().filter(|p| !self.cfg.filters.contains_key(*p)).cloned().collect();
+        if let (Some(f), false) = (cur, untagged.is_empty()) {
+            if ui.button(crate::trf!("{} for the other {} without a filter", f.name(), untagged.len())).clicked() {
+                for p in untagged {
+                    self.cfg.filters.insert(p, f);
+                }
+            }
+        }
+    }
+
     /// The output path split into folder, name (without extension) and extension, with defaults.
     fn out_parts(&self) -> (String, String, String) {
         let def_dir = || self.files[0].first().and_then(|f| std::path::Path::new(f).parent()).map(|d| d.to_string_lossy().to_string()).unwrap_or_else(|| ".".into());
@@ -1072,7 +1444,16 @@ fn stack_report(r: &StackResult, secs: f64, calib: &str, nlights: usize) -> supe
         if self.cfg.merge4 {
             px /= 4.0;
         }
-        let store = 6.0 * px * k as f64;
+        // Mono frames are kept in one channel (2 bytes a pixel, colour 6); lights of
+        // several filters are stacked one filter at a time (the largest counts).
+        let mono = self.disp.as_ref().is_some_and(|d| io::is_grey(d));
+        let (fs, _) = self.light_filters();
+        let k = if fs.len() >= 2 {
+            fs.iter().map(|f| self.files[0].iter().filter(|p| self.cfg.filters.get(*p) == Some(f) && !self.cfg.excluded.contains(*p)).count()).max().unwrap_or(k)
+        } else {
+            k
+        };
+        let store = if mono { 2.0 } else { 6.0 } * px * k as f64;
         let aligned = if self.cfg.align_mode == AlignMode::AlignOnly { px * k as f64 * if io::is_astro(&self.cfg.output) { 12.0 } else { 6.0 } } else { 0.0 };
         Some((store, aligned))
     }
@@ -1160,7 +1541,12 @@ fn stack_report(r: &StackResult, secs: f64, calib: &str, nlights: usize) -> supe
         let mut show: Option<String> = None;
         let mut new_base: Option<Option<String>> = None;
         egui::Grid::new("inputs").num_columns(3).spacing([6.0, 4.0]).show(ui, |ui| {
+            let mono = self.mono_data();
             for g in 0..8 {
+                // The foreground image belongs to landscapes (shown while one is set).
+                if g == 6 && mono && self.files[6].is_empty() {
+                    continue;
+                }
                 let n = if g < 7 { self.files[g].len() } else { usize::from(!self.cfg.output.is_empty()) };
                 let dot = if (g == 0 || g == 7) && n == 0 { Color32::RED } else if n > 0 || (g == 1 && base.is_some()) { Color32::from_rgb(0, 170, 0) } else { Color32::GRAY };
                 ui.colored_label(dot, "●");
@@ -1218,6 +1604,7 @@ fn stack_report(r: &StackResult, secs: f64, calib: &str, nlights: usize) -> supe
                 ui.end_row();
             }
         });
+        self.filter_lines(ui);
         self.output_row(ui);
         if let Some(b) = new_base {
             self.files[1] = b.iter().cloned().collect();
@@ -1326,7 +1713,7 @@ fn stack_report(r: &StackResult, secs: f64, calib: &str, nlights: usize) -> supe
             (4, crate::trf!("Frame rejection: {}", if c.reject.auto { tr("Auto") } else { tr("Off") }), c.reject.auto),
             (
                 5,
-                crate::trf!("RAW conversion: {} WB, {}{}", tr(WB.iter().find(|w| w.0 == c.raw.wb).map(|w| w.1).unwrap_or("Camera")), DEM.iter().find(|d| d.0 == c.raw.quality).map(|d| d.1).unwrap_or("AHD"), if c.raw.half { tr(", half size") } else { "" }),
+                crate::trf!("RAW conversion: {} WB, {}{}", tr(WB.iter().find(|w| w.0 == c.raw.wb).map(|w| w.1).unwrap_or("Camera")), DEM.iter().find(|d| d.0 == c.raw.quality).map(|d| d.1).unwrap_or("AHD"), if c.raw.half { tr(", half size") } else { "" }) + &if c.raw.cfa == io::Cfa::Auto { String::new() } else { format!(", {}", tr(c.raw.cfa.name())) },
                 true,
             ),
             (6, crate::trf!("Reduce dynamic noises: {}", onoff(c.dynamic_noise)), c.dynamic_noise),
@@ -1336,6 +1723,9 @@ fn stack_report(r: &StackResult, secs: f64, calib: &str, nlights: usize) -> supe
         ];
         // The essentials (composition, sky region) always; the rest under Advanced
         // (open while one of them is chosen; left out in Simple).
+        // Time-lapse is for landscapes: left out for mono / filter data (unless on).
+        let mono = self.mono_data();
+        let rows: Vec<_> = rows.into_iter().filter(|r| !(mono && r.0 == 9 && !r.2)).collect();
         let (main, more): (Vec<_>, Vec<_>) = rows.into_iter().partition(|r| r.0 <= 2);
         let row_list = |ui: &mut egui::Ui, rows: &[(usize, String, bool)], setting: &mut Option<usize>| {
             let mut first = 0;
@@ -1372,6 +1762,9 @@ fn stack_report(r: &StackResult, secs: f64, calib: &str, nlights: usize) -> supe
         let nstars = self.files[0].len();
         match self.setting {
             None => {
+                if [0, 2, 3, 4, 5].contains(&self.group) {
+                    self.filter_choice(ui, self.group);
+                }
                 match self.group {
                     0 => {
                         ui.horizontal(|ui| {
@@ -1392,7 +1785,7 @@ fn stack_report(r: &StackResult, secs: f64, calib: &str, nlights: usize) -> supe
                     }
                     6 => {
                         ui.checkbox(&mut self.cfg.foreground.match_brightness, tr("Match brightness to the stacked ground"));
-                        ui.add(egui::Slider::new(&mut self.cfg.foreground.ev, -3.0..=3.0).step_by(0.1).text(tr("Exposure (EV)")));
+                        super::dflt(ui.add(egui::Slider::new(&mut self.cfg.foreground.ev, -3.0..=3.0).step_by(0.1).text(tr("Exposure (EV)"))), &mut self.cfg.foreground.ev, StackConfig::default().foreground.ev);
                     }
                     7 => {
                         ui.label(tr("Saved as (edit the full path here, or use the Save as row on the left):"));
@@ -1429,12 +1822,12 @@ fn stack_report(r: &StackResult, secs: f64, calib: &str, nlights: usize) -> supe
                 egui::Grid::new("sky").num_columns(2).show(ui, |ui| {
                     combo(ui, tr("Sky region"), &mut self.cfg.sky.mode, SkyMode::ALL, |v| v.name());
                     let mut g = self.cfg.sky.gradient * 100.0;
-                    if slider(ui, tr("Gradient (% height)"), &mut g, 1.0..=50.0, 1.0) {
+                    if slider(ui, tr("Gradient (% height)"), &mut g, 1.0..=50.0, 1.0, 10.0) {
                         self.cfg.sky.gradient = g / 100.0;
                     }
-                    slider(ui, tr("Brush size (% width)"), &mut self.brush, 0.5..=30.0, 0.5);
+                    slider(ui, tr("Brush size (% width)"), &mut self.brush, 0.5..=30.0, 0.5, 5.0);
                     let mut f = self.cfg.sky.feather * 100.0;
-                    if slider(ui, tr("Mask feather (% width)"), &mut f, 0.0..=10.0, 0.5) {
+                    if slider(ui, tr("Mask feather (% width)"), &mut f, 0.0..=10.0, 0.5, StackConfig::default().sky.feather * 100.0) {
                         self.cfg.sky.feather = f / 100.0;
                     }
                 });
@@ -1469,9 +1862,9 @@ fn stack_report(r: &StackResult, secs: f64, calib: &str, nlights: usize) -> supe
             Some(3) => {
                 let c = &mut self.cfg;
                 egui::Grid::new("sig").num_columns(2).show(ui, |ui| {
-                    slider(ui, tr("Sigma low"), &mut c.sigma.low, 1.0..=5.0, 0.1);
-                    slider(ui, tr("Sigma high"), &mut c.sigma.high, 1.0..=5.0, 0.1);
-                    slider(ui, tr("Iterations"), &mut c.sigma.iters, 1..=10, 1.0);
+                    slider(ui, tr("Sigma low"), &mut c.sigma.low, 1.0..=5.0, 0.1, StackConfig::default().sigma.low);
+                    slider(ui, tr("Sigma high"), &mut c.sigma.high, 1.0..=5.0, 0.1, StackConfig::default().sigma.high);
+                    slider(ui, tr("Iterations"), &mut c.sigma.iters, 1..=10, 1.0, StackConfig::default().sigma.iters);
                 });
                 note(ui, "Sigma clipping");
             }
@@ -1480,29 +1873,35 @@ fn stack_report(r: &StackResult, secs: f64, calib: &str, nlights: usize) -> supe
                 ui.checkbox(&mut c.reject.auto, tr("Reject bad frames automatically"));
                 egui::Grid::new("rej").num_columns(2).show(ui, |ui| {
                     let (mut l, mut st) = (c.reject.min_light * 100.0, c.reject.min_stars * 100.0);
-                    if slider(ui, tr("Min. light (%)"), &mut l, 10.0..=95.0, 5.0) {
+                    if slider(ui, tr("Min. light (%)"), &mut l, 10.0..=95.0, 5.0, StackConfig::default().reject.min_light * 100.0) {
                         c.reject.min_light = l / 100.0;
                     }
-                    if slider(ui, tr("Min. stars (%)"), &mut st, 10.0..=95.0, 5.0) {
+                    if slider(ui, tr("Min. stars (%)"), &mut st, 10.0..=95.0, 5.0, StackConfig::default().reject.min_stars * 100.0) {
                         c.reject.min_stars = st / 100.0;
                     }
-                    slider(ui, tr("Max. FWHM (×)"), &mut c.reject.max_fwhm, 1.1..=3.0, 0.05);
-                    slider(ui, tr("Max. elongation (×)"), &mut c.reject.max_elong, 1.05..=2.0, 0.05);
+                    slider(ui, tr("Max. FWHM (×)"), &mut c.reject.max_fwhm, 1.1..=3.0, 0.05, StackConfig::default().reject.max_fwhm);
+                    slider(ui, tr("Max. elongation (×)"), &mut c.reject.max_elong, 1.05..=2.0, 0.05, StackConfig::default().reject.max_elong);
                 });
                 note(ui, "Frame rejection");
             }
             Some(5) => {
+                // White balance, decoder and demosaicing are for camera RAW files only.
+                let raw_opts = !self.no_raw() || self.show_all;
                 let c = &mut self.cfg;
                 egui::Grid::new("raw").num_columns(2).show(ui, |ui| {
-                    combo(ui, tr("White balance"), &mut c.raw.wb, &WB.map(|w| w.0), |w| WB.iter().find(|x| x.0 == w).map(|x| x.1).unwrap_or("?"));
-                    let mut decs = vec![io::RawDecoder::Auto];
-                    decs.extend(io::available_raw_decoders());
-                    combo(ui, tr("Decoder"), &mut c.raw.decoder, &decs, |d| d.name());
-                    combo(ui, tr("Demosaicing"), &mut c.raw.quality, &DEM.map(|d| d.0), |q| DEM.iter().find(|d| d.0 == q).map(|d| d.1).unwrap_or("?"));
+                    if raw_opts {
+                        combo(ui, tr("White balance"), &mut c.raw.wb, &WB.map(|w| w.0), |w| WB.iter().find(|x| x.0 == w).map(|x| x.1).unwrap_or("?"));
+                        let mut decs = vec![io::RawDecoder::Auto];
+                        decs.extend(io::available_raw_decoders());
+                        combo(ui, tr("Decoder"), &mut c.raw.decoder, &decs, |d| d.name());
+                        combo(ui, tr("Demosaicing"), &mut c.raw.quality, &DEM.map(|d| d.0), |q| DEM.iter().find(|d| d.0 == q).map(|d| d.1).unwrap_or("?"));
+                    }
                     ui.label("");
-                    ui.checkbox(&mut c.raw.half, tr("Half size"));
+                    ui.checkbox(&mut c.raw.half, tr("Half size")).on_hover_text(tr("A quarter of the pixels, much faster. Colour FITS / XISF frames are debayered as super-pixels: one colour pixel per 2×2, no interpolation"));
                     ui.end_row();
+                    combo(ui, tr("Colour filter array (FITS / XISF)"), &mut c.raw.cfa, &io::Cfa::ALL, |v| v.name());
                 });
+                ui.label(egui::RichText::new(tr("Colour filter array: frames of astro cameras (FITS / XISF) are debayered by the pattern in their header (BAYERPAT). Choose the pattern for files without one, or Mono for a mono camera whose files claim a pattern. Camera RAW files are decoded by the decoder above.")).weak().size(12.0));
                 note(ui, "RAW conversion");
             }
             Some(6) => {
@@ -1522,7 +1921,7 @@ fn stack_report(r: &StackResult, secs: f64, calib: &str, nlights: usize) -> supe
             Some(_) => {
                 let c = &mut self.cfg;
                 ui.checkbox(&mut c.timelapse.0, tr("Time-lapse"));
-                ui.add(egui::Slider::new(&mut c.timelapse.1, 2..=200).text(tr("Frames per stack")));
+                super::dflt(ui.add(egui::Slider::new(&mut c.timelapse.1, 2..=200).text(tr("Frames per stack"))), &mut c.timelapse.1, StackConfig::default().timelapse.1);
                 ui.label(crate::trf!("{} light frames → {} frames", nstars, (nstars + 1).saturating_sub(c.timelapse.1)));
                 note(ui, "Time-lapse");
             }
@@ -1548,10 +1947,44 @@ fn stack_report(r: &StackResult, secs: f64, calib: &str, nlights: usize) -> supe
             }
             ui.add_space(6.0);
         }
-        ui.heading(tr("Post-processing"));
-        ui.weak(tr("Applied to the result at once. Start saves with these settings; Save result… saves again."));
+        ui.heading(tr("After stacking"));
+        ui.horizontal_wrapped(|ui| {
+            ui.radio_value(&mut self.cfg.plain, false, tr("Process the stack"));
+            ui.radio_value(&mut self.cfg.plain, true, tr("Save the plain stacks only"));
+        });
+        let plain = self.cfg.plain;
+        ui.weak(if plain {
+            tr("Only the calibrated, stacked data is saved, linear, for Siril or PixInsight; with filters, each filter's stack on its own (aligned to each other).")
+        } else {
+            tr("These steps run in this order, on the result at once. Start saves with them; Save result… saves again.")
+        });
+        // Mono / filter data: what does not apply is hidden (never while in use).
+        let telescope = self.shown_grey || !self.light_filters().0.is_empty();
+        if telescope {
+            ui.horizontal_wrapped(|ui| {
+                ui.label(egui::RichText::new(if self.show_all { tr("Mono / filter data: all settings shown.") } else { tr("Mono / filter data: colour and landscape settings that do not apply are hidden.") }).weak().size(12.0));
+                let t = if self.show_all { tr("Hide what does not apply") } else { tr("Show all") };
+                if ui.small_button(t).clicked() {
+                    self.show_all = !self.show_all;
+                }
+            });
+        }
+        let mono = self.mono_data();
         let simple = self.show.simple;
+        let combines = self.combines();
+        // One mono filter gives a grey image: colour calibration and colour noise do nothing.
+        let grey = mono && !combines;
+        let have = self.light_filters().0;
+        let auto: Vec<(Filter, f32)> = self.chan_small.as_ref().map(|a| a.channels.iter().map(|c| c.filter).zip(a.auto_factors(self.cfg.combine.even)).collect()).unwrap_or_default();
+        let advanced = self.show.advanced();
         let mut changed: Option<&'static str> = None;
+        let mut comb_changed = false;
+        let mut step = 0usize;
+        let mut num = |t: &str| {
+            step += 1;
+            format!("{step} · {t}")
+        };
+        if !plain {
         let c = &mut self.cfg;
         let mut ch = |r: egui::Response, n: &'static str| {
             if r.changed() {
@@ -1559,7 +1992,18 @@ fn stack_report(r: &StackResult, secs: f64, calib: &str, nlights: usize) -> supe
             }
         };
         if !simple {
-            ch(ui.checkbox(&mut c.bg_extraction.0, tr("Background extraction")), "Background extraction");
+            ch(ui.checkbox(&mut c.bg_extraction.0, num(tr("Background extraction"))), "Background extraction");
+            if c.bg_extraction.0 {
+                let mut pc = c.bg_strength * 100.0;
+                let r = super::dflt(ui.add(egui::Slider::new(&mut pc, 0.0..=100.0).step_by(5.0).suffix(" %").text(tr("Strength"))), &mut pc, 100.0).on_hover_text(tr("How much of the gradient found is taken out: lower when a large nebula or galaxy gets darkened around (the model took part of it for background)"));
+                if r.changed() {
+                    c.bg_strength = pc / 100.0;
+                }
+                ch(r, "Background extraction");
+            }
+            if combines && c.bg_extraction.0 {
+                ui.weak(tr("On each filter's stack, before they are combined."));
+            }
             if c.bg_extraction.0 {
                 // RBF for frames that are all sky; landscapes keep the polynomial.
                 let rbf_ok = c.sky.mode == SkyMode::All;
@@ -1569,20 +2013,32 @@ fn stack_report(r: &StackResult, secs: f64, calib: &str, nlights: usize) -> supe
                     });
                 }
                 if rbf_ok && c.bg_model == BgModel::Rbf {
-                    ch(ui.add(egui::Slider::new(&mut c.bg_samples, 8..=40).text(tr("Samples per line"))).on_hover_text(tr("Sample boxes along the long side: more follow smaller changes of the background")), "Background extraction");
-                    ch(ui.add(egui::Slider::new(&mut c.bg_tolerance, 0.25..=4.0).logarithmic(true).text(tr("Grid tolerance"))).on_hover_text(tr("How far a sample may stand out from its neighbours before it is taken for an object (galaxy, nebula, Milky Way) and left out, with its surroundings. Higher keeps more samples; lower if objects get darkened around")), "Background extraction");
+                    ch(super::dflt(ui.add(egui::Slider::new(&mut c.bg_samples, 8..=40).text(tr("Samples per line"))), &mut c.bg_samples, StackConfig::default().bg_samples).on_hover_text(tr("Sample boxes along the long side: more follow smaller changes of the background")), "Background extraction");
+                    ch(super::dflt(ui.add(egui::Slider::new(&mut c.bg_tolerance, 0.25..=4.0).logarithmic(true).text(tr("Grid tolerance"))), &mut c.bg_tolerance, StackConfig::default().bg_tolerance).on_hover_text(tr("How far a sample may stand out from its neighbours before it is taken for an object (galaxy, nebula, Milky Way) and left out, with its surroundings. Higher keeps more samples; lower if objects get darkened around")), "Background extraction");
                     if ui.checkbox(&mut self.show_samples, tr("Show the samples")).on_hover_text(tr("On the result: green = used, red = left out")).changed() && self.show_samples {
                         self.view = ViewKind::Result;
                     }
-                    ch(ui.add(egui::Slider::new(&mut c.bg_smooth, 0.0..=1.0).step_by(0.05).text(tr("Smoothing"))).on_hover_text(tr("0 = the surface goes close to every sample, 1 = very smooth")), "Background extraction");
+                    ch(super::dflt(ui.add(egui::Slider::new(&mut c.bg_smooth, 0.0..=1.0).step_by(0.05).text(tr("Smoothing"))), &mut c.bg_smooth, StackConfig::default().bg_smooth).on_hover_text(tr("0 = the surface goes close to every sample, 1 = very smooth")), "Background extraction");
                 } else {
-                    ch(ui.add(egui::Slider::new(&mut c.bg_extraction.1, 1..=4).text(tr("Degree"))), "Background extraction");
+                    ch(super::dflt(ui.add(egui::Slider::new(&mut c.bg_extraction.1, 1..=4).text(tr("Degree"))), &mut c.bg_extraction.1, StackConfig::default().bg_extraction.1), "Background extraction");
                     if !rbf_ok {
                         ui.weak(tr("RBF is offered for All sky (deep sky); landscapes use the polynomial."));
                     }
                 }
             }
-            ch(ui.checkbox(&mut c.color_calibration, tr("Color calibration")), "Color calibration");
+        }
+        if combines {
+            ui.label(egui::RichText::new(num(tr("Combine the filters"))).strong());
+            let (ch_, picked) = super::combine::controls(ui, &mut c.combine, &have, &auto, advanced, "stack");
+            if picked {
+                // Colour calibration makes the background grey and stars white: right
+                // for RGB, it fights a narrowband palette.
+                c.color_calibration = super::combine::broadband(&c.combine.code);
+            }
+            comb_changed = ch_;
+        }
+        if !simple && !grey {
+            ch(ui.checkbox(&mut c.color_calibration, num(tr("Color calibration"))), "Color calibration");
             if c.color_calibration {
                 egui::Grid::new("calm").num_columns(2).show(ui, |ui| {
                     combo(ui, tr("Mode"), &mut c.color_cal, ColorCal::ALL, |v| v.name());
@@ -1604,19 +2060,23 @@ fn stack_report(r: &StackResult, secs: f64, calib: &str, nlights: usize) -> supe
                             }
                         }
                     });
-                    ch(ui.add(egui::Slider::new(&mut c.manual_cal.temperature, -1.0..=1.0).step_by(0.01).text(tr("Temperature"))), "Color calibration");
-                    ch(ui.add(egui::Slider::new(&mut c.manual_cal.tint, -1.0..=1.0).step_by(0.01).text(tr("Tint"))), "Color calibration");
+                    ch(super::dflt(ui.add(egui::Slider::new(&mut c.manual_cal.temperature, -1.0..=1.0).step_by(0.01).text(tr("Temperature"))), &mut c.manual_cal.temperature, StackConfig::default().manual_cal.temperature), "Color calibration");
+                    ch(super::dflt(ui.add(egui::Slider::new(&mut c.manual_cal.tint, -1.0..=1.0).step_by(0.01).text(tr("Tint"))), &mut c.manual_cal.tint, StackConfig::default().manual_cal.tint), "Color calibration");
                 }
             }
-            ch(ui.checkbox(&mut c.color_noise.0, tr("Reduce colour noise")), "Reduce colour noise");
+            ch(ui.checkbox(&mut c.color_noise.0, num(tr("Reduce colour noise"))), "Reduce colour noise");
             if c.color_noise.0 {
-                ch(ui.add(egui::Slider::new(&mut c.color_noise.1, 5.0..=100.0).step_by(5.0).text(tr("Strength"))), "Reduce colour noise");
+                ch(super::dflt(ui.add(egui::Slider::new(&mut c.color_noise.1, 5.0..=100.0).step_by(5.0).text(tr("Strength"))), &mut c.color_noise.1, StackConfig::default().color_noise.1), "Reduce colour noise");
             }
         }
         let before = c.light_pollution.filter;
-        egui::Grid::new("lp").num_columns(2).show(ui, |ui| {
-            combo(ui, tr("Light pollution"), &mut c.light_pollution.filter, Pollution::ALL, |v| v.name());
-        });
+        // A landscape tool (background extraction does it for deep sky): shown while in use.
+        if !mono || c.light_pollution.filter != Pollution::Off {
+            let lp_label = num(tr("Light pollution"));
+            egui::Grid::new("lp").num_columns(2).show(ui, |ui| {
+                combo(ui, &lp_label, &mut c.light_pollution.filter, Pollution::ALL, |v| v.name());
+            });
+        }
         if before != c.light_pollution.filter {
             changed = Some("Reduce light pollution");
         }
@@ -1626,21 +2086,21 @@ fn stack_report(r: &StackResult, secs: f64, calib: &str, nlights: usize) -> supe
             }
         };
         if c.light_pollution.filter != Pollution::Off {
-            ch(ui.add(egui::Slider::new(&mut c.light_pollution.strength, 0.0..=100.0).step_by(1.0).text(tr("Strength"))), "Reduce light pollution");
+            ch(super::dflt(ui.add(egui::Slider::new(&mut c.light_pollution.strength, 0.0..=100.0).step_by(1.0).text(tr("Strength"))), &mut c.light_pollution.strength, StackConfig::default().light_pollution.strength), "Reduce light pollution");
             if !simple {
                 if c.light_pollution.filter == Pollution::DeepSky {
-                    ch(ui.add(egui::Slider::new(&mut c.light_pollution.degree, 1..=4).text(tr("Degree (deep sky)"))), "Reduce light pollution");
+                    ch(super::dflt(ui.add(egui::Slider::new(&mut c.light_pollution.degree, 1..=4).text(tr("Degree (deep sky)"))), &mut c.light_pollution.degree, StackConfig::default().light_pollution.degree), "Reduce light pollution");
                 } else {
-                    ch(ui.add(egui::Slider::new(&mut c.light_pollution.tiles, 6..=48).text(tr("Tiles (uneven)"))), "Reduce light pollution");
+                    ch(super::dflt(ui.add(egui::Slider::new(&mut c.light_pollution.tiles, 6..=48).text(tr("Tiles (uneven)"))), &mut c.light_pollution.tiles, StackConfig::default().light_pollution.tiles), "Reduce light pollution");
                     ch(ui.checkbox(&mut c.light_pollution.iaa, tr("I.A.A. (also the foreground)")), "Reduce light pollution");
                 }
                 ch(ui.checkbox(&mut self.show_bg, tr("Show removed background")), "Reduce light pollution");
             }
         }
         if !simple {
-            ch(ui.checkbox(&mut c.enhance_stars.0, tr("Enhance star light")), "Enhance star light");
+            ch(ui.checkbox(&mut c.enhance_stars.0, num(tr("Enhance star light"))), "Enhance star light");
             if c.enhance_stars.0 {
-                ch(ui.add(egui::Slider::new(&mut c.enhance_stars.1, 0.0..=100.0).step_by(1.0).text(tr("Strength"))), "Enhance star light");
+                ch(super::dflt(ui.add(egui::Slider::new(&mut c.enhance_stars.1, 0.0..=100.0).step_by(1.0).text(tr("Strength"))), &mut c.enhance_stars.1, StackConfig::default().enhance_stars.1), "Enhance star light");
             }
         }
         ch(ui.checkbox(&mut c.auto_brightness, tr("Auto brightness")), "Auto brightness");
@@ -1648,9 +2108,12 @@ fn stack_report(r: &StackResult, secs: f64, calib: &str, nlights: usize) -> supe
             ch(ui.checkbox(&mut c.hdr, tr("High dynamic range")), "High dynamic range");
         }
         let (t0, c0) = (c.tone, c.color_space);
+        let tone_label = num(tr("Tone"));
         egui::Grid::new("tone").num_columns(2).show(ui, |ui| {
-            combo(ui, tr("Tone"), &mut c.tone, Tone::ALL, |v| v.name());
-            combo(ui, tr("Color space"), &mut c.color_space, ColorSpace::ALL, |v| v.name());
+            combo(ui, &tone_label, &mut c.tone, Tone::ALL, |v| v.name());
+            if !grey {
+                combo(ui, tr("Color space"), &mut c.color_space, ColorSpace::ALL, |v| v.name());
+            }
         });
         if t0 != c.tone {
             changed = Some("Tone");
@@ -1664,9 +2127,9 @@ fn stack_report(r: &StackResult, secs: f64, calib: &str, nlights: usize) -> supe
             }
             ui.checkbox(&mut c.stretch.auto, tr("Automatic stretch"));
             let mut moved = false;
-            moved |= ui.add(egui::Slider::new(&mut c.stretch.black, 0.0..=0.5).step_by(0.0005).text(tr("Black point"))).changed();
-            moved |= ui.add(egui::Slider::new(&mut c.stretch.mid, 0.0005..=0.9995).step_by(0.0005).text(tr("Midtones"))).changed();
-            moved |= ui.add(egui::Slider::new(&mut c.stretch.white, 0.5..=1.0).step_by(0.0005).text(tr("White point"))).changed();
+            moved |= super::dflt(ui.add(egui::Slider::new(&mut c.stretch.black, 0.0..=0.5).step_by(0.0005).text(tr("Black point"))), &mut c.stretch.black, StackConfig::default().stretch.black).changed();
+            moved |= super::dflt(ui.add(egui::Slider::new(&mut c.stretch.mid, 0.0005..=0.9995).step_by(0.0005).text(tr("Midtones"))), &mut c.stretch.mid, StackConfig::default().stretch.mid).changed();
+            moved |= super::dflt(ui.add(egui::Slider::new(&mut c.stretch.white, 0.5..=1.0).step_by(0.0005).text(tr("White point"))), &mut c.stretch.white, StackConfig::default().stretch.white).changed();
             if moved {
                 c.stretch.auto = false; // moving a stretch slider: by hand from now on
                 changed = Some("Tone");
@@ -1678,20 +2141,24 @@ fn stack_report(r: &StackResult, secs: f64, calib: &str, nlights: usize) -> supe
             }
             let mut moved = ui.checkbox(&mut c.stretch.auto, tr("Black point from the background")).on_hover_text(tr("Measured on the sky background; untick to set it by hand")).changed();
             if c.tone == Tone::Asinh {
-                moved |= ui.add(egui::Slider::new(&mut c.stretch.asinh, 1.0..=10000.0).logarithmic(true).text(tr("Stretch factor"))).on_hover_text(tr("1 = almost none, 10000 = very strong. Long deep-sky stacks with a faint background need several thousand")).changed();
+                moved |= super::dflt(ui.add(egui::Slider::new(&mut c.stretch.asinh, 1.0..=10000.0).logarithmic(true).text(tr("Stretch factor"))), &mut c.stretch.asinh, StackConfig::default().stretch.asinh).on_hover_text(tr("1 = almost none, 10000 = very strong. Long deep-sky stacks with a faint background need several thousand")).changed();
             } else {
-                moved |= ui.add(egui::Slider::new(&mut c.stretch.ghs_d, 0.0..=10.0).step_by(0.05).text(tr("Stretch ln(D+1)"))).on_hover_text(tr("How strong the stretch is")).changed();
-                moved |= ui.add(egui::Slider::new(&mut c.stretch.ghs_b, -5.0..=15.0).step_by(0.1).text(tr("Local intensity b"))).on_hover_text(tr("Concentrates the stretch around the symmetry point: higher = narrower, more contrast there")).changed();
+                moved |= super::dflt(ui.add(egui::Slider::new(&mut c.stretch.ghs_d, 0.0..=10.0).step_by(0.05).text(tr("Stretch ln(D+1)"))), &mut c.stretch.ghs_d, StackConfig::default().stretch.ghs_d).on_hover_text(tr("How strong the stretch is")).changed();
+                moved |= super::dflt(ui.add(egui::Slider::new(&mut c.stretch.ghs_b, -5.0..=15.0).step_by(0.1).text(tr("Local intensity b"))), &mut c.stretch.ghs_b, StackConfig::default().stretch.ghs_b).on_hover_text(tr("Concentrates the stretch around the symmetry point: higher = narrower, more contrast there")).changed();
                 if !c.stretch.auto {
-                    moved |= ui.add(egui::Slider::new(&mut c.stretch.ghs_sp, 0.0..=1.0).logarithmic(true).smallest_positive(1e-4).text(tr("Symmetry point"))).changed();
+                    moved |= super::dflt(ui.add(egui::Slider::new(&mut c.stretch.ghs_sp, 0.0..=1.0).logarithmic(true).smallest_positive(1e-4).text(tr("Symmetry point"))), &mut c.stretch.ghs_sp, StackConfig::default().stretch.ghs_sp).changed();
                 }
             }
             if !c.stretch.auto {
-                moved |= ui.add(egui::Slider::new(&mut c.stretch.black, 0.0..=0.5).logarithmic(true).smallest_positive(1e-5).text(tr("Black point"))).changed();
+                moved |= super::dflt(ui.add(egui::Slider::new(&mut c.stretch.black, 0.0..=0.5).logarithmic(true).smallest_positive(1e-5).text(tr("Black point"))), &mut c.stretch.black, StackConfig::default().stretch.black).changed();
             }
             if moved {
                 changed = Some("Tone");
             }
+        }
+        }
+        if comb_changed {
+            changed = Some("Combine the filters");
         }
         if let Some(n) = changed {
             self.post_note = n;
@@ -1699,8 +2166,10 @@ fn stack_report(r: &StackResult, secs: f64, calib: &str, nlights: usize) -> supe
         // What the file holds: the linear data or the stretched image.
         let out = if self.cfg.output.is_empty() { "stacked.tif".to_string() } else { self.cfg.output.clone() };
         let linear = self.cfg.saves_linear(&out);
-        if let Some(v) = super::save_kind_ui(ui, linear, &io::ext_of(&out)) {
-            self.cfg.save_linear = Some(v);
+        if !plain {
+            if let Some(v) = super::save_kind_ui(ui, linear, &io::ext_of(&out)) {
+                self.cfg.save_linear = Some(v);
+            }
         }
         ui.horizontal_wrapped(|ui| {
             if ui.button(tr("⬇ Save result…")).clicked() && self.dialog.is_none() {
@@ -1716,9 +2185,10 @@ fn stack_report(r: &StackResult, secs: f64, calib: &str, nlights: usize) -> supe
         });
         if ui.button(tr("⇄ Use in the Stitcher (panorama panel)")).clicked() {
             match &self.result {
-                Some(r) if !r.preview && r.saved.len() == 1 => {
-                    self.to_stitcher.push(r.saved[0].clone());
-                    self.status = crate::trf!("{} added to the Stitcher. Stack the next panel here (same settings, a new output name), add it too, then stitch them there.", basename(&r.saved[0]));
+                Some(r) if !r.preview && result_file(r, plain).is_some() => {
+                    let f = result_file(r, plain).unwrap();
+                    self.to_stitcher.push(f.clone());
+                    self.status = crate::trf!("{} added to the Stitcher. Stack the next panel here (same settings, a new output name), add it too, then stitch them there.", basename(&f));
                 }
                 Some(r) if r.saved.len() > 1 => self.status = tr("This run saved several files (time-lapse / align only); the Stitcher takes one stacked panel.").into(),
                 _ => self.status = tr("Press Start first: the saved result goes to the Stitcher.").into(),
@@ -1726,7 +2196,7 @@ fn stack_report(r: &StackResult, secs: f64, calib: &str, nlights: usize) -> supe
         }
         if ui.button(tr("✎ Use in Post-processing")).on_hover_text(tr("Open the saved result in the Post-processing tab: crop, stretch, curves, colour, noise")).clicked() {
             match &self.result {
-                Some(r) if !r.preview && !r.saved.is_empty() => self.to_finish.push(r.saved[0].clone()),
+                Some(r) if !r.preview && !r.saved.is_empty() => self.to_finish.push(result_file(r, plain).unwrap_or_else(|| r.saved[0].clone())),
                 _ => self.status = tr("Press Start first: the saved result goes to Post-processing.").into(),
             }
         }
@@ -1747,6 +2217,13 @@ fn stack_report(r: &StackResult, secs: f64, calib: &str, nlights: usize) -> supe
             if self.view == ViewKind::Result {
                 ui.separator();
                 super::view_stretch_ui(ui, "stack_disp", &mut self.disp_view, Some(&mut self.disp_processed));
+            }
+            if self.view == ViewKind::Base && self.disp.is_some() {
+                ui.separator();
+                // A single frame stretched to judge it before stacking (view only).
+                if super::view_stretch_ui(ui, "base_disp", &mut self.base_view, None) {
+                    self.base_view_user = true;
+                }
             }
             ui.add_space(30.0);
             if ui.button(tr("⇪ Open project…")).on_hover_text(tr("Ctrl+O")).clicked() {
@@ -1778,9 +2255,11 @@ fn stack_report(r: &StackResult, secs: f64, calib: &str, nlights: usize) -> supe
             return;
         };
         ui.label(format!("{}: {}", if self.shown == self.base() { tr("Base frame") } else { tr("Preview") }, self.shown.as_deref().map(basename).unwrap_or_default()));
-        if self.disp_tex.is_none() {
-            let img = if self.aux { disp.map(|c| [(3.0 * c[0].max(0.0).powf(0.7)).min(1.0), (3.0 * c[1].max(0.0).powf(0.7)).min(1.0), (3.0 * c[2].max(0.0).powf(0.7)).min(1.0)]) } else { (*disp).clone() };
+        if self.disp_tex.is_none() || self.base_tex_view != Some(self.base_view) {
+            let shown = crate::finish::display_view(&disp, self.base_view, &disp);
+            let img = if self.aux { shown.map(|c| [(3.0 * c[0].max(0.0).powf(0.7)).min(1.0), (3.0 * c[1].max(0.0).powf(0.7)).min(1.0), (3.0 * c[2].max(0.0).powf(0.7)).min(1.0)]) } else { shown };
             self.disp_tex = Some(texture(ctx, "base", &img));
+            self.base_tex_view = Some(self.base_view);
         }
         // Overlay: hatching over everything that is not sky.
         let (mh, mw) = self.mask_size();
@@ -2115,3 +2594,16 @@ fn normalize_tip(n: Normalize) -> &'static str {
         Normalize::AdditiveScaling => tr("Shifted to the base frame's level and scaled to its spread, as Siril's default for stacking with rejection: the sigma clipping then compares like with like."),
     }
 }
+
+/// The file a run's result is in: the combined image of filters (with plain
+/// stacks: the reference filter's), or the one file saved.
+fn result_file(r: &StackResult, plain: bool) -> Option<String> {
+    if r.channels.is_some() {
+        if plain { r.saved.first().cloned() } else { r.saved.last().cloned() }
+    } else if r.saved.len() == 1 {
+        Some(r.saved[0].clone())
+    } else {
+        None
+    }
+}
+

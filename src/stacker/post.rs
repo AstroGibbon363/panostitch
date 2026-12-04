@@ -184,7 +184,7 @@ fn poly_terms(u: f64, v: f64, degree: usize) -> Vec<f64> {
     t
 }
 
-fn poly_background(img: &Img, wt: &Gray, degree: usize) -> Option<Img> {
+pub fn poly_background(img: &Img, wt: &Gray, degree: usize) -> Option<Img> {
     let (l, ny, nx, t) = tile_levels(img, wt, 32, 0.5);
     let (h, w) = (img.h, img.w);
     let pts: Vec<(usize, usize)> = (0..nx).flat_map(|j| (0..ny).map(move |i| (i, j))).filter(|&(i, j)| !l[i * nx + j][0].is_nan()).collect();
@@ -493,7 +493,7 @@ pub fn enhance_stars(img: &Img, wt: &Gray, strength: f64, fwhm: f64) -> Img {
 // --------------------------------------------------------------------------
 
 pub fn extract_background(img: &Img, wt: &Gray, degree: usize) -> Img {
-    subtract_background(img, poly_background(img, wt, degree))
+    subtract_background(img, poly_background(img, wt, degree), 1.0)
 }
 
 /// Background extraction with the model of the settings: RBF for frames that
@@ -505,19 +505,22 @@ pub fn extract_background_cfg(img: &Img, wt: &Gray, cfg: &StackConfig) -> Img {
         BgModel::Rbf => rbf_background(img, wt, cfg.bg_samples, cfg.bg_smooth, cfg.bg_tolerance),
         BgModel::Polynomial => poly_background(img, wt, cfg.bg_extraction.1),
     };
-    subtract_background(img, b)
+    subtract_background(img, b, cfg.bg_strength)
 }
 
-/// The image minus the background model, the sky keeping its average level.
-fn subtract_background(img: &Img, b: Option<Img>) -> Img {
+/// The image minus `strength` (0…1) of the background model's variation, the
+/// sky keeping its average level. Below 1 a model that took part of a large
+/// nebula for background darkens it less.
+pub fn subtract_background(img: &Img, b: Option<Img>, strength: f64) -> Img {
     let Some(b) = b else { return img.clone() };
+    let k = strength.clamp(0.0, 1.0) as f32;
     let step = b.step_for(100_000);
     let m = [
         median_of(b.subsample(step).map(|p| p[0])),
         median_of(b.subsample(step).map(|p| p[1])),
         median_of(b.subsample(step).map(|p| p[2])),
     ];
-    img.zip_map(&b, move |p, q| [p[0] - q[0] + m[0], p[1] - q[1] + m[1], p[2] - q[2] + m[2]])
+    img.zip_map(&b, move |p, q| [p[0] - k * (q[0] - m[0]), p[1] - k * (q[1] - m[1]), p[2] - k * (q[2] - m[2])])
 }
 
 pub fn calibrate_color(img: &Img, wt: &Gray) -> Img {
@@ -804,9 +807,30 @@ pub fn postprocess_summary(cfg: &StackConfig) -> String {
 
 /// Save a stack result again with (possibly changed) post-processing settings,
 /// linear or stretched (see `StackConfig::saves_linear`).
+/// The post-processed image of a stack: `raw` with its sky weight `wt`, or,
+/// when the run combined filters (`chans`), their combination by `cfg`
+/// (re-combined, so palette and strengths apply); with `cfg.plain` the
+/// reference filter's plain stack.
+pub fn finish_result(raw: &Img, wt: &Gray, chans: Option<&super::channels::Aligned>, cfg: &StackConfig, fwhm: f64) -> Result<PostResult, String> {
+    let Some(al) = chans else { return Ok(postprocess(raw, wt, cfg, fwhm, None)) };
+    let mut pc = cfg.clone();
+    pc.sky.mode = super::SkyMode::All;
+    let img = if cfg.plain {
+        super::run::plain_settings(&mut pc);
+        let r = al.channels.iter().find(|c| c.filter == al.reference).unwrap_or(&al.channels[0]);
+        r.img.map(|v| [v, v, v])
+    } else {
+        let c = super::run::combine_channels(al, cfg)?;
+        pc.bg_extraction.0 = false; // done on each filter
+        c
+    };
+    let ones = Gray::filled(img.h, img.w, 1.0);
+    Ok(postprocess(&img, &ones, &pc, fwhm, None))
+}
+
 pub fn save_result(res: &super::StackResult, cfg: &StackConfig) -> Result<String, String> {
-    let p = postprocess(&res.raw, &res.weight, cfg, res.fwhm, None);
-    let (cards, _) = sky_cards(cfg, &cfg.output, &p.image);
+    let p = finish_result(&res.raw, &res.weight, res.channels.as_ref(), cfg, res.fwhm)?;
+    let (cards, _) = if res.channels.is_some() { (Vec::new(), None) } else { sky_cards(cfg, &cfg.output, &p.image) };
     crate::io::save_panorama_with(&cfg.output, if cfg.saves_linear(&cfg.output) { &p.linear } else { &p.image }, &cards)?;
     Ok(cfg.output.clone())
 }
