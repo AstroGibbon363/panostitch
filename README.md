@@ -22,11 +22,24 @@ A desktop program for landscape and night-sky photography, in four tabs:
 **☀ Day / ★ Night** switches between the tools for daylight photos and the
 full set for the night sky.
 
+## Screenshots
+
+<table>
+<tr>
+<td width="50%"><img src="docs/images/screen-panorama.jpg" alt="The Panorama stitcher tab: an all-sky night panorama in the tunnel view, with the projection, compose and stretch controls"><br><sub><b>Panorama stitcher</b>: 120 frames of a night sky stitched up to the zenith, shown in the tunnel view.</sub></td>
+<td width="50%"><img src="docs/images/screen-stacking.jpg" alt="The Star stacking tab: a stacked Milky Way, the input groups on the left and the post-processing on the right"><br><sub><b>Star stacking</b>: 11 Milky Way frames aligned on the stars, with background extraction and an automatic stretch.</sub></td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/images/screen-post-processing.jpg" alt="The Post-processing tab: turn and crop, white balance and light sliders, the image and the save options"><br><sub><b>Post-processing</b>: turn and crop, white balance, light, curves, colour and noise, then save at the size you want.</sub></td>
+<td width="50%"><img src="docs/images/screen-welcome.jpg" alt="The welcome window: language and the choice between day photos and the night sky"><br><sub><b>First start</b>: pick the language and ☀ Day photos or ★ Night sky; only the tools for what you shoot are shown.</sub></td>
+</tr>
+</table>
+
 It is one small native program written in Rust, with no runtime to install.
 The `main` branch holds the latest release; development happens on the
 branch of the next version (e.g. `v0.5`). The first version, written in
 Julia, is kept on the `julia` branch. Downloads for Linux
-and Windows are on the Releases page (on macOS, build from source as below); `CHANGELOG.md` lists what changed.
+and Windows are on the [Releases page](https://github.com/AstroGibbon363/panostitch/releases/latest) (on macOS, build from source as below); `CHANGELOG.md` lists what changed.
 
 ## Running
 
