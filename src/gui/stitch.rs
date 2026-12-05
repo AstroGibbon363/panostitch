@@ -525,6 +525,8 @@ pub struct StitchTab {
     horizon_edit: Option<Vec<Pt>>,
     /// "Centre a point": the next click on the panorama sets yaw and pitch so it is in the centre.
     centre_pick: bool,
+    /// Where the panorama was last drawn (screen rect, zoom, centre), for the tests' clicks.
+    shown_at: Option<(egui::Rect, f32, egui::Vec2)>,
     /// A plain grid of lines over the view, to judge what is straight (issue #4).
     view_grid: bool,
     /// Show the sky's coordinates (RA / Dec grid and names) on the panorama.
@@ -671,7 +673,7 @@ impl Default for StitchTab {
             status: tr("Add images to begin (any order).").into(), pathbox: String::new(), tx, rx, busy: false, preview_pending: false,
             dialog: None, tex_cache: HashMap::new(), drag: None, show: Default::default(), want_night: false,  save_format: None, selected: Default::default(), note_after: None, undo: vec![], redo: vec![], committed: None, pending: None, saved_fp: None, to_finish: vec![], disp_view: Default::default(), disp_processed: true, save_linear: None, post_after: false, crop_edit: None, cp: None, mask_edit: None, mask_tex: None, saving_to: None, last_pano: None, job_t0: None, job_is_save: false, work_secs: 0.0, save_meta: (0, 0, false), report: None,
             project: None, pending_project: None, pano_version: 0, detail: None, detail_req: None, detail_busy: false,
-            rendering_view: (Projection::Cylindrical, 1.0, [0.0; 3]), horizon: None, horizon_edit: None, centre_pick: false, view_grid: false, sky_grid: false,
+            rendering_view: (Projection::Cylindrical, 1.0, [0.0; 3]), horizon: None, horizon_edit: None, centre_pick: false, shown_at: None, view_grid: false, sky_grid: false,
         }
     }
 }
@@ -4237,6 +4239,7 @@ impl StitchTab {
         if self.view_grid {
             draw_view_grid(&p, s.rect);
         }
+        self.shown_at = Some((s.rect, s.zoom, s.center));
         if self.crop_edit.is_some() {
             self.crop_input(ui, &s, bounds(&outlines));
             return;
@@ -4497,6 +4500,11 @@ impl StitchTab {
     /// The preview's projection and focal length (px).
     pub fn t_view(&self) -> Option<(Projection, f64)> {
         self.pano.as_ref().map(|pv| (pv.view.0, pv.view.1))
+    }
+    /// The screen point of panorama point (u, v), as last drawn.
+    pub fn t_to_screen(&self, u: f64, v: f64) -> Option<egui::Pos2> {
+        let (r, zoom, c) = self.shown_at?;
+        Some(r.center() + (egui::vec2(u as f32, v as f32) - c) * zoom)
     }
     pub fn t_horizon_by_hand(&mut self, pts: &[Pt]) {
         self.horizon_edit = Some(pts.to_vec());

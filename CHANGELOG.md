@@ -2,7 +2,7 @@
 
 ## v0.5.0 (in development)
 
-Also contains every fix of v0.4.1 (curves crash, portrait photos upright in Star stacking, stacking messages translated, no console windows on Windows, and the others listed there) of v0.4.2 (file names under the output path fields, the kind of distortion correction translated) of v0.4.3 (the saved Dark / Modern look shown from the start) and of v0.4.4 (double-click a slider for its default, #2; RBF without a sky region).
+Also contains every fix of v0.4.1 (curves crash, portrait photos upright in Star stacking, stacking messages translated, no console windows on Windows, and the others listed there) of v0.4.2 (file names under the output path fields, the kind of distortion correction translated) of v0.4.3 (the saved Dark / Modern look shown from the start) of v0.4.4 (double-click a slider for its default, #2; RBF without a sky region) and of v0.4.5 (the double-click on a slider's rail, which did nothing).
 
 ### Simpler window
 - **☀ Day / ★ Night** (top right): Day shows only what daylight photos need and hides the tools for the night sky (the Star stacking tab, plate solving, sky grid, display modes, stretching linear data, neutral background, star reduction, FITS / XISF, linear saving). Hiding changes no setting; a line lists hidden settings that are in use. Night photos opened in Day mode bring a hint to switch.
@@ -11,6 +11,7 @@ Also contains every fix of v0.4.1 (curves crash, portrait photos upright in Star
 - **The manual, rewritten by tab:** 1 Getting started (the four tabs, the top bar, the welcome window), 2–7 the Panorama tab, 8 Star stacking, 9 Post-processing, 10 Timelapse, 11–16 for all tabs (RAW, FITS, saving, troubleshooting, command line, files). It was a panorama manual with the other tabs added at the end, still described the window of v0.3 (*RAW via* and *half size* in the left column, *Dark* and *Modern* in the top bar) and called Post-processing and Timelapse *in development*. F1 opens the new chapter of each tab. All six languages; the Czech and German manuals no longer name tabs in English.
 
 ### Fixes
+- **Double-click on a slider's rail now resets it** ([#2](https://github.com/AstroGibbon363/panostitch/issues/2), thanks to frivoal for testing): in v0.4.4 only a double-click on the number box worked, because the slider's rail never reported clicks; the test had clicked the box. A test now double-clicks every slider in the window as a user would. Two clicks also count as a double-click up to 0.5 s apart (as on macOS and Windows), not 0.3 s.
 - **Dark and Modern at the first start:** with a light desktop theme, the saved *Dark* / *Modern* choice came up light and classic (the boxes ticked, the window not), until a box was ticked again. The window now follows the choice, not the desktop's theme.
 
 ### Panorama tab
