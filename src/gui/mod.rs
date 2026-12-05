@@ -252,12 +252,24 @@ pub fn slider<N: egui::emath::Numeric>(ui: &mut egui::Ui, label: &str, v: &mut N
 /// response then reports a change, so the preview and undo follow. Issue #2.
 pub fn dflt<T: Copy + PartialEq>(r: egui::Response, v: &mut T, default: T) -> egui::Response {
     let mut r = r;
-    if r.double_clicked() && *v != default {
+    if double_clicked(&r) && *v != default {
         *v = default;
         r.mark_changed();
     }
     r
 }
+
+/// egui's slider rail senses drags only, so it never reports a click, nor a
+/// double-click: there the second click is the end of a "drag" that did not move,
+/// which egui's pointer counts as the second click of a double-click. (Value
+/// boxes and text fields sense clicks and report it themselves.)
+fn double_clicked(r: &egui::Response) -> bool {
+    r.double_clicked() || (r.drag_stopped() && r.ctx.input(|i| i.pointer.button_double_clicked(egui::PointerButton::Primary)))
+}
+
+/// Two clicks count as a double-click within this time: macOS's and Windows'
+/// default (egui's own 0.3 s missed an ordinary double-click on a Mac).
+pub const DOUBLE_CLICK_S: f64 = 0.5;
 
 /// A combo box over named values (row of a grid).
 pub fn combo<T: Copy + PartialEq>(ui: &mut egui::Ui, label: &str, v: &mut T, all: &[T], name: impl Fn(T) -> &'static str) -> bool {
@@ -514,6 +526,7 @@ impl App {
     /// The app on an egui context (also used by the headless tests).
     pub fn with_context(ctx: &egui::Context, paths: Vec<String>) -> Self {
         install_fonts(ctx);
+        ctx.options_mut(|o| o.input_options.max_double_click_delay = DOUBLE_CLICK_S);
         let prefs = load_prefs();
         apply_style(ctx, prefs);
         let mut app = Self { tab: Tab::Stitch, prefs, stitch: stitch::StitchTab::default(), stack: stack::StackTab::default(), finish: finish::FinishTab::default(), timelapse: timelapse::TimelapseTab::default(), confirm_close: None, allow_close: false, help: help::Help::default(), welcome: welcome::Welcome::default(), night_hint_closed: false, tour: tour::Tour::default(), auto_tours: false };
@@ -1076,36 +1089,77 @@ pub fn run(paths: Vec<String>) -> eframe::Result {
 mod slider_tests {
     use super::*;
 
-    /// Issue #2: two quick clicks on a slider set its default value, and the
-    /// response says it changed.
-    #[test]
-    fn double_click_resets_a_slider() {
-        let ctx = egui::Context::default();
-        let mut v = 0.7f64;
-        let mut rect = egui::Rect::NOTHING;
-        let mut changed = false;
-        let frame = |events: Vec<egui::Event>, t: f64, v: &mut f64, rect: &mut egui::Rect, changed: &mut bool| {
-            let input = egui::RawInput { screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(400.0, 200.0))), time: Some(t), events, ..Default::default() };
-            let _ = ctx.run_ui(input, |ui| {
+    /// A slider with its value box, on a bare window; `events` per frame, `dt` apart.
+    struct Bench {
+        ctx: egui::Context,
+        t: f64,
+        v: f64,
+        rail: egui::Rect,
+        boxr: egui::Rect,
+        changed: bool,
+    }
+
+    impl Bench {
+        fn new() -> Self {
+            let ctx = egui::Context::default();
+            ctx.options_mut(|o| o.input_options.max_double_click_delay = DOUBLE_CLICK_S);
+            let mut b = Self { ctx, t: 0.0, v: 0.7, rail: egui::Rect::NOTHING, boxr: egui::Rect::NOTHING, changed: false };
+            b.frame(vec![], 0.0);
+            b
+        }
+        fn frame(&mut self, events: Vec<egui::Event>, dt: f64) {
+            self.t += dt;
+            let input = egui::RawInput { screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(400.0, 200.0))), time: Some(self.t), events, ..Default::default() };
+            let (v, rail, boxr, changed) = (&mut self.v, &mut self.rail, &mut self.boxr, &mut self.changed);
+            let _ = self.ctx.run_ui(input, |ui| {
                 let r = dflt(ui.add(egui::Slider::new(v, 0.0..=1.0)), v, 0.25);
-                *rect = r.rect;
+                // The union of the rail (slider_width wide) and the value box after it.
+                *rail = egui::Rect::from_min_size(r.rect.min, egui::vec2(ui.spacing().slider_width, r.rect.height()));
+                *boxr = egui::Rect::from_min_max(egui::pos2(r.rect.right() - 20.0, r.rect.top()), r.rect.max);
                 *changed |= r.changed();
             });
-        };
-        frame(vec![], 0.0, &mut v, &mut rect, &mut changed);
-        let at = egui::pos2(rect.left() + 0.9 * rect.width().min(150.0), rect.center().y);
-        let press = |down| egui::Event::PointerButton { pos: at, button: egui::PointerButton::Primary, pressed: down, modifiers: Default::default() };
-        let mut t = 0.1;
-        frame(vec![egui::Event::PointerMoved(at)], t, &mut v, &mut rect, &mut changed);
-        for _ in 0..2 {
-            t += 0.05;
-            frame(vec![press(true)], t, &mut v, &mut rect, &mut changed);
-            t += 0.05;
-            frame(vec![press(false)], t, &mut v, &mut rect, &mut changed);
         }
-        frame(vec![], t + 0.05, &mut v, &mut rect, &mut changed);
-        assert_eq!(v, 0.25, "back to the default");
-        assert!(changed);
+        /// Clicks at `at`, `gap` seconds apart (press to press).
+        fn clicks(&mut self, at: egui::Pos2, n: usize, gap: f64) {
+            let press = |down| egui::Event::PointerButton { pos: at, button: egui::PointerButton::Primary, pressed: down, modifiers: Default::default() };
+            self.frame(vec![egui::Event::PointerMoved(at)], 1.0);
+            for k in 0..n {
+                self.frame(vec![press(true)], if k == 0 { 0.05 } else { gap - 0.05 });
+                self.frame(vec![press(false)], 0.05);
+            }
+            self.frame(vec![], 0.05);
+        }
+    }
+
+    /// Issue #2: egui's slider rail senses drags only and never reported a
+    /// click, so double-clicking the rail did nothing. At a Mac's pace (0.4 s).
+    #[test]
+    fn double_click_on_the_rail_resets() {
+        let mut b = Bench::new();
+        let at = egui::pos2(b.rail.left() + 0.9 * b.rail.width(), b.rail.center().y);
+        b.clicks(at, 2, 0.4);
+        assert_eq!(b.v, 0.25, "back to the default");
+        assert!(b.changed);
+    }
+
+    /// Two clicks far apart in time only move the slider.
+    #[test]
+    fn slow_clicks_do_not_reset() {
+        let mut b = Bench::new();
+        let at = egui::pos2(b.rail.left() + 0.9 * b.rail.width(), b.rail.center().y);
+        b.clicks(at, 2, 1.0);
+        assert!((b.v - 0.9).abs() < 0.05, "{}", b.v);
+    }
+
+    /// The value box: the first click starts typing, the second (in the text)
+    /// resets; the value stays when the box loses focus.
+    #[test]
+    fn double_click_on_the_value_box_resets() {
+        let mut b = Bench::new();
+        let at = b.boxr.center();
+        b.clicks(at, 2, 0.3);
+        b.clicks(egui::pos2(390.0, 190.0), 1, 0.3);
+        assert_eq!(b.v, 0.25);
     }
 }
 

@@ -1,5 +1,9 @@
 # Changes
 
+## v0.4.5 (in development)
+
+- **Double-click on a slider's rail now resets it** ([#2](https://github.com/AstroGibbon363/panostitch/issues/2), thanks to frivoal for testing): in v0.4.4 only a double-click on the number box worked, because the slider's rail never reported clicks; the test had clicked the box. A test now double-clicks every slider in the window as a user would. Two clicks also count as a double-click up to 0.5 s apart (as on macOS and Windows), not 0.3 s.
+
 ## v0.4.4
 
 Released 2026-12-04. Double-click a slider for its default value; RBF background extraction without a sky region drawn.
