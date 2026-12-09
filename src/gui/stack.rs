@@ -445,7 +445,8 @@ fn stack_report(r: &StackResult, secs: f64, calib: &str, nlights: usize) -> supe
         hash_str(&format!("{:?}{:?}{:?}{:?}{:?}{:?}{:?}{:?}{:?}{:?}{:?}{:?}{:?}{:?}{:?}{:?}{}{:?}{:?}{:?}{:?}", c.bg_model, c.bg_samples, c.bg_smooth, c.bg_tolerance, c.color_cal, c.manual_cal.temperature, c.manual_cal.tint, c.manual_cal.background, c.manual_cal.white, c.bg_extraction, c.color_calibration, c.color_noise, c.light_pollution, c.enhance_stars, c.auto_brightness, c.hdr, c.tone.name(), c.stretch, c.color_space, c.sky.mode, self.raw_small.as_ref().map(|r| r.0.w)))
     }
 
-    fn poll(&mut self) {
+    /// Take in what the background jobs sent (also while the tab is not on show).
+    pub(crate) fn poll(&mut self) {
         while let Ok(m) = self.rx.try_recv() {
             match m {
                 Msg::Preview(p, img, hw) => {

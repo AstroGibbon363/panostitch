@@ -832,3 +832,39 @@ fn rbf_without_a_sky_region() {
         assert!(p.samples.len() > 8, "{mode:?}: {} samples", p.samples.len());
     }
 }
+
+/// A pair counts its inliers against the matches where the two images overlap,
+/// not against wrong matches elsewhere (repeating patterns, things near a
+/// hand-held camera); fifty agreeing inliers make a pair whatever their share.
+#[test]
+fn pair_acceptance_counts_the_overlap() {
+    // Image j (400 × 600) lies 450 px right of image i: they share a strip 150 px wide.
+    let h = st::M3::new(1.0, 0.0, 450.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0);
+    let (hh, ww) = (400usize, 600usize);
+    let mut pi: Vec<st::Pt> = Vec::new();
+    let mut pj: Vec<st::Pt> = Vec::new();
+    // 40 right matches in the shared strip.
+    for k in 0..40 {
+        let (x, y) = (5.0 + (k % 8) as f64 * 17.0, 10.0 + (k / 8) as f64 * 70.0);
+        pj.push([x, y]);
+        pi.push([x + 450.0, y]);
+    }
+    // 300 wrong matches outside it (a railing repeated across both photos).
+    for k in 0..300 {
+        pj.push([200.0 + (k % 20) as f64 * 19.0, 5.0 + (k / 20) as f64 * 25.0]);
+        pi.push([10.0 + (k % 20) as f64 * 20.0, 7.0 + (k / 20) as f64 * 25.0]);
+    }
+    let inl: Vec<st::Pt> = pj[..40].to_vec();
+    let nf = st::matches_in_overlap(&h, &pi, &pj, (hh, ww), (hh, ww));
+    assert_eq!(nf, 40, "matches in the overlap");
+    assert!(st::accept_pair(nf, 40, &h, hh, ww, 20, &inl).0, "accepted");
+    // Counted against all 340 matches it was rejected.
+    assert!(!st::accept_pair(pi.len(), 40, &h, hh, ww, 20, &inl).0);
+    // 30 wrong matches inside the strip as well: 40 of 70 is still a pair; 12 of 70 is not.
+    assert!(st::accept_pair(70, 40, &h, hh, ww, 10, &inl).0);
+    assert!(!st::accept_pair(70, 12, &h, hh, ww, 10, &inl[..12]).0);
+    // Fifty inliers are a pair even among a thousand matches.
+    let many: Vec<st::Pt> = (0..50).map(|k| [5.0 + (k % 10) as f64 * 14.0, 10.0 + (k / 10) as f64 * 80.0]).collect();
+    assert!(st::accept_pair(1000, st::STRONG_INLIERS, &h, hh, ww, 20, &many).0);
+    assert!(!st::accept_pair(1000, st::STRONG_INLIERS - 1, &h, hh, ww, 20, &many).0);
+}

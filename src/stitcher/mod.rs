@@ -581,14 +581,39 @@ pub fn candidate_pairs(n: usize, mode: Layout, cols: usize, snake: bool) -> Vec<
     }
 }
 
-/// Is a RANSAC result a real overlap? Returns (accepted, reason). `pts`: the
-/// inliers in image j (the one `h` maps).
+/// Matches lying where the two images overlap (by `h`, which maps image j into
+/// image i): only those can be right, so only those count against the inliers
+/// (Brown & Lowe's n_f). Matches elsewhere are wrong by necessity: on repeating
+/// patterns (railings, tiles, windows) and things near the camera (a hand-held
+/// photo indoors) there can be many, and counting them rejected good pairs.
+pub fn matches_in_overlap(h: &M3, pi: &[Pt], pj: &[Pt], size_i: (usize, usize), size_j: (usize, usize)) -> usize {
+    let hi = inv(h);
+    let inside = |m: &M3, p: Pt, (hh, ww): (usize, usize)| {
+        let v = m * Vector3::new(p[0], p[1], 1.0);
+        if v[2] <= 0.0 {
+            return false;
+        }
+        let (x, y) = (v[0] / v[2], v[1] / v[2]);
+        (0.0..=ww as f64 + 1.0).contains(&x) && (0.0..=hh as f64 + 1.0).contains(&y)
+    };
+    pi.iter().zip(pj).filter(|(a, b)| inside(h, **b, size_i) && inside(&hi, **a, size_j)).count()
+}
+
+/// Inliers that make a pair whatever share of the matches they are.
+pub const STRONG_INLIERS: usize = 50;
+
+/// Is a RANSAC result a real overlap? Returns (accepted, reason). `nmatches`:
+/// the matches in the overlap (`matches_in_overlap`); `pts`: the inliers in
+/// image j (the one `h` maps).
 pub fn accept_pair(nmatches: usize, ninliers: usize, h: &M3, hgt: usize, wid: usize, min_inliers: usize, pts: &[Pt]) -> (bool, String) {
     if ninliers < min_inliers {
         return (false, format!("only {ninliers} inliers (need {min_inliers})"));
     }
-    if (ninliers as f64) < 8.0 + 0.2 * nmatches as f64 {
-        return (false, format!("{ninliers} inliers of {nmatches} matches is too few to be a real overlap"));
+    // Few inliers among many matches: perhaps chance. Fifty or more agreeing on
+    // one transform are not chance, whatever their share (parallax: things near
+    // the camera move against the distance, and one transform fits only part).
+    if ninliers < STRONG_INLIERS && (ninliers as f64) < 8.0 + 0.2 * nmatches as f64 {
+        return (false, format!("{ninliers} inliers of {nmatches} matches in the overlap is too few to be a real overlap"));
     }
     if !plausible(h, hgt, wid) && !plausible_overlap(h, pts, hgt, wid) {
         return (false, "the transform folds or strongly distorts the image".into());
@@ -1205,7 +1230,8 @@ pub fn stitch(imgs: &[Img], p: &StitchParams, log: &mut dyn FnMut(String)) -> Re
     for (i, j) in candidate_pairs(n, p.layout, cols, p.snake) {
         let (pi, pj) = match_pair(&feats[i], &feats[j], p.ratio, p.max_distance);
         let Ok((hij, inl)) = ransac(&pj, &pi, p.model, 2000, p.ransac_thresh) else { continue };
-        if !accept_pair(pi.len(), inl.len(), &hij, imgs[j].h, imgs[j].w, p.min_inliers, &inl.iter().map(|&k| pj[k]).collect::<Vec<_>>()).0 {
+        let nf = matches_in_overlap(&hij, &pi, &pj, (imgs[i].h, imgs[i].w), (imgs[j].h, imgs[j].w));
+        if !accept_pair(nf, inl.len(), &hij, imgs[j].h, imgs[j].w, p.min_inliers, &inl.iter().map(|&k| pj[k]).collect::<Vec<_>>()).0 {
             continue;
         }
         log(format!("Pair {}-{}: {} matches, {} inliers", i + 1, j + 1, pi.len(), inl.len()));

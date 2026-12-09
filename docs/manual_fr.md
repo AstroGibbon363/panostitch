@@ -94,7 +94,10 @@ panostitch nuit.tlproj              # s'ouvre dans l'onglet Timelapse
 - La fenêtre s'ouvre en une ou deux secondes. Si aucune n'apparaît, lancez le
   programme depuis un terminal : les messages d'erreur y sont affichés.
 - Les tâches longues utilisent au plus 85 % des cœurs du processeur et laissent
-  15 % de la mémoire libre, pour que l'ordinateur reste utilisable.
+  15 % de la mémoire libre, pour que l'ordinateur reste utilisable. Les photos
+  sont chargées autant à la fois que la mémoire libre le permet : un
+  ordinateur avec peu de mémoire en charge moins à la fois au lieu d'en
+  manquer.
 
 **Le premier démarrage** ouvre la **fenêtre d'accueil** : choisissez la langue
 (l'anglais si vous n'en choisissez pas d'autre), l'apparence (sombre ou claire,
@@ -241,10 +244,13 @@ valeur peut encore être changée ensuite.
 | Préréglage | Pour | Réglages principaux |
 |---|---|---|
 | **paysage de jour** | panoramas de jour, appareil tourné sur place | débruitage léger, homographie, cylindrique |
+| **à main levée / téléphone / intérieur** | photos à main levée (téléphone, appareil sans trépied), intérieurs, objets proches | plus de coins, appariement plus souple qui tolère les petits décalages de la main, homographie, cylindrique |
 | **astro / paysage de nuit** | ciels nocturnes, Voie lactée sur un paysage | fort débruitage, appariement plus souple, sphérique, seuil des coins plus haut (moins de faux coins dans le bruit). Luminosité : **Exposition automatique** ou **Exposition (EV)** ; les préréglages n'y touchent pas |
 | **mosaïque de ciel profond** | mosaïques de champs stellaires au télescope, p. ex. FITS | peu de débruitage (les étoiles sont minuscules), modèle de similitude (décalage + rotation de champ), pas d'affinage, rectilinéaire ; utilisez **Étirement automatique** |
 | **macro / microscope** | une lame ou une platine déplacée sous un appareil fixe | modèle de translation (les images ne font que se décaler), pas d'affinage, rectilinéaire |
 | **scan / document plat** | cartes, tableaux, documents photographiés par morceaux | modèle affine, pas d'affinage, rectilinéaire |
+
+Les photos en portrait sont redressées selon leur étiquette d'orientation (JPEG, TIFF et PNG de téléphones et d'appareils, comme les fichiers RAW), comme les montrent les autres programmes.
 
 ### 4.1 Images
 
@@ -1191,7 +1197,7 @@ ou TIFF, pas en JPEG ou PNG.
 | **Les images FITS paraissent vertes** | Les images brutes de caméras couleur ne sont pas équilibrées en blanc. Empilez-les et calibrez les couleurs d'abord, ou corrigez la couleur du résultat dans un logiciel d'astronomie. |
 | **Peu de points clés jaunes** | Baissez le **Seuil des coins** ; montez **Points clés max.** ; montez **Taille de détection (px)**. |
 | **Points clés surtout sur l'herbe, le ciel ou le bruit** | Montez **Débruitage (σ px)** à 2–3. |
-| **Images marquées UNLINKED** | Regardez-les : chevauchent-elles vraiment une autre image ? Montez **Test du ratio** (0,85–0,9) et **Distance max.** (0,4), baissez **Inliers min.**, montez **Débruitage (σ px)**, puis **Apparier** à nouveau. Si cela échoue encore, activez **montrer les images non reliées** et placez-les avec **Ctrl+glisser**. |
+| **Images marquées UNLINKED** | Regardez-les : chevauchent-elles vraiment une autre image ? Photos à main levée (téléphone) : choisissez le préréglage **à main levée / téléphone / intérieur** et **Apparier** de nouveau. Montez **Test du ratio** (0,85–0,9) et **Distance max.** (0,4), baissez **Inliers min.**, montez **Débruitage (σ px)**, puis **Apparier** à nouveau. Si cela échoue encore, activez **montrer les images non reliées** et placez-les avec **Ctrl+glisser**. |
 | **Un trou au zénith, ou des images de ciel seul non reliées (UNLINKED)** | Utilisez les fichiers RAW (leur focale et leur heure de prise sont nécessaires), gardez **toutes les paires** et cliquez de nouveau sur **Apparier** : les images de ciel seul sont alors appariées par leurs étoiles. Chaque image de ciel a besoin de quelques dizaines d'étoiles et d'un bon recouvrement avec ses voisines. |
 | **Rangées vers le bas (ou le nadir) non reliées** | Le sol photographié de près se décale au moindre mouvement de l'appareil (parallaxe), et l'herbe de nuit n'est presque que du bruit. Prenez les rangées du sol avec une tête panoramique qui tourne autour de l'objectif, ou masquez le nadir après coup. |
 | **Nuages, eau ou autres choses qui bougent** | Ils changent d'une prise à l'autre et ne peuvent pas être appariés de façon fiable (les images ne montrant que des nuages restent en général non reliées). Photographiez ces parties vite, l'une après l'autre, ou placez-les à la main. |
@@ -1202,7 +1208,7 @@ ou TIFF, pas en JPEG ou PNG.
 | **Haut ou bas très étiré** | Utilisez la projection **sphérique** ; la ligne d'état la propose quand le panorama monte ou descend très loin. |
 | **Panorama comprimé ou étiré** | Ajustez **Focale (× auto)**. |
 | **Panorama énorme et déformé** | Une mauvaise paire (vérifiez les paires), ou utilisez **sphérique** / **cylindrique** au lieu de rectilinéaire. |
-| **Lent ou mémoire insuffisante** | Activez **RAW en demi-taille** avant le chargement ; baissez **Taille de l'aperçu (px)**. Les images en pleine résolution demandent environ 12 octets par pixel chacune, environ 300 Mo pour une image de 24 Mpx. Avec beaucoup d'images, l'appariement *toutes les paires* prend plus de temps ; *grille* est plus rapide si vous connaissez la disposition. |
+| **Lent ou mémoire insuffisante** | Activez **RAW en demi-taille** avant le chargement ; baissez **Taille de l'aperçu (px)**. Les images en pleine résolution demandent environ 12 octets par pixel chacune, environ 300 Mo pour une image de 24 Mpx (75 Mo en demi-taille). Avec beaucoup d'images, l'appariement *toutes les paires* prend plus de temps ; *grille* est plus rapide si vous connaissez la disposition. Quand l'enregistrement demande plus de mémoire qu'il n'en reste, le message indique quelle **Taille de sortie** convient. |
 | **Le recadrage automatique ne garde qu'une fine bande** | Le panorama est courbé. Redressez-le d'abord avec **Tangage (°)** et **Roulis (°)** (et choisissez une projection adaptée), puis **Recadrage automatique** à nouveau. |
 | **Un projet s'ouvre sans certaines images** | La ligne d'état liste les fichiers manquants. Ils ont été déplacés ou renommés, et pas avec le fichier de projet. Remettez-les en place, ou ajoutez-les à nouveau et appariez. |
 | **Annuler ne fait rien** | L'annulation porte sur des changements stabilisés ; attendez un instant après le dernier changement. Pendant une étape (*Occupé*), l'annulation attend. |
@@ -1223,6 +1229,14 @@ panostack --preview lights/            # vérification rapide, rien n'est enregi
 ```
 
 Le rapport des images et le journal du traitement sont affichés à la fin.
+
+**Moins de mémoire :** un serveur, un ordinateur partagé ou un conteneur
+peuvent donner au programme moins de mémoire que la machine n'en a. Les
+limites des conteneurs (cgroups de Linux) sont respectées d'elles-mêmes ;
+`PANOSTITCH_MAX_MEMORY=6` limite le programme à 6 Go sur tout système (la
+fenêtre et `panostack`). Les images sont alors chargées moins à la fois, et
+un fichier trop grand pour être enregistré indique quelle taille de sortie
+convient.
 
 **Assembler depuis votre propre programme Rust :** ajoutez PanoStitch comme
 dépendance (`panostitch = { path = "…/PanoStitch" }` dans votre `Cargo.toml`),

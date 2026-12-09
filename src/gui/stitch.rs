@@ -169,6 +169,7 @@ impl Params {
     fn preset(&mut self, name: &str) -> &'static str {
         let (det, nkp, thr, den, ratio, maxd, tol, mininl, model, refine, proj, note) = match name {
             "day landscape" => (2000, 5000, 0.001, 0.5, 0.8, 0.35, 4.0, 20, Model::Homography, true, Projection::Cylindrical, tr("Daylight panorama, camera rotated in place.")),
+            "handheld / phone / indoors" => (2000, 8000, 0.0007, 0.5, 0.8, 0.38, 8.0, 12, Model::Homography, true, Projection::Cylindrical, tr("Photos taken by hand (a phone, a camera without a tripod), also indoors or of things nearby: looser matching that allows for the hand's small shifts.")),
             "astro / night landscape" => (2000, 6000, 0.0035, 2.0, 0.85, 0.38, 5.0, 16, Model::Homography, true, Projection::Spherical, tr("Night or Milky Way panorama: more denoising, looser matching, spherical projection.")),
             "deep-sky mosaic" => (3000, 4000, 0.002, 0.75, 0.75, 0.3, 3.0, 12, Model::Similarity, false, Projection::Rectilinear, tr("Telescope mosaic: frames only shift and rotate. Use Auto stretch to see faint detail.")),
             "macro / microscope" => (2000, 5000, 0.001, 1.0, 0.8, 0.35, 3.0, 15, Model::Translation, false, Projection::Rectilinear, tr("Stage moved under a fixed camera: frames only shift.")),
@@ -196,7 +197,7 @@ impl Params {
     }
 }
 
-const PRESETS: [&str; 5] = ["day landscape", "astro / night landscape", "deep-sky mosaic", "macro / microscope", "scan / flat document"]; // tr
+const PRESETS: [&str; 6] = ["day landscape", "handheld / phone / indoors", "astro / night landscape", "deep-sky mosaic", "macro / microscope", "scan / flat document"]; // tr
 /// The presets for the night sky (not offered in Day mode).
 const NIGHT_PRESETS: [&str; 2] = ["astro / night landscape", "deep-sky mosaic"];
 
@@ -737,29 +738,57 @@ impl StitchTab {
             // and everything (not just this program) stops responding.
             let reserve = memory_reserve();
             let full = std::sync::atomic::AtomicBool::new(false);
-            let res: Vec<Result<Item, String>> = ps
-                .par_iter()
-                .map(|p| {
-                    if p.is_empty() {
-                        return Err(String::new());
+            // Memory to decode one photo, from the first photo: about 48 bytes per
+            // pixel of the sensor for RAW files (measured: 433 MB for 10 MP, half
+            // size or not), 20 for the others (the file's data and the image in floats).
+            let need = std::sync::Mutex::new(0.0f64);
+            let one = |p: &String| -> Result<Item, String> {
+                if p.is_empty() {
+                    return Err(String::new());
+                }
+                if full.load(std::sync::atomic::Ordering::Relaxed) {
+                    return Err(format!("{LOWMEM}{}", basename(p)));
+                }
+                let native = if opt.half && io::is_raw(p) { 2.0 } else { 1.0 };
+                let est = *need.lock().unwrap_or_else(|e| e.into_inner());
+                if est > 0.0 && available_memory() < reserve {
+                    full.store(true, std::sync::atomic::Ordering::Relaxed);
+                    return Err(format!("{LOWMEM}{}", basename(p)));
+                }
+                let r = io::load_any(p, &opt).map(|img| {
+                    if est == 0.0 {
+                        let per_px = if io::is_raw(p) { 48.0 } else { 20.0 };
+                        *need.lock().unwrap_or_else(|e| e.into_inner()) = per_px * (img.w * img.h) as f64 * native * native;
                     }
-                    if full.load(std::sync::atomic::Ordering::Relaxed) {
-                        return Err(format!("{LOWMEM}{}", basename(p)));
-                    }
-                    let native = if opt.half && io::is_raw(p) { 2.0 } else { 1.0 };
-                    let r = io::load_any(p, &opt).map(|img| {
-                        let f = (DISP_MAX as f64 / img.w.max(img.h) as f64).min(1.0);
-                        let disp = if f < 1.0 { resize(&img, f) } else { img.clone() };
-                        Item { path: p.clone(), img: Arc::new(img), disp: Arc::new(disp), f, feats: None, featkey: None, gain: 1.0, offset: [0.0; 2], native, shot: io::shot_info(p), stars: None, sky_map: None }
-                    });
-                    if available_memory() < reserve {
-                        full.store(true, std::sync::atomic::Ordering::Relaxed);
-                    }
-                    let k = done.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1;
-                    let _ = tx.send(Msg::Status(crate::trf!("Loading {}/{}: {}", k, n, basename(p))));
-                    r
-                })
-                .collect();
+                    // The copy for the screen; a photo not much larger serves as it
+                    // (a half-size RAW: 120 photos of 10 MP keep 2.4 GB less).
+                    let img = Arc::new(img);
+                    let f = (DISP_MAX as f64 / img.w.max(img.h) as f64).min(1.0);
+                    let (disp, f) = if f < 0.6 { (Arc::new(resize(&img, f)), f) } else { (img.clone(), 1.0) };
+                    Item { path: p.clone(), img, disp, f, feats: None, featkey: None, gain: 1.0, offset: [0.0; 2], native, shot: io::shot_info(p), stars: None, sky_map: None }
+                });
+                if available_memory() < reserve {
+                    full.store(true, std::sync::atomic::Ordering::Relaxed);
+                }
+                let k = done.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1;
+                let _ = tx.send(Msg::Status(crate::trf!("Loading {}/{}: {}", k, n, basename(p))));
+                r
+            };
+            // The first photo alone (it tells the memory each needs), then the rest in parallel.
+            let first = ps.iter().position(|p| !p.is_empty()).unwrap_or(0);
+            let mut res: Vec<Result<Item, String>> = Vec::with_capacity(ps.len());
+            res.extend(ps[..first].iter().map(|_| Err(String::new())));
+            if first < ps.len() {
+                res.push(one(&ps[first]));
+                // The first did not load: assume a large photo (0.5 GB to decode).
+                let mut nd = need.lock().unwrap_or_else(|e| e.into_inner());
+                if *nd == 0.0 {
+                    *nd = 5e8;
+                }
+                let est = *nd;
+                drop(nd);
+                res.extend(crate::sys::map_in_memory(&ps[first + 1..], |_| est, one));
+            }
             let mut items = Vec::new();
             let mut failed = Vec::new();
             for r in res {
@@ -928,7 +957,8 @@ impl StitchTab {
                     let name = crate::trf!("Pair {}–{} ({})", i + 1, j + 1, tr(p.model.name()));
                     match ransac(&p2, &p1, p.model, 2000, p.tol) {
                         Ok((h, inl)) => {
-                            let (ok, why) = accept_pair(p1.len(), inl.len(), &h, sizes[j].0, sizes[j].1, p.mininl, &inl.iter().map(|&k| p2[k]).collect::<Vec<_>>());
+                            let nf = matches_in_overlap(&h, &p1, &p2, sizes[i], sizes[j]);
+                            let (ok, why) = accept_pair(nf, inl.len(), &h, sizes[j].0, sizes[j].1, p.mininl, &inl.iter().map(|&k| p2[k]).collect::<Vec<_>>());
                             let err = inl.iter().map(|&k| reproj_err(&h, p2[k], p1[k])).sum::<f64>() / inl.len().max(1) as f64;
                             let msg = crate::trf!("{}: {} matches, {} inliers ({}%), mean error {} px{}", name, p1.len(), inl.len(), 100 * inl.len() / p1.len().max(1), format!("{err:.2}"), if ok { String::new() } else { format!("\nREJECTED: {why}.") });
                             PairRes { i, j, p1: Arc::new(p1), p2: Arc::new(p2), h, inl: Arc::new(inl), ok, listed: listed || ok, msg, stars: false }
@@ -1609,7 +1639,8 @@ impl StitchTab {
         r
     }
 
-    fn poll(&mut self, ctx: &egui::Context) {
+    /// Take in what the background jobs sent (also while the tab is not on show).
+    pub(crate) fn poll(&mut self, ctx: &egui::Context) {
         self.poll_messages(ctx);
         // A job has ended: count its time (saving is reported on its own).
         if !self.busy {
@@ -2539,7 +2570,8 @@ impl StitchTab {
                 self.ask_save_pano();
                 self.post_after = self.dialog.as_ref().is_some_and(|d| d.1 == "save");
             }
-            if ui.add_enabled(!self.undo.is_empty(), egui::Button::new(tr("↶ Undo"))).on_hover_text(format!("{} (Ctrl+Z)", self.undo.last().map(|u| u.1.clone()).unwrap_or_default())).clicked() {
+            // A change still settling (the last 0.4 s) can be undone too.
+            if ui.add_enabled(!self.undo.is_empty() || self.pending.is_some(), egui::Button::new(tr("↶ Undo"))).on_hover_text(format!("{} (Ctrl+Z)", self.undo.last().map(|u| u.1.clone()).unwrap_or_default())).clicked() {
                 self.step(false);
             }
             if ui.add_enabled(!self.redo.is_empty(), egui::Button::new(tr("↷ Redo"))).on_hover_text(crate::trf!("{} (Ctrl+Y or Ctrl+Shift+Z)", self.redo.last().map(|u| u.1.clone()).unwrap_or_default())).clicked() {

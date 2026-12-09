@@ -86,7 +86,9 @@ panostitch night.tlproj             # opens in the Timelapse tab
 - The window opens within a second or two. If no window appears, start the
   program from a terminal: error messages are shown there.
 - Long jobs use at most 85 % of the CPU cores and leave 15 % of the memory
-  free, so the computer stays usable.
+  free, so the computer stays usable. Photos are loaded as many at a time as
+  the free memory allows, so a PC with little memory loads fewer at once
+  instead of running out.
 
 **The first start** opens the **welcome window**: choose the language (English
 unless you pick another), the look (dark or light, modern or classic) and what
@@ -223,10 +225,13 @@ changed afterwards.
 | Preset | For | Main settings |
 |---|---|---|
 | **day landscape** | daylight panoramas, camera rotated in place | light denoising, homography, cylindrical |
+| **handheld / phone / indoors** | photos taken by hand (a phone, a camera without a tripod), indoors, things nearby | more corners, looser matching that allows for the hand's small shifts, homography, cylindrical |
 | **astro / night landscape** | night skies, Milky Way over a landscape | strong denoising, looser matching, spherical, higher corner threshold (fewer false corners in the noise). Brightness: **Auto exposure** or **Exposure (EV)**; presets leave it alone |
 | **deep-sky mosaic** | telescope mosaics of star fields, e.g. FITS | little denoising (stars are tiny), similarity model (shift + field rotation), no refinement, rectilinear; use **Auto stretch** |
 | **macro / microscope** | a slide or stage moved under a fixed camera | translation model (frames only shift), no refinement, rectilinear |
 | **scan / flat document** | maps, paintings, documents photographed in parts | affine model, no refinement, rectilinear |
+
+Portrait photos are turned upright by their orientation tag (JPEG, TIFF and PNG from phones and cameras as well as RAW files), as they show in other programs.
 
 ### 4.1 Images
 
@@ -1113,7 +1118,7 @@ JPEG or PNG.
 | **FITS images look green** | Raw colour-camera frames are not white-balanced. Stack and colour-calibrate them first, or correct the colour of the result in astronomy software. |
 | **Few yellow keypoints** | Lower the **Corner threshold**; raise **Max keypoints**; raise **Detection size**. |
 | **Keypoints mostly on grass, sky or noise** | Raise **Denoise** to 2–3. |
-| **Images marked UNLINKED** | Look at them: do they really overlap another image? Raise **Ratio test** (0.85–0.9) and **Max distance** (0.4), lower **Min. inliers**, raise **Denoise**, then **Match** again. If it still fails, switch on **show unlinked images** and place them with **Ctrl+drag**. |
+| **Images marked UNLINKED** | Look at them: do they really overlap another image? Photos taken by hand (a phone): choose the **handheld / phone / indoors** preset and **Match** again. Raise **Ratio test** (0.85–0.9) and **Max distance** (0.4), lower **Min. inliers**, raise **Denoise**, then **Match** again. If it still fails, switch on **show unlinked images** and place them with **Ctrl+drag**. |
 | **A hole at the zenith, or sky-only frames UNLINKED** | Use the RAW files (their focal length and capture time are needed), keep **all pairs**, and **Match** again: sky-only frames are then matched by their stars. Each sky frame needs a few dozen stars and a good overlap with its neighbours. |
 | **Rows looking down (or the nadir) UNLINKED** | Ground shot from close by shifts with the smallest movement of the camera (parallax), and grass at night is mostly noise. Shoot the ground rows from a panoramic head that turns around the lens, or patch the nadir later. |
 | **Clouds, water, or other moving things** | They change between shots, so they cannot be matched reliably (frames showing only clouds usually stay unlinked). Shoot such parts quickly one after another, or place them by hand. |
@@ -1124,7 +1129,7 @@ JPEG or PNG.
 | **Strongly stretched top or bottom** | Use the **spherical** projection; the status line suggests it when the panorama reaches far up or down. |
 | **Panorama squeezed or stretched** | Adjust **Focal (× auto)**. |
 | **Huge, distorted panorama** | A wrong pair (check the pairs), or use **spherical** / **cylindrical** instead of rectilinear. |
-| **Slow or out of memory** | Turn on **half size** before loading; lower **Preview size**. Full-resolution images need roughly 12 bytes per pixel each, about 300 MB for a 24 MP image. With many images, *all pairs* matching takes longer; *grid* is faster when you know the layout. |
+| **Slow or out of memory** | Turn on **half size** before loading; lower **Preview size**. Full-resolution images need roughly 12 bytes per pixel each, about 300 MB for a 24 MP image (75 MB at half size). With many images, *all pairs* matching takes longer; *grid* is faster when you know the layout. When saving needs more memory than is free, the message says which **Output size** fits. |
 | **Auto crop keeps only a thin strip** | The panorama is bent. Straighten it with **Pitch** and **Roll** (and choose a suitable projection) first, then **Auto crop** again. |
 | **A project opens without some images** | The status line lists the missing files. They were moved or renamed, and not together with the project file. Put them back, or add them again and match. |
 | **Undo does nothing** | Undo works on settled changes; wait a moment after the last change. While a step runs (*Busy*), undo waits. |
@@ -1144,6 +1149,12 @@ panostack --preview lights/            # quick check, nothing saved
 ```
 
 The frame report and the process log are printed at the end.
+
+**Less memory:** a server, a shared PC or a container may give the program
+less memory than the machine has. Container limits (Linux cgroups) are
+followed by themselves; `PANOSTITCH_MAX_MEMORY=6` keeps the program to 6 GB
+on any system (the window and `panostack`). Images are then loaded fewer at a
+time, and a file too large to save says which output size fits.
 
 **Stitching from your own Rust program:** add PanoStitch as a dependency
 (`panostitch = { path = "…/PanoStitch" }` in your `Cargo.toml`), then:

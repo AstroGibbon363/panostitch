@@ -91,7 +91,9 @@ panostitch noche.tlproj             # se abre en la pestaña Timelapse
 - La ventana se abre en uno o dos segundos. Si no aparece, inicie el programa
   desde un terminal: allí se muestran los mensajes de error.
 - Los trabajos largos usan como mucho el 85 % de los núcleos del procesador y
-  dejan libre el 15 % de la memoria, así el ordenador sigue usable.
+  dejan libre el 15 % de la memoria, así el ordenador sigue usable. Las fotos
+  se cargan tantas a la vez como permite la memoria libre: un ordenador con
+  poca memoria carga menos a la vez en lugar de quedarse sin ella.
 
 **El primer inicio** abre la **ventana de bienvenida**: elija el idioma (inglés
 si no elige otro), el aspecto (oscuro o claro, moderno o clásico) y qué
@@ -234,10 +236,13 @@ puede cambiar después.
 | Preajuste | Para | Ajustes principales |
 |---|---|---|
 | **paisaje de día** | panorámicas diurnas, cámara girada en el sitio | poca reducción de ruido, homografía, cilíndrica |
+| **a mano / móvil / interiores** | fotos a mano (móvil, cámara sin trípode), interiores, cosas cercanas | más esquinas, emparejado más tolerante que admite los pequeños desplazamientos de la mano, homografía, cilíndrica |
 | **astro / paisaje nocturno** | cielos nocturnos, Vía Láctea sobre un paisaje | mucha reducción de ruido, emparejado más tolerante, esférica, umbral de esquinas más alto (menos esquinas falsas en el ruido). Brillo: **Exposición automática** o **Exposición (EV)**; los ajustes predefinidos no lo cambian |
 | **mosaico de cielo profundo** | mosaicos de campos estelares con telescopio, p. ej. FITS | poca reducción de ruido (las estrellas son diminutas), modelo de semejanza (desplazamiento + rotación de campo), sin refinado, rectilínea; use **Estirado automático** |
 | **macro / microscopio** | un portaobjetos o una plataforma movidos bajo una cámara fija | modelo de traslación (las tomas solo se desplazan), sin refinado, rectilínea |
 | **escaneo / documento plano** | mapas, cuadros, documentos fotografiados por partes | modelo afín, sin refinado, rectilínea |
+
+Las fotos en vertical se enderezan según su etiqueta de orientación (JPEG, TIFF y PNG de móviles y cámaras, y también los RAW), como las muestran otros programas.
 
 ### 4.1 Imágenes
 
@@ -1172,7 +1177,7 @@ XISF o TIFF, no como JPEG o PNG.
 | **Las imágenes FITS se ven verdes** | Las tomas RAW de cámaras a color no tienen balance de blancos. Apílelas y calibre el color antes, o corrija el color del resultado en software de astronomía. |
 | **Pocos puntos clave amarillos** | Baje el **Umbral de esquinas**; suba **Puntos clave máx.**; suba **Tamaño de detección (px)**. |
 | **Puntos clave sobre todo en hierba, cielo o ruido** | Suba **Reducir ruido (σ px)** a 2–3. |
-| **Imágenes marcadas UNLINKED** | Mírelas: ¿se solapan de verdad con otra imagen? Suba **Prueba de razón** (0,85–0,9) y **Distancia máx.** (0,4), baje **Inliers mín.**, suba **Reducir ruido (σ px)** y pulse **Emparejar** otra vez. Si sigue fallando, active **mostrar imágenes no enlazadas** y colóquelas con **Ctrl+arrastrar**. |
+| **Imágenes marcadas UNLINKED** | Mírelas: ¿se solapan de verdad con otra imagen? Fotos a mano (móvil): elija el ajuste **a mano / móvil / interiores** y vuelva a **Emparejar**. Suba **Prueba de razón** (0,85–0,9) y **Distancia máx.** (0,4), baje **Inliers mín.**, suba **Reducir ruido (σ px)** y pulse **Emparejar** otra vez. Si sigue fallando, active **mostrar imágenes no enlazadas** y colóquelas con **Ctrl+arrastrar**. |
 | **Un agujero en el cenit, o tomas solo de cielo sin enlazar (UNLINKED)** | Use los archivos RAW (se necesitan su distancia focal y su hora), mantenga **todos los pares** y pulse **Emparejar** de nuevo: las tomas solo de cielo se emparejan entonces por sus estrellas. Cada toma de cielo necesita unas decenas de estrellas y un buen solapamiento con sus vecinas. |
 | **Filas hacia abajo (o el nadir) sin enlazar** | El suelo fotografiado de cerca se desplaza con el menor movimiento de la cámara (paralaje), y la hierba de noche es sobre todo ruido. Haga las filas del suelo con un cabezal panorámico que gire alrededor del objetivo, o tape el nadir después. |
 | **Nubes, agua u otras cosas que se mueven** | Cambian entre tomas, así que no se pueden emparejar de forma fiable (las tomas con solo nubes suelen quedar sin enlazar). Haga esas partes rápido, una tras otra, o colóquelas a mano. |
@@ -1183,7 +1188,7 @@ XISF o TIFF, no como JPEG o PNG.
 | **Arriba o abajo muy estirado** | Use la proyección **esférica**; la línea de estado la sugiere cuando la panorámica llega muy arriba o abajo. |
 | **Panorámica comprimida o estirada** | Ajuste **Focal (× auto)**. |
 | **Panorámica enorme y deformada** | Un par erróneo (revise los pares), o use **esférica** / **cilíndrica** en vez de rectilínea. |
-| **Lento o sin memoria** | Active **RAW a medio tamaño** antes de cargar; baje **Tamaño de vista previa (px)**. Las imágenes a resolución completa necesitan unos 12 bytes por píxel cada una, unos 300 MB para una imagen de 24 MP. Con muchas imágenes, el emparejado de *todos los pares* tarda más; *rejilla* es más rápido si conoce la disposición. |
+| **Lento o sin memoria** | Active **RAW a medio tamaño** antes de cargar; baje **Tamaño de vista previa (px)**. Las imágenes a resolución completa necesitan unos 12 bytes por píxel cada una, unos 300 MB para una imagen de 24 MP (75 MB a medio tamaño). Con muchas imágenes, el emparejado de *todos los pares* tarda más; *rejilla* es más rápido si conoce la disposición. Cuando guardar necesita más memoria de la libre, el mensaje dice qué **Tamaño de salida** cabe. |
 | **El recorte automático deja solo una franja fina** | La panorámica está curvada. Enderécela antes con **Cabeceo (°)** y **Alabeo (°)** (y elija una proyección adecuada), luego **Recorte automático** otra vez. |
 | **Un proyecto se abre sin algunas imágenes** | La línea de estado lista los archivos que faltan. Se movieron o renombraron, y no junto con el archivo de proyecto. Devuélvalos a su sitio, o añádalos de nuevo y empareje. |
 | **Deshacer no hace nada** | Deshacer trabaja con cambios asentados; espere un momento tras el último cambio. Mientras se ejecuta un paso (*Ocupado*), deshacer espera. |
@@ -1204,6 +1209,13 @@ panostack --preview lights/            # comprobación rápida, no se guarda nad
 ```
 
 El informe de tomas y el registro del proceso se imprimen al final.
+
+**Menos memoria:** un servidor, un ordenador compartido o un contenedor
+pueden dar al programa menos memoria de la que tiene la máquina. Los límites
+de los contenedores (cgroups de Linux) se respetan solos;
+`PANOSTITCH_MAX_MEMORY=6` limita el programa a 6 GB en cualquier sistema (la
+ventana y `panostack`). Las imágenes se cargan entonces menos a la vez, y un
+archivo demasiado grande para guardar indica qué tamaño de salida cabe.
 
 **Unir desde su propio programa en Rust:** añada PanoStitch como dependencia
 (`panostitch = { path = "…/PanoStitch" }` en su `Cargo.toml`) y luego:

@@ -758,6 +758,8 @@ pub const T: &[(&str, &str, &str)] = &[
     ("light", "světlo", "Licht"),
     ("little_planet", "malá planeta", "kleiner Planet"),
     ("macro / microscope", "makro / mikroskop", "Makro / Mikroskop"),
+    ("handheld / phone / indoors", "z ruky / mobil / interiér", "aus der Hand / Handy / innen"),
+    ("Photos taken by hand (a phone, a camera without a tripod), also indoors or of things nearby: looser matching that allows for the hand's small shifts.", "Fotky z ruky (mobil, fotoaparát bez stativu), i v interiéru nebo blízkých věcí: volnější párování, které snese drobné posuny ruky.", "Aus der Hand fotografiert (Handy, Kamera ohne Stativ), auch drinnen oder nahe Dinge: lockerere Zuordnung, die kleine Verschiebungen der Hand zulässt."),
     ("matching / pairs", "párování / páry", "Zuordnen / Paare"),
     ("mercator", "Mercator", "Mercator"),
     ("mollweide", "Mollweide", "Mollweide"),

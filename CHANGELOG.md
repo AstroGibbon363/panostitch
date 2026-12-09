@@ -1,6 +1,23 @@
 # Changes
 
-## v0.4.5 (in development)
+## v0.4.6
+
+Released 2026-12-09. Stability fixes: phone photos upright and linked, loading on a PC with little memory, tabs left busy in the background, undo right after a change.
+
+- **Photos from phones upright:** portrait JPEG, TIFF and PNG photos (phones and cameras store them sideways with an orientation tag) came in lying on their side; only RAW files were turned. Star stacking still reads frames as the sensor recorded them.
+- **Pairs no longer rejected for wrong matches outside the overlap:** a pair needed its inliers to be a fifth of *all* its matches, so repeating patterns (a railing, tiles, windows) and things near a hand-held camera, which give many wrong matches, got real overlaps rejected and photos left unlinked (the first two of five phone photos in a café, reported on Windows). Only the matches where the two photos overlap count now (as Brown and Lowe meant it), and 50 inliers agreeing on one transform make a pair whatever their share. A row of five portrait photos from a tower: all linked with every preset (before: two photos unlinked with *day landscape*).
+- **A preset for photos taken by hand:** **handheld / phone / indoors** (more corners, looser matching for the hand's small shifts).
+- **Photos load as many at a time as the free memory allows:** loading a panorama of many RAW files decoded up to 23 of them at once (about 430 MB each), whatever the memory; with 6 GB a 120-photo panorama ran out within 3 seconds and the program was killed. Each photo now starts once the memory for it is free, measured on the first one; under 6 GB the 120 photos load in 17 s.
+- **Less memory for a loaded panorama:** a photo not much larger than its copy for the screen serves as it (half-size RAW files), about a quarter less memory.
+- **Memory limits of containers and slices** (Linux cgroups: Docker, systemd) are followed; the program planned with the whole machine's memory. **`PANOSTITCH_MAX_MEMORY=6`** keeps the program to 6 GB on any system.
+- **A tab finishing in the background no longer stays busy:** a job that ended while another tab was on show (e.g. saving after *⬇ Save & post-process*) was only taken in once its tab was shown again; until then closing warned that the stitcher was still working and the window kept redrawing.
+- **↶ Undo right after a change** (Panorama and Post-processing): the button stayed grey for 0.4 s after a change, so a quick click did nothing.
+- **Tests by real clicks** for the main steps of every tab: the panorama (photos dropped on the window, *Run all steps*, the projection menu, auto exposure, even out, crop), star stacking (preset, *Start*, *Use in Post-processing*), post-processing (a slider dragged, a quarter turn, undo) and timelapse (deflicker, play forward and back, numbered images, *Make video*). They found the two fixes above.
+- Manual: the memory notes in all six languages.
+
+## v0.4.5
+
+Released 2026-12-05. The double-click on a slider's rail.
 
 - **Double-click on a slider's rail now resets it** ([#2](https://github.com/AstroGibbon363/panostitch/issues/2), thanks to frivoal for testing): in v0.4.4 only a double-click on the number box worked, because the slider's rail never reported clicks; the test had clicked the box. A test now double-clicks every slider in the window as a user would. Two clicks also count as a double-click up to 0.5 s apart (as on macOS and Windows), not 0.3 s.
 

@@ -758,6 +758,8 @@ pub const T: &[(&str, &str)] = &[
     ("light", "luz"),
     ("little_planet", "pequeño planeta"),
     ("macro / microscope", "macro / microscopio"),
+    ("handheld / phone / indoors", "a mano / móvil / interiores"),
+    ("Photos taken by hand (a phone, a camera without a tripod), also indoors or of things nearby: looser matching that allows for the hand's small shifts.", "Fotos a mano (móvil, cámara sin trípode), también en interiores o de cosas cercanas: un emparejamiento más flexible que admite los pequeños desplazamientos de la mano."),
     ("matching / pairs", "emparejado / pares"),
     ("mercator", "Mercator"),
     ("mollweide", "Mollweide"),

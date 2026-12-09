@@ -94,7 +94,9 @@ panostitch noc.tlproj               # otevře se na kartě Timelapse
 - Okno se otevře do jedné až dvou sekund. Pokud se neobjeví, spusťte program
   z terminálu: vypíše tam chybová hlášení.
 - Dlouhé úlohy používají nejvýš 85 % jader procesoru a nechávají 15 % paměti
-  volných, takže počítač zůstane použitelný.
+  volných, takže počítač zůstane použitelný. Fotky se načítají po tolika
+  najednou, kolik volná paměť dovolí: počítač s malou pamětí jich načte
+  najednou méně, místo aby mu paměť došla.
 
 **Při prvním spuštění** se otevře **uvítací okno**: zvolte jazyk (angličtina,
 pokud nevyberete jiný), vzhled (tmavý nebo světlý, moderní nebo klasický) a co
@@ -233,10 +235,13 @@ dál měnit.
 | Předvolba | Pro | Hlavní nastavení |
 |---|---|---|
 | **denní krajina** | denní panoramy, fotoaparát otáčený na místě | slabé odšumění, homografie, cylindrická projekce |
+| **z ruky / mobil / interiér** | fotky z ruky (mobil, fotoaparát bez stativu), interiéry, blízké věci | více rohů, volnější párování, které snese drobné posuny ruky, homografie, cylindrická projekce |
 | **astro / noční krajina** | noční obloha, Mléčná dráha nad krajinou | silné odšumění, volnější párování, sférická projekce, vyšší práh rohů (méně falešných rohů v šumu). Jas: **Automatická expozice** nebo **Expozice (EV)**; předvolby ho nemění |
 | **deep-sky mozaika** | mozaiky hvězdných polí z dalekohledu, např. FITS | málo odšumění (hvězdy jsou malé), model podobnosti (posun + rotace pole), bez zpřesnění, přímočará projekce; použijte **Automatické roztažení** |
 | **makro / mikroskop** | preparát nebo stolek posouvaný pod pevným fotoaparátem | model posunu (snímky se jen posouvají), bez zpřesnění, přímočará projekce |
 | **sken / plochý dokument** | mapy, obrazy, dokumenty fotografované po částech | afinní model, bez zpřesnění, přímočará projekce |
+
+Fotky na výšku se otočí podle značky orientace (JPEG, TIFF a PNG z mobilů a fotoaparátů i RAW soubory), jak je ukazují jiné programy.
 
 ### 4.1 Snímky (Images)
 
@@ -1117,7 +1122,7 @@ ne JPEG nebo PNG.
 | **Snímky FITS jsou zelené** | Surová data barevných kamer nemají vyvážení bílé. Nejdřív je složte a barevně zkalibrujte, nebo barvy výsledku upravte v astronomickém softwaru. |
 | **Málo žlutých bodů** | Snižte **Práh rohů**; zvyšte **Max. počet bodů**; zvyšte **Velikost pro detekci**. |
 | **Body hlavně na trávě, obloze nebo šumu** | Zvyšte **Odšumění** na 2–3. |
-| **Snímky označené UNLINKED** | Prohlédněte si je: opravdu se překrývají s jiným snímkem? Zvyšte **Poměrový test** (0,85–0,9) a **Max. vzdálenost** (0,4), snižte **Min. inlierů**, zvyšte **Odšumění** a znovu klikněte na **Spárovat**. Pokud to nepomůže, zapněte **ukázat nepropojené obrázky** a umístěte je pomocí **Ctrl + tažení**. |
+| **Snímky označené UNLINKED** | Prohlédněte si je: opravdu se překrývají s jiným snímkem? Fotky z ruky (mobil): zvolte předvolbu **z ruky / mobil / interiér** a znovu **Spárovat**. Zvyšte **Poměrový test** (0,85–0,9) a **Max. vzdálenost** (0,4), snižte **Min. inlierů**, zvyšte **Odšumění** a znovu klikněte na **Spárovat**. Pokud to nepomůže, zapněte **ukázat nepropojené obrázky** a umístěte je pomocí **Ctrl + tažení**. |
 | **Díra v zenitu nebo snímky jen s oblohou nepropojené** | Použijte soubory RAW (je potřeba jejich ohnisková vzdálenost a čas pořízení), nechte **všechny páry** a znovu **Spárovat**: snímky jen s oblohou se pak spárují podle hvězd. Každý snímek oblohy potřebuje pár desítek hvězd a dobrý překryv se sousedy. |
 | **Řady mířící dolů (nebo nadir) nepropojené** | Země fotografovaná zblízka se posune při sebemenším pohybu fotoaparátu (paralaxa) a tráva v noci je hlavně šum. Foťte řady se zemí z panoramatické hlavy, která se otáčí kolem objektivu, nebo nadir dodatečně zakryjte. |
 | **Mraky, voda nebo jiné pohyblivé věci** | Mezi snímky se mění, takže je nelze spolehlivě spárovat (snímky jen s mraky obvykle zůstanou nepropojené). Takové části foťte rychle po sobě, nebo je umístěte ručně. |
@@ -1128,7 +1133,7 @@ ne JPEG nebo PNG.
 | **Silně roztažený horní nebo dolní okraj** | Použijte projekci **sférická**; stavový řádek ji navrhne, když panorama sahá hodně nahoru nebo dolů. |
 | **Panorama stlačená nebo roztažená** | Upravte **Ohnisko (× auto)**. |
 | **Obrovská, zkreslená panorama** | Špatná dvojice (zkontrolujte dvojice), nebo použijte **sférická** / **válcová** místo rectilinear. |
-| **Pomalé nebo dochází paměť** | Před načtením zapněte **poloviční velikost**; snižte **Velikost náhledu**. Snímky v plném rozlišení potřebují zhruba 12 bajtů na pixel, asi 300 MB na 24MP snímek. U mnoha snímků trvá párování *all pairs* déle; *grid* je rychlejší, když rozložení znáte. |
+| **Pomalé nebo dochází paměť** | Před načtením zapněte **poloviční velikost**; snižte **Velikost náhledu**. Snímky v plném rozlišení potřebují zhruba 12 bajtů na pixel, asi 300 MB na 24MP snímek (75 MB v poloviční velikosti). U mnoha snímků trvá párování *all pairs* déle; *grid* je rychlejší, když rozložení znáte. Když uložení potřebuje víc paměti, než je volné, zpráva řekne, jaká **Výstupní velikost** se vejde. |
 | **Auto crop ponechá jen úzký pruh** | Panorama je prohnutá. Nejdřív ji narovnejte pomocí **Sklon** a **Naklonění** (a zvolte vhodnou projekci), potom znovu **Automatický ořez**. |
 | **Projekt se otevře bez některých snímků** | Stavový řádek vypíše chybějící soubory. Byly přesunuty nebo přejmenovány, a ne spolu se souborem projektu. Vraťte je zpět, nebo je přidejte znovu a spárujte. |
 | **Zpět nic neudělá** | Zpět pracuje s ustálenými změnami; po poslední změně chvíli počkejte. Zatímco běží krok (*Busy*), čeká. |
@@ -1148,6 +1153,12 @@ panostack --preview svetla/            # rychlá kontrola, nic se neukládá
 ```
 
 Na konci se vypíše přehled snímků a záznam postupu.
+
+**Méně paměti:** server, sdílený počítač nebo kontejner může programu dát
+méně paměti, než stroj má. Limity kontejnerů (cgroups na Linuxu) se dodrží
+samy; `PANOSTITCH_MAX_MEMORY=6` omezí program na 6 GB na každém systému
+(okno i `panostack`). Snímky se pak načítají po menším počtu a soubor příliš
+velký pro uložení řekne, jaká výstupní velikost se vejde.
 
 **Spojování z vlastního programu v Rustu:** přidejte PanoStitch jako závislost
 (`panostitch = { path = "…/PanoStitch" }` v souboru `Cargo.toml`), potom:

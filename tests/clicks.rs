@@ -5,6 +5,11 @@
 
 use egui::accesskit::{Node, NodeId, Role};
 use panostitch::gui::App;
+use panostitch::image::{blur, Img};
+use panostitch::stitcher::Projection;
+use rand::{Rng, SeedableRng};
+use rand_chacha::ChaCha8Rng;
+use std::time::{Duration, Instant};
 
 struct W {
     ctx: egui::Context,
@@ -13,15 +18,39 @@ struct W {
     nodes: Vec<(NodeId, Node)>,
 }
 
+/// A file dropped from a file manager.
+#[derive(Debug)]
+struct Dropped(std::path::PathBuf);
+
+impl egui::DroppedFile for Dropped {
+    fn path(&self) -> &std::path::Path {
+        &self.0
+    }
+    fn bytes(&self) -> Result<Vec<u8>, String> {
+        std::fs::read(&self.0).map_err(|e| e.to_string())
+    }
+}
+
+/// One temporary settings folder for all tests (they run in parallel), so they
+/// never read or change the user's; the window in English.
+fn test_config() {
+    static DIR: std::sync::OnceLock<tempfile::TempDir> = std::sync::OnceLock::new();
+    DIR.get_or_init(|| {
+        let d = tempfile::tempdir().unwrap();
+        std::env::set_var("PANOSTITCH_CONFIG", d.path());
+        std::env::set_var("PANOSTITCH_LANG", "en");
+        d
+    });
+}
+
 fn rect_of(n: &Node) -> Option<egui::Rect> {
     let b = n.bounds()?;
     Some(egui::Rect::from_min_max(egui::pos2(b.x0 as f32, b.y0 as f32), egui::pos2(b.x1 as f32, b.y1 as f32)))
 }
 
 impl W {
-    fn new(paths: Vec<String>, cfg: &std::path::Path) -> Self {
-        std::env::set_var("PANOSTITCH_CONFIG", cfg);
-        std::env::set_var("PANOSTITCH_LANG", "en");
+    fn new(paths: Vec<String>) -> Self {
+        test_config();
         let ctx = egui::Context::default();
         ctx.enable_accesskit();
         let app = App::with_context(&ctx, paths);
@@ -30,8 +59,11 @@ impl W {
         w
     }
     fn frame(&mut self, events: Vec<egui::Event>, dt: f64) {
+        self.frame_with(egui::RawInput { events, ..Default::default() }, dt);
+    }
+    fn frame_with(&mut self, input: egui::RawInput, dt: f64) {
         self.t += dt;
-        let input = egui::RawInput { screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1700.0, 1000.0))), time: Some(self.t), events, ..Default::default() };
+        let input = egui::RawInput { screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1700.0, 1000.0))), time: Some(self.t), ..input };
         let app = &mut self.app;
         let mut out = self.ctx.run_ui(input, |ui| app.frame(ui));
         out.textures_delta.clear();
@@ -44,8 +76,76 @@ impl W {
             self.frame(vec![], 0.1);
         }
     }
+    /// Run frames (in real time, for the background work) until nothing is busy.
+    fn idle(&mut self, what: &str) {
+        self.frames(3);
+        let t = Instant::now();
+        while self.app.busy() {
+            assert!(t.elapsed() < Duration::from_secs(120), "timed out waiting for {what}: busy {:?}; {:?}", [self.app.stitch.busy(), self.app.stack.busy(), self.app.finish.busy(), self.app.timelapse.busy()], [self.app.stitch.t_status(), self.app.stack.t_status(), self.app.finish.t_status(), self.app.timelapse.t_status()]);
+            std::thread::sleep(Duration::from_millis(20));
+            self.frame(vec![], 0.02);
+        }
+        self.frames(3);
+    }
     fn press(&mut self, at: egui::Pos2, button: egui::PointerButton, down: bool, dt: f64) {
         self.frame(vec![egui::Event::PointerButton { pos: at, button, pressed: down, modifiers: Default::default() }], dt);
+    }
+    fn click(&mut self, at: egui::Pos2) {
+        self.frame(vec![egui::Event::PointerMoved(at)], 1.0);
+        self.press(at, egui::PointerButton::Primary, true, 0.05);
+        self.press(at, egui::PointerButton::Primary, false, 0.05);
+        self.frames(2);
+    }
+    fn find_button(&self, label: &str) -> Option<egui::Rect> {
+        self.nodes.iter().find(|(_, n)| n.role() == Role::Button && n.label() == Some(label)).and_then(|(_, n)| rect_of(n))
+    }
+    /// Click the button labelled `label`, scrolling its panel with the mouse
+    /// wheel first if it is below or above the window, as a user would.
+    fn button(&mut self, label: &str) {
+        let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1700.0, 1000.0)).shrink(4.0);
+        for _ in 0..40 {
+            let r = self.find_button(label).unwrap_or_else(|| panic!("no button {label:?}; buttons: {:?}", self.nodes.iter().filter(|(_, n)| n.role() == Role::Button).filter_map(|(_, n)| n.label()).collect::<Vec<_>>()));
+            if screen.contains_rect(r) {
+                return self.click(r.center());
+            }
+            let at = egui::pos2(r.center().x, 500.0);
+            let dy = if r.bottom() > screen.bottom() { -120.0 } else { 120.0 };
+            self.frame(vec![egui::Event::PointerMoved(at), egui::Event::MouseWheel { unit: egui::MouseWheelUnit::Point, delta: egui::vec2(0.0, dy), phase: egui::TouchPhase::Move, source: egui::MouseWheelSource::Unknown, modifiers: Default::default() }], 0.05);
+            self.frames(3);
+        }
+        panic!("button {label:?} never scrolled into the window");
+    }
+    /// Click the check box labelled `label`; returns whether it is ticked after.
+    fn checkbox(&mut self, label: &str) -> bool {
+        let r = self.nodes.iter().find(|(_, n)| n.role() == Role::CheckBox && n.label() == Some(label)).and_then(|(_, n)| rect_of(n));
+        let r = r.unwrap_or_else(|| panic!("no check box {label:?}:\n{}", self.dump()));
+        self.click(r.center());
+        let n = self.nodes.iter().find(|(_, n)| n.role() == Role::CheckBox && n.label() == Some(label)).expect("check box gone");
+        n.1.toggled() == Some(egui::accesskit::Toggled::True)
+    }
+    /// Drop files on the window, as from a file manager.
+    fn drop_files(&mut self, paths: &[String]) {
+        let dropped_files = paths.iter().map(|p| std::sync::Arc::new(Dropped(p.into())) as egui::DroppedFileHandle).collect();
+        self.frame_with(egui::RawInput { dropped_files, ..Default::default() }, 0.1);
+    }
+    /// Every control shown (role, label, value), for a failing assertion or a probe.
+    fn dump(&self) -> String {
+        let mut out = String::new();
+        for (_, n) in &self.nodes {
+            if matches!(n.role(), Role::Button | Role::CheckBox | Role::RadioButton | Role::Slider | Role::SpinButton | Role::ComboBox | Role::TextInput | Role::Tab | Role::Link) {
+                out += &format!("{:?} {:?} v={:?} t={:?} {:?} sel={:?} dis={}\n", n.role(), n.label(), n.numeric_value(), n.toggled(), n.value(), n.is_selected(), n.is_disabled());
+            }
+        }
+        out
+    }
+    /// Open the combo box showing `shown` and click the choice starting with `choice`.
+    fn combo(&mut self, shown: &str, choice: &str) {
+        let r = self.nodes.iter().find(|(_, n)| n.role() == Role::ComboBox && n.value() == Some(shown)).and_then(|(_, n)| rect_of(n));
+        let r = r.unwrap_or_else(|| panic!("no combo box showing {shown:?}; shown:\n{}", self.dump()));
+        self.click(r.center());
+        let o = self.nodes.iter().find(|(_, n)| n.role() != Role::ComboBox && n.label().is_some_and(|l| l.trim_start().starts_with(choice))).and_then(|(_, n)| rect_of(n));
+        let o = o.unwrap_or_else(|| panic!("no choice {choice:?} in {shown:?}; shown:\n{}", self.dump()));
+        self.click(o.center());
     }
     fn sliders(&self) -> Vec<(NodeId, egui::Rect, f64)> {
         self.nodes.iter().filter(|(_, n)| n.role() == Role::Slider).filter_map(|(id, n)| Some((*id, rect_of(n)?, n.numeric_value()?))).collect()
@@ -83,8 +183,7 @@ impl W {
 /// Issue #2: every slider of every tab goes back to its default on a double-click.
 #[test]
 fn every_slider_resets_on_double_click() {
-    let cfg = tempfile::tempdir().unwrap();
-    let mut w = W::new(vec![], cfg.path());
+    let mut w = W::new(vec![]);
     for tab in 0..4 {
         match tab {
             1 => w.app.show_stack(true),
@@ -96,4 +195,216 @@ fn every_slider_resets_on_double_click() {
         let n = w.double_click_sliders(&format!("tab {tab}"), true);
         assert!(tab == 1 || n > 1, "tab {tab}: no sliders found");
     }
+}
+
+fn scene(h: usize, w: usize, seed: u64) -> Img {
+    let mut r = ChaCha8Rng::seed_from_u64(seed);
+    blur(&Img::from_vec(h, w, (0..h * w).map(|_| [r.gen(), r.gen(), r.gen()]).collect()), 2.0)
+}
+
+/// Star frames: a field turning around a pole above the frame, a dark ground below the middle.
+fn star_frames(n: usize) -> Vec<Img> {
+    let (h, w) = (300usize, 420usize);
+    let mut r = ChaCha8Rng::seed_from_u64(1);
+    let stars: Vec<(f64, f64, f64)> = (0..300).map(|_| (r.gen::<f64>() * 672.0 - 126.0, r.gen::<f64>() * 420.0 - 90.0, 0.05 + r.gen::<f64>().powi(4) * 1.5)).collect();
+    (0..n)
+        .map(|k| {
+            let mut rng = ChaCha8Rng::seed_from_u64(100 + k as u64);
+            let mut img = Img::filled(h, w, [0.03, 0.035, 0.05]);
+            let th = k as f64 * 0.002;
+            let pole = (210.0, -450.0);
+            for &(x0, y0, f) in &stars {
+                let (dx, dy) = (x0 - pole.0, y0 - pole.1);
+                let (x, y) = (pole.0 + th.cos() * dx - th.sin() * dy, pole.1 + th.sin() * dx + th.cos() * dy);
+                if !(4.0..=416.0).contains(&x) || !(4.0..=170.0).contains(&y) {
+                    continue;
+                }
+                for yy in (y as i64 - 3)..=(y as i64 + 4) {
+                    for xx in (x as i64 - 3)..=(x as i64 + 4) {
+                        let v = (f * (-((xx as f64 - x).powi(2) + (yy as f64 - y).powi(2)) / 2.42).exp()) as f32;
+                        let p = &mut img[((yy - 1) as usize, (xx - 1) as usize)];
+                        p[0] += v;
+                        p[1] += v;
+                        p[2] += v;
+                    }
+                }
+            }
+            for y in 0..h {
+                for x in 0..w {
+                    let p = &mut img[(y, x)];
+                    if y > 180 {
+                        *p = [0.01, 0.009, 0.008];
+                    }
+                    let n: f32 = 0.002 * (rng.gen::<f32>() - 0.5) * 3.4;
+                    *p = [p[0] + n, p[1] + n, p[2] + n];
+                }
+            }
+            img
+        })
+        .collect()
+}
+
+/// Mono FITS lights of three filters (SII faint), a flat for Ha and a dark, in `d`.
+// The main steps of each tab by their controls (in v0.4 and v0.5 alike).
+
+impl W {
+    /// The value shown by the combo box showing one of `values`.
+    fn combo_showing(&self, values: &[&str]) -> Option<String> {
+        self.nodes.iter().filter(|(_, n)| n.role() == Role::ComboBox).find_map(|(_, n)| n.value().filter(|v| values.contains(v)).map(|v| v.to_string()))
+    }
+    /// Drag a slider's knob from `from` to `to` (shares of the rail), as a hand would.
+    fn drag_slider(&mut self, r: egui::Rect, from: f32, to: f32) {
+        let at = |f: f32| egui::pos2(r.left() + f * r.width(), r.center().y);
+        self.frame(vec![egui::Event::PointerMoved(at(from))], 1.0);
+        self.press(at(from), egui::PointerButton::Primary, true, 0.05);
+        for k in 1..=8 {
+            let f = from + (to - from) * k as f32 / 8.0;
+            self.frame(vec![egui::Event::PointerMoved(at(f))], 0.03);
+        }
+        self.press(at(to), egui::PointerButton::Primary, false, 0.05);
+        self.frames(2);
+    }
+}
+
+fn shots(dir: &std::path::Path) -> Vec<String> {
+    let sc = scene(500, 1300, 5);
+    (0..3)
+        .map(|k| {
+            let p = dir.join(format!("frame{k}.png")).to_string_lossy().to_string();
+            panostitch::io::save_panorama(&p, &sc.crop(0, 500, k * 400, k * 400 + 500)).unwrap();
+            p
+        })
+        .collect()
+}
+
+/// The Panorama tab by its buttons: photos dropped on the window, ▶ Run all
+/// steps, another projection from its menu, Auto exposure, Even out, Auto crop
+/// and Uncrop.
+#[test]
+fn panorama_steps_by_clicks() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut w = W::new(vec![]);
+    w.drop_files(&shots(dir.path()));
+    w.idle("loading");
+    assert_eq!(w.app.stitch.t_items(), 3, "{}", w.app.stitch.t_status());
+    w.button("▶ Run all steps");
+    w.idle("run all");
+    assert_eq!(w.app.stitch.t_pairs_ok(), 2, "{}", w.app.stitch.t_status());
+    let (pw, ph) = w.app.stitch.t_pano_size().expect("no panorama shown");
+
+    let names: Vec<&str> = Projection::ALL.iter().map(|p| p.name()).collect();
+    let shown = w.combo_showing(&names).unwrap_or_else(|| panic!("no projection menu:\n{}", w.dump()));
+    let other = if shown == "spherical" { "cylindrical" } else { "spherical" };
+    w.combo(&shown, other);
+    w.idle("projection");
+    assert_eq!(w.combo_showing(&names).as_deref(), Some(other), "the menu shows the projection chosen");
+    assert!(w.app.stitch.t_pano_size().is_some(), "{}", w.app.stitch.t_status());
+
+    for b in ["Auto exposure", "Even out"] {
+        w.button(b);
+        w.idle(b);
+        assert!(!w.app.stitch.t_status().starts_with("Error"), "{b}: {}", w.app.stitch.t_status());
+    }
+    w.button("Auto crop");
+    w.idle("auto crop");
+    assert!(w.app.stitch.t_cropped(), "{}", w.app.stitch.t_status());
+    let (cw, ch) = w.app.stitch.t_pano_size().unwrap();
+    assert!(cw <= pw && ch <= ph, "cropped {cw}×{ch} from {pw}×{ph}");
+    w.button("Uncrop");
+    w.idle("uncrop");
+    assert!(!w.app.stitch.t_cropped());
+}
+
+/// Star stacking by clicks: light frames dropped on the window, the Milky Way
+/// preset from its menu, ▶ Start, every slider of the result, and ✎ Use in
+/// Post-processing; there a slider dragged by hand changes the picture, a
+/// quarter turn by its button turns it, and ↶ Undo turns it back.
+#[test]
+fn stacking_and_post_processing_by_clicks() {
+    let dir = tempfile::tempdir().unwrap();
+    let lights: Vec<String> = star_frames(6)
+        .iter()
+        .enumerate()
+        .map(|(k, im)| {
+            let p = dir.path().join(format!("light{k}.tif")).to_string_lossy().to_string();
+            panostitch::io::save_panorama(&p, im).unwrap();
+            p
+        })
+        .collect();
+    let mut w = W::new(vec![]);
+    w.app.show_stack(true);
+    w.frames(3);
+    w.drop_files(&lights);
+    w.idle("loading");
+    assert_eq!(w.app.stack.t_files()[0].len(), 6, "{}", w.app.stack.t_status());
+    w.combo("choose…", "Milky Way landscape");
+    assert!(w.app.stack.t_status().starts_with("Preset"), "{}", w.app.stack.t_status());
+    let out = dir.path().join("night.tif").to_string_lossy().to_string();
+    w.app.stack.t_cfg().output = out.clone(); // typed in the path box
+    w.frames(2);
+    w.button("▶ Start");
+    w.idle("stacking");
+    assert!(w.app.stack.t_result().is_some(), "{}", w.app.stack.t_status());
+    assert!(std::path::Path::new(&out).exists(), "{out} not saved: {}", w.app.stack.t_status());
+    let n = w.double_click_sliders("stacking result", false);
+    assert!(n > 0);
+
+    w.button("✎ Use in Post-processing");
+    w.idle("to post-processing");
+    let (lw, lh) = w.app.finish.t_loaded().unwrap_or_else(|| panic!("not opened: {}", w.app.finish.t_status()));
+    // The first slider shown (from the top) dragged from its left to the right.
+    let mut sl = w.sliders();
+    sl.sort_by(|a, b| a.1.top().total_cmp(&b.1.top()));
+    let (id, r, v0) = sl[0];
+    w.drag_slider(r, 0.1, 0.9);
+    let v1 = w.value(id).unwrap();
+    assert!(v1 > v0, "slider at {r:?} not moved by a drag: {v0} → {v1}");
+    w.idle("preview");
+    assert!(w.app.finish.t_shown_current(), "the picture did not follow the slider");
+    w.button("⟳ 90°");
+    w.idle("turn");
+    assert_eq!(w.app.finish.t_shown().map(|(a, b)| a > b), Some(lh > lw), "not turned");
+    // Undo right away (the turn still settling into the undo history).
+    w.button("↶ Undo");
+    w.idle("undo");
+    assert_eq!(w.app.finish.t_shown().map(|(a, b)| a > b), Some(lw > lh), "undo did not turn it back");
+}
+
+/// Timelapse by clicks: frames dropped on the window, Strong deflicker, play
+/// forward then back, numbered images from the format menu, ▶ Make video.
+#[test]
+fn timelapse_by_clicks() {
+    use panostitch::timelapse::{Deflicker, Format};
+    let dir = tempfile::tempdir().unwrap();
+    let frames: Vec<String> = star_frames(5)
+        .iter()
+        .enumerate()
+        .map(|(k, im)| {
+            let p = dir.path().join(format!("f{k:03}.png")).to_string_lossy().to_string();
+            panostitch::io::save_panorama(&p, im).unwrap();
+            p
+        })
+        .collect();
+    let mut w = W::new(vec![]);
+    w.app.show_timelapse();
+    w.frames(3);
+    w.drop_files(&frames);
+    w.idle("loading");
+    assert_eq!(w.app.timelapse.t_settings().frames.len(), 5, "{}", w.app.timelapse.t_status());
+    w.button("Strong");
+    assert_eq!(w.app.timelapse.t_settings().deflicker, Deflicker::Strong);
+    assert!(w.checkbox("Play forward, then back"));
+    assert!(w.app.timelapse.t_settings().bounce);
+    w.combo("MP4 video (H.264)", "Numbered images");
+    assert_eq!(w.app.timelapse.t_settings().format, Format::Sequence);
+    let out = dir.path().join("night.png").to_string_lossy().to_string();
+    w.app.timelapse.t_settings().out = out; // typed in the path box
+    w.frames(2);
+    w.button("▶ Make video");
+    w.idle("making the video");
+    let r = w.app.timelapse.t_report().unwrap_or_else(|| panic!("no report: {}", w.app.timelapse.t_status()));
+    assert!(r.ok, "{}", w.app.timelapse.t_status());
+    let made = std::fs::read_dir(dir.path()).unwrap().filter_map(|e| e.ok()).filter(|e| e.file_name().to_string_lossy().starts_with("night")).count();
+    // Forward, then back without the ends again: 5 + 3.
+    assert_eq!(made, 8, "5 frames forward and back");
 }

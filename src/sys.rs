@@ -20,7 +20,8 @@ pub fn no_console(c: &mut std::process::Command) -> &mut std::process::Command {
 
 pub fn total_memory() -> f64 {
     use sysinfo::{MemoryRefreshKind, RefreshKind, System};
-    System::new_with_specifics(RefreshKind::nothing().with_memory(MemoryRefreshKind::everything())).total_memory() as f64
+    let t = System::new_with_specifics(RefreshKind::nothing().with_memory(MemoryRefreshKind::everything())).total_memory() as f64;
+    t.min(crate::stacker::memory_limit().0)
 }
 
 /// Share of the CPU cores and of the memory long jobs may use: the rest stays
@@ -37,6 +38,59 @@ pub fn memory_reserve() -> f64 {
 pub fn work_threads() -> usize {
     let n = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(1);
     ((n as f64 * MAX_SHARE).floor() as usize).max(1)
+}
+
+/// Memory held by the jobs let through `gate` and not finished yet (bytes).
+static GATE: (std::sync::Mutex<f64>, std::sync::Condvar) = (std::sync::Mutex::new(0.0), std::sync::Condvar::new());
+
+/// Memory taken by a job until it is dropped (see `gate`).
+pub struct MemGate(f64);
+
+impl Drop for MemGate {
+    fn drop(&mut self) {
+        let mut held = GATE.0.lock().unwrap_or_else(|e| e.into_inner());
+        *held = (*held - self.0).max(0.0);
+        GATE.1.notify_all();
+    }
+}
+
+/// Waits until a job needing `need` bytes fits in the free memory beside the
+/// jobs already let through, then lets it run (the memory counts as taken
+/// until the returned guard is dropped). One job always runs, however large.
+/// For parallel loops whose jobs differ in size or come one by one (loading
+/// photos): the parallelism follows the free memory, so a PC with little of it
+/// loads fewer at a time instead of running out.
+pub fn gate(need: f64) -> MemGate {
+    let mut held = GATE.0.lock().unwrap_or_else(|e| e.into_inner());
+    loop {
+        if *held <= 0.0 || available_memory() - memory_reserve() - *held >= need {
+            *held += need;
+            return MemGate(need);
+        }
+        held = GATE.1.wait_timeout(held, std::time::Duration::from_millis(50)).unwrap_or_else(|e| e.into_inner()).0;
+    }
+}
+
+/// `f` on every item, in parallel as far as the free memory allows: an item
+/// starts once `need(item)` bytes fit beside the items running (see `gate`).
+/// The results in the order of the items. Runs on threads of its own, not the
+/// rayon pool: a rayon worker waiting at the gate could be holding memory a
+/// job it stole has to wait for (`f` may use rayon inside).
+pub fn map_in_memory<T: Sync, R: Send>(items: &[T], need: impl Fn(&T) -> f64 + Sync, f: impl Fn(&T) -> R + Sync) -> Vec<R> {
+    let next = std::sync::atomic::AtomicUsize::new(0);
+    let out: Vec<std::sync::Mutex<Option<R>>> = items.iter().map(|_| std::sync::Mutex::new(None)).collect();
+    std::thread::scope(|s| {
+        for _ in 0..work_threads().min(items.len()) {
+            s.spawn(|| loop {
+                let k = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                let Some(it) = items.get(k) else { break };
+                let _g = gate(need(it));
+                let r = f(it);
+                *out[k].lock().unwrap_or_else(|e| e.into_inner()) = Some(r);
+            });
+        }
+    });
+    out.into_iter().map(|m| m.into_inner().unwrap_or_else(|e| e.into_inner()).expect("every item done")).collect()
 }
 
 /// How many jobs needing `per_job` bytes each can run at once: as many as the

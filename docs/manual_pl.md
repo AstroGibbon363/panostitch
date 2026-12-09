@@ -92,7 +92,9 @@ panostitch noc.tlproj               # otwiera się w karcie Timelapse
 - Okno otwiera się w sekundę lub dwie. Jeśli się nie pojawi, uruchom program
   z terminala: tam wyświetlą się komunikaty o błędach.
 - Długie zadania używają najwyżej 85 % rdzeni procesora i zostawiają 15 %
-  pamięci wolnej, więc komputer da się dalej używać.
+  pamięci wolnej, więc komputer da się dalej używać. Zdjęcia są wczytywane
+  po tyle naraz, ile pozwala wolna pamięć: komputer z małą ilością pamięci
+  wczytuje mniej naraz, zamiast ją wyczerpać.
 
 **Pierwsze uruchomienie** otwiera **okno powitalne**: wybierz język (angielski,
 jeśli nie wybierzesz innego), wygląd (ciemny lub jasny, nowoczesny lub
@@ -233,10 +235,13 @@ potem zmienić.
 | Ustawienie | Do czego | Główne parametry |
 |---|---|---|
 | **krajobraz dzienny** | panoramy dzienne, aparat obracany w miejscu | lekkie odszumianie, homografia, cylindryczna |
+| **z ręki / telefon / wnętrza** | zdjęcia z ręki (telefon, aparat bez statywu), wnętrza, bliskie obiekty | więcej narożników, luźniejsze dopasowanie, które znosi drobne przesunięcia ręki, homografia, cylindryczna |
 | **astro / krajobraz nocny** | nocne niebo, Droga Mleczna nad krajobrazem | mocne odszumianie, luźniejsze dopasowanie, sferyczna, wyższy próg narożników (mniej fałszywych narożników w szumie). Jasność: **Automatyczna ekspozycja** lub **Ekspozycja (EV)**; ustawienia wstępne jej nie zmieniają |
 | **mozaika deep-sky** | mozaiki pól gwiazdowych z teleskopu, np. FITS | małe odszumianie (gwiazdy są malutkie), model podobieństwa (przesunięcie + obrót pola), bez dopracowania, prostoliniowa; użyj **Automatyczne rozciągnięcie** |
 | **makro / mikroskop** | szkiełko lub stolik przesuwany pod nieruchomym aparatem | model przesunięcia (klatki tylko się przesuwają), bez dopracowania, prostoliniowa |
 | **skan / płaski dokument** | mapy, obrazy, dokumenty fotografowane częściami | model afiniczny, bez dopracowania, prostoliniowa |
+
+Zdjęcia pionowe są obracane według znacznika orientacji (JPEG, TIFF i PNG z telefonów i aparatów, a także pliki RAW), tak jak pokazują je inne programy.
 
 ### 4.1 Zdjęcia
 
@@ -1145,7 +1150,7 @@ poziomów: zapisuj je jako FITS, XISF lub TIFF, nie JPEG ani PNG.
 | **Obrazy FITS są zielone** | Surowe klatki z kamer kolorowych nie mają balansu bieli. Najpierw je zestackuj i skalibruj kolory albo popraw kolor wyniku w programie astronomicznym. |
 | **Mało żółtych punktów** | Obniż **Próg narożników**; zwiększ **Maks. punktów**; zwiększ **Rozmiar wykrywania (px)**. |
 | **Punkty głównie na trawie, niebie lub szumie** | Zwiększ **Odszumianie (σ px)** do 2–3. |
-| **Zdjęcia oznaczone UNLINKED** | Obejrzyj je: czy naprawdę zachodzą na inne zdjęcie? Zwiększ **Test proporcji** (0,85–0,9) i **Maks. odległość** (0,4), obniż **Min. inlierów**, zwiększ **Odszumianie (σ px)**, potem znów **Dopasuj**. Jeśli dalej się nie udaje, włącz **pokaż niepołączone zdjęcia** i rozmieść je przez **Ctrl+przeciąganie**. |
+| **Zdjęcia oznaczone UNLINKED** | Obejrzyj je: czy naprawdę zachodzą na inne zdjęcie? Zdjęcia z ręki (telefon): wybierz ustawienie **z ręki / telefon / wnętrza** i ponownie **Dopasuj**. Zwiększ **Test proporcji** (0,85–0,9) i **Maks. odległość** (0,4), obniż **Min. inlierów**, zwiększ **Odszumianie (σ px)**, potem znów **Dopasuj**. Jeśli dalej się nie udaje, włącz **pokaż niepołączone zdjęcia** i rozmieść je przez **Ctrl+przeciąganie**. |
 | **Dziura w zenicie lub klatki z samym niebem niepołączone (UNLINKED)** | Użyj plików RAW (potrzebne są ich ogniskowa i czas wykonania), zostaw **wszystkie pary** i znów kliknij **Dopasuj**: klatki z samym niebem są wtedy dopasowywane po gwiazdach. Każda klatka nieba potrzebuje kilkudziesięciu gwiazd i dobrego zachodzenia na sąsiednie. |
 | **Rzędy skierowane w dół (lub nadir) niepołączone** | Ziemia fotografowana z bliska przesuwa się przy najmniejszym ruchu aparatu (paralaksa), a trawa nocą to głównie szum. Fotografuj rzędy z ziemią z głowicy panoramicznej obracającej się wokół obiektywu albo zasłoń nadir później. |
 | **Chmury, woda lub inne ruchome rzeczy** | Zmieniają się między ujęciami, więc nie da się ich pewnie dopasować (klatki z samymi chmurami zwykle zostają niepołączone). Fotografuj takie części szybko jedna po drugiej albo rozmieść je ręcznie. |
@@ -1156,7 +1161,7 @@ poziomów: zapisuj je jako FITS, XISF lub TIFF, nie JPEG ani PNG.
 | **Mocno rozciągnięta góra lub dół** | Użyj projekcji **sferyczna**; pasek stanu ją podpowiada, gdy panorama sięga daleko w górę lub w dół. |
 | **Panorama ściśnięta lub rozciągnięta** | Ustaw **Ogniskowa (× auto)**. |
 | **Ogromna, zniekształcona panorama** | Zła para (sprawdź pary) albo użyj **sferyczna** / **cylindryczna** zamiast prostoliniowej. |
-| **Wolno lub brak pamięci** | Włącz **RAW w połowie rozmiaru** przed wczytaniem; zmniejsz **Rozmiar podglądu (px)**. Zdjęcia w pełnej rozdzielczości potrzebują około 12 bajtów na piksel każde, około 300 MB dla zdjęcia 24 MP. Przy wielu zdjęciach dopasowanie *wszystkie pary* trwa dłużej; *siatka* jest szybsza, gdy znasz układ. |
+| **Wolno lub brak pamięci** | Włącz **RAW w połowie rozmiaru** przed wczytaniem; zmniejsz **Rozmiar podglądu (px)**. Zdjęcia w pełnej rozdzielczości potrzebują około 12 bajtów na piksel każde, około 300 MB dla zdjęcia 24 MP (75 MB w połowie rozmiaru). Przy wielu zdjęciach dopasowanie *wszystkie pary* trwa dłużej; *siatka* jest szybsza, gdy znasz układ. Gdy zapis potrzebuje więcej pamięci, niż jest wolnej, komunikat podaje, jaki **Rozmiar wyjściowy** się zmieści. |
 | **Automatyczne kadrowanie zostawia tylko wąski pasek** | Panorama jest wygięta. Najpierw ją wyprostuj przez **Pochylenie (°)** i **Przechył (°)** (i wybierz odpowiednią projekcję), potem znów **Automatyczne kadrowanie**. |
 | **Projekt otwiera się bez niektórych zdjęć** | Pasek stanu wymienia brakujące pliki. Zostały przeniesione lub przemianowane, i to nie razem z plikiem projektu. Przywróć je albo dodaj je ponownie i dopasuj. |
 | **Cofanie nic nie robi** | Cofanie działa na ustalonych zmianach; poczekaj chwilę po ostatniej zmianie. Gdy krok trwa (*Zajęty*), cofanie czeka. |
@@ -1177,6 +1182,13 @@ panostack --preview lights/            # szybkie sprawdzenie, nic nie jest zapis
 ```
 
 Raport klatek i dziennik przetwarzania są wypisywane na końcu.
+
+**Mniej pamięci:** serwer, współdzielony komputer albo kontener mogą dać
+programowi mniej pamięci, niż ma maszyna. Limity kontenerów (cgroups
+w Linuksie) są przestrzegane same; `PANOSTITCH_MAX_MEMORY=6` ogranicza
+program do 6 GB w każdym systemie (okno i `panostack`). Zdjęcia są wtedy
+wczytywane po mniej naraz, a plik zbyt duży do zapisu podaje, jaki rozmiar
+wyjściowy się zmieści.
 
 **Łączenie z własnego programu w Rust:** dodaj PanoStitch jako zależność
 (`panostitch = { path = "…/PanoStitch" }` w swoim `Cargo.toml`), potem:

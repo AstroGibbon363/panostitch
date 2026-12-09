@@ -350,7 +350,8 @@ impl TimelapseTab {
         }
     }
 
-    fn poll(&mut self, ctx: &egui::Context) {
+    /// Take in what the background jobs sent (also while the tab is not on show).
+    pub(crate) fn poll(&mut self, ctx: &egui::Context) {
         if let Some((rx, kind)) = &self.dialog {
             if let Ok(r) = rx.try_recv() {
                 let kind = *kind;

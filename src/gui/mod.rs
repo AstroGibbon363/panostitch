@@ -891,6 +891,22 @@ impl App {
             self.prefs.night = true;
             save_prefs(self.prefs);
         }
+        // Background jobs of the tabs not on show deliver too: a job that ended
+        // meanwhile would otherwise keep its tab busy until it is shown again
+        // (the window repainting all the while, and closing warning of work
+        // that is done, e.g. after ⬇ Save & post-process).
+        if !matches!(self.tab, Tab::Stitch) {
+            self.stitch.poll(&ctx);
+        }
+        if !matches!(self.tab, Tab::Stack) {
+            self.stack.poll();
+        }
+        if !matches!(self.tab, Tab::Finish) {
+            self.finish.poll(&ctx);
+        }
+        if !matches!(self.tab, Tab::Timelapse) {
+            self.timelapse.poll(&ctx);
+        }
         match self.tab {
             Tab::Stitch => self.stitch.ui(ui, &ctx),
             Tab::Stack => self.stack.ui(ui, &ctx),

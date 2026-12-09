@@ -95,7 +95,9 @@ panostitch nacht.tlproj             # öffnet sich im Tab Timelapse
 - Das Fenster öffnet sich in ein bis zwei Sekunden. Erscheint keines, starten
   Sie das Programm aus einem Terminal: Fehlermeldungen stehen dann dort.
 - Lange Aufgaben nutzen höchstens 85 % der Prozessorkerne und lassen 15 % des
-  Speichers frei, sodass der Rechner benutzbar bleibt.
+  Speichers frei, sodass der Rechner benutzbar bleibt. Fotos werden so viele
+  auf einmal geladen, wie der freie Speicher erlaubt: Ein Rechner mit wenig
+  Speicher lädt weniger gleichzeitig, statt dass der Speicher ausgeht.
 
 **Beim ersten Start** öffnet sich das **Willkommensfenster**: Wählen Sie die
 Sprache (Englisch, wenn Sie keine andere wählen), das Aussehen (dunkel oder
@@ -240,10 +242,13 @@ sich danach weiter ändern.
 | Voreinstellung | Für | Wichtigste Einstellungen |
 |---|---|---|
 | **Tageslandschaft** | Tageslicht-Panoramen, Kamera auf der Stelle gedreht | leichtes Entrauschen, Homographie, zylindrische Projektion |
+| **aus der Hand / Handy / innen** | aus der Hand fotografiert (Handy, Kamera ohne Stativ), Innenräume, nahe Dinge | mehr Ecken, lockerere Zuordnung, die kleine Verschiebungen der Hand zulässt, Homographie, zylindrische Projektion |
 | **Astro / Nachtlandschaft** | Nachthimmel, Milchstraße über einer Landschaft | starkes Entrauschen, lockerere Zuordnung, sphärische Projektion, höhere Eckenschwelle (weniger falsche Ecken im Rauschen). Helligkeit: **Automatische Belichtung** oder **Belichtung (EV)**; Vorgaben ändern sie nicht |
 | **Deep-Sky-Mosaik** | Teleskop-Mosaike von Sternfeldern, z. B. FITS | wenig Entrauschen (Sterne sind klein), Ähnlichkeitsmodell (Verschiebung + Bildfeldrotation), keine Verfeinerung, geradlinige Projektion; **Automatisch strecken** verwenden |
 | **Makro / Mikroskop** | Objektträger oder Tisch unter einer festen Kamera verschoben | Verschiebungsmodell (Bilder verschieben sich nur), keine Verfeinerung, geradlinige Projektion |
 | **Scan / flaches Dokument** | Karten, Gemälde, Dokumente in Teilen fotografiert | affines Modell, keine Verfeinerung, geradlinige Projektion |
+
+Hochformatfotos werden nach ihrer Ausrichtungsmarke aufgerichtet (JPEG, TIFF und PNG von Handys und Kameras ebenso wie RAW-Dateien), wie andere Programme sie zeigen.
 
 ### 4.1 Bilder (Images)
 
@@ -1189,7 +1194,7 @@ speichern Sie sie als FITS, XISF oder TIFF, nicht als JPEG oder PNG.
 | **FITS-Bilder wirken grün** | Rohdaten von Farbkameras sind nicht weißabgeglichen. Zuerst stacken und farbkalibrieren, oder die Farben des Ergebnisses in Astronomie-Software korrigieren. |
 | **Wenige gelbe Punkte** | **Eckenschwelle** senken; **Max. Merkmale** erhöhen; **Erkennungsgröße** erhöhen. |
 | **Punkte vor allem auf Gras, Himmel oder Rauschen** | **Entrauschen** auf 2–3 erhöhen. |
-| **Bilder mit UNLINKED markiert** | Ansehen: Überlappen sie wirklich mit einem anderen Bild? **Verhältnistest** (0,85–0,9) und **Max. Abstand** (0,4) erhöhen, **Min. Inlier** senken, **Entrauschen** erhöhen, dann erneut **Zuordnen**. Klappt es weiterhin nicht, **nicht verbundene Bilder zeigen** einschalten und die Bilder mit **Strg + Ziehen** platzieren. |
+| **Bilder mit UNLINKED markiert** | Ansehen: Überlappen sie wirklich mit einem anderen Bild? Aus der Hand fotografiert (Handy): Vorgabe **aus der Hand / Handy / innen** wählen und erneut **Zuordnen**. **Verhältnistest** (0,85–0,9) und **Max. Abstand** (0,4) erhöhen, **Min. Inlier** senken, **Entrauschen** erhöhen, dann erneut **Zuordnen**. Klappt es weiterhin nicht, **nicht verbundene Bilder zeigen** einschalten und die Bilder mit **Strg + Ziehen** platzieren. |
 | **Ein Loch im Zenit, oder Bilder nur mit Himmel UNLINKED** | Die RAW-Dateien verwenden (ihre Brennweite und Aufnahmezeit werden gebraucht), **alle Paare** beibehalten und erneut **Zuordnen**: Bilder nur mit Himmel werden dann über ihre Sterne zugeordnet. Jedes Himmelsbild braucht einige Dutzend Sterne und eine gute Überlappung mit seinen Nachbarn. |
 | **Reihen nach unten (oder der Nadir) UNLINKED** | Boden aus der Nähe verschiebt sich bei der kleinsten Bewegung der Kamera (Parallaxe), und Gras ist nachts vor allem Rauschen. Die Bodenreihen mit einem Panoramakopf aufnehmen, der sich um das Objektiv dreht, oder den Nadir später abdecken. |
 | **Wolken, Wasser oder andere bewegte Dinge** | Sie verändern sich zwischen den Aufnahmen und lassen sich daher nicht zuverlässig zuordnen (Bilder nur mit Wolken bleiben meist unverbunden). Solche Teile schnell nacheinander aufnehmen oder von Hand platzieren. |
@@ -1200,7 +1205,7 @@ speichern Sie sie als FITS, XISF oder TIFF, nicht als JPEG oder PNG.
 | **Oben oder unten stark gedehnt** | Projektion **sphärisch** verwenden; die Statuszeile schlägt sie vor, wenn das Panorama weit nach oben oder unten reicht. |
 | **Panorama gestaucht oder gedehnt** | **Brennweite (× auto)** anpassen. |
 | **Riesiges, verzerrtes Panorama** | Ein falsches Paar (Paare prüfen), oder **sphärisch** / **zylindrisch** statt rectilinear verwenden. |
-| **Langsam oder Speicher reicht nicht** | Vor dem Laden **halbe Größe** einschalten; **Vorschaugröße** senken. Bilder in voller Auflösung brauchen etwa 12 Byte pro Pixel, rund 300 MB für ein 24-MP-Bild. Bei vielen Bildern dauert die Zuordnung *all pairs* länger; *grid* ist schneller, wenn Sie die Anordnung kennen. |
+| **Langsam oder Speicher reicht nicht** | Vor dem Laden **halbe Größe** einschalten; **Vorschaugröße** senken. Bilder in voller Auflösung brauchen etwa 12 Byte pro Pixel, rund 300 MB für ein 24-MP-Bild (75 MB in halber Größe). Bei vielen Bildern dauert die Zuordnung *all pairs* länger; *grid* ist schneller, wenn Sie die Anordnung kennen. Braucht das Speichern mehr Speicher als frei ist, nennt die Meldung die **Ausgabegröße**, die passt. |
 | **Auto crop lässt nur einen schmalen Streifen übrig** | Das Panorama ist gebogen. Zuerst mit **Neigung** und **Rollen** begradigen (und eine passende Projektion wählen), dann erneut **Automatisch beschneiden**. |
 | **Ein Projekt öffnet sich ohne einige Bilder** | Die Statuszeile listet die fehlenden Dateien auf. Sie wurden verschoben oder umbenannt, und nicht zusammen mit der Projektdatei. Zurücklegen oder erneut hinzufügen und zuordnen. |
 | **Rückgängig tut nichts** | Rückgängig wirkt auf abgeschlossene Änderungen; nach der letzten Änderung kurz warten. Während ein Schritt läuft (*Busy*), wartet es. |
@@ -1220,6 +1225,13 @@ panostack --preview lights/            # schnelle Kontrolle, nichts wird gespeic
 ```
 
 Am Ende werden der Bildbericht und das Ablaufprotokoll ausgegeben.
+
+**Weniger Speicher:** Ein Server, ein geteilter Rechner oder ein Container
+kann dem Programm weniger Speicher geben, als die Maschine hat.
+Container-Grenzen (Linux-cgroups) werden von selbst beachtet;
+`PANOSTITCH_MAX_MEMORY=6` hält das Programm auf jedem System bei 6 GB (das
+Fenster und `panostack`). Bilder werden dann zu weniger auf einmal geladen,
+und eine zum Speichern zu große Datei nennt die Ausgabegröße, die passt.
 
 **Zusammenfügen aus einem eigenen Rust-Programm:** PanoStitch als Abhängigkeit
 eintragen (`panostitch = { path = "…/PanoStitch" }` in der `Cargo.toml`), dann:

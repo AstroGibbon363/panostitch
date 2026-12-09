@@ -739,11 +739,55 @@ pub fn available_memory() -> f64 {
     use sysinfo::{MemoryRefreshKind, RefreshKind, System};
     let s = System::new_with_specifics(RefreshKind::nothing().with_memory(MemoryRefreshKind::everything()));
     // macOS counts the file cache as used, so its "available" memory is misleadingly small.
-    if cfg!(target_os = "macos") {
-        0.4 * s.total_memory() as f64
-    } else {
-        s.available_memory() as f64
+    let free = if cfg!(target_os = "macos") { 0.4 * s.total_memory() as f64 } else { s.available_memory() as f64 };
+    let (_, limit_free) = memory_limit();
+    free.min(limit_free)
+}
+
+/// A limit on the memory below the machine's: (total, free under it), or
+/// infinite. From a container's or a systemd slice's limit (Linux cgroups v2,
+/// the process's own group and the groups above it), and from
+/// PANOSTITCH_MAX_MEMORY (GB; any system), so a server, a shared PC or a test
+/// can keep the program to less than the machine has.
+pub fn memory_limit() -> (f64, f64) {
+    let (mut total, mut free) = (f64::INFINITY, f64::INFINITY);
+    if let Some(gb) = std::env::var("PANOSTITCH_MAX_MEMORY").ok().and_then(|v| v.trim().trim_end_matches(['G', 'g']).parse::<f64>().ok()).filter(|g| *g > 0.0) {
+        total = gb * 1e9;
+        free = (total - own_memory()).max(0.0);
     }
+    #[cfg(target_os = "linux")]
+    if let Some(path) = std::fs::read_to_string("/proc/self/cgroup").ok().and_then(|t| t.lines().find_map(|l| l.strip_prefix("0::").map(|p| p.trim().to_string()))) {
+        let read = |f: &std::path::Path| std::fs::read_to_string(f).ok();
+        let mut dir = std::path::PathBuf::from(format!("/sys/fs/cgroup{path}"));
+        loop {
+            if let Some(max) = read(&dir.join("memory.max")).and_then(|v| v.trim().parse::<f64>().ok()) {
+                // Memory in use that cannot be dropped: anonymous memory, plus the
+                // swap-backed shared memory (the file cache can be).
+                let stat = read(&dir.join("memory.stat")).unwrap_or_default();
+                let key = |k: &str| stat.lines().find_map(|l| l.strip_prefix(k).and_then(|v| v.trim().parse::<f64>().ok())).unwrap_or(0.0);
+                let used = key("anon ") + key("shmem ");
+                total = total.min(max);
+                free = free.min((max - used).max(0.0));
+            }
+            if !dir.pop() || dir.as_os_str().len() <= "/sys/fs/cgroup".len() {
+                break;
+            }
+        }
+    }
+    (total, free)
+}
+
+/// Memory this program holds (resident, bytes).
+fn own_memory() -> f64 {
+    #[cfg(target_os = "linux")]
+    if let Some(pages) = std::fs::read_to_string("/proc/self/statm").ok().and_then(|t| t.split_whitespace().nth(1).and_then(|v| v.parse::<f64>().ok())) {
+        return pages * 4096.0;
+    }
+    use sysinfo::{ProcessRefreshKind, ProcessesToUpdate, RefreshKind, System};
+    let Ok(pid) = sysinfo::get_current_pid() else { return 0.0 };
+    let mut s = System::new_with_specifics(RefreshKind::nothing());
+    s.refresh_processes_specifics(ProcessesToUpdate::Some(&[pid]), false, ProcessRefreshKind::nothing().with_memory());
+    s.process(pid).map(|p| p.memory() as f64).unwrap_or(0.0)
 }
 
 // Lanczos-3 kernel, tabulated.

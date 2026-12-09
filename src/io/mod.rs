@@ -98,15 +98,27 @@ pub fn load_any(path: &str, opt: &LoadOptions) -> Result<Img, String> {
     if RAW_EXTS.contains(&e) {
         return raw::load_raw(path, opt);
     }
-    load_plain(path)
+    load_plain_oriented(path, opt.orient)
 }
 
-/// JPEG, PNG, TIFF, BMP through the `image` crate (8 or 16 bit → 0…1).
+/// JPEG, PNG, TIFF, BMP through the `image` crate (8 or 16 bit → 0…1), turned
+/// upright by the EXIF orientation tag (phones and cameras store portrait
+/// photos sideways with a tag saying so).
 pub fn load_plain(path: &str) -> Result<Img, String> {
+    load_plain_oriented(path, true)
+}
+
+/// As `load_plain`; `orient` false keeps the image as stored (stacking).
+pub fn load_plain_oriented(path: &str, orient: bool) -> Result<Img, String> {
+    use image::ImageDecoder;
+    let err = |e: image::ImageError| format!("{}: {e}", basename(path));
     let mut reader = image::ImageReader::open(path).map_err(|e| format!("{}: {e}", basename(path)))?;
     reader.no_limits();
     let reader = reader.with_guessed_format().map_err(|e| format!("{}: {e}", basename(path)))?;
-    let dyn_img = reader.decode().map_err(|e| format!("{}: {e}", basename(path)))?;
+    let mut dec = reader.into_decoder().map_err(err)?;
+    let o = if orient { dec.orientation().unwrap_or(image::metadata::Orientation::NoTransforms) } else { image::metadata::Orientation::NoTransforms };
+    let mut dyn_img = image::DynamicImage::from_decoder(dec).map_err(err)?;
+    dyn_img.apply_orientation(o);
     Ok(from_dynamic(dyn_img))
 }
 
@@ -236,4 +248,40 @@ pub fn debayer(m: &crate::image::Gray, pat: &str, half: bool) -> Img {
         let val = |ch: usize| if ch == own { m.at(i, j) } else { acc[ch] / cnt[ch].max(1e-6) };
         [val(0), val(1), val(2)]
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A JPEG as phones write portrait photos: stored sideways, with an EXIF
+    /// orientation tag (6: turn 90° clockwise to view). Loaded upright.
+    #[test]
+    fn jpeg_turned_upright_by_its_exif_tag() {
+        let dir = tempfile::tempdir().unwrap();
+        // Stored 60 × 40 (landscape), bright on the left: upright it is 40 × 60, bright at the top.
+        let img = Img::from_fn(40, 60, |_, x| if x < 10 { [1.0; 3] } else { [0.1; 3] });
+        let plain = dir.path().join("plain.jpg").to_string_lossy().to_string();
+        save_image(&plain, &img, 95).unwrap();
+        let mut bytes = std::fs::read(&plain).unwrap();
+        // APP1 Exif segment, big-endian TIFF with one entry: Orientation (0x0112) = 6.
+        let mut tiff: Vec<u8> = b"MM\x00\x2a\x00\x00\x00\x08".to_vec();
+        tiff.extend([0, 1, 0x01, 0x12, 0, 3, 0, 0, 0, 1, 0, 6, 0, 0, 0, 0, 0, 0]);
+        let mut seg = b"Exif\x00\x00".to_vec();
+        seg.extend(tiff);
+        let len = (seg.len() + 2) as u16;
+        let mut app1 = vec![0xFF, 0xE1, (len >> 8) as u8, len as u8];
+        app1.extend(seg);
+        bytes.splice(2..2, app1);
+        let tagged = dir.path().join("phone.jpg").to_string_lossy().to_string();
+        std::fs::write(&tagged, &bytes).unwrap();
+        let up = load_any(&tagged, &LoadOptions::default()).unwrap();
+        assert_eq!((up.w, up.h), (40, 60), "turned upright");
+        assert!(up.at(3, 20)[0] > 0.8 && up.at(55, 20)[0] < 0.3, "bright side at the top");
+        // As stored, for stacking.
+        let raw = load_any(&tagged, &LoadOptions { orient: false, ..Default::default() }).unwrap();
+        assert_eq!((raw.w, raw.h), (60, 40));
+        // Without a tag: as stored.
+        assert_eq!(load_plain(&plain).unwrap().w, 60);
+    }
 }
