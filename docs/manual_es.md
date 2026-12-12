@@ -56,7 +56,7 @@ este manual también está dentro del programa, en **? Ayuda** (F1).
 ### 1.1 Requisitos
 
 - **No hay nada que instalar.** El programa es un solo archivo, `panostitch`
-  (`panostitch.exe` en Windows), más `panostack` para apilar estrellas desde
+  (`panostitch.exe` en Windows, `PanoStitch.app` en macOS), más `panostack` para apilar estrellas desde
   la línea de comandos. En Linux necesita un controlador gráfico con OpenGL y
   X11 o Wayland, como tiene cualquier escritorio.
 - **Los archivos RAW de cámara** no necesitan nada más: lleva un decodificador
@@ -78,6 +78,14 @@ Haga doble clic en `panostitch`, o inícielo desde una terminal:
 ```
 panostitch
 ```
+
+**En macOS** el programa es `PanoStitch.app`, para Mac con Apple Silicon y con
+Intel (puede arrastrarlo a Aplicaciones). No está firmado por Apple, así que
+macOS rechaza el primer inicio: abra **Ajustes del Sistema → Privacidad y
+seguridad** y haga clic en **Abrir igualmente** (en macOS 14 y anteriores,
+clic derecho en la app y **Abrir**). O, una sola vez, en Terminal:
+`xattr -dr com.apple.quarantine` seguido de la carpeta descomprimida. Desde
+una terminal, inicie `PanoStitch.app/Contents/MacOS/panostitch`.
 
 También puede indicar fotos o un archivo de proyecto para abrirlos al momento:
 
@@ -1300,7 +1308,7 @@ de `StackConfig::default()`) y llame a
 
 | Archivo | Para qué sirve |
 |---|---|
-| `panostitch` (`panostitch.exe`) | El programa (la ventana). |
+| `panostitch` (`panostitch.exe`, `PanoStitch.app`) | El programa (la ventana). |
 | `panostack` (`panostack.exe`) | Apilado de estrellas desde la línea de comandos (`panostack --help`). |
 | `*.panoproj`, `*.stackproj`, `*.tlproj` | Sus archivos de proyecto (donde los guarde). |
 | `ui.toml` en la carpeta de ajustes | Los interruptores de aspecto y el idioma (ver [Iniciar el programa](#12-iniciar-el-programa)). |

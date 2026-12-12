@@ -38,8 +38,13 @@ full set for the night sky.
 It is one small native program written in Rust, with no runtime to install.
 The `main` branch holds the latest release; development happens on the
 branch of the next version (e.g. `v0.5`). The first version, written in
-Julia, is kept on the `julia` branch. Downloads for Linux
-and Windows are on the [Releases page](https://github.com/AstroGibbon363/panostitch/releases/latest) (on macOS, build from source as below); `CHANGELOG.md` lists what changed.
+Julia, is kept on the `julia` branch. Downloads for Linux,
+Windows and macOS (Apple Silicon and Intel) are on the [Releases page](https://github.com/AstroGibbon363/panostitch/releases/latest); `CHANGELOG.md` lists what changed.
+
+**First start on macOS:** `PanoStitch.app` is not signed by Apple, so macOS
+refuses to open it the first time. Open *System Settings → Privacy & Security*
+and click *Open Anyway* (on macOS 14 and older: right-click the app, *Open*),
+or run `xattr -dr com.apple.quarantine` on the unzipped folder in Terminal.
 
 ## Running
 

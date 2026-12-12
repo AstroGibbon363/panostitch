@@ -57,7 +57,7 @@ manuel se trouve aussi dans le programme, sous **? Aide** (F1).
 ### 1.1 Configuration requise
 
 - **Rien à installer.** Le programme est un seul fichier, `panostitch`
-  (`panostitch.exe` sous Windows), plus `panostack` pour empiler des étoiles en
+  (`panostitch.exe` sous Windows, `PanoStitch.app` sous macOS), plus `panostack` pour empiler des étoiles en
   ligne de commande. Sous Linux, il faut un pilote graphique avec OpenGL et X11
   ou Wayland, comme sur tout bureau.
 - **Les fichiers RAW** ne demandent rien de plus : un décodeur RAW est intégré.
@@ -80,6 +80,15 @@ Double-cliquez sur `panostitch`, ou lancez-le depuis un terminal :
 ```
 panostitch
 ```
+
+**Sous macOS**, le programme est `PanoStitch.app`, pour les Mac Apple Silicon
+et Intel (vous pouvez le glisser dans Applications). Il n'est pas signé par
+Apple, donc macOS refuse le premier lancement : ouvrez **Réglages Système →
+Confidentialité et sécurité** et cliquez sur **Ouvrir quand même** (sous macOS
+14 et antérieur : clic droit sur l'app, puis **Ouvrir**). Ou, une seule fois,
+dans le Terminal : `xattr -dr com.apple.quarantine` suivi du dossier
+décompressé. Depuis un terminal, lancez
+`PanoStitch.app/Contents/MacOS/panostitch`.
 
 Vous pouvez aussi indiquer des photos ou un fichier de projet à ouvrir tout de
 suite :
@@ -1324,7 +1333,7 @@ partir de `StackConfig::default()`) et appelez
 
 | Fichier | Rôle |
 |---|---|
-| `panostitch` (`panostitch.exe`) | Le programme (la fenêtre). |
+| `panostitch` (`panostitch.exe`, `PanoStitch.app`) | Le programme (la fenêtre). |
 | `panostack` (`panostack.exe`) | Empilement d'étoiles en ligne de commande (`panostack --help`). |
 | `*.panoproj`, `*.stackproj`, `*.tlproj` | Vos fichiers de projet (où que vous les enregistriez). |
 | `ui.toml` dans le dossier de réglages | Les interrupteurs d'apparence et la langue (voir [Lancer le programme](#12-lancer-le-programme)). |

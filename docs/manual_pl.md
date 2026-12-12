@@ -56,7 +56,7 @@ jest też w programie pod **? Pomoc** (F1).
 ### 1.1 Wymagania
 
 - **Nic nie trzeba instalować.** Program to jeden plik, `panostitch`
-  (`panostitch.exe` w Windows), plus `panostack` do stackowania gwiazd z
+  (`panostitch.exe` w Windows, `PanoStitch.app` w macOS), plus `panostack` do stackowania gwiazd z
   wiersza poleceń. W Linuksie potrzebny jest sterownik grafiki z OpenGL oraz X11
   lub Wayland, jak w każdym środowisku graficznym.
 - **Pliki RAW z aparatu** nie wymagają niczego więcej: dekoder RAW jest
@@ -79,6 +79,14 @@ Kliknij dwukrotnie `panostitch` albo uruchom go z terminala:
 ```
 panostitch
 ```
+
+**W macOS** program to `PanoStitch.app`, dla Maców z Apple Silicon i z Intelem
+(można go przeciągnąć do Aplikacji). Nie jest podpisany przez Apple, więc
+macOS blokuje pierwsze uruchomienie: otwórz **Ustawienia systemowe →
+Prywatność i ochrona** i kliknij **Otwórz mimo to** (w macOS 14 i starszych:
+kliknij aplikację prawym przyciskiem i wybierz **Otwórz**). Albo jednorazowo w
+Terminalu: `xattr -dr com.apple.quarantine`, a za tym rozpakowany folder. Z
+terminala uruchom `PanoStitch.app/Contents/MacOS/panostitch`.
 
 Możesz też od razu podać zdjęcia lub plik projektu do otwarcia:
 
@@ -1272,7 +1280,7 @@ Stackowanie gwiazd z kodu: wypełnij `stacker::StackConfig` (zaczynając od
 
 | Plik | Do czego służy |
 |---|---|
-| `panostitch` (`panostitch.exe`) | Program (okno). |
+| `panostitch` (`panostitch.exe`, `PanoStitch.app`) | Program (okno). |
 | `panostack` (`panostack.exe`) | Stackowanie gwiazd z wiersza poleceń (`panostack --help`). |
 | `*.panoproj`, `*.stackproj`, `*.tlproj` | Twoje pliki projektów (gdziekolwiek je zapiszesz). |
 | `ui.toml` w folderze ustawień | Przełączniki wyglądu i język (zob. [Uruchamianie programu](#12-uruchamianie-programu)). |

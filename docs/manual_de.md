@@ -58,7 +58,7 @@ auch unter **? Hilfe** (F1).
 ### 1.1 Voraussetzungen
 
 - **Nichts zu installieren.** Das Programm ist eine einzige Datei,
-  `panostitch` (`panostitch.exe` unter Windows), dazu `panostack` zum
+  `panostitch` (`panostitch.exe` unter Windows, `PanoStitch.app` unter macOS), dazu `panostack` zum
   Sterne-Stacken von der Kommandozeile. Unter Linux braucht es einen
   Grafiktreiber mit OpenGL sowie X11 oder Wayland, wie jeder Desktop sie hat.
 - **Kamera-RAW-Dateien** brauchen nichts weiter: ein RAW-Decoder ist
@@ -82,6 +82,15 @@ Doppelklicken Sie auf `panostitch`, oder starten Sie es im Terminal:
 ```
 panostitch
 ```
+
+**Unter macOS** ist das Programm `PanoStitch.app`, für Macs mit Apple Silicon
+und mit Intel (Sie können es in den Ordner Programme ziehen). Es ist nicht von
+Apple signiert, daher lehnt macOS den ersten Start ab: Öffnen Sie
+**Systemeinstellungen → Datenschutz & Sicherheit** und klicken Sie auf
+**Dennoch öffnen** (unter macOS 14 und älter: Rechtsklick auf die App, dann
+**Öffnen**). Oder einmalig im Terminal: `xattr -dr com.apple.quarantine`,
+gefolgt vom entpackten Ordner. Im Terminal starten Sie
+`PanoStitch.app/Contents/MacOS/panostitch`.
 
 Bilder oder eine Projektdatei lassen sich auch direkt beim Start öffnen:
 
@@ -1315,7 +1324,7 @@ Sterne stacken im Code: einen `stacker::StackConfig` füllen (ausgehend von
 
 | Datei | Zweck |
 |---|---|
-| `panostitch` (`panostitch.exe`) | Das Programm (das Fenster). |
+| `panostitch` (`panostitch.exe`, `PanoStitch.app`) | Das Programm (das Fenster). |
 | `panostack` (`panostack.exe`) | Sterne stacken von der Kommandozeile (`panostack --help`). |
 | `*.panoproj`, `*.stackproj`, `*.tlproj` | Ihre Projektdateien (wo immer Sie sie speichern). |
 | `ui.toml` im Einstellungsordner | Die Schalter für das Aussehen (siehe [Programm starten](#12-programm-starten)). |

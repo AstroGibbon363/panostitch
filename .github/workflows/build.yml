@@ -1,8 +1,10 @@
-# Tests and builds PanoStitch on Linux and Windows. (No macOS builds: GitHub's
-# Mac runners were often unavailable and held up releases; build from source.)
+# Tests and builds PanoStitch on Linux, Windows and macOS.
 # Pushing a tag such as v0.3.1 also publishes a GitHub release with one zip
-# per system (the two programs, the manuals and the licenses). A tag with a
+# per system (the programs, the manuals and the licenses). A tag with a
 # suffix such as v0.4.0-beta1 becomes a pre-release.
+# macOS has its own job: GitHub's Mac machines can keep a job waiting for a
+# long time, so the release is published without waiting for it and the macOS
+# zip is added to it once it is built (release-macos).
 name: build
 
 on:
@@ -82,7 +84,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           {
-            echo "Downloads for Linux and Windows (macOS: build from source, see the README). Unzip and start panostitch; panostack stacks star images from the command line. The manual is in docs/."
+            echo "Downloads for Linux, Windows and macOS (Apple Silicon and Intel; the macOS zip is added when its build is done). Unzip and start panostitch (on macOS PanoStitch.app; the first start is described in the README); panostack stacks star images from the command line. The manual is in docs/."
             echo
             # This version's section of CHANGELOG.md, without its heading
             awk -v v="## $GITHUB_REF_NAME" '$0==v{on=1;next} /^## /{on=0} on' CHANGELOG.md
@@ -93,3 +95,89 @@ jobs:
           case "$GITHUB_REF_NAME" in *-*) extra="--prerelease --latest=false" ;; esac
           gh release create "$GITHUB_REF_NAME" dist/*.zip --repo "$GITHUB_REPOSITORY" \
             --title "PanoStitch $GITHUB_REF_NAME" --notes-file notes.md $extra
+
+  macos:
+    runs-on: macos-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Rust
+        run: rustup update stable && rustup default stable && rustup target add x86_64-apple-darwin
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Test
+        run: cargo test --release
+
+      - name: Build for Apple Silicon and Intel
+        run: |
+          cargo build --release --bins
+          cargo build --release --bins --target x86_64-apple-darwin
+
+      - name: Package
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n 1)
+          dir=panostitch-${GITHUB_REF_NAME//\//-}-macos
+          app="$dir/PanoStitch.app"
+          mkdir -p "$app/Contents/MacOS" "$dir/docs"
+          # One program for both kinds of Mac
+          lipo -create target/release/panostitch target/x86_64-apple-darwin/release/panostitch \
+            -output "$app/Contents/MacOS/panostitch"
+          for b in panostack; do
+            lipo -create target/release/$b target/x86_64-apple-darwin/release/$b -output "$dir/$b"
+          done
+          cat > "$app/Contents/Info.plist" <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>CFBundleName</key><string>PanoStitch</string>
+            <key>CFBundleDisplayName</key><string>PanoStitch</string>
+            <key>CFBundleIdentifier</key><string>io.github.astrogibbon363.panostitch</string>
+            <key>CFBundleExecutable</key><string>panostitch</string>
+            <key>CFBundlePackageType</key><string>APPL</string>
+            <key>CFBundleShortVersionString</key><string>$version</string>
+            <key>CFBundleVersion</key><string>$version</string>
+            <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
+            <key>LSMinimumSystemVersion</key><string>10.13</string>
+            <key>NSHighResolutionCapable</key><true/>
+            <key>NSHumanReadableCopyright</key><string>GPL-3.0-or-later</string>
+            <key>NSDesktopFolderUsageDescription</key><string>PanoStitch opens and saves your photos.</string>
+            <key>NSDocumentsFolderUsageDescription</key><string>PanoStitch opens and saves your photos.</string>
+            <key>NSDownloadsFolderUsageDescription</key><string>PanoStitch opens and saves your photos.</string>
+            <key>NSRemovableVolumesUsageDescription</key><string>PanoStitch opens and saves your photos.</string>
+            <key>NSNetworkVolumesUsageDescription</key><string>PanoStitch opens and saves your photos.</string>
+          </dict>
+          </plist>
+          PLIST
+          plutil -lint "$app/Contents/Info.plist"
+          # Not signed by Apple; an ad-hoc signature lets Apple Silicon Macs run it
+          codesign --force --deep --sign - "$app"
+          codesign --force --sign - "$dir/panostack"
+          lipo -info "$app/Contents/MacOS/panostitch" "$dir/panostack"
+          "$dir/panostack" --help > /dev/null
+          cp README.md CHANGELOG.md LICENSE "$dir/"
+          cp docs/manual_*.md "$dir/docs/"
+          cp assets/fonts/LICENSE-DejaVu.txt "$dir/docs/"
+          ditto -c -k --keepParent "$dir" "$dir.zip"
+          echo "PKG=$dir.zip" >> "$GITHUB_ENV"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos
+          path: ${{ env.PKG }}
+
+  release-macos:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [release, macos]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: macos
+          path: dist
+      - name: Add the macOS zip to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$GITHUB_REF_NAME" dist/*.zip --repo "$GITHUB_REPOSITORY" --clobber

@@ -57,7 +57,7 @@ nahoře; tato příručka je v programu i pod tlačítkem **? Nápověda** (F1).
 ### 1.1 Požadavky
 
 - **Nic se neinstaluje.** Program je jediný soubor, `panostitch`
-  (`panostitch.exe` na Windows), a k tomu `panostack` pro skládání hvězd z
+  (`panostitch.exe` na Windows, `PanoStitch.app` na macOS), a k tomu `panostack` pro skládání hvězd z
   příkazové řádky. Na Linuxu potřebuje grafický ovladač s OpenGL a X11 nebo
   Wayland, což má každé grafické prostředí.
 - **Soubory RAW z fotoaparátu** nepotřebují nic dalšího: dekodér RAW je
@@ -81,6 +81,14 @@ Poklepejte na `panostitch`, nebo ho spusťte z terminálu:
 ```
 panostitch
 ```
+
+**Na macOS** je program `PanoStitch.app`, pro Macy s Apple Silicon i s Intelem
+(můžete ho přetáhnout do Aplikací). Není podepsaný u Applu, takže první
+spuštění macOS odmítne: otevřete **Nastavení systému → Soukromí a
+zabezpečení** a klikněte na **Přesto otevřít** (na macOS 14 a starším klikněte
+na aplikaci pravým tlačítkem a zvolte **Otevřít**). Nebo jednou v Terminálu:
+`xattr -dr com.apple.quarantine` a za tím rozbalená složka. Z terminálu
+spusťte `PanoStitch.app/Contents/MacOS/panostitch`.
 
 Snímky nebo soubor projektu můžete rovnou předat k otevření:
 
@@ -1242,7 +1250,7 @@ Skládání hvězd z kódu: vyplňte `stacker::StackConfig` (začněte od
 
 | Soubor | Účel |
 |---|---|
-| `panostitch` (`panostitch.exe`) | Program (okno). |
+| `panostitch` (`panostitch.exe`, `PanoStitch.app`) | Program (okno). |
 | `panostack` (`panostack.exe`) | Skládání hvězd z příkazové řádky (`panostack --help`). |
 | `*.panoproj`, `*.stackproj`, `*.tlproj` | Vaše soubory projektů (kamkoli je uložíte). |
 | `ui.toml` ve složce nastavení | Přepínače vzhledu (viz [Spuštění programu](#12-spuštění-programu)). |

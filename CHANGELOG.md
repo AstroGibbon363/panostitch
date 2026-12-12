@@ -15,6 +15,7 @@ Released 2026-12-12. Saved images carry their colour profile and the camera's da
 - **Ignore EXIF orientation** clears a sky region already drawn when the frame turns (it no longer fitted), and says so.
 - **16-bit PNG files are written row by row:** saving one took a second full copy of the picture in memory (the image library's byte-order copy), which mattered for large panoramas near the memory limit.
 - **Time-lapse image sequences played forward and back:** the way back was written from an 8-bit copy, so 16-bit TIFF / PNG frames lost their depth; the frames are now copied as they are.
+- **Downloads for macOS again:** `PanoStitch.app` for Macs with Apple Silicon and with Intel, plus `panostack`. The app is not signed by Apple, so the first start needs *Open Anyway* in System Settings → Privacy & Security (README, manual 1.2). The automatic tests run on a Mac too, but no one has tried the window on a real Mac yet: reports are welcome. Mac builds no longer hold up a release (GitHub's Mac machines are sometimes slow to start); the macOS zip is added when it is ready.
 - Manual: *Colour profile and camera data* and the file types in chapter 13 (Saving), the orientation switch in chapter 8, all six languages.
 
 ## v0.4.6

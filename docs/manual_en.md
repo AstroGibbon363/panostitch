@@ -51,7 +51,7 @@ the tab you need. In the program, **F1** opens the chapter of the tab you are in
 ### 1.1 Requirements
 
 - **Nothing to install.** The program is one file, `panostitch`
-  (`panostitch.exe` on Windows), plus `panostack` for star stacking from the
+  (`panostitch.exe` on Windows, `PanoStitch.app` on macOS), plus `panostack` for star stacking from the
   command line. On Linux it needs a graphics driver with OpenGL and X11 or
   Wayland, as every desktop has.
 - **Camera RAW files** need nothing extra: a RAW decoder is built in.
@@ -73,6 +73,14 @@ Double-click `panostitch`, or start it from a terminal:
 ```
 panostitch
 ```
+
+**On macOS** the program is `PanoStitch.app`, for Macs with Apple Silicon and
+with Intel (drag it to Applications if you like). It is not signed by Apple,
+so macOS refuses the first start: open **System Settings → Privacy &
+Security** and click **Open Anyway** (on macOS 14 and older, right-click the
+app and choose **Open**). Or, once, in Terminal:
+`xattr -dr com.apple.quarantine` followed by the unzipped folder. From a
+terminal, start `PanoStitch.app/Contents/MacOS/panostitch`.
 
 You can also list photos or a project file to open straight away:
 
@@ -1238,7 +1246,7 @@ Star stacking from code: fill a `stacker::StackConfig` (start from
 
 | File | Purpose |
 |---|---|
-| `panostitch` (`panostitch.exe`) | The program (the window). |
+| `panostitch` (`panostitch.exe`, `PanoStitch.app`) | The program (the window). |
 | `panostack` (`panostack.exe`) | Star stacking from the command line (`panostack --help`). |
 | `*.panoproj`, `*.stackproj`, `*.tlproj` | Your project files (wherever you save them). |
 | `ui.toml` in the settings folder | The appearance switches (see [Starting the program](#12-starting-the-program)). |
