@@ -13,6 +13,7 @@ Saved images carry their colour profile and the camera's data; the file type in 
 - **Damaged files give an error, not a crash report:** FITS headers with a non-ASCII character or an impossible image size, XISF files with a broken geometry, block list or sizes, and damaged project files (pair numbers, point lists, mask sizes; a mask size could take the program down).
 - **Small images:** cropping a tiny image hard, or shrinking a thin strip a lot (a 2-pixel-high crop saved at a small size), stopped with an error; the size shown for the saved picture could be one pixel off the file's.
 - **Ignore EXIF orientation** clears a sky region already drawn when the frame turns (it no longer fitted), and says so.
+- **16-bit PNG files are written row by row:** saving one took a second full copy of the picture in memory (the image library's byte-order copy), which mattered for large panoramas near the memory limit.
 - **Time-lapse image sequences played forward and back:** the way back was written from an 8-bit copy, so 16-bit TIFF / PNG frames lost their depth; the frames are now copied as they are.
 - Manual: *Colour profile and camera data* and the file types in chapter 13 (Saving), the orientation switch in chapter 8, all six languages.
 

@@ -461,3 +461,119 @@ fn timelapse_by_clicks() {
     // Forward, then back without the ends again: 5 + 3.
     assert_eq!(made, 8, "5 frames forward and back");
 }
+
+/// A minimal uncompressed Bayer DNG (little-endian TIFF), `w × h`, with an orientation tag.
+fn dng(path: &str, w: u32, h: u32, orientation: u16) {
+    // Entries: (tag, type, count, value bytes)
+    let mut e: Vec<(u16, u16, u32, Vec<u8>)> = Vec::new();
+    let s = |v: u16| v.to_le_bytes().to_vec();
+    let l = |v: u32| v.to_le_bytes().to_vec();
+    let srat = |v: &[(i32, i32)]| v.iter().flat_map(|&(a, b)| a.to_le_bytes().into_iter().chain(b.to_le_bytes())).collect::<Vec<u8>>();
+    let rat = |v: &[(u32, u32)]| v.iter().flat_map(|&(a, b)| a.to_le_bytes().into_iter().chain(b.to_le_bytes())).collect::<Vec<u8>>();
+    let data_len = w * h * 2;
+    e.push((0x00FE, 4, 1, l(0)));
+    e.push((0x0100, 4, 1, l(w)));
+    e.push((0x0101, 4, 1, l(h)));
+    e.push((0x0102, 3, 1, s(16)));
+    e.push((0x0103, 3, 1, s(1)));
+    e.push((0x0106, 3, 1, s(32803)));
+    e.push((0x010F, 2, 6, b"Canon\0".to_vec()));
+    e.push((0x0110, 2, 10, b"Test DNG1\0".to_vec()));
+    e.push((0x0111, 4, 1, l(0))); // strip offset, patched
+    e.push((0x0112, 3, 1, s(orientation)));
+    e.push((0x0115, 3, 1, s(1)));
+    e.push((0x0116, 4, 1, l(h)));
+    e.push((0x0117, 4, 1, l(data_len)));
+    e.push((0x011C, 3, 1, s(1)));
+    e.push((0x828D, 3, 2, [s(2), s(2)].concat()));
+    e.push((0x828E, 1, 4, vec![0, 1, 1, 2]));
+    e.push((0xC612, 1, 4, vec![1, 4, 0, 0]));
+    e.push((0xC613, 1, 4, vec![1, 1, 0, 0]));
+    e.push((0xC614, 2, 9, b"Test DNG\0".to_vec()));
+    e.push((0xC61A, 3, 1, s(0)));
+    e.push((0xC61D, 3, 1, s(65535)));
+    e.push((0xC621, 10, 9, srat(&[(10000, 10000), (0, 1), (0, 1), (0, 1), (10000, 10000), (0, 1), (0, 1), (0, 1), (10000, 10000)])));
+    e.push((0xC628, 5, 3, rat(&[(1, 2), (1, 1), (1, 2)])));
+    e.push((0xC65A, 3, 1, s(21)));
+    e.sort_by_key(|x| x.0);
+    let n = e.len();
+    let ifd_at = 8u32;
+    let mut extra_at = ifd_at + 2 + 12 * n as u32 + 4;
+    let mut ifd = (n as u16).to_le_bytes().to_vec();
+    let mut extra = Vec::new();
+    let total_extra: u32 = e.iter().map(|x| if x.3.len() > 4 { (x.3.len() as u32 + 1) & !1 } else { 0 }).sum();
+    let strip_at = extra_at + total_extra;
+    for (tag, typ, count, mut v) in e {
+        if tag == 0x0111 {
+            v = l(strip_at);
+        }
+        ifd.extend(tag.to_le_bytes());
+        ifd.extend(typ.to_le_bytes());
+        ifd.extend(count.to_le_bytes());
+        if v.len() <= 4 {
+            v.resize(4, 0);
+            ifd.extend(v);
+        } else {
+            ifd.extend(extra_at.to_le_bytes());
+            let len = (v.len() + 1) & !1;
+            v.resize(len, 0);
+            extra_at += len as u32;
+            extra.extend(v);
+        }
+    }
+    ifd.extend(0u32.to_le_bytes());
+    let mut out = b"II*\0".to_vec();
+    out.extend(ifd_at.to_le_bytes());
+    out.extend(ifd);
+    out.extend(extra);
+    assert_eq!(out.len() as u32, strip_at);
+    for y in 0..h {
+        for x in 0..w {
+            let v: u16 = (((x * 40000) / w) + ((y * 20000) / h)) as u16;
+            out.extend(v.to_le_bytes());
+        }
+    }
+    std::fs::write(path, out).unwrap();
+}
+
+/// Ignore EXIF orientation by a click over a drawn sky region: when the frame
+/// turns (a portrait RAW), the region no longer fits and is cleared, with a
+/// note; when it does not turn, the region stays.
+#[test]
+fn orientation_switch_and_sky_region() {
+    let dir = tempfile::tempdir().unwrap();
+    for (code, turns) in [(6u16, true), (1, false)] {
+        let lights: Vec<String> = (0..2)
+            .map(|k| {
+                let p = dir.path().join(format!("o{code}_{k}.dng")).to_string_lossy().to_string();
+                dng(&p, 64, 48, code);
+                p
+            })
+            .collect();
+        assert_eq!(panostitch::io::orientation_code(&lights[0]), code);
+        let mut w = W::new(vec![]);
+        w.app.show_stack(true);
+        w.frames(3);
+        w.drop_files(&lights);
+        w.idle("loading");
+        // A horizon drawn on the shown frame.
+        w.app.stack.t_cfg().sky.mode = panostitch::stacker::SkyMode::BoundaryLine;
+        w.app.stack.t_cfg().sky.line = Some((0.0, 0.6, 1.0, 0.5));
+        w.frames(2);
+        let adv = w.nodes.iter().find(|(_, n)| n.label() == Some("Advanced") || n.value() == Some("Advanced")).and_then(|(_, n)| rect_of(n)).expect("no Advanced header");
+        w.click(adv.center());
+        w.frames(2);
+        w.button_starting("RAW conversion");
+        w.frames(2);
+        assert!(w.checkbox("Ignore EXIF orientation"));
+        w.idle("preview");
+        let line = w.app.stack.t_cfg().sky.line;
+        if turns {
+            assert_eq!(line, None, "the horizon stayed on a turned frame");
+            assert!(w.app.stack.t_status().contains("sky region was cleared"), "{}", w.app.stack.t_status());
+        } else {
+            assert_eq!(line, Some((0.0, 0.6, 1.0, 0.5)), "the horizon was cleared although nothing turned");
+        }
+        assert!(!w.checkbox("Ignore EXIF orientation"));
+    }
+}

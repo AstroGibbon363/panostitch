@@ -185,14 +185,7 @@ pub fn save_rgb16(path: &str, w: usize, h: usize, buf: Vec<u16>) -> Result<(), S
 pub fn save_rgb16_with(path: &str, w: usize, h: usize, buf: Vec<u16>, meta: &Meta) -> Result<(), String> {
     let err = |e: String| format!("Cannot save {}: {e}", basename(path));
     if ext_of(path) == "png" {
-        use image::ImageEncoder;
-        let file = std::fs::File::create(path).map_err(|e| err(e.to_string()))?;
-        let mut enc = image::codecs::png::PngEncoder::new(std::io::BufWriter::new(file));
-        add_meta(&mut enc, w, h, meta);
-        // The encoder takes 16-bit samples in native byte order (PNG's big-endian is its business).
-        let bytes: Vec<u8> = buf.iter().flat_map(|v| v.to_ne_bytes()).collect();
-        drop(buf);
-        return enc.write_image(&bytes, w as u32, h as u32, image::ExtendedColorType::Rgb16).map_err(|e| err(e.to_string()));
+        return save_png16(path, w, h, &buf, meta).map_err(err);
     }
     let im: image::ImageBuffer<image::Rgb<u16>, Vec<u16>> = image::ImageBuffer::from_raw(w as u32, h as u32, buf).ok_or("bad buffer")?;
     im.save(path).map_err(|e| err(e.to_string()))?;
@@ -200,6 +193,34 @@ pub fn save_rgb16_with(path: &str, w: usize, h: usize, buf: Vec<u16>, meta: &Met
         meta::patch_tiff(path, w, h, meta.profile.as_ref(), meta.exif.as_ref()).map_err(err)?;
     }
     Ok(())
+}
+
+/// A 16-bit RGB PNG, written row by row in PNG's big-endian order: no second
+/// copy of the image in memory (the image crate's encoder makes one).
+fn save_png16(path: &str, w: usize, h: usize, buf: &[u16], meta: &Meta) -> Result<(), String> {
+    use std::io::Write;
+    if w == 0 || buf.len() != w * h * 3 {
+        return Err("bad buffer".into());
+    }
+    let mut info = png::Info::with_size(w as u32, h as u32);
+    info.color_type = png::ColorType::Rgb;
+    info.bit_depth = png::BitDepth::Sixteen;
+    info.icc_profile = meta.profile.as_ref().map(|p| p.bytes().into());
+    info.exif_metadata = meta.exif.as_ref().map(|x| x.block(w, h, meta.profile.as_ref()).into());
+    let file = std::fs::File::create(path).map_err(|e| e.to_string())?;
+    let mut enc = png::Encoder::with_info(std::io::BufWriter::new(file), info).map_err(|e| e.to_string())?;
+    enc.set_compression(png::Compression::Balanced);
+    let mut wr = enc.write_header().map_err(|e| e.to_string())?;
+    let mut s = wr.stream_writer().map_err(|e| e.to_string())?;
+    let mut row = vec![0u8; w * 6];
+    for r in buf.chunks_exact(w * 3) {
+        for (o, v) in row.chunks_exact_mut(2).zip(r) {
+            o.copy_from_slice(&v.to_be_bytes());
+        }
+        s.write_all(&row).map_err(|e| e.to_string())?;
+    }
+    s.finish().map_err(|e| e.to_string())?;
+    wr.finish().map_err(|e| e.to_string())
 }
 
 /// Give an encoder the colour profile and EXIF block (JPEG, PNG).

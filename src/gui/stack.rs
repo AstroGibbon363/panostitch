@@ -73,6 +73,8 @@ pub struct StackTab {
     group: usize,
     cfg: StackConfig,
     shown: Option<String>,
+    /// Shown instead of "Ready." once the preview being loaded arrives.
+    preview_note: Option<String>,
     disp: Option<Arc<Img>>,
     /// A light frame and its size (h, w) at half size, for the space estimate.
     frame_dims: Option<(String, (usize, usize))>,
@@ -133,7 +135,7 @@ impl Default for StackTab {
         let mut cfg = StackConfig::default();
         cfg.sky.gradient = 0.1;
         Self {
-            run_info: None, report: None, to_stitcher: vec![], to_finish: vec![], files: Default::default(), group: 0, cfg, shown: None, disp: None, frame_dims: None, disp_tex: None, overlay_tex: None,
+            run_info: None, report: None, to_stitcher: vec![], to_finish: vec![], files: Default::default(), group: 0, cfg, shown: None, preview_note: None, disp: None, frame_dims: None, disp_tex: None, overlay_tex: None,
             aux: false, show_stars: false, brush: 5.0, view: ViewKind::Base, vstate: View::default(), result: None, raw_small: None,
             post: None, post_key: 0, disp_view: Default::default(), disp_processed: true, post_busy: false, show_bg: false, show_samples: false, cal_pick: None, cal_drag: None, res_tex: None, running: false, loading: false,
             cancel: Arc::new(AtomicBool::new(false)), progress: Arc::new(Mutex::new(Progress::default())),
@@ -457,8 +459,9 @@ fn stack_report(r: &StackResult, secs: f64, calib: &str, nlights: usize) -> supe
                     self.disp_tex = None;
                     self.overlay_tex = None;
                     self.vstate.fit = true;
+                    let note = self.preview_note.take();
                     if !self.running {
-                        self.status = tr("Ready.").into();
+                        self.status = note.unwrap_or_else(|| tr("Ready.").into());
                     }
                 }
                 Msg::Sky(mask, s) => {
@@ -506,6 +509,7 @@ fn stack_report(r: &StackResult, secs: f64, calib: &str, nlights: usize) -> supe
                 }
                 Msg::Status(s) => self.status = s,
                 Msg::Error(e) => {
+                    self.preview_note = None; // the error says more
                     let cancelled = e == "Cancelled.";
                     // The engine's message in the window's language.
                     let e = if cancelled { tr("Cancelled.").to_string() } else { super::engine_text::tr_msg(&e) };
@@ -1501,12 +1505,17 @@ fn stack_report(r: &StackResult, secs: f64, calib: &str, nlights: usize) -> supe
                     if drawn && frame.is_some_and(|f| io::orientation_code(&f) != 1) {
                         c.sky.line = None;
                         c.sky.mask = Bits::new(0, 0);
-                        self.status = tr("The frame turned, so the sky region was cleared: draw it again.").into();
+                        self.preview_note = Some(tr("The frame turned, so the sky region was cleared: draw it again.").into());
                     }
                     // The preview turns with it.
                     self.disp = None;
                     let shown = self.shown.clone();
                     self.show_preview(shown);
+                    if let Some(n) = self.preview_note.clone().filter(|_| !self.loading) {
+                        // No preview on its way (no frame shown): say it now.
+                        self.status = n;
+                        self.preview_note = None;
+                    }
                 }
                 note(ui, "RAW conversion");
             }

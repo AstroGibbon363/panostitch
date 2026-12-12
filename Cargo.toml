@@ -20,6 +20,8 @@ path = "src/bin/panostack.rs"
 
 [dependencies]
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "tiff", "bmp", "gif"] }
+# The PNG encoder the image crate uses, directly: 16-bit rows written one by one (no copy of the image).
+png = "0.18"
 rayon = "1.10"
 nalgebra = "0.33"
 rand = "0.8"

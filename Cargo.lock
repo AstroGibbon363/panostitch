@@ -2230,6 +2230,7 @@ dependencies = [
  "libc",
  "memmap2",
  "nalgebra",
+ "png",
  "rand",
  "rand_chacha",
  "rawler",
