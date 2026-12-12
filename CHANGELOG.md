@@ -1,8 +1,8 @@
 # Changes
 
-## v0.4.7 (in development)
+## v0.4.7
 
-Saved images carry their colour profile and the camera's data; the file type in plain sight.
+Released 2026-12-12. Saved images carry their colour profile and the camera's data; the file type in plain sight; fixes from a review of the whole program.
 
 - **A colour profile in every saved TIFF, PNG and JPEG** ([#6](https://github.com/AstroGibbon363/panostitch/issues/6)): the files had none, so darktable showed a PNG panorama much lighter than PanoStitch did, until sRGB was set by hand. Photos and stretched images are now tagged sRGB, linear data linear sRGB, and stacks saved in Adobe RGB as Adobe RGB (the note in the Stacking tab no longer asks you to assign it in your editor). Post-processing and the Stitcher keep the colour space of what they opened: an Adobe RGB stack stays Adobe RGB, a phone photo in Display P3 stays Display P3 (before, such pictures were shown and saved as if they were sRGB, a little dull in other programs).
 - **The camera's data (EXIF) goes into the panorama** ([#7](https://github.com/AstroGibbon363/panostitch/issues/7), thanks to Silvio Grosso for the report): camera, lens, exposure time, aperture, ISO, focal length, date and time of the reference photo, from RAW, JPEG, TIFF and PNG photos; the panorama is marked as upright and as made by PanoStitch. Post-processing keeps the data of the file it opened, so it survives *⬇ Save & post-process*.
