@@ -843,7 +843,7 @@ pub fn finish_result(raw: &Img, wt: &Gray, chans: Option<&super::channels::Align
 pub fn save_result(res: &super::StackResult, cfg: &StackConfig) -> Result<String, String> {
     let p = finish_result(&res.raw, &res.weight, res.channels.as_ref(), cfg, res.fwhm)?;
     let (cards, _) = if res.channels.is_some() { (Vec::new(), None) } else { sky_cards(cfg, &cfg.output, &p.image) };
-    crate::io::save_panorama_with(&cfg.output, if cfg.saves_linear(&cfg.output) { &p.linear } else { &p.image }, &cards)?;
+    cfg.save_with(&cfg.output, &p.linear, &p.image, &cards)?;
     Ok(cfg.output.clone())
 }
 

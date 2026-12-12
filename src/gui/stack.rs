@@ -77,6 +77,8 @@ pub struct StackTab {
     group: usize,
     cfg: StackConfig,
     shown: Option<String>,
+    /// Shown instead of "Ready." once the preview being loaded arrives.
+    preview_note: Option<String>,
     disp: Option<Arc<Img>>,
     /// A light frame and its size (h, w) at half size, for the space estimate.
     frame_dims: Option<(String, (usize, usize))>,
@@ -152,7 +154,7 @@ impl Default for StackTab {
         let mut cfg = StackConfig::default();
         cfg.sky.gradient = 0.1;
         Self {
-            run_info: None, report: None, to_stitcher: vec![], to_finish: vec![], files: Default::default(), group: 0, cfg, shown: None, disp: None, frame_dims: None, disp_tex: None, overlay_tex: None,
+            run_info: None, report: None, to_stitcher: vec![], to_finish: vec![], files: Default::default(), group: 0, cfg, shown: None, preview_note: None, disp: None, frame_dims: None, disp_tex: None, overlay_tex: None,
             aux: false, show_stars: false, brush: 5.0, view: ViewKind::Base, vstate: View::default(), result: None, raw_small: None, chan_small: None, raw_filter: Default::default(), shown_grey: false, show_all: false, base_view: Default::default(), base_view_user: false, base_tex_view: None,
             post: None, post_key: 0, disp_view: Default::default(), disp_processed: true, post_busy: false, show_bg: false, show_samples: false, cal_pick: None, cal_drag: None, res_tex: None, running: false, loading: false,
             cancel: Arc::new(AtomicBool::new(false)), progress: Arc::new(Mutex::new(Progress::default())),
@@ -544,8 +546,9 @@ fn stack_report(r: &StackResult, secs: f64, calib: &str, nlights: usize) -> supe
                     self.disp_tex = None;
                     self.overlay_tex = None;
                     self.vstate.fit = true;
+                    let note = self.preview_note.take();
                     if !self.running {
-                        self.status = tr("Ready.").into();
+                        self.status = note.unwrap_or_else(|| tr("Ready.").into());
                     }
                 }
                 Msg::Sky(mask, s) => {
@@ -599,6 +602,7 @@ fn stack_report(r: &StackResult, secs: f64, calib: &str, nlights: usize) -> supe
                 }
                 Msg::Status(s) => self.status = s,
                 Msg::Error(e) => {
+                    self.preview_note = None; // the error says more
                     let cancelled = e == "Cancelled.";
                     // The engine's message in the window's language.
                     let e = if cancelled { tr("Cancelled.").to_string() } else { super::engine_text::tr_msg(&e) };
@@ -1000,7 +1004,7 @@ fn stack_report(r: &StackResult, secs: f64, calib: &str, nlights: usize) -> supe
             Some(m) => {
                 let size: Vec<i64> = m.get("size").and_then(|v| v.as_array()).map(|a| a.iter().filter_map(|x| x.as_integer()).collect()).unwrap_or_default();
                 let r: Vec<i64> = m.get("runs").and_then(|v| v.as_array()).map(|a| a.iter().filter_map(|x| x.as_integer()).collect()).unwrap_or_default();
-                if size.len() == 2 { Bits::from_runs(&r, size[0] as usize, size[1] as usize) } else { Bits::new(0, 0) }
+                if size.len() == 2 && size.iter().all(|&n| n > 0) { Bits::from_runs(&r, size[0] as usize, size[1] as usize) } else { Bits::new(0, 0) }
             }
             None => Bits::new(0, 0),
         };
@@ -1652,7 +1656,9 @@ fn stack_report(r: &StackResult, secs: f64, calib: &str, nlights: usize) -> supe
             (4, crate::trf!("Frame rejection: {}", if c.reject.auto { tr("Auto") } else { tr("Off") }), c.reject.auto),
             (
                 5,
-                crate::trf!("RAW conversion: {} WB, {}{}", tr(WB.iter().find(|w| w.0 == c.raw.wb).map(|w| w.1).unwrap_or("Camera")), DEM.iter().find(|d| d.0 == c.raw.quality).map(|d| d.1).unwrap_or("AHD"), if c.raw.half { tr(", half size") } else { "" }) + &if c.raw.cfa == io::Cfa::Auto { String::new() } else { format!(", {}", tr(c.raw.cfa.name())) },
+                crate::trf!("RAW conversion: {} WB, {}{}", tr(WB.iter().find(|w| w.0 == c.raw.wb).map(|w| w.1).unwrap_or("Camera")), DEM.iter().find(|d| d.0 == c.raw.quality).map(|d| d.1).unwrap_or("AHD"), if c.raw.half { tr(", half size") } else { "" })
+                    + &if c.raw.cfa == io::Cfa::Auto { String::new() } else { format!(", {}", tr(c.raw.cfa.name())) }
+                    + if c.upright { "" } else { tr(", EXIF orientation ignored") },
                 true,
             ),
             (6, crate::trf!("Reduce dynamic noises: {}", onoff(c.dynamic_noise)), c.dynamic_noise),
@@ -1842,6 +1848,33 @@ fn stack_report(r: &StackResult, secs: f64, calib: &str, nlights: usize) -> supe
                     combo(ui, tr("Colour filter array (FITS / XISF)"), &mut c.raw.cfa, &io::Cfa::ALL, |v| v.name());
                 });
                 ui.label(egui::RichText::new(tr("Colour filter array: frames of astro cameras (FITS / XISF) are debayered by the pattern in their header (BAYERPAT). Choose the pattern for files without one, or Mono for a mono camera whose files claim a pattern. Camera RAW files are decoded by the decoder above.")).weak().size(12.0));
+                // A safety switch for sets whose orientation tags are wrong or mixed; almost always off.
+                let mut ignore = !c.upright;
+                if ui
+                    .checkbox(&mut ignore, tr("Ignore EXIF orientation"))
+                    .on_hover_text(tr("Stack the frames as the sensor recorded them, not turned upright by the base frame's orientation tag. Only for a set whose tags are wrong or mixed (e.g. the camera pointed straight up); leave it off otherwise. Choose it before drawing a sky region."))
+                    .changed()
+                {
+                    c.upright = !ignore;
+                    // A sky region drawn on the frame no longer fits a turned one ("sky above the
+                    // line" cannot turn by 90°): it is cleared, and the user is told.
+                    let frame = self.shown.clone().or_else(|| self.files[0].first().cloned());
+                    let drawn = c.sky.line.is_some() || c.sky.mask.any();
+                    if drawn && frame.is_some_and(|f| io::orientation_code(&f) != 1) {
+                        c.sky.line = None;
+                        c.sky.mask = Bits::new(0, 0);
+                        self.preview_note = Some(tr("The frame turned, so the sky region was cleared: draw it again.").into());
+                    }
+                    // The preview turns with it.
+                    self.disp = None;
+                    let shown = self.shown.clone();
+                    self.show_preview(shown);
+                    if let Some(n) = self.preview_note.clone().filter(|_| !self.loading) {
+                        // No preview on its way (no frame shown): say it now.
+                        self.status = n;
+                        self.preview_note = None;
+                    }
+                }
                 note(ui, "RAW conversion");
             }
             Some(6) => {

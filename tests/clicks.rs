@@ -115,6 +115,12 @@ impl W {
         }
         panic!("button {label:?} never scrolled into the window");
     }
+    /// Click the first button whose label starts with `start` (e.g. a section with its summary).
+    fn button_starting(&mut self, start: &str) {
+        let label = self.nodes.iter().filter(|(_, n)| n.role() == Role::Button).filter_map(|(_, n)| n.label()).find(|l| l.starts_with(start)).map(|l| l.to_string());
+        let label = label.unwrap_or_else(|| panic!("no button starting {start:?}:\n{}", self.dump()));
+        self.button(&label);
+    }
     /// Click the check box labelled `label`; returns whether it is ticked after.
     fn checkbox(&mut self, label: &str) -> bool {
         let r = self.nodes.iter().find(|(_, n)| n.role() == Role::CheckBox && n.label() == Some(label)).and_then(|(_, n)| rect_of(n));
@@ -444,7 +450,13 @@ fn shots(dir: &std::path::Path) -> Vec<String> {
     (0..3)
         .map(|k| {
             let p = dir.join(format!("frame{k}.png")).to_string_lossy().to_string();
-            panostitch::io::save_panorama(&p, &sc.crop(0, 500, k * 400, k * 400 + 500)).unwrap();
+            // Camera data that tells the photos apart.
+            let mut x = panostitch::io::Exif::default();
+            x.ifd0.push(panostitch::io::meta::Entry::ascii(0x0110, &format!("Camera {k}")));
+            x.gps.push(panostitch::io::meta::Entry::ascii(0x0001, "N"));
+            x.gps.push(panostitch::io::meta::Entry { tag: 0x0002, typ: 5, count: 3, data: [49u32, 1, 35, 1, 1234, 100].iter().flat_map(|v| v.to_le_bytes()).collect() });
+            let meta = panostitch::io::Meta::new(panostitch::io::Profile::Srgb, Some(x));
+            panostitch::io::save_image_with(&p, &sc.crop(0, 500, k * 400, k * 400 + 500), 95, &meta).unwrap();
             p
         })
         .collect()
@@ -486,6 +498,34 @@ fn panorama_steps_by_clicks() {
     w.button("Uncrop");
     w.idle("uncrop");
     assert!(!w.app.stitch.t_cropped());
+
+    // The file type: "automatic" says what it means (PNG photos: TIFF); JPEG from the menu.
+    w.combo("automatic: TIFF", "JPEG");
+    w.frames(2);
+    assert!(w.nodes.iter().any(|(_, n)| n.role() == Role::ComboBox && n.value() == Some("JPEG, 8-bit (as shown)")), "JPEG not shown as chosen:\n{}", w.dump());
+    // Camera data: on by default; off saves the panorama without it (the colour profile stays).
+    let has_profile = |p: &str| std::fs::read(p).unwrap().windows(4).any(|b| b == b"sRGB");
+    assert!(!w.checkbox("Camera data (EXIF)"), "the camera data box was not ticked at first");
+    let bare = dir.path().join("bare.jpg").to_string_lossy().to_string();
+    w.app.stitch.t_save(&bare);
+    w.idle("save without EXIF");
+    assert!(panostitch::io::Exif::read(&bare).is_none(), "camera data saved although switched off");
+    assert!(has_profile(&bare));
+    assert!(w.checkbox("Camera data (EXIF)"));
+    let full = dir.path().join("full.jpg").to_string_lossy().to_string();
+    w.app.stitch.t_save(&full);
+    w.idle("save with EXIF");
+    let x = panostitch::io::Exif::read(&full).expect("no camera data");
+    assert_eq!(x.get(0x0110).and_then(|e| e.text()), Some(format!("Camera {}", w.app.stitch.t_ref().unwrap())));
+    assert!(has_profile(&full));
+    // The GPS position only when its own box is ticked.
+    assert!(x.gps.is_empty(), "the GPS position was saved without being chosen");
+    assert!(w.checkbox("GPS position"));
+    let gps = dir.path().join("gps.jpg").to_string_lossy().to_string();
+    w.app.stitch.t_save(&gps);
+    w.idle("save with GPS");
+    assert!(!panostitch::io::Exif::read(&gps).expect("no camera data").gps.is_empty(), "GPS box ticked, no position saved");
+    assert!(!w.checkbox("GPS position"));
 }
 
 /// Star stacking by clicks: light frames dropped on the window, the Milky Way
@@ -512,6 +552,19 @@ fn stacking_and_post_processing_by_clicks() {
     assert_eq!(w.app.stack.t_files()[0].len(), 6, "{}", w.app.stack.t_status());
     w.combo("choose…", "Milky Way landscape");
     assert!(w.app.stack.t_status().starts_with("Preset"), "{}", w.app.stack.t_status());
+    // The safety switch for orientation tags: off, ticked by a click, then off again.
+    assert!(w.app.stack.t_cfg().upright);
+    // The "Advanced" header (a collapsing header, not a plain button).
+    let adv = w.nodes.iter().find(|(_, n)| n.label() == Some("Advanced") || n.value() == Some("Advanced")).and_then(|(_, n)| rect_of(n));
+    let adv = adv.unwrap_or_else(|| panic!("no Advanced header: {:?}", w.nodes.iter().filter_map(|(_, n)| n.label().map(|l| format!("{:?} {l}", n.role()))).collect::<Vec<_>>()));
+    w.click(adv.center());
+    w.frames(2);
+    w.button_starting("RAW conversion");
+    w.frames(2);
+    assert!(w.checkbox("Ignore EXIF orientation"));
+    assert!(!w.app.stack.t_cfg().upright);
+    assert!(!w.checkbox("Ignore EXIF orientation"));
+    assert!(w.app.stack.t_cfg().upright);
     let out = dir.path().join("night.tif").to_string_lossy().to_string();
     w.app.stack.t_cfg().output = out.clone(); // typed in the path box
     w.frames(2);
@@ -580,4 +633,120 @@ fn timelapse_by_clicks() {
     let made = std::fs::read_dir(dir.path()).unwrap().filter_map(|e| e.ok()).filter(|e| e.file_name().to_string_lossy().starts_with("night")).count();
     // Forward, then back without the ends again: 5 + 3.
     assert_eq!(made, 8, "5 frames forward and back");
+}
+
+/// A minimal uncompressed Bayer DNG (little-endian TIFF), `w × h`, with an orientation tag.
+fn dng(path: &str, w: u32, h: u32, orientation: u16) {
+    // Entries: (tag, type, count, value bytes)
+    let mut e: Vec<(u16, u16, u32, Vec<u8>)> = Vec::new();
+    let s = |v: u16| v.to_le_bytes().to_vec();
+    let l = |v: u32| v.to_le_bytes().to_vec();
+    let srat = |v: &[(i32, i32)]| v.iter().flat_map(|&(a, b)| a.to_le_bytes().into_iter().chain(b.to_le_bytes())).collect::<Vec<u8>>();
+    let rat = |v: &[(u32, u32)]| v.iter().flat_map(|&(a, b)| a.to_le_bytes().into_iter().chain(b.to_le_bytes())).collect::<Vec<u8>>();
+    let data_len = w * h * 2;
+    e.push((0x00FE, 4, 1, l(0)));
+    e.push((0x0100, 4, 1, l(w)));
+    e.push((0x0101, 4, 1, l(h)));
+    e.push((0x0102, 3, 1, s(16)));
+    e.push((0x0103, 3, 1, s(1)));
+    e.push((0x0106, 3, 1, s(32803)));
+    e.push((0x010F, 2, 6, b"Canon\0".to_vec()));
+    e.push((0x0110, 2, 10, b"Test DNG1\0".to_vec()));
+    e.push((0x0111, 4, 1, l(0))); // strip offset, patched
+    e.push((0x0112, 3, 1, s(orientation)));
+    e.push((0x0115, 3, 1, s(1)));
+    e.push((0x0116, 4, 1, l(h)));
+    e.push((0x0117, 4, 1, l(data_len)));
+    e.push((0x011C, 3, 1, s(1)));
+    e.push((0x828D, 3, 2, [s(2), s(2)].concat()));
+    e.push((0x828E, 1, 4, vec![0, 1, 1, 2]));
+    e.push((0xC612, 1, 4, vec![1, 4, 0, 0]));
+    e.push((0xC613, 1, 4, vec![1, 1, 0, 0]));
+    e.push((0xC614, 2, 9, b"Test DNG\0".to_vec()));
+    e.push((0xC61A, 3, 1, s(0)));
+    e.push((0xC61D, 3, 1, s(65535)));
+    e.push((0xC621, 10, 9, srat(&[(10000, 10000), (0, 1), (0, 1), (0, 1), (10000, 10000), (0, 1), (0, 1), (0, 1), (10000, 10000)])));
+    e.push((0xC628, 5, 3, rat(&[(1, 2), (1, 1), (1, 2)])));
+    e.push((0xC65A, 3, 1, s(21)));
+    e.sort_by_key(|x| x.0);
+    let n = e.len();
+    let ifd_at = 8u32;
+    let mut extra_at = ifd_at + 2 + 12 * n as u32 + 4;
+    let mut ifd = (n as u16).to_le_bytes().to_vec();
+    let mut extra = Vec::new();
+    let total_extra: u32 = e.iter().map(|x| if x.3.len() > 4 { (x.3.len() as u32 + 1) & !1 } else { 0 }).sum();
+    let strip_at = extra_at + total_extra;
+    for (tag, typ, count, mut v) in e {
+        if tag == 0x0111 {
+            v = l(strip_at);
+        }
+        ifd.extend(tag.to_le_bytes());
+        ifd.extend(typ.to_le_bytes());
+        ifd.extend(count.to_le_bytes());
+        if v.len() <= 4 {
+            v.resize(4, 0);
+            ifd.extend(v);
+        } else {
+            ifd.extend(extra_at.to_le_bytes());
+            let len = (v.len() + 1) & !1;
+            v.resize(len, 0);
+            extra_at += len as u32;
+            extra.extend(v);
+        }
+    }
+    ifd.extend(0u32.to_le_bytes());
+    let mut out = b"II*\0".to_vec();
+    out.extend(ifd_at.to_le_bytes());
+    out.extend(ifd);
+    out.extend(extra);
+    assert_eq!(out.len() as u32, strip_at);
+    for y in 0..h {
+        for x in 0..w {
+            let v: u16 = (((x * 40000) / w) + ((y * 20000) / h)) as u16;
+            out.extend(v.to_le_bytes());
+        }
+    }
+    std::fs::write(path, out).unwrap();
+}
+
+/// Ignore EXIF orientation by a click over a drawn sky region: when the frame
+/// turns (a portrait RAW), the region no longer fits and is cleared, with a
+/// note; when it does not turn, the region stays.
+#[test]
+fn orientation_switch_and_sky_region() {
+    let dir = tempfile::tempdir().unwrap();
+    for (code, turns) in [(6u16, true), (1, false)] {
+        let lights: Vec<String> = (0..2)
+            .map(|k| {
+                let p = dir.path().join(format!("o{code}_{k}.dng")).to_string_lossy().to_string();
+                dng(&p, 64, 48, code);
+                p
+            })
+            .collect();
+        assert_eq!(panostitch::io::orientation_code(&lights[0]), code);
+        let mut w = W::new(vec![]);
+        w.app.show_stack(true);
+        w.frames(3);
+        w.drop_files(&lights);
+        w.idle("loading");
+        // A horizon drawn on the shown frame.
+        w.app.stack.t_cfg().sky.mode = panostitch::stacker::SkyMode::BoundaryLine;
+        w.app.stack.t_cfg().sky.line = Some((0.0, 0.6, 1.0, 0.5));
+        w.frames(2);
+        let adv = w.nodes.iter().find(|(_, n)| n.label() == Some("Advanced") || n.value() == Some("Advanced")).and_then(|(_, n)| rect_of(n)).expect("no Advanced header");
+        w.click(adv.center());
+        w.frames(2);
+        w.button_starting("RAW conversion");
+        w.frames(2);
+        assert!(w.checkbox("Ignore EXIF orientation"));
+        w.idle("preview");
+        let line = w.app.stack.t_cfg().sky.line;
+        if turns {
+            assert_eq!(line, None, "the horizon stayed on a turned frame");
+            assert!(w.app.stack.t_status().contains("sky region was cleared"), "{}", w.app.stack.t_status());
+        } else {
+            assert_eq!(line, Some((0.0, 0.6, 1.0, 0.5)), "the horizon was cleared although nothing turned");
+        }
+        assert!(!w.checkbox("Ignore EXIF orientation"));
+    }
 }

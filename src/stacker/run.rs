@@ -2,7 +2,7 @@
 
 use super::*;
 use crate::image::{median_f64, Bits, Gray, Img};
-use crate::io::{basename, is_astro, save_panorama};
+use crate::io::{basename, is_astro};
 use std::path::Path;
 use std::time::Instant;
 
@@ -251,6 +251,9 @@ fn stack_one(cfg: &StackConfig, preview: bool, progress: Progress, loader: Optio
     infos[base_i].status = Status::Base;
     let base_stars = infos[base_i].detected.clone();
     let done = std::sync::atomic::AtomicUsize::new(1);
+    // Cancel (an error from `progress`) skips the frames not started yet.
+    let cancelled: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
+    let stop = std::sync::atomic::AtomicBool::new(false);
     let ncand = cand.len();
     // Load several frames at once (RAW decoding is the slow part): as many as the
     // free memory allows (a frame being decoded, calibrated and measured needs
@@ -275,6 +278,9 @@ fn stack_one(cfg: &StackConfig, preview: bool, progress: Progress, loader: Optio
             jobs.par_iter()
                 .map(|&(k, i)| {
                     let mut fi = infos[i].clone();
+                    if stop.load(std::sync::atomic::Ordering::Relaxed) {
+                        return (i, fi);
+                    }
                     let res = prepare(&fi).and_then(|img| measure(&mut fi, k, img));
                     match res {
                         Ok(()) => {
@@ -296,12 +302,18 @@ fn stack_one(cfg: &StackConfig, preview: bool, progress: Progress, loader: Optio
                         }
                     }
                     let n = done.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1;
-                    let _ = progress(&format!("Loading, calibrating, aligning: {n}/{ncand}"));
+                    if let Err(e) = progress(&format!("Loading, calibrating, aligning: {n}/{ncand}")) {
+                        stop.store(true, std::sync::atomic::Ordering::Relaxed);
+                        cancelled.lock().unwrap_or_else(|p| p.into_inner()).get_or_insert(e);
+                    }
                     (i, fi)
                 })
                 .collect()
         })
     };
+    if let Some(e) = cancelled.into_inner().unwrap_or_else(|p| p.into_inner()) {
+        return Err(e);
+    }
     for (i, fi) in results {
         infos[i] = fi;
     }
@@ -466,7 +478,7 @@ fn stack_one(cfg: &StackConfig, preview: bool, progress: Progress, loader: Optio
                 let (g, o) = (fi.gain, fi.offset);
                 let mut img = resample(&store, k, &fi.warp, cfg.interpolation == Interpolation::Lanczos);
                 img.map_inplace(move |c| [c[0] * g[0] + o[0], c[1] * g[1] + o[1], c[2] * g[2] + o[2]]);
-                save_panorama(&p, &img)?;
+                crate::io::save_image_with(&p, &img, 95, &crate::io::Meta::new(crate::io::Profile::LinearSrgb, None))?;
                 saved.push(p);
             }
         }
@@ -492,7 +504,7 @@ fn stack_one(cfg: &StackConfig, preview: bool, progress: Progress, loader: Optio
             let g: Option<Vec<Option<M3>>> = gaps.as_ref().map(|gp| win.iter().map(|&k| if k < *win.last().unwrap() { gp[k].clone() } else { None }).collect());
             let wks: Vec<usize> = win.iter().map(|&k| ks[k]).collect();
             let wfr: Vec<&FrameInfo> = win.iter().map(|&k| frames[k]).collect();
-            let mut raw_ = combine(&store, &wks, &wfr, &wt, &cfg, mode, progress, ref_, g.as_deref(), steps);
+            let mut raw_ = combine(&store, &wks, &wfr, &wt, &cfg, mode, progress, ref_, g.as_deref(), steps)?;
             if let Some(f) = &fg {
                 raw_ = blend_foreground(&raw_, f, &wt, &cfg.foreground).0;
             }
@@ -503,13 +515,13 @@ fn stack_one(cfg: &StackConfig, preview: bool, progress: Progress, loader: Optio
             }
             if !preview {
                 let p = outdir.join(format!("{:04}{ext}", t + 1)).to_string_lossy().to_string();
-                save_panorama(&p, if cfg.saves_linear(&p) { &pp.linear } else { &pp.image })?;
+                cfg.save(&p, &pp.linear, &pp.image)?;
                 saved.push(p);
             }
         }
         stacked = first.unwrap();
     } else {
-        stacked = combine(&store, &ks, &frames, &wt, &cfg, mode, progress, None, gaps.as_deref(), steps);
+        stacked = combine(&store, &ks, &frames, &wt, &cfg, mode, progress, None, gaps.as_deref(), steps)?;
     }
     note(
         &mut log,
@@ -565,7 +577,7 @@ fn stack_one(cfg: &StackConfig, preview: bool, progress: Progress, loader: Optio
             Vec::new()
         };
         progress(&format!("Saving {}…", basename(&cfg.output)))?;
-        crate::io::save_panorama_with(&cfg.output, if cfg.saves_linear(&cfg.output) { &pp.linear } else { &pp.image }, &cards)?;
+        cfg.save_with(&cfg.output, &pp.linear, &pp.image, &cards)?;
         saved.push(cfg.output.clone());
     }
     if !saved.is_empty() {
@@ -723,7 +735,7 @@ pub fn stack(cfg: &StackConfig, preview: bool, progress: Progress, loader: Optio
         for c in &al.channels {
             let p = dir.join(format!("{stem}_{}.{ext}", c.filter.name())).to_string_lossy().to_string();
             progress(&format!("Saving {}…", basename(&p)))?;
-            save_panorama(&p, &c.img.map(|v| [v, v, v]))?;
+            crate::io::save_panorama(&p, &c.img.map(|v| [v, v, v]))?;
             saved.push(p);
         }
     }
@@ -752,7 +764,7 @@ pub fn stack(cfg: &StackConfig, preview: bool, progress: Progress, loader: Optio
         note(&mut log, format!("Post-processing: {}; brightness ×{:.3}", postprocess_summary(&pc), pp.gain));
         if !preview {
             progress(&format!("Saving {}…", basename(&cfg.output)))?;
-            crate::io::save_panorama(&cfg.output, if pc.saves_linear(&cfg.output) { &pp.linear } else { &pp.image })?;
+            pc.save(&cfg.output, &pp.linear, &pp.image)?;
             saved.push(cfg.output.clone());
         }
         (pp.image, pp.linear, combined, pp.gain, pp.background, pp.stretch)

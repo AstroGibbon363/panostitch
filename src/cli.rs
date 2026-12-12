@@ -51,6 +51,8 @@ const PANO_HELP: &str = "panocli pano IMAGES|FOLDER… [options]   (or a .panopr
   --size PCT           output size in % of the photos' resolution (default 100)
   --save-project FILE  also save the project (.panoproj)
   --pairs              print each pair of images: matched points, accepted or why not
+  --no-exif            save without the photos' camera data (EXIF)
+  --gps                keep the GPS position in the camera data (left out by default)
   --quiet              no progress messages
 ";
 
@@ -74,6 +76,8 @@ const STACK_HELP: &str = "panocli stack LIGHT_FRAMES_OR_FOLDER… [options]   (t
   --fg-no-match       … without matching its brightness
   --sigma LO,HI       sigma clipping (default 3,3)
   --half              decode RAW files at half size (faster, less memory)
+  --ignore-orientation  stack the frames as the sensor recorded them, not turned
+                      upright by the base frame's EXIF orientation tag
   --raw-decoder D     built-in (default) | libraw | rawtherapee | darktable | dcraw | auto
   --wb W              white balance of RAW files: camera (default) | auto | daylight
   --debayer P         colour FITS / XISF: auto (default) | mono | rggb | bggr | grbg | gbrg
@@ -137,6 +141,8 @@ const FINISH_HELP: &str = "panocli finish IMAGE [options]
   --noise X, --color-noise X, --star-reduce X (0…1), --sharpen X (0…2)
   --rotate DEG, --quarter N (90° turns), --mirror
   --long-edge PX     export size (0 = full), --jpeg-quality Q
+  --no-exif          save without the image's camera data (EXIF)
+  --gps              keep the GPS position in the camera data (left out by default)
   --quiet            no progress messages
 ";
 
@@ -336,6 +342,8 @@ impl Session {
         crate::gui::set_headless();
         let ctx = egui::Context::default();
         let app = App::with_context(&ctx, paths);
+        // Camera data kept, GPS left out (not the window's last choice); the commands' options change it.
+        crate::gui::set_camera_data(true, false);
         // The tabs' greetings ("Add images to begin") are not printed.
         let mut s = Self { ctx, app, t0: Instant::now(), say: Say::new(true), said: Default::default() };
         s.frames(3);
@@ -404,6 +412,8 @@ fn pano(args: &[String]) -> Result<(), String> {
     let (mut out, mut preset, mut proj, mut blend, mut save_project) = (None, None, None, None, None);
     let (mut solve, mut rematch, mut horizon, mut vignetting, mut gradients, mut crop, mut fill, mut quiet) = (true, false, false, false, true, false, false, false);
     let mut show_pairs = false;
+    // Camera data kept, its GPS position left out, unless asked.
+    let mut camera = (true, false);
     let (mut angles, mut corners, mut size): ([Option<f64>; 3], Option<f64>, Option<f64>) = ([None; 3], None, None);
     while let Some(o) = a.next() {
         match o {
@@ -426,6 +436,8 @@ fn pano(args: &[String]) -> Result<(), String> {
             "--save-project" => save_project = Some(abs(a.value(o)?)),
             "--quiet" => quiet = true,
             "--pairs" => show_pairs = true,
+            "--no-exif" => camera.0 = false,
+            "--gps" => camera.1 = true,
             _ if o.starts_with('-') => return Err(format!("unknown option {o} (see panocli pano --help)")),
             _ => inputs.extend(files_of(o).iter().map(|p| abs(p))),
         }
@@ -436,6 +448,7 @@ fn pano(args: &[String]) -> Result<(), String> {
     let project = inputs.len() == 1 && inputs[0].to_lowercase().ends_with(crate::gui::stitch::PROJECT_EXT);
     let first = inputs[0].clone();
     let mut s = Session::open(inputs, quiet);
+    crate::gui::set_camera_data(camera.0, camera.1);
     s.wait();
     let st = &mut s.app.stitch;
     if st.t_items() < 2 {
@@ -609,6 +622,7 @@ fn stack(args: &[String]) -> Result<(), String> {
                 cfg.sigma = sk::Sigma { low: v[0], high: v[1], iters: 3 };
             }
             "--half" => cfg.raw.half = true,
+            "--ignore-orientation" => cfg.upright = false,
             "--raw-decoder" => {
                 let d = a.value(o)?;
                 cfg.raw.decoder = io::RawDecoder::from_name(d).ok_or_else(|| format!("unknown RAW decoder {d}"))?;
@@ -889,11 +903,14 @@ fn split_finish(args: &[String]) -> Result<(Vec<String>, Vec<String>, Option<Str
 fn finish(args: &[String]) -> Result<(), String> {
     let (fin, other, look, preset) = split_finish(args)?;
     let (mut input, mut out, mut quiet) = (None, None, false);
+    let mut camera = (true, false);
     let mut a = Args::new(&other);
     while let Some(o) = a.next() {
         match o {
             "-o" => out = Some(abs(a.value(o)?)),
             "--quiet" => quiet = true,
+            "--no-exif" => camera.0 = false,
+            "--gps" => camera.1 = true,
             _ if o.starts_with('-') => return Err(format!("unknown option {o} (see panocli finish --help)")),
             _ if input.is_none() => input = Some(abs(o)),
             _ => return Err("one image at a time".into()),
@@ -901,6 +918,7 @@ fn finish(args: &[String]) -> Result<(), String> {
     }
     let input = input.ok_or("no image given")?;
     let mut s = Session::open(vec![], quiet);
+    crate::gui::set_camera_data(camera.0, camera.1);
     s.app.show_finish();
     s.app.finish.open(&input);
     s.wait();

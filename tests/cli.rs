@@ -263,3 +263,71 @@ fn walk(d: &Path) -> Vec<String> {
     v.sort();
     v
 }
+
+/// Camera data and colour space on the command line: kept by default, the GPS
+/// position only with --gps, none with --no-exif, whatever the window last
+/// chose; an Adobe RGB image stays Adobe RGB through `finish`; the stacking
+/// switch for orientation tags is an option.
+#[test]
+fn camera_data_and_colour_space_from_the_command_line() {
+    use panostitch::io::{self, meta::Entry, Exif, Icc, Meta, Profile};
+    let cfg = tempfile::tempdir().unwrap();
+    // The window's last choice (no camera data, GPS on) is not the command line's.
+    std::fs::write(cfg.path().join("ui.toml"), "keep_exif = false\nkeep_gps = true\n").unwrap();
+    let dir = tempfile::tempdir().unwrap();
+    let d = dir.path();
+    let sc = scene(500, 1300, 5);
+    std::fs::create_dir(d.join("shots")).unwrap();
+    for k in 0..3 {
+        let mut x = Exif::default();
+        x.ifd0.push(Entry::ascii(0x0110, "NIKON Z 8"));
+        x.gps.push(Entry::ascii(0x0001, "N"));
+        x.gps.push(Entry { tag: 0x0002, typ: 5, count: 3, data: [49u32, 1, 35, 1, 1234, 100].iter().flat_map(|v| v.to_le_bytes()).collect() });
+        io::save_image_with(&pj(d, &format!("shots/frame{k}.jpg")), &sc.crop(0, 500, k * 400, k * 400 + 500), 95, &Meta::new(Profile::Srgb, Some(x))).unwrap();
+    }
+    let camera = |p: &str| Exif::read(p).map(|x| (x.get(0x0110).and_then(|e| e.text()).unwrap_or_default(), !x.gps.is_empty()));
+    let shots = pj(d, "shots");
+    let pano = |extra: &[&str], out: &str| {
+        let mut a = vec!["pano", shots.as_str(), "--size", "30", "--quiet", "-o", out];
+        a.extend_from_slice(extra);
+        let (ok, t) = panocli(&a, cfg.path());
+        assert!(ok, "{t}");
+    };
+    let out = pj(d, "pano.jpg");
+    pano(&[], &out);
+    assert_eq!(camera(&out), Some(("NIKON Z 8".to_string(), false)), "camera data kept, GPS left out");
+    assert_eq!(Icc::read(&out), Icc::Own(Profile::Srgb));
+    let gps = pj(d, "gps.jpg");
+    pano(&["--gps"], &gps);
+    assert_eq!(camera(&gps), Some(("NIKON Z 8".to_string(), true)));
+    let bare = pj(d, "bare.tif");
+    pano(&["--no-exif", "--gps"], &bare);
+    assert_eq!(camera(&bare), None, "--no-exif saved camera data");
+    assert_eq!(Icc::read(&bare), Icc::Own(Profile::Srgb), "the colour profile goes either way");
+
+    // finish: a photo's GPS position only when asked; an Adobe RGB stack stays Adobe RGB.
+    let f1 = pj(d, "f1.jpg");
+    let (ok, t) = panocli(&["finish", &gps, "--quiet", "-o", &f1], cfg.path());
+    assert!(ok, "{t}");
+    assert_eq!(camera(&f1), Some(("NIKON Z 8".to_string(), false)));
+    let f2 = pj(d, "f2.jpg");
+    let (ok, t) = panocli(&["finish", &gps, "--gps", "--quiet", "-o", &f2], cfg.path());
+    assert!(ok, "{t}");
+    assert_eq!(camera(&f2), Some(("NIKON Z 8".to_string(), true)));
+    let stack = pj(d, "stack.tif");
+    let sc_small = scene(120, 180, 2);
+    panostitch::stacker::StackConfig { color_space: panostitch::stacker::ColorSpace::AdobeRgb, ..Default::default() }.save(&stack, &sc_small, &sc_small).unwrap();
+    let f3 = pj(d, "f3.png");
+    let (ok, t) = panocli(&["finish", &stack, "--quiet", "-o", &f3], cfg.path());
+    assert!(ok, "{t}");
+    assert_eq!(Icc::read(&f3), Icc::Own(Profile::AdobeRgb));
+
+    // The stacking switch for orientation tags is known to both programs.
+    for bin in [env!("CARGO_BIN_EXE_panocli"), env!("CARGO_BIN_EXE_panostack")] {
+        let args: &[&str] = if bin.ends_with("panocli") || bin.ends_with("panocli.exe") { &["stack", "--ignore-orientation"] } else { &["--ignore-orientation"] };
+        let (ok, t) = run(bin, args, cfg.path());
+        assert!(!ok && !t.contains("nknown option"), "{bin}: {t}");
+    }
+    // Nothing written to the window's settings.
+    assert_eq!(std::fs::read_to_string(cfg.path().join("ui.toml")).unwrap(), "keep_exif = false\nkeep_gps = true\n");
+}

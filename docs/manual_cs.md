@@ -57,7 +57,7 @@ nahoře; tato příručka je v programu i pod tlačítkem **? Nápověda** (F1).
 ### 1.1 Požadavky
 
 - **Nic se neinstaluje.** Program je jediný soubor, `panostitch`
-  (`panostitch.exe` na Windows), a k tomu `panocli`, který dělá totéž
+  (`panostitch.exe` na Windows, `PanoStitch.app` na macOS), a k tomu `panocli`, který dělá totéž
   z příkazové řádky bez okna (viz
   [Použití bez okna](#15-použití-bez-okna)). Na Linuxu potřebuje grafický ovladač s OpenGL a X11 nebo
   Wayland, což má každé grafické prostředí.
@@ -83,6 +83,14 @@ Poklepejte na `panostitch`, nebo ho spusťte z terminálu:
 ```
 panostitch
 ```
+
+**Na macOS** je program `PanoStitch.app`, pro Macy s Apple Silicon i s Intelem
+(můžete ho přetáhnout do Aplikací). Není podepsaný u Applu, takže první
+spuštění macOS odmítne: otevřete **Nastavení systému → Soukromí a
+zabezpečení** a klikněte na **Přesto otevřít** (na macOS 14 a starším klikněte
+na aplikaci pravým tlačítkem a zvolte **Otevřít**). Nebo jednou v Terminálu:
+`xattr -dr com.apple.quarantine` a za tím rozbalená složka. Z terminálu
+spusťte `PanoStitch.app/Contents/MacOS/panostitch`.
 
 Snímky nebo soubor projektu můžete rovnou předat k otevření:
 
@@ -866,7 +874,7 @@ bias, flat) se neukládají.
 | **Oblast oblohy** | Kde je obloha. **Celá obloha**: celý snímek je obloha (bez popředí, např. snímky dalekohledem). **Hraniční čára**: táhněte čáru podél horizontu. **Přechod**: čára s plynulým přechodem. **Nepravidelná maska**: oblohu malujte levým tlačítkem myši, mažte pravým; **Velikost štětce** (posuvník nebo kolečko myši). **Rozpoznat oblohu** namaluje první masku podle jasu a hvězd – přibližně, proto ji zkontrolujte a opravte štětcem. **Rozmazání masky** změkčí okraj masky, jen směrem do oblohy, takže popředí nedostane nic z oblohy (žádné svatozáře podél horizontu). **Ukázat nalezené hvězdy** zakroužkuje hvězdy, které poslední běh našel v zobrazeném snímku. |
 | **Sigma clipping** | Jak přísně se odstraňují odlehlé hodnoty (dolní / horní × σ). Obvykle 2–3; nižší odstraní víc, ale nechá víc šumu. Potřebuje aspoň 4 snímky, nejlépe 10 a více. |
 | **Vyřazování snímků** | Vynechá snímky zřetelně horší než typický: mraky nebo rosa (slabší hvězdy), málo hvězd, rozmazané nebo protáhlé hvězdy (zaostření, vítr, ťuknutí do stativu). |
-| **Převod RAW** | Vyvážení bílé (fotoaparát, průměr snímku, denní světlo), demozaikování (výchozí AHD; DHT nebo AAHD mají při vysokém ISO často méně barevného šumu) a **poloviční velikost** (4× méně pixelů, mnohem rychlejší). |
+| **Převod RAW** | Vyvážení bílé (fotoaparát, průměr snímku, denní světlo), demozaikování (výchozí AHD; DHT nebo AAHD mají při vysokém ISO často méně barevného šumu) a **poloviční velikost** (4× méně pixelů, mnohem rychlejší). **Ignorovat orientaci z EXIF** složí snímky tak, jak je zaznamenal snímač, místo otočení podle značky základního snímku: jen pro sadu se špatnými nebo smíšenými značkami (např. fotoaparát mířil přímo nahoru), a před nakreslením oblasti oblohy. |
 | **Omezit dynamický šum** | Najde a odstraní horké pixely i bez tmavých snímků. |
 | **Omezit zkreslení** | Opraví zkreslení objektivu, které v rozích dlouhých sérií zanechává krátké stopy: **Objektiv**, **Složitá** (ultraširokoúhlé objektivy, refrakce u horizontu) nebo **Automaticky**. |
 | **Sloučit 4 pixely** | Sečte 2×2 pixely: jasnější a méně zašuměné, poloviční šířka i výška. |
@@ -910,7 +918,7 @@ result…** uloží znovu.
 | **Automatický jas** | Nastaví oblohu na příjemný jas, aniž by se přepálily nejjasnější hvězdy. |
 | **Vysoký dynamický rozsah** | Jasné hvězdy a světla stlačí místo přepálení. |
 | **Tón** | **křivka sRGB** (jako fotoaparát), **MTF roztažení** (černý bod, střední tóny, bílý bod; automaticky nebo ručně), **Arcsinh roztažení** (faktor roztažení; zachová barvy hvězd), **GHS roztažení** (generalizované hyperbolické: síla, lokální intenzita, bod symetrie) nebo **Lineární** (bez křivky). U Arcsinh a GHS se černý bod (a u GHS bod symetrie) měří na pozadí oblohy, pokud neodškrtnete **Černý bod z pozadí**. |
-| **Barevný prostor** | sRGB nebo Adobe RGB pro výstup TIFF a JPEG. |
+| **Barevný prostor** | sRGB nebo Adobe RGB pro výstup TIFF a JPEG, s odpovídajícím barevným profilem (ICC) v souboru. |
 | **Uložit: Lineární / Roztažené** | **Lineární (ke zpracování)**: do souboru jde světlo tak, jak bylo naměřeno (po extrakci pozadí, kalibraci barev a jasu), pro záložku Dodatečné úpravy, Siril nebo PixInsight; v běžných prohlížečích vypadá tmavě, proto FITS, XISF nebo TIFF. **Roztažené (k prohlížení)**: do souboru jde obrázek tak, jak je zobrazen, připravený k prohlížení a sdílení. Dokud nevyberete, FITS / XISF dostanou lineární data a TIFF / PNG / JPEG roztažený obrázek. |
 | **Použít ve skládání panoramat** | Přidá uložený výsledek do karty Skládání panoramat jako jeden díl panoramatu (viz 8.7). |
 
@@ -1294,7 +1302,11 @@ Klikněte na **Uložit panorama…** a zvolte název souboru. Typ souboru se
 | `.jpg` | 8 bitů na kanál, menší soubor; tak, jak to vidíte |
 | `.fits` / `.fit` / `.fts` | 32bitová desetinná čísla, tři barevné roviny; **lineárně** (expozice a jasové faktory se uplatní, ale **bez roztažení** a bez ořezu), pro astronomický software |
 
-Jsou-li všechny načtené snímky FITS, navržený název souboru končí na `.fits`.
+**Formát** (nad **Výstupní velikostí**) volí typ. **automaticky** se řídí
+fotkami a ukazuje, co zvolí: JPEG, když jsou všechny fotky JPEG (mobily), FITS
+nebo XISF, když jsou takové všechny snímky, jinak 16bitový TIFF. Dialog
+ukládání nabízí stejné typy (ve Windows pod *Uložit jako typ*); název napsaný
+bez typu dostane ten zvolený.
 
 **Výstupní velikost** (nad tlačítkem pro uložení) určuje velikost uložené panoramy
 v % plného rozlišení fotoaparátu; řádek pod ním ukazuje velikost v pixelech
@@ -1334,6 +1346,24 @@ astronomický software, a **Roztažené (k prohlížení)** tak, jak je zobrazen
 Dokud nevyberete, FITS a XISF jsou lineární a TIFF, PNG a JPEG roztažené.
 Lineární data potřebují hodně úrovní: ukládejte je jako FITS, XISF nebo TIFF,
 ne JPEG nebo PNG.
+
+**Barevný profil a údaje fotoaparátu.** Soubory TIFF, PNG a JPEG nesou
+barevný profil (ICC), takže je editory a prohlížeče jako darktable, GIMP nebo
+Lightroom zobrazí se správnými barvami. Obrázek zachová barevný prostor toho,
+z čeho vznikl: stack v Adobe RGB zůstane Adobe RGB (viz 8), fotka z telefonu
+v Display P3 zůstane Display P3. Fotky RAW a fotky bez profilu dají sRGB,
+lineární data z fotek FITS nebo XISF lineární sRGB (po roztažení sRGB);
+panorama z fotek s různými profily je sRGB. Obrázky nesou i údaje fotoaparátu
+(EXIF) z referenční fotky: fotoaparát, objektiv, expoziční čas, clonu, ISO,
+ohniskovou vzdálenost, datum a čas; panorama je označené jako nepootočené
+a vytvořené programem PanoStitch. Postprocessing zachová barevný prostor
+i údaje fotoaparátu ze souboru, který otevřel. Stacky nesou jen profil. FITS
+a XISF mají svá vlastní astronomická klíčová slova.
+
+Zrušte zaškrtnutí **Údaje fotoaparátu (EXIF)** nad tlačítkem Uložit (Panorama
+a Dodatečné úpravy), chcete-li ukládat bez nich. **Poloha GPS**, kterou
+fotoaparát nebo telefon zaznamenal, se přidá jen se zaškrtnutím vlastního
+políčka, aby sdílený obrázek neprozradil místo. Obě volby se pamatují.
 
 ---
 
@@ -1406,7 +1436,7 @@ ve stupních; `--auto-horizon`; `--vignetting` (s přechody v každé fotce,
 `--no-gradients` bez nich), nebo `--corners EV` ručně; `--crop`
 (automatický ořez); `--fill` (vyplnit prázdná místa); `--size PROCENTA`;
 `--no-solve` (bez astrometrie). `--pairs` vypíše každou dvojici snímků: spárované body, inliery a zda byla přijata, nebo proč ne. Projekt si ponechá svá párování; `--rematch`
-páruje znovu.
+páruje znovu. Do panoramatu jdou údaje fotoaparátu (EXIF) ze snímků: `--no-exif` je vynechá, `--gps` ponechá i polohu GPS (`finish` má tytéž dvě volby; zaškrtávací políčka okna tu neplatí).
 
 **Skládání hvězd:**
 
@@ -1424,7 +1454,7 @@ Všechna nastavení karty mají svou volbu: předvolby (`milky-way`, `trails`,
 a pro filtry: `--filter 1=Ha` (filtrové kolo, které zapisuje jen pozici),
 `--palette SHO`, `--strength SII=2`, `--green`, `--magenta`,
 `--cal OIII:flats=Ha` (kalibrace filtru od jiného), `--plain` (jen stacky,
-bez barevného obrázku). Na konci se vypíše přehled snímků a záznam postupu.
+bez barevného obrázku). `--ignore-orientation` skládá snímky tak, jak je zaznamenal snímač. Na konci se vypíše přehled snímků a záznam postupu.
 `panostack` je tentýž příkaz (`panostack VOLBY SVĚTLA…`).
 
 **Spojení kanálů, dodatečné úpravy, timelapse:**
@@ -1509,7 +1539,7 @@ Skládání hvězd z kódu: vyplňte `stacker::StackConfig` (začněte od
 
 | Soubor | Účel |
 |---|---|
-| `panostitch` (`panostitch.exe`) | Program (okno). |
+| `panostitch` (`panostitch.exe`, `PanoStitch.app`) | Program (okno). |
 | `panocli` (`panocli.exe`) | Vše z příkazové řádky, bez okna (`panocli --help`). |
 | `panostack` (`panostack.exe`) | Skládání hvězd z příkazové řádky (`panostack --help`, totéž co `panocli stack`). |
 | `*.panoproj`, `*.stackproj`, `*.tlproj` | Vaše soubory projektů (kamkoli je uložíte). |

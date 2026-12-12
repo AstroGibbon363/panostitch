@@ -56,7 +56,7 @@ jest też w programie pod **? Pomoc** (F1).
 ### 1.1 Wymagania
 
 - **Nic nie trzeba instalować.** Program to jeden plik, `panostitch`
-  (`panostitch.exe` w Windows), plus `panocli`, który robi to samo z wiersza
+  (`panostitch.exe` w Windows, `PanoStitch.app` w macOS), plus `panocli`, który robi to samo z wiersza
   poleceń, bez okna (zob. [Użycie bez okna](#15-użycie-bez-okna)). W Linuksie potrzebny jest sterownik grafiki z OpenGL oraz X11
   lub Wayland, jak w każdym środowisku graficznym.
 - **Pliki RAW z aparatu** nie wymagają niczego więcej: dekoder RAW jest
@@ -80,6 +80,14 @@ Kliknij dwukrotnie `panostitch` albo uruchom go z terminala:
 ```
 panostitch
 ```
+
+**W macOS** program to `PanoStitch.app`, dla Maców z Apple Silicon i z Intelem
+(można go przeciągnąć do Aplikacji). Nie jest podpisany przez Apple, więc
+macOS blokuje pierwsze uruchomienie: otwórz **Ustawienia systemowe →
+Prywatność i ochrona** i kliknij **Otwórz mimo to** (w macOS 14 i starszych:
+kliknij aplikację prawym przyciskiem i wybierz **Otwórz**). Albo jednorazowo w
+Terminalu: `xattr -dr com.apple.quarantine`, a za tym rozpakowany folder. Z
+terminala uruchom `PanoStitch.app/Contents/MacOS/panostitch`.
 
 Możesz też od razu podać zdjęcia lub plik projektu do otwarcia:
 
@@ -891,7 +899,7 @@ zapisywane.
 | **Obszar nieba** | Gdzie jest niebo. **Całe niebo**: cała klatka to niebo (bez pierwszego planu, np. ujęcia przez teleskop lub deep sky). **Linia graniczna**: przeciągnij linię wzdłuż horyzontu. **Gradient**: linia plus łagodne przejście. **Nieregularna maska**: maluj niebo lewym przyciskiem myszy, wymazuj prawym; **Rozmiar pędzla** (suwak lub kółko myszy). **◎ Wykryj niebo** maluje pierwszą maskę na podstawie jasności i gwiazd – w przybliżeniu, więc ją sprawdź i popraw pędzlem. **Rozmycie maski** zmiękcza krawędź maski, tylko wewnątrz nieba, więc pierwszy plan nic z nieba nie dostaje (bez poświat wzdłuż horyzontu). **Pokaż wykryte gwiazdy** zakreśla gwiazdy, które ostatni przebieg znalazł w pokazanej klatce. |
 | **Sigma clipping** | Jak surowo usuwane są wartości odstające (dolny / górny × σ). Zwykle 2–3; niżej usuwa więcej, ale zostawia więcej szumu. Wymaga co najmniej 4 klatek, najlepiej 10+. |
 | **Odrzucanie klatek** | Pomija klatki wyraźnie gorsze od typowej: chmury lub rosa (słabsze gwiazdy), mało gwiazd, rozmyte lub wydłużone gwiazdy (ostrość, wiatr, potrącony statyw). |
-| **Konwersja RAW** | Balans bieli (z aparatu, średnia obrazu, światło dzienne), demozaikowanie (domyślnie AHD; DHT lub AAHD często dają mniej szumu kolorowego przy wysokim ISO) i **Połowa rozmiaru** (4× mniej pikseli, dużo szybciej). |
+| **Konwersja RAW** | Balans bieli (z aparatu, średnia obrazu, światło dzienne), demozaikowanie (domyślnie AHD; DHT lub AAHD często dają mniej szumu kolorowego przy wysokim ISO) i **Połowa rozmiaru** (4× mniej pikseli, dużo szybciej). **Ignoruj orientację EXIF** składa klatki tak, jak zapisała je matryca, zamiast obracać je według znacznika klatki bazowej: tylko dla zestawu ze złymi lub mieszanymi znacznikami (np. aparat skierowany prosto w górę), i przed narysowaniem obszaru nieba. |
 | **Redukuj szum dynamiczny** | Znajduje i usuwa gorące piksele bez darków. |
 | **Redukuj efekty dystorsji** | Koryguje dystorsję obiektywu, która zostawia krótkie ślady w rogach długich serii: **Obiektyw**, **Złożona** (ultraszerokie kąty, refrakcja przy horyzoncie) lub **Auto**. |
 | **Połącz 4 piksele** | Sumuje piksele 2×2: jaśniej i mniej szumu, połowa szerokości i wysokości. |
@@ -936,7 +944,7 @@ ustawieniami, **⬇ Zapisz wynik…** zapisuje ponownie.
 | **Automatyczna jasność** | Ustawia niebo na przyjemnym poziomie bez przepalania najjaśniejszych gwiazd. |
 | **Wysoki zakres dynamiki** | Kompresuje jasne gwiazdy i światła zamiast je obcinać. |
 | **Ton** | **krzywa sRGB** (jak w aparacie), **Rozciągnięcie MTF** (punkt czerni, półtony, punkt bieli; automatycznie lub ręcznie), **Rozciągnięcie arcsinh** (współczynnik rozciągania; zachowuje kolory gwiazd), **Rozciągnięcie GHS** (uogólnione hiperboliczne: siła, intensywność lokalna, punkt symetrii) lub **Liniowy** (bez krzywej). Dla arcsinh i GHS punkt czerni (a dla GHS punkt symetrii) mierzy się na tle nieba, chyba że odznaczysz **Punkt czerni z tła**. |
-| **Przestrzeń barw** | sRGB lub Adobe RGB dla wyniku TIFF i JPEG. |
+| **Przestrzeń barw** | sRGB lub Adobe RGB dla wyniku TIFF i JPEG, z pasującym profilem kolorów (ICC) w pliku. |
 | **Zapisz: Liniowy / Rozciągnięty** | **Liniowy (do obróbki)**: plik dostaje światło tak, jak zostało zmierzone (po ekstrakcji tła, kalibracji kolorów i jasności), dla karty Obróbka, Siril lub PixInsight; w zwykłych przeglądarkach wygląda ciemno, więc FITS, XISF lub TIFF. **Rozciągnięty (do oglądania)**: plik dostaje obraz tak, jak jest pokazany, gotowy do oglądania i udostępniania. Dopóki nie wybierzesz, FITS / XISF dostają dane liniowe, a TIFF / PNG / JPEG obraz rozciągnięty. |
 | **⇄ Użyj w Łączeniu panoram (fragment panoramy)** | Dodaje zapisany wynik do karty Łączenie panoram jako jeden fragment panoramy (zob. 8.7). |
 
@@ -1332,8 +1340,11 @@ rozszerzenia:
 | `.jpg` | 8 bitów na kanał, mniejszy plik; tak, jak widać |
 | `.fits` / `.fit` / `.fts` | 32-bitowe liczby zmiennoprzecinkowe, trzy płaszczyzny kolorów; **liniowo** (z ekspozycją i współczynnikami jasności, ale **bez rozciągania** i obcinania), dla programów astronomicznych |
 
-Gdy wszystkie wczytane zdjęcia to FITS, proponowana nazwa pliku kończy się na
-`.fits`.
+**Format** (nad **Rozmiarem wyniku**) wybiera typ. **automatycznie** kieruje się
+zdjęciami i pokazuje, co wybierze: JPEG, gdy wszystkie zdjęcia są w JPEG
+(telefony), FITS lub XISF, gdy wszystkie obrazy takie są, w przeciwnym razie
+16-bitowy TIFF. Okno zapisu oferuje te same typy (w Windows w *Zapisz jako
+typ*); nazwa wpisana bez typu dostaje wybrany.
 
 **Rozmiar wyniku** (nad przyciskiem zapisu) ustala wielkość zapisanej panoramy,
 w % pełnej rozdzielczości aparatu; wiersz pod nim pokazuje rozmiar w pikselach
@@ -1375,6 +1386,24 @@ jasności), dla oprogramowania astronomicznego, a **Rozciągnięty (do
 oglądania)** tak, jak jest pokazana. Dopóki nie wybierzesz, FITS i XISF są
 liniowe, a TIFF, PNG i JPEG rozciągnięte. Dane liniowe potrzebują wielu
 poziomów: zapisuj je jako FITS, XISF lub TIFF, nie JPEG ani PNG.
+
+**Profil kolorów i dane aparatu.** Pliki TIFF, PNG i JPEG zawierają profil
+kolorów (ICC), więc edytory i przeglądarki takie jak darktable, GIMP czy
+Lightroom pokazują je we właściwych kolorach. Obraz zachowuje przestrzeń barw
+tego, z czego powstał: stos w Adobe RGB zostaje w Adobe RGB (zob. 8), zdjęcie
+z telefonu w Display P3 zostaje w Display P3. Zdjęcia RAW i zdjęcia bez
+profilu dają sRGB, dane liniowe ze zdjęć FITS lub XISF liniowe sRGB (po
+rozciągnięciu sRGB); panorama ze zdjęć o różnych profilach jest w sRGB. Obrazy
+zawierają też dane aparatu (EXIF) ze zdjęcia referencyjnego: aparat, obiektyw,
+czas naświetlania, przysłonę, ISO, ogniskową, datę i godzinę; panorama jest
+oznaczona jako prosta i utworzona przez PanoStitch. Obróbka końcowa zachowuje
+przestrzeń barw i dane aparatu z otwartego pliku. Stosy zawierają tylko
+profil. FITS i XISF zachowują własne słowa kluczowe astronomiczne.
+
+Odznacz **Dane aparatu (EXIF)** nad przyciskiem Zapisz (Panorama i Obróbka
+końcowa), aby zapisywać bez nich. **Pozycja GPS** zapisana przez aparat lub
+telefon jest dołączana tylko po zaznaczeniu jej własnego pola, aby
+udostępniony obraz nie zdradzał miejsca. Oba wybory są zapamiętywane.
 
 ---
 
@@ -1447,7 +1476,7 @@ w stopniach; `--auto-horizon`; `--vignetting` (z gradientami w każdym
 zdjęciu, `--no-gradients` bez nich) albo `--corners EV` ręcznie; `--crop`
 (automatyczne kadrowanie); `--fill` (wypełnij puste obszary);
 `--size PROCENT`; `--no-solve` (bez astrometrii). `--pairs` wypisuje każdą parę zdjęć: dopasowane punkty, inliery i czy została przyjęta, a jeśli nie, to dlaczego. Projekt zachowuje swoje
-dopasowania; `--rematch` dopasowuje od nowa.
+dopasowania; `--rematch` dopasowuje od nowa. Dane aparatu (EXIF) ze zdjęć trafiają do panoramy: `--no-exif` je pomija, `--gps` zachowuje też pozycję GPS (`finish` ma te same dwie opcje; pola wyboru okna tu nie obowiązują).
 
 **Stackowanie gwiazd:**
 
@@ -1465,7 +1494,7 @@ Każde ustawienie karty ma swoją opcję: presety (`milky-way`, `trails`,
 rozciąganie, a dla filtrów: `--filter 1=Ha` (koło filtrowe, które zapisuje
 tylko pozycję), `--palette SHO`, `--strength SII=2`, `--green`, `--magenta`,
 `--cal OIII:flats=Ha` (kalibracja filtra wzięta od innego), `--plain` (tylko
-stosy, bez obrazu kolorowego). Na końcu wypisywany jest raport klatek
+stosy, bez obrazu kolorowego). `--ignore-orientation` składa klatki tak, jak zapisała je matryca. Na końcu wypisywany jest raport klatek
 i dziennik przetwarzania. `panostack` to to samo polecenie
 (`panostack OPCJE LIGHTY…`).
 
@@ -1553,7 +1582,7 @@ Stackowanie gwiazd z kodu: wypełnij `stacker::StackConfig` (zaczynając od
 
 | Plik | Do czego służy |
 |---|---|
-| `panostitch` (`panostitch.exe`) | Program (okno). |
+| `panostitch` (`panostitch.exe`, `PanoStitch.app`) | Program (okno). |
 | `panocli` (`panocli.exe`) | Wszystko z wiersza poleceń, bez okna (`panocli --help`). |
 | `panostack` (`panostack.exe`) | Stackowanie gwiazd z wiersza poleceń (`panostack --help`, to samo co `panocli stack`). |
 | `*.panoproj`, `*.stackproj`, `*.tlproj` | Twoje pliki projektów (gdziekolwiek je zapiszesz). |

@@ -1856,18 +1856,23 @@ impl StitchTab {
         let fv = |v: Option<&Value>| -> Vec<f64> { v.and_then(|a| a.as_array()).map(|a| a.iter().filter_map(num).collect()).unwrap_or_default() };
         let mut pairs = Vec::new();
         for r in d.get("pairs").and_then(|v| v.as_array()).cloned().unwrap_or_default() {
-            let (Some(a), Some(b)) = (r.get("a").and_then(|v| v.as_integer()), r.get("b").and_then(|v| v.as_integer())) else { continue };
+            // Numbers from 1 in the file; anything else is skipped (a damaged or hand-edited project).
+            let idx = |k: &str| r.get(k).and_then(|v| v.as_integer()).filter(|&i| i >= 1).map(|i| i as usize - 1);
+            let (Some(a), Some(b)) = (idx("a"), idx("b")) else { continue };
             let rows: Vec<Vec<f64>> = r.get("H").and_then(|v| v.as_array()).map(|a| a.iter().map(|row| fv(Some(row))).collect()).unwrap_or_default();
             if rows.len() != 3 || rows.iter().any(|r| r.len() != 3) {
                 continue;
             }
             let h = M3::new(rows[0][0], rows[0][1], rows[0][2], rows[1][0], rows[1][1], rows[1][2], rows[2][0], rows[2][1], rows[2][2]);
             let pts = |x: &str, y: &str| fv(r.get(x)).into_iter().zip(fv(r.get(y))).map(|(a, b)| [a, b]).collect::<Vec<Pt>>();
-            let (p1, p2) = (pts("x1", "y1"), pts("x2", "y2"));
-            let inl: Vec<usize> = fv(r.get("inliers")).into_iter().map(|k| k as usize - 1).filter(|&k| k < p1.len()).collect();
+            let (mut p1, mut p2) = (pts("x1", "y1"), pts("x2", "y2"));
+            let n = p1.len().min(p2.len());
+            p1.truncate(n);
+            p2.truncate(n);
+            let inl: Vec<usize> = fv(r.get("inliers")).into_iter().filter(|&k| k >= 1.0 && k <= n as f64).map(|k| k as usize - 1).collect();
             pairs.push(PairRes {
-                i: a as usize - 1,
-                j: b as usize - 1,
+                i: a,
+                j: b,
                 p1: Arc::new(p1),
                 p2: Arc::new(p2),
                 h,
@@ -1962,6 +1967,28 @@ impl StitchTab {
         Some((((w * s).round() as usize).max(1), ((h * s).round() as usize).max(1)))
     }
 
+    /// The colour space of the saved panorama: the photos' own (an Adobe RGB
+    /// stack, a phone's Display P3) when they all share one, else sRGB, as
+    /// RAW and most JPEG photos are. FITS / XISF data is linear sRGB; shown
+    /// (not saved linear) it is sRGB, as before.
+    fn out_profile(&self, vis: &[usize], linear: bool, stretched: bool) -> io::Icc {
+        let mut each = vis.iter().map(|&i| {
+            let path = &self.items[i].path;
+            if io::is_astro(path) {
+                io::Icc::Own(if linear { io::Profile::LinearSrgb } else { io::Profile::Srgb })
+            } else {
+                io::Icc::read(path)
+            }
+        });
+        let first = each.next().unwrap_or(io::Icc::Own(io::Profile::Srgb));
+        let icc = if each.all(|p| p == first) { first } else { io::Icc::Own(io::Profile::Srgb) };
+        if !linear && stretched {
+            icc.stretched()
+        } else {
+            icc
+        }
+    }
+
     fn save_full(&mut self, out: String) {
         let Some((f, c, g, vis, lens)) = self.geometry() else { return };
         let p = self.p.clone();
@@ -1980,6 +2007,10 @@ impl StitchTab {
         let sky = self.sky_job(&vis, &g);
         let force = self.force_job(&vis);
         let linear = self.save_linear.unwrap_or_else(|| io::is_astro(&out));
+        let profile = self.out_profile(&vis, linear, p.stretched());
+        // The camera data of the reference photo (else of the first one shown).
+        let camera = super::CameraData::now();
+        let exif_from = self.layout.as_ref().map(|l| l.ref_).filter(|r| vis.contains(r)).or(vis.first().copied()).map(|i| self.items[i].path.clone());
         // Above the loaded resolution, read RAWs loaded at half size again at full size.
         let reread: Vec<(usize, String, f64)> = vis.iter().enumerate().filter(|(_, &i)| self.items[i].native > 1.0 && scale > 1.0).map(|(k, &i)| (k, self.items[i].path.clone(), self.items[i].native)).collect();
         if let Err(e) = crate::sys::check_writable(&out) {
@@ -2081,9 +2112,10 @@ impl StitchTab {
                 filled = crate::fill::complete(&mut canvas, cover, FILL_WORK, &status);
             }
             let _ = tx.send(Msg::Status(crate::trf!("Writing {}…", basename(&out))));
+            let meta = io::Meta::with(profile, exif_from.as_deref().and_then(|p| camera.read(p)));
             match buf {
-                OutBuf::U8(v) => io::save_rgb8(&out, wu, hu, v, 95)?,
-                OutBuf::U16(v) => io::save_rgb16(&out, wu, hu, v)?,
+                OutBuf::U8(v) => io::save_rgb8_with(&out, wu, hu, v, 95, &meta)?,
+                OutBuf::U16(v) => io::save_rgb16_with(&out, wu, hu, v, &meta)?,
                 OutBuf::F32(img) => io::save_panorama_with(&out, &img, &wcs)?,
             }
             let fill_note = if filled > 0 { crate::trf!(", {} % made up to fill the empty areas", format!("{:.1}", 100.0 * filled as f64 / (wu * hu) as f64)) } else { String::new() };
@@ -2303,7 +2335,22 @@ impl StitchTab {
                 self.dialog = None;
                 match r {
                     Picked::NoTool => self.status = dialogs::NO_DIALOG.into(),
-                    Picked::Save(Some(p)) if what == "save" => self.save_full(p),
+                    Picked::Save(Some(p)) if what == "save" => {
+                        // A name typed without a type gets the chosen one; a type chosen in the dialog shows in the panel.
+                        let p = dialogs::with_image_ext(&p, self.save_format.unwrap_or(self.auto_format()));
+                        let e = match io::ext_of(&p).as_str() {
+                            "tiff" => "tif".to_string(),
+                            "jpeg" => "jpg".to_string(),
+                            "fit" | "fts" => "fits".to_string(),
+                            e => e.to_string(),
+                        };
+                        if let Some(f) = io::OUTPUT_FORMATS.iter().find(|f| f.0 == e) {
+                            if f.0 != self.auto_format() || self.save_format.is_some() {
+                                self.save_format = Some(f.0);
+                            }
+                        }
+                        self.save_full(p)
+                    }
                     Picked::Save(Some(p)) if what == "saveproj" => match self.save_project(&p) {
                         Ok(p) => self.status = crate::trf!("Saved project {}.", p),
                         Err(e) => self.status = crate::trf!("Error: {}", e),
@@ -2868,9 +2915,12 @@ impl StitchTab {
         ui.horizontal_wrapped(|ui| {
             ui.label(tr("Format"));
             let night = self.show.night;
-            let cur = self.save_format.and_then(|e| io::OUTPUT_FORMATS.iter().find(|f| f.0 == e)).map(|f| f.1).unwrap_or(tr("automatic"));
+            // "automatic" says what it means for these photos.
+            let auto = self.auto_format();
+            let auto_name = match auto { "jpg" => "JPEG", "fits" => "FITS", "xisf" => "XISF", _ => "TIFF" };
+            let cur = self.save_format.and_then(|e| io::OUTPUT_FORMATS.iter().find(|f| f.0 == e)).map(|f| f.1.to_string()).unwrap_or_else(|| format!("{}: {auto_name}", tr("automatic")));
             egui::ComboBox::from_id_salt("savefmt").selected_text(cur).width(240.0).show_ui(ui, |ui| {
-                ui.selectable_value(&mut self.save_format, None, tr("automatic")).on_hover_text(tr("TIFF; FITS or XISF when all images are"));
+                ui.selectable_value(&mut self.save_format, None, tr("automatic")).on_hover_text(tr("Like the photos: JPEG when all are JPEG, FITS or XISF when all are; otherwise 16-bit TIFF"));
                 for (e, d) in io::OUTPUT_FORMATS.into_iter().filter(|(e, _)| night || !io::is_astro(&format!("x.{e}"))) {
                     ui.selectable_value(&mut self.save_format, Some(e), d);
                 }
@@ -2892,7 +2942,7 @@ impl StitchTab {
         // a long line would widen the panel over the preview).
         {
             if let (Some(pv), Some(first)) = (&self.pano, self.items.first()) {
-                let auto = if self.items.iter().all(|it| io::is_fits(&it.path)) { "fits" } else if self.items.iter().all(|it| io::is_astro(&it.path)) { "xisf" } else { "tif" };
+                let auto = self.auto_format();
                 let nd = self.save_needs(pv.box_, self.save_format.unwrap_or(auto));
                 let dir = std::path::Path::new(&first.path).parent().filter(|d| !d.as_os_str().is_empty()).map(|d| d.to_path_buf()).unwrap_or_else(|| ".".into());
                 let (mem, disk) = crate::sys::free_cached(&dir);
@@ -2911,7 +2961,7 @@ impl StitchTab {
             }
         });
         {
-            let auto = if self.items.iter().all(|it| io::is_fits(&it.path)) { "fits" } else if self.items.iter().all(|it| io::is_astro(&it.path)) { "xisf" } else { "tif" };
+            let auto = self.auto_format();
             let ext = self.save_format.unwrap_or(auto);
             let linear = self.save_linear.unwrap_or_else(|| matches!(ext, "fits" | "fit" | "xisf"));
             // Linear or stretched: a choice for the night sky; daylight photos are saved as shown.
@@ -2921,6 +2971,7 @@ impl StitchTab {
                 }
             }
         }
+        super::exif_checkbox(ui);
         if ui.add(big(tr("⬇ Save panorama…"))).on_hover_text(tr("Ctrl+Shift+S")).clicked() {
             self.ask_save_pano();
         }
@@ -2972,6 +3023,21 @@ impl StitchTab {
         !self.items.is_empty() && self.saved_fp != Some(self.fingerprint())
     }
 
+    /// The file type when none is chosen: like the photos (JPEG for JPEG
+    /// photos, FITS or XISF for astronomy files), otherwise 16-bit TIFF.
+    fn auto_format(&self) -> &'static str {
+        let all = |f: fn(&str) -> bool| !self.items.is_empty() && self.items.iter().all(|it| f(&it.path));
+        if all(io::is_fits) {
+            "fits"
+        } else if all(io::is_astro) {
+            "xisf"
+        } else if all(|p| matches!(io::ext_of(p).as_str(), "jpg" | "jpeg")) {
+            "jpg"
+        } else {
+            "tif"
+        }
+    }
+
     fn ask_save_pano(&mut self) {
         self.post_after = false;
         if self.crop_edit.is_some() {
@@ -2982,11 +3048,11 @@ impl StitchTab {
             return;
         }
         if self.dialog.is_none() {
-            let auto = if self.items.iter().all(|it| io::is_fits(&it.path)) { "fits" } else if self.items.iter().all(|it| io::is_astro(&it.path)) { "xisf" } else { "tif" };
+            let auto = self.auto_format();
             let ext = self.save_format.unwrap_or(auto);
             let dir = std::path::Path::new(&self.items[0].path).parent().map(|d| d.to_path_buf()).unwrap_or_default();
             let default = dir.join(format!("panorama.{ext}")).to_string_lossy().to_string();
-            self.dialog = Some((dialogs::pick_save(tr("Save panorama"), &default), "save"));
+            self.dialog = Some((dialogs::pick_save_typed(tr("Save panorama"), &default, dialogs::output_types(ext, self.show.night)), "save"));
         }
     }
 
@@ -4665,6 +4731,9 @@ impl StitchTab {
     }
     pub fn t_detail(&self) -> bool {
         self.detail.is_some()
+    }
+    pub fn t_auto_format(&self) -> &'static str {
+        self.auto_format()
     }
     pub fn t_ref(&self) -> Option<usize> {
         self.layout.as_ref().map(|l| l.ref_)

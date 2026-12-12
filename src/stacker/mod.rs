@@ -296,6 +296,31 @@ impl StackConfig {
     pub fn saves_linear(&self, path: &str) -> bool {
         self.save_linear.unwrap_or_else(|| crate::io::is_astro(path))
     }
+
+    /// The colour space of the file saved to `path` (see `saves_linear`): the
+    /// linear data is linear sRGB; the image has the chosen colour space, with
+    /// its curve unless the tone is Linear.
+    pub fn profile(&self, path: &str) -> crate::io::Profile {
+        use crate::io::Profile;
+        let adobe = self.color_space == ColorSpace::AdobeRgb;
+        match (self.saves_linear(path) || self.tone == Tone::Linear, adobe && !self.saves_linear(path)) {
+            (true, false) => Profile::LinearSrgb,
+            (true, true) => Profile::LinearAdobeRgb,
+            (false, false) => Profile::Srgb,
+            (false, true) => Profile::AdobeRgb,
+        }
+    }
+
+    /// Save the stack's linear data or its image to `path`, as `saves_linear` says, with the colour profile.
+    pub fn save(&self, path: &str, linear: &crate::image::Img, image: &crate::image::Img) -> Result<(), String> {
+        self.save_with(path, linear, image, &[])
+    }
+
+    /// As `save`, with more FITS header cards (sky coordinates) for FITS and XISF.
+    pub fn save_with(&self, path: &str, linear: &crate::image::Img, image: &crate::image::Img, cards: &[crate::io::fits::Card]) -> Result<(), String> {
+        let img = if self.saves_linear(path) { linear } else { image };
+        crate::io::save_image_full(path, img, 95, &crate::io::Meta::new(self.profile(path), None), cards)
+    }
 }
 
 impl Default for StackConfig {
@@ -1939,8 +1964,9 @@ pub enum Mode {
 /// The stacked image (linear) of the frames `ks` of the store with infos `frames`.
 /// Star trails: `gaps[k]` (frame k pixel → frame k+1 pixel) fills the gap between
 /// frames k and k+1 with `steps` copies of frame k shifted along the way.
+/// Cancel (an error from `progress`) stops it early with that error.
 #[allow(clippy::too_many_arguments)]
-pub fn combine(d: &FrameStore, ks: &[usize], frames: &[&FrameInfo], wt: &Gray, cfg: &StackConfig, mode: Mode, progress: Progress, ref_: Option<&Warp>, gaps: Option<&[Option<M3>]>, steps: usize) -> Img {
+pub fn combine(d: &FrameStore, ks: &[usize], frames: &[&FrameInfo], wt: &Gray, cfg: &StackConfig, mode: Mode, progress: Progress, ref_: Option<&Warp>, gaps: Option<&[Option<M3>]>, steps: usize) -> Result<Img, String> {
     let (w, h) = (d.w, d.h);
     let kn = frames.len();
     let (lo, hi, its) = (cfg.sigma.low, cfg.sigma.high, cfg.sigma.iters);
@@ -1955,7 +1981,13 @@ pub fn combine(d: &FrameStore, ks: &[usize], frames: &[&FrameInfo], wt: &Gray, c
     let nc = d.ch;
     let mut out = Img::new(h, w);
     let done = std::sync::atomic::AtomicUsize::new(0);
+    let cancelled: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
+    let stop = std::sync::atomic::AtomicBool::new(false);
+    let shown = std::sync::atomic::AtomicUsize::new(0);
     out.px.par_chunks_mut(w * 4).enumerate().for_each(|(chunk, rows)| {
+        if stop.load(std::sync::atomic::Ordering::Relaxed) {
+            return;
+        }
         let mut sky = [vec![0f32; kn], vec![0f32; kn], vec![0f32; kn]];
         let mut gnd = [vec![0f32; kn], vec![0f32; kn], vec![0f32; kn]];
         for (ri, row) in rows.chunks_mut(w).enumerate() {
@@ -2048,11 +2080,19 @@ pub fn combine(d: &FrameStore, ks: &[usize], frames: &[&FrameInfo], wt: &Gray, c
             }
         }
         let n = done.fetch_add(rows.len() / w, std::sync::atomic::Ordering::Relaxed) + rows.len() / w;
-        if rayon::current_thread_index() == Some(0) {
-            let _ = progress(&format!("Combining: {} %", (100 * n / h).min(100)));
+        // Reported by whichever thread passes the next percent (also seeing Cancel).
+        let pct = (100 * n / h).min(100);
+        if shown.fetch_max(pct, std::sync::atomic::Ordering::Relaxed) < pct {
+            if let Err(e) = progress(&format!("Combining: {pct} %")) {
+                stop.store(true, std::sync::atomic::Ordering::Relaxed);
+                cancelled.lock().unwrap_or_else(|p| p.into_inner()).get_or_insert(e);
+            }
         }
     });
-    out
+    match cancelled.into_inner().unwrap_or_else(|p| p.into_inner()) {
+        Some(e) => Err(e),
+        None => Ok(out),
+    }
 }
 
 /// Frame k resampled onto the base image (for Align only).
