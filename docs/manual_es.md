@@ -1166,19 +1166,22 @@ XISF o TIFF, no como JPEG o PNG.
 
 **Perfil de color y datos de la cámara.** Los archivos TIFF, PNG y JPEG
 llevan un perfil de color (ICC), así que editores y visores como darktable,
-GIMP o Lightroom los muestran con los colores correctos: sRGB para fotos e
-imágenes estiradas, sRGB lineal para datos lineales de fotos FITS o XISF (los
-apilados también Adobe RGB, véase 8). También llevan los datos de la cámara
-(EXIF) de la foto de referencia: cámara, objetivo, tiempo de exposición,
-diafragma, ISO, distancia focal, fecha y hora, y la posición GPS si la cámara
-la registró; la panorámica queda marcada como derecha y hecha con PanoStitch.
-El posprocesado conserva los datos de la cámara del archivo que abrió. Los
-apilados llevan solo el perfil. FITS y XISF conservan sus propias palabras
-clave astronómicas.
+GIMP o Lightroom los muestran con los colores correctos. Una imagen conserva el
+espacio de color de aquello de lo que se hizo: un apilado en Adobe RGB sigue en
+Adobe RGB (véase 8), una foto de móvil en Display P3 sigue en Display P3. Las
+fotos RAW y las fotos sin perfil dan sRGB, los datos lineales de fotos FITS o
+XISF sRGB lineal (sRGB una vez estirados); una panorámica de fotos con perfiles
+distintos es sRGB. Las imágenes también llevan los datos de la cámara (EXIF)
+de la foto de referencia: cámara, objetivo, tiempo de exposición, diafragma,
+ISO, distancia focal, fecha y hora; la panorámica queda marcada como derecha y
+hecha con PanoStitch. El posprocesado conserva el espacio de color y los datos
+de la cámara del archivo que abrió. Los apilados llevan solo el perfil. FITS y
+XISF conservan sus propias palabras clave astronómicas.
 
 Desmarque **Datos de la cámara (EXIF)** sobre el botón Guardar (Panorámica y
-Posprocesado) para guardar sin ellos, p. ej. para compartir una imagen sin el
-lugar donde se tomó; la elección se recuerda.
+Posprocesado) para guardar sin ellos. La **posición GPS** que registró la
+cámara o el teléfono solo se incluye si su propia casilla está marcada, para
+que una imagen compartida no revele el lugar. Ambas elecciones se recuerdan.
 
 ---
 

@@ -98,7 +98,8 @@ fn stitcher_tab_end_to_end() {
             // Camera data that tells the photos apart: the panorama takes its reference photo's.
             let mut x = panostitch::io::Exif::default();
             x.ifd0.push(panostitch::io::meta::Entry::ascii(0x0110, &format!("Camera {k}")));
-            let meta = panostitch::io::Meta::new(panostitch::io::Profile::Srgb, Some(x));
+            // Adobe RGB photos (e.g. stacks): the panorama keeps their colour space.
+            let meta = panostitch::io::Meta::new(panostitch::io::Profile::AdobeRgb, Some(x));
             panostitch::io::save_image_with(&p, &sc.crop(0, 500, k * 400, k * 400 + 500), 95, &meta).unwrap();
             p
         })
@@ -177,11 +178,10 @@ fn stitcher_tab_end_to_end() {
         assert!(row("File").contains(&format!("pano.{ext}")), "{rep:?}");
         assert!(!row("Stitching").is_empty() && !row("Saving").is_empty(), "{rep:?}");
         if ext == "tif" {
-            // The reference photo's camera data and an sRGB profile (#6, #7).
+            // The reference photo's camera data and the photos' profile (#6, #7).
             let x = panostitch::io::Exif::read(&out).expect("no EXIF in the panorama");
             assert_eq!(x.get(0x0110).and_then(|e| e.text()), Some(format!("Camera {}", w.app.stitch.t_ref().unwrap())));
-            let bytes = std::fs::read(&out).unwrap();
-            assert!(bytes.windows(8).any(|b| b == b"desc\0\0\0\0") && bytes.windows(4).any(|b| b == b"sRGB"), "no sRGB profile");
+            assert_eq!(panostitch::io::Icc::read(&out), panostitch::io::Icc::Own(panostitch::io::Profile::AdobeRgb));
         }
     }
 
@@ -616,4 +616,58 @@ fn drop_remember_and_recent() {
     assert_eq!(w3.app.stack.settings_table()["sliders"]["gradient"].as_float(), Some(25.0));
     assert_eq!(w3.app.stack.settings_table(), w.app.stack.settings_table());
     w3.frame();
+}
+
+
+/// A picture saved in Post-processing keeps the opened file's colour space:
+/// an Adobe RGB stack stays Adobe RGB, a phone's Display P3 stays Display P3
+/// (they were relabelled sRGB). Camera data goes along, the GPS position only
+/// when chosen.
+#[test]
+fn post_processing_keeps_colour_space_and_leaves_out_gps() {
+    use panostitch::io::{self, meta::Entry, Exif, Icc, Meta, Profile};
+    let dir = tempfile::tempdir().unwrap();
+    let d = dir.path().to_string_lossy().to_string();
+    let img = scene(120, 180, 3);
+    let mut w = Win::new(vec![]);
+    w.app.show_finish();
+    let mut round = |src: &str, out: &str| -> String {
+        w.app.finish.open(src);
+        w.idle("open");
+        w.idle("preview");
+        w.app.finish.t_set_out(out);
+        w.app.finish.t_save();
+        w.idle("save");
+        assert!(w.app.finish.t_status().starts_with("Saved"), "{}", w.app.finish.t_status());
+        out.to_string()
+    };
+
+    // A stack saved in Adobe RGB, used in Post-processing.
+    let src = pj(&d, "stack.tif");
+    let cfg = panostitch::stacker::StackConfig { color_space: panostitch::stacker::ColorSpace::AdobeRgb, ..Default::default() };
+    cfg.save(&src, &img, &img).unwrap();
+    assert_eq!(Icc::read(&src), Icc::Own(Profile::AdobeRgb));
+    for ext in ["tif", "jpg", "png"] {
+        let out = round(&src, &pj(&d, &format!("final.{ext}")));
+        assert_eq!(Icc::read(&out), Icc::Own(Profile::AdobeRgb), "{ext}");
+    }
+
+    // A phone photo in another colour space, with its GPS position.
+    let mut p3 = Profile::LinearSrgb.icc();
+    let at = p3.windows(11).position(|b| b == b"Linear sRGB").unwrap();
+    p3[at..at + 11].copy_from_slice(b"Display P3 ");
+    let mut x = Exif::default();
+    x.ifd0.push(Entry::ascii(0x0110, "iPhone 15 Pro"));
+    x.gps.push(Entry::ascii(0x0001, "N"));
+    x.gps.push(Entry { tag: 0x0002, typ: 5, count: 3, data: [49u32, 1, 35, 1, 1234, 100].iter().flat_map(|v| v.to_le_bytes()).collect() });
+    let phone = pj(&d, "phone.jpg");
+    io::save_image_with(&phone, &img, 92, &Meta::with(Icc::Copied(p3.clone()), Some(x))).unwrap();
+    assert_eq!(Icc::read(&phone), Icc::Copied(p3.clone()));
+    assert!(!Exif::read(&phone).unwrap().gps.is_empty());
+    assert!(panostitch::gui::keep_exif() && !panostitch::gui::keep_gps(), "camera data on, GPS off unless chosen");
+    let out = round(&phone, &pj(&d, "shared.jpg"));
+    assert_eq!(Icc::read(&out), Icc::Copied(p3), "the phone's profile, as it was");
+    let back = Exif::read(&out).expect("camera data");
+    assert_eq!(back.get(0x0110).and_then(|e| e.text()).as_deref(), Some("iPhone 15 Pro"));
+    assert!(back.gps.is_empty(), "the GPS position went along without being chosen");
 }

@@ -1183,19 +1183,22 @@ speichern Sie sie als FITS, XISF oder TIFF, nicht als JPEG oder PNG.
 
 **Farbprofil und Kameradaten.** TIFF-, PNG- und JPEG-Dateien enthalten ein
 Farbprofil (ICC), sodass Editoren und Betrachter wie darktable, GIMP oder
-Lightroom sie in den richtigen Farben zeigen: sRGB für Fotos und gestreckte
-Bilder, lineares sRGB für lineare Daten aus FITS- oder XISF-Fotos (Stacks auch
-Adobe RGB, siehe 8). Sie enthalten auch die Kameradaten (EXIF) des
-Referenzfotos: Kamera, Objektiv, Belichtungszeit, Blende, ISO, Brennweite,
-Datum und Uhrzeit sowie die GPS-Position, falls die Kamera sie aufgezeichnet
-hat; das Panorama ist als aufrecht und als mit PanoStitch erstellt markiert.
-Die Nachbearbeitung behält die Kameradaten der geöffneten Datei. Stacks
-enthalten nur das Profil. FITS und XISF behalten ihre eigenen
-Astronomie-Schlüsselwörter.
+Lightroom sie in den richtigen Farben zeigen. Ein Bild behält den Farbraum
+dessen, woraus es entstand: Ein Stack in Adobe RGB bleibt Adobe RGB (siehe 8),
+ein Handyfoto in Display P3 bleibt Display P3. RAW-Fotos und Fotos ohne Profil
+ergeben sRGB, lineare Daten aus FITS- oder XISF-Fotos lineares sRGB (gestreckt
+sRGB); ein Panorama aus Fotos mit verschiedenen Profilen ist sRGB. Bilder
+enthalten auch die Kameradaten (EXIF) des Referenzfotos: Kamera, Objektiv,
+Belichtungszeit, Blende, ISO, Brennweite, Datum und Uhrzeit; das Panorama ist
+als aufrecht und als mit PanoStitch erstellt markiert. Die Nachbearbeitung
+behält Farbraum und Kameradaten der geöffneten Datei. Stacks enthalten nur das
+Profil. FITS und XISF behalten ihre eigenen Astronomie-Schlüsselwörter.
 
 Entfernen Sie den Haken bei **Kameradaten (EXIF)** über der Schaltfläche
-Speichern (Panorama und Nachbearbeitung), um ohne sie zu speichern, z. B. um
-ein Bild ohne den Aufnahmeort zu teilen; die Wahl wird gemerkt.
+Speichern (Panorama und Nachbearbeitung), um ohne sie zu speichern. Die
+**GPS-Position**, die Kamera oder Telefon aufgezeichnet haben, kommt nur mit,
+wenn ihr eigenes Kästchen angehakt ist, damit ein geteiltes Bild den Ort nicht
+verrät. Beide Einstellungen werden gemerkt.
 
 ---
 

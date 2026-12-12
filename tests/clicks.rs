@@ -280,6 +280,8 @@ fn shots(dir: &std::path::Path) -> Vec<String> {
             // Camera data that tells the photos apart.
             let mut x = panostitch::io::Exif::default();
             x.ifd0.push(panostitch::io::meta::Entry::ascii(0x0110, &format!("Camera {k}")));
+            x.gps.push(panostitch::io::meta::Entry::ascii(0x0001, "N"));
+            x.gps.push(panostitch::io::meta::Entry { tag: 0x0002, typ: 5, count: 3, data: [49u32, 1, 35, 1, 1234, 100].iter().flat_map(|v| v.to_le_bytes()).collect() });
             let meta = panostitch::io::Meta::new(panostitch::io::Profile::Srgb, Some(x));
             panostitch::io::save_image_with(&p, &sc.crop(0, 500, k * 400, k * 400 + 500), 95, &meta).unwrap();
             p
@@ -343,6 +345,14 @@ fn panorama_steps_by_clicks() {
     let x = panostitch::io::Exif::read(&full).expect("no camera data");
     assert_eq!(x.get(0x0110).and_then(|e| e.text()), Some(format!("Camera {}", w.app.stitch.t_ref().unwrap())));
     assert!(has_profile(&full));
+    // The GPS position only when its own box is ticked.
+    assert!(x.gps.is_empty(), "the GPS position was saved without being chosen");
+    assert!(w.checkbox("GPS position"));
+    let gps = dir.path().join("gps.jpg").to_string_lossy().to_string();
+    w.app.stitch.t_save(&gps);
+    w.idle("save with GPS");
+    assert!(!panostitch::io::Exif::read(&gps).expect("no camera data").gps.is_empty(), "GPS box ticked, no position saved");
+    assert!(!w.checkbox("GPS position"));
 }
 
 /// Star stacking by clicks: light frames dropped on the window, the Milky Way

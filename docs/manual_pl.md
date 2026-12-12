@@ -1139,18 +1139,21 @@ poziomów: zapisuj je jako FITS, XISF lub TIFF, nie JPEG ani PNG.
 
 **Profil kolorów i dane aparatu.** Pliki TIFF, PNG i JPEG zawierają profil
 kolorów (ICC), więc edytory i przeglądarki takie jak darktable, GIMP czy
-Lightroom pokazują je we właściwych kolorach: sRGB dla zdjęć i obrazów
-rozciągniętych, liniowe sRGB dla danych liniowych ze zdjęć FITS lub XISF
-(stosy także Adobe RGB, zob. 8). Zawierają też dane aparatu (EXIF) ze zdjęcia
-referencyjnego: aparat, obiektyw, czas naświetlania, przysłonę, ISO,
-ogniskową, datę i godzinę oraz pozycję GPS, jeśli aparat ją zapisał; panorama
-jest oznaczona jako prosta i utworzona przez PanoStitch. Obróbka końcowa
-zachowuje dane aparatu z otwartego pliku. Stosy zawierają tylko profil. FITS
-i XISF zachowują własne słowa kluczowe astronomiczne.
+Lightroom pokazują je we właściwych kolorach. Obraz zachowuje przestrzeń barw
+tego, z czego powstał: stos w Adobe RGB zostaje w Adobe RGB (zob. 8), zdjęcie
+z telefonu w Display P3 zostaje w Display P3. Zdjęcia RAW i zdjęcia bez
+profilu dają sRGB, dane liniowe ze zdjęć FITS lub XISF liniowe sRGB (po
+rozciągnięciu sRGB); panorama ze zdjęć o różnych profilach jest w sRGB. Obrazy
+zawierają też dane aparatu (EXIF) ze zdjęcia referencyjnego: aparat, obiektyw,
+czas naświetlania, przysłonę, ISO, ogniskową, datę i godzinę; panorama jest
+oznaczona jako prosta i utworzona przez PanoStitch. Obróbka końcowa zachowuje
+przestrzeń barw i dane aparatu z otwartego pliku. Stosy zawierają tylko
+profil. FITS i XISF zachowują własne słowa kluczowe astronomiczne.
 
 Odznacz **Dane aparatu (EXIF)** nad przyciskiem Zapisz (Panorama i Obróbka
-końcowa), aby zapisywać bez nich, np. by udostępnić obraz bez miejsca jego
-wykonania; wybór jest zapamiętywany.
+końcowa), aby zapisywać bez nich. **Pozycja GPS** zapisana przez aparat lub
+telefon jest dołączana tylko po zaznaczeniu jej własnego pola, aby
+udostępniony obraz nie zdradzał miejsca. Oba wybory są zapamiętywane.
 
 ---
 

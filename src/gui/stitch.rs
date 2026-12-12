@@ -1413,18 +1413,23 @@ impl StitchTab {
         let fv = |v: Option<&Value>| -> Vec<f64> { v.and_then(|a| a.as_array()).map(|a| a.iter().filter_map(num).collect()).unwrap_or_default() };
         let mut pairs = Vec::new();
         for r in d.get("pairs").and_then(|v| v.as_array()).cloned().unwrap_or_default() {
-            let (Some(a), Some(b)) = (r.get("a").and_then(|v| v.as_integer()), r.get("b").and_then(|v| v.as_integer())) else { continue };
+            // Numbers from 1 in the file; anything else is skipped (a damaged or hand-edited project).
+            let idx = |k: &str| r.get(k).and_then(|v| v.as_integer()).filter(|&i| i >= 1).map(|i| i as usize - 1);
+            let (Some(a), Some(b)) = (idx("a"), idx("b")) else { continue };
             let rows: Vec<Vec<f64>> = r.get("H").and_then(|v| v.as_array()).map(|a| a.iter().map(|row| fv(Some(row))).collect()).unwrap_or_default();
             if rows.len() != 3 || rows.iter().any(|r| r.len() != 3) {
                 continue;
             }
             let h = M3::new(rows[0][0], rows[0][1], rows[0][2], rows[1][0], rows[1][1], rows[1][2], rows[2][0], rows[2][1], rows[2][2]);
             let pts = |x: &str, y: &str| fv(r.get(x)).into_iter().zip(fv(r.get(y))).map(|(a, b)| [a, b]).collect::<Vec<Pt>>();
-            let (p1, p2) = (pts("x1", "y1"), pts("x2", "y2"));
-            let inl: Vec<usize> = fv(r.get("inliers")).into_iter().map(|k| k as usize - 1).filter(|&k| k < p1.len()).collect();
+            let (mut p1, mut p2) = (pts("x1", "y1"), pts("x2", "y2"));
+            let n = p1.len().min(p2.len());
+            p1.truncate(n);
+            p2.truncate(n);
+            let inl: Vec<usize> = fv(r.get("inliers")).into_iter().filter(|&k| k >= 1.0 && k <= n as f64).map(|k| k as usize - 1).collect();
             pairs.push(PairRes {
-                i: a as usize - 1,
-                j: b as usize - 1,
+                i: a,
+                j: b,
                 p1: Arc::new(p1),
                 p2: Arc::new(p2),
                 h,
@@ -1516,6 +1521,28 @@ impl StitchTab {
         Some((((w * s).round() as usize).max(1), ((h * s).round() as usize).max(1)))
     }
 
+    /// The colour space of the saved panorama: the photos' own (an Adobe RGB
+    /// stack, a phone's Display P3) when they all share one, else sRGB, as
+    /// RAW and most JPEG photos are. FITS / XISF data is linear sRGB; shown
+    /// (not saved linear) it is sRGB, as before.
+    fn out_profile(&self, vis: &[usize], linear: bool, stretched: bool) -> io::Icc {
+        let mut each = vis.iter().map(|&i| {
+            let path = &self.items[i].path;
+            if io::is_astro(path) {
+                io::Icc::Own(if linear { io::Profile::LinearSrgb } else { io::Profile::Srgb })
+            } else {
+                io::Icc::read(path)
+            }
+        });
+        let first = each.next().unwrap_or(io::Icc::Own(io::Profile::Srgb));
+        let icc = if each.all(|p| p == first) { first } else { io::Icc::Own(io::Profile::Srgb) };
+        if !linear && stretched {
+            icc.stretched()
+        } else {
+            icc
+        }
+    }
+
     fn save_full(&mut self, out: String) {
         let Some((f, c, g, vis, lens)) = self.geometry() else { return };
         let p = self.p.clone();
@@ -1530,10 +1557,9 @@ impl StitchTab {
         let (imgs, mut scales, sizes, gains, gv) = self.compose_inputs(&vis, &g, scale);
         let sky = self.sky_job(&vis, &g);
         let linear = self.save_linear.unwrap_or_else(|| io::is_astro(&out));
-        // The colour space as saved: photos are loaded with the sRGB curve, FITS / XISF data is linear.
-        let profile = if linear && vis.iter().all(|&i| io::is_astro(&self.items[i].path)) { io::Profile::LinearSrgb } else { io::Profile::Srgb };
+        let profile = self.out_profile(&vis, linear, p.stretched());
         // The camera data of the reference photo (else of the first one shown).
-        let keep_exif = super::keep_exif();
+        let camera = super::CameraData::now();
         let exif_from = self.layout.as_ref().map(|l| l.ref_).filter(|r| vis.contains(r)).or(vis.first().copied()).map(|i| self.items[i].path.clone());
         // Above the loaded resolution, read RAWs loaded at half size again at full size.
         let reread: Vec<(usize, String)> = vis.iter().enumerate().filter(|(_, &i)| self.items[i].native > 1.0 && scale > 1.0).map(|(k, &i)| (k, self.items[i].path.clone())).collect();
@@ -1606,7 +1632,7 @@ impl StitchTab {
                 return Err(crate::trf!("internal error: rendered {}×{} px, expected {}×{}", wc, hc, wu, hu));
             }
             let _ = tx.send(Msg::Status(crate::trf!("Writing {}…", basename(&out))));
-            let meta = io::Meta::new(profile, exif_from.as_deref().filter(|_| keep_exif).and_then(io::Exif::read));
+            let meta = io::Meta::with(profile, exif_from.as_deref().and_then(|p| camera.read(p)));
             match buf {
                 OutBuf::U8(v) => io::save_rgb8_with(&out, wu, hu, v, 95, &meta)?,
                 OutBuf::U16(v) => io::save_rgb16_with(&out, wu, hu, v, &meta)?,

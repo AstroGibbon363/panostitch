@@ -15,7 +15,7 @@
 //! what they measured in `Measured`; saving the full image reuses those values
 //! so the saved file matches the preview.
 
-use crate::image::{blur, luminance, quantiles, resize, Bits, Gray, Image, Img, Rgb};
+use crate::image::{blur, luminance, quantiles, resize, resize_exact, Bits, Gray, Image, Img, Rgb};
 use crate::stacker::{calibrate_color, extract_background, linear_to_srgb, srgb_to_linear};
 use crate::stitcher::mtf;
 use serde::{Deserialize, Serialize};
@@ -405,8 +405,9 @@ fn crop_box(w: usize, h: usize, p: &FinishParams) -> (usize, usize, usize, usize
     let (bw, bh) = (box_[2] - box_[0], box_[3] - box_[1]);
     let c = crop_sides(p);
     let (wf, hf) = (w as f64, h as f64);
-    let x0 = ((box_[0] + c[0] * bw) * wf).round() as usize;
-    let y0 = ((box_[1] + c[1] * bh) * hf).round() as usize;
+    // At least one pixel stays, also of a tiny image cropped hard.
+    let x0 = (((box_[0] + c[0] * bw) * wf).round() as usize).min(w.saturating_sub(1));
+    let y0 = (((box_[1] + c[1] * bh) * hf).round() as usize).min(h.saturating_sub(1));
     let x1 = (((box_[2] - c[2] * bw) * wf).round() as usize).clamp(x0 + 1, w.max(x0 + 1));
     let y1 = (((box_[3] - c[3] * bh) * hf).round() as usize).clamp(y0 + 1, h.max(y0 + 1));
     (x0, y0, x1, y1)
@@ -907,26 +908,17 @@ pub fn process(src: &Img, p: &FinishParams, scale: f64, m: &mut Measured) -> Img
     finish_tone(s, p, scale)
 }
 
-/// The image at its export size.
+/// The image at its export size (exactly the size `output_size` predicts).
 pub fn export_size(img: &Img, p: &FinishParams) -> Img {
-    let long = img.w.max(img.h);
-    if p.long_edge == 0 || p.long_edge >= long {
+    let (w, h) = export_dims(img.w, img.h, p);
+    if (w, h) == (img.w, img.h) {
         return img.clone();
     }
-    resize(img, p.long_edge as f64 / long as f64)
+    resize_exact(img, h, w)
 }
 
-/// Size (w, h) of the image after turning and cropping, before the export size.
-pub fn cropped_size(w: usize, h: usize, p: &FinishParams) -> (usize, usize) {
-    let (w, h) = if p.quarter % 2 == 1 { (h, w) } else { (w, h) };
-    let k = if p.angle.abs() > 1e-6 && p.auto_crop { inscribed_scale(w as f64, h as f64, p.angle) } else { 1.0 };
-    let c = crop_sides(p);
-    (((w as f64 * k * (1.0 - c[0] - c[2])).round() as usize).max(1), ((h as f64 * k * (1.0 - c[1] - c[3])).round() as usize).max(1))
-}
-
-/// Size (w, h) of the saved image for an input of `w × h`.
-pub fn output_size(w: usize, h: usize, p: &FinishParams) -> (usize, usize) {
-    let (w, h) = cropped_size(w, h, p);
+/// The export size of a `w × h` image: the long edge limited, the aspect kept.
+fn export_dims(w: usize, h: usize, p: &FinishParams) -> (usize, usize) {
     let long = w.max(h);
     if p.long_edge > 0 && p.long_edge < long {
         let k = p.long_edge as f64 / long as f64;
@@ -934,6 +926,17 @@ pub fn output_size(w: usize, h: usize, p: &FinishParams) -> (usize, usize) {
     } else {
         (w, h)
     }
+}
+
+/// Size (w, h) of the image after turning and cropping, before the export size.
+pub fn cropped_size(w: usize, h: usize, p: &FinishParams) -> (usize, usize) {
+    geometry_size(w, h, p)
+}
+
+/// Size (w, h) of the saved image for an input of `w × h`.
+pub fn output_size(w: usize, h: usize, p: &FinishParams) -> (usize, usize) {
+    let (w, h) = cropped_size(w, h, p);
+    export_dims(w, h, p)
 }
 
 /// A display mode with Low / High cut-offs (0…1) as in Siril: values from Low

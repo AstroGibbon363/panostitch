@@ -84,6 +84,11 @@ fn gif_and_numbered_images() {
     assert_eq!((d.w, d.h, d.frames), (132, 100, 6));
     assert_eq!(d.video_frames, 6 + 2 + 4);
     assert_eq!(d.files, d.video_frames);
+    // The way back: frames 5, 4, 3, 2 again, exactly (16-bit images stay 16-bit).
+    let bytes = |k: usize| std::fs::read(dir.path().join(format!("move_{k:04}.png"))).unwrap();
+    for (back, fwd) in [(9, 5), (10, 4), (11, 3), (12, 2)] {
+        assert!(bytes(back) == bytes(fwd), "frame {back} is not frame {fwd}");
+    }
     // The still line drifts left as the view moves right: at x ≈ 80 at the start, ≈ 80 − 26.7 at the end.
     let line_x = |k: usize| {
         let img = io::load_any(&dir.path().join(format!("move_{k:04}.png")).to_string_lossy(), &Default::default()).unwrap();

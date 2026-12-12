@@ -216,7 +216,7 @@ impl StackConfig {
     /// Save the stack's linear data or its image to `path`, as `saves_linear` says, with the colour profile.
     pub fn save(&self, path: &str, linear: &crate::image::Img, image: &crate::image::Img) -> Result<(), String> {
         let img = if self.saves_linear(path) { linear } else { image };
-        crate::io::save_image_with(path, img, 95, &crate::io::Meta { profile: Some(self.profile(path)), exif: None })
+        crate::io::save_image_with(path, img, 95, &crate::io::Meta::new(self.profile(path), None))
     }
 }
 
@@ -1702,8 +1702,9 @@ pub enum Mode {
 /// The stacked image (linear) of the frames `ks` of the store with infos `frames`.
 /// Star trails: `gaps[k]` (frame k pixel → frame k+1 pixel) fills the gap between
 /// frames k and k+1 with `steps` copies of frame k shifted along the way.
+/// Cancel (an error from `progress`) stops it early with that error.
 #[allow(clippy::too_many_arguments)]
-pub fn combine(d: &FrameStore, ks: &[usize], frames: &[&FrameInfo], wt: &Gray, cfg: &StackConfig, mode: Mode, progress: Progress, ref_: Option<&Warp>, gaps: Option<&[Option<M3>]>, steps: usize) -> Img {
+pub fn combine(d: &FrameStore, ks: &[usize], frames: &[&FrameInfo], wt: &Gray, cfg: &StackConfig, mode: Mode, progress: Progress, ref_: Option<&Warp>, gaps: Option<&[Option<M3>]>, steps: usize) -> Result<Img, String> {
     let (w, h) = (d.w, d.h);
     let kn = frames.len();
     let (lo, hi, its) = (cfg.sigma.low, cfg.sigma.high, cfg.sigma.iters);
@@ -1715,7 +1716,13 @@ pub fn combine(d: &FrameStore, ks: &[usize], frames: &[&FrameInfo], wt: &Gray, c
     let sel = cfg.selective;
     let mut out = Img::new(h, w);
     let done = std::sync::atomic::AtomicUsize::new(0);
+    let cancelled: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
+    let stop = std::sync::atomic::AtomicBool::new(false);
+    let shown = std::sync::atomic::AtomicUsize::new(0);
     out.px.par_chunks_mut(w * 4).enumerate().for_each(|(chunk, rows)| {
+        if stop.load(std::sync::atomic::Ordering::Relaxed) {
+            return;
+        }
         let mut sky = [vec![0f32; kn], vec![0f32; kn], vec![0f32; kn]];
         let mut gnd = [vec![0f32; kn], vec![0f32; kn], vec![0f32; kn]];
         for (ri, row) in rows.chunks_mut(w).enumerate() {
@@ -1805,11 +1812,19 @@ pub fn combine(d: &FrameStore, ks: &[usize], frames: &[&FrameInfo], wt: &Gray, c
             }
         }
         let n = done.fetch_add(rows.len() / w, std::sync::atomic::Ordering::Relaxed) + rows.len() / w;
-        if rayon::current_thread_index() == Some(0) {
-            let _ = progress(&format!("Combining: {} %", (100 * n / h).min(100)));
+        // Reported by whichever thread passes the next percent (also seeing Cancel).
+        let pct = (100 * n / h).min(100);
+        if shown.fetch_max(pct, std::sync::atomic::Ordering::Relaxed) < pct {
+            if let Err(e) = progress(&format!("Combining: {pct} %")) {
+                stop.store(true, std::sync::atomic::Ordering::Relaxed);
+                cancelled.lock().unwrap_or_else(|p| p.into_inner()).get_or_insert(e);
+            }
         }
     });
-    out
+    match cancelled.into_inner().unwrap_or_else(|p| p.into_inner()) {
+        Some(e) => Err(e),
+        None => Ok(out),
+    }
 }
 
 /// Frame k resampled onto the base image (for Align only).

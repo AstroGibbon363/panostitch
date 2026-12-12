@@ -89,7 +89,7 @@ impl Profile {
             table.extend(off.to_be_bytes());
             table.extend((d.len() as u32).to_be_bytes());
             data.extend(d);
-            while data.len() % 4 != 0 {
+            while !data.len().is_multiple_of(4) {
                 data.push(0);
             }
             off
@@ -120,6 +120,201 @@ impl Profile {
         debug_assert_eq!(p.len(), size as usize);
         p
     }
+}
+
+impl Profile {
+    pub fn is_linear(self) -> bool {
+        matches!(self, Profile::LinearSrgb | Profile::LinearAdobeRgb)
+    }
+
+    /// The same primaries with the tone curve: what a stretch makes of linear data.
+    pub fn curved(self) -> Profile {
+        match self {
+            Profile::LinearSrgb => Profile::Srgb,
+            Profile::LinearAdobeRgb => Profile::AdobeRgb,
+            p => p,
+        }
+    }
+
+    /// Which of these an embedded profile is, by its description: PanoStitch's
+    /// own, and the usual sRGB and Adobe RGB profiles of cameras and editors.
+    pub fn recognise(icc: &[u8]) -> Option<Profile> {
+        let d = icc_description(icc)?;
+        let linear = d.to_ascii_lowercase().contains("linear");
+        if d.contains("Adobe RGB (1998)") {
+            Some(if linear { Profile::LinearAdobeRgb } else { Profile::AdobeRgb })
+        } else if d.starts_with("sRGB") || d.contains("IEC61966-2") || d == Profile::LinearSrgb.name() {
+            Some(if linear { Profile::LinearSrgb } else { Profile::Srgb })
+        } else {
+            None
+        }
+    }
+}
+
+/// The description of an ICC profile: its `desc` tag (ASCII in version 2,
+/// UTF-16 in version 4).
+fn icc_description(icc: &[u8]) -> Option<String> {
+    let be32 = |o: usize| icc.get(o..o + 4).map(|b| u32::from_be_bytes(b.try_into().unwrap()) as usize);
+    let n = be32(128)?.min(1000);
+    for t in 0..n {
+        let e = 132 + 12 * t;
+        if icc.get(e..e + 4)? != b"desc" {
+            continue;
+        }
+        let (off, len) = (be32(e + 4)?, be32(e + 8)?);
+        let tag = icc.get(off..off.checked_add(len)?)?;
+        return match tag.get(..4)? {
+            b"desc" => {
+                let n = u32::from_be_bytes(tag.get(8..12)?.try_into().unwrap()) as usize;
+                let s = tag.get(12..12 + n.min(tag.len().saturating_sub(12)))?;
+                Some(String::from_utf8_lossy(s).trim_end_matches('\0').trim().to_string())
+            }
+            b"mluc" => {
+                // The first record: language, country, length, offset (from the tag's start).
+                let len = u32::from_be_bytes(tag.get(20..24)?.try_into().unwrap()) as usize;
+                let at = u32::from_be_bytes(tag.get(24..28)?.try_into().unwrap()) as usize;
+                let u: Vec<u16> = tag.get(at..at.checked_add(len)?)?.chunks_exact(2).map(|c| u16::from_be_bytes([c[0], c[1]])).collect();
+                Some(String::from_utf16_lossy(&u).trim_end_matches('\0').trim().to_string())
+            }
+            _ => None,
+        };
+    }
+    None
+}
+
+/// A colour profile to embed: one of PanoStitch's, or another one taken over
+/// from a source file as it is (Display P3 of phones, a wide-gamut space).
+#[derive(Clone, Debug, PartialEq)]
+pub enum Icc {
+    Own(Profile),
+    Copied(Vec<u8>),
+}
+
+impl Icc {
+    /// The colour space of an image file's pixel values as loaded: the profile
+    /// it carries; sRGB when it has none, and for camera RAW files (decoded to
+    /// sRGB). FITS and XISF data are the caller's business (linear).
+    pub fn read(path: &str) -> Icc {
+        match read_icc(path) {
+            Some(b) => match Profile::recognise(&b) {
+                Some(p) => Icc::Own(p),
+                None => Icc::Copied(b),
+            },
+            None => Icc::Own(Profile::Srgb),
+        }
+    }
+
+    /// The profile of the same pixels after a stretch (linear data made viewable).
+    pub fn stretched(self) -> Icc {
+        match self {
+            Icc::Own(p) => Icc::Own(p.curved()),
+            c => c,
+        }
+    }
+
+    pub fn bytes(&self) -> Vec<u8> {
+        match self {
+            Icc::Own(p) => p.icc(),
+            Icc::Copied(b) => b.clone(),
+        }
+    }
+
+    /// The name shown to the user.
+    pub fn name(&self) -> String {
+        match self {
+            Icc::Own(p) => p.name().to_string(),
+            Icc::Copied(b) => icc_description(b).filter(|d| !d.is_empty()).unwrap_or_else(|| "ICC".into()),
+        }
+    }
+}
+
+/// The ICC profile embedded in a TIFF, PNG or JPEG file (an RGB one only).
+pub fn read_icc(path: &str) -> Option<Vec<u8>> {
+    if super::is_raw(path) {
+        return None;
+    }
+    let read = || -> Option<Vec<u8>> {
+        match super::ext_of(path).as_str() {
+            "tif" | "tiff" => tiff_icc(path),
+            "png" => {
+                use image::ImageDecoder;
+                let f = std::io::BufReader::new(std::fs::File::open(path).ok()?);
+                image::codecs::png::PngDecoder::new(f).ok()?.icc_profile().ok().flatten()
+            }
+            "jpg" | "jpeg" => jpeg_icc(path),
+            _ => None,
+        }
+    };
+    // A profile for RGB data (not a greyscale or CMYK one), whole.
+    std::panic::catch_unwind(read).ok().flatten().filter(|b| b.len() >= 132 && b.get(16..20) == Some(b"RGB ") && b.get(36..40) == Some(b"acsp") && u32::from_be_bytes(b[0..4].try_into().unwrap()) as usize <= b.len())
+}
+
+/// Embedded profiles larger than this are ignored (display profiles are a few KB).
+const ICC_MAX: usize = 4 << 20;
+
+/// The ICC profile of a TIFF file (its first directory's tag 34675).
+fn tiff_icc(path: &str) -> Option<Vec<u8>> {
+    let mut f = std::fs::File::open(path).ok()?;
+    let mut at = |off: u64, len: usize| -> Option<Vec<u8>> {
+        let mut buf = vec![0; len];
+        f.seek(SeekFrom::Start(off)).ok()?;
+        f.read_exact(&mut buf).ok()?;
+        Some(buf)
+    };
+    let h = at(0, 8)?;
+    let be = match &h[..4] {
+        b"II*\0" => false,
+        b"MM\0*" => true,
+        _ => return None,
+    };
+    let u16_ = |b: &[u8]| if be { u16::from_be_bytes([b[0], b[1]]) } else { u16::from_le_bytes([b[0], b[1]]) };
+    let u32_ = |b: &[u8]| if be { u32::from_be_bytes([b[0], b[1], b[2], b[3]]) } else { u32::from_le_bytes([b[0], b[1], b[2], b[3]]) };
+    let off = u32_(&h[4..8]) as u64;
+    let n = u16_(&at(off, 2)?) as usize;
+    let raw = at(off + 2, 12 * n.min(1000))?;
+    let e = raw.chunks_exact(12).find(|e| u16_(&e[0..2]) == ICC_TAG && matches!(u16_(&e[2..4]), 1 | 7))?;
+    let len = u32_(&e[4..8]) as usize;
+    if !(132..=ICC_MAX).contains(&len) {
+        return None;
+    }
+    at(u32_(&e[8..12]) as u64, len)
+}
+
+/// The ICC profile of a JPEG file (its APP2 "ICC_PROFILE" segments, in order).
+fn jpeg_icc(path: &str) -> Option<Vec<u8>> {
+    let mut f = std::io::BufReader::new(std::fs::File::open(path).ok()?);
+    let mut head = [0u8; 2];
+    f.read_exact(&mut head).ok()?;
+    if head != [0xFF, 0xD8] {
+        return None;
+    }
+    let mut parts: Vec<(u8, Vec<u8>)> = Vec::new();
+    for _ in 0..256 {
+        let mut m = [0u8; 4];
+        if f.read_exact(&mut m).is_err() || m[0] != 0xFF || matches!(m[1], 0xDA | 0xD9) {
+            break; // the image data starts: no more profile segments
+        }
+        let len = u16::from_be_bytes([m[2], m[3]]) as usize;
+        if len < 2 {
+            break;
+        }
+        if m[1] == 0xE2 {
+            let mut seg = vec![0; len - 2];
+            f.read_exact(&mut seg).ok()?;
+            if let Some(rest) = seg.strip_prefix(b"ICC_PROFILE\0") {
+                if rest.len() > 2 && parts.iter().map(|p| p.1.len()).sum::<usize>() < ICC_MAX {
+                    parts.push((rest[0], rest[2..].to_vec()));
+                }
+            }
+        } else {
+            f.seek_relative(len as i64 - 2).ok()?;
+        }
+    }
+    if parts.is_empty() {
+        return None;
+    }
+    parts.sort_by_key(|p| p.0);
+    Some(parts.into_iter().flat_map(|p| p.1).collect())
 }
 
 /// The ICC profile connection space's white (D50).
@@ -525,7 +720,7 @@ impl Exif {
 
     /// The fields to write for a picture of `w × h` pixels made from the photo:
     /// upright (orientation 1), this program as the software.
-    fn fields(&self, w: usize, h: usize, profile: Option<Profile>) -> (Vec<Entry>, Vec<Entry>, Vec<Entry>) {
+    fn fields(&self, w: usize, h: usize, profile: Option<&Icc>) -> (Vec<Entry>, Vec<Entry>, Vec<Entry>) {
         let mut ifd0 = self.ifd0.clone();
         ifd0.push(Entry::short(ORIENTATION, 1));
         ifd0.push(Entry::ascii(SOFTWARE, &format!("PanoStitch {}", env!("CARGO_PKG_VERSION"))));
@@ -534,12 +729,12 @@ impl Exif {
         exif.push(Entry::long(0xA002, w as u32)); // PixelXDimension
         exif.push(Entry::long(0xA003, h as u32)); // PixelYDimension
         // ColorSpace: 1 = sRGB, 0xFFFF = other (the ICC profile says which).
-        exif.push(Entry::short(0xA001, if profile.map_or(true, |p| p == Profile::Srgb) { 1 } else { 0xFFFF }));
+        exif.push(Entry::short(0xA001, if profile.is_none_or(|p| *p == Icc::Own(Profile::Srgb)) { 1 } else { 0xFFFF }));
         (ifd0, exif, self.gps.clone())
     }
 
     /// The EXIF block for a JPEG (APP1) or PNG (eXIf) file: a little-endian TIFF structure.
-    pub fn block(&self, w: usize, h: usize, profile: Option<Profile>) -> Vec<u8> {
+    pub fn block(&self, w: usize, h: usize, profile: Option<&Icc>) -> Vec<u8> {
         let (mut ifd0, exif, gps) = self.fields(w, h, profile);
         ifd0.push(Entry::long(EXIF_IFD, 0));
         if !gps.is_empty() {
@@ -612,7 +807,7 @@ const VERBATIM: u16 = 0xFFFF;
 /// file just written: a new first IFD (the old fields plus the new ones) and
 /// the EXIF and GPS IFDs are appended, and the header points to it. Other
 /// TIFF files (big-endian, BigTIFF, over 4 GB) are left as they are.
-pub fn patch_tiff(path: &str, w: usize, h: usize, profile: Option<Profile>, exif: Option<&Exif>) -> Result<(), String> {
+pub fn patch_tiff(path: &str, w: usize, h: usize, profile: Option<&Icc>, exif: Option<&Exif>) -> Result<(), String> {
     let mut f = std::fs::OpenOptions::new().read(true).write(true).open(path).map_err(|e| e.to_string())?;
     let mut hdr = [0u8; 8];
     f.read_exact(&mut hdr).map_err(|e| e.to_string())?;
@@ -637,7 +832,7 @@ pub fn patch_tiff(path: &str, w: usize, h: usize, profile: Option<Profile>, exif
         }
     }
     if let Some(p) = profile {
-        let icc = p.icc();
+        let icc = p.bytes();
         ifd0.retain(|e| e.tag != ICC_TAG);
         ifd0.push(Entry::new(ICC_TAG, UNDEFINED, icc.len() as u32, icc));
     }
@@ -667,7 +862,7 @@ pub fn patch_tiff(path: &str, w: usize, h: usize, profile: Option<Profile>, exif
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Meta {
     /// The pixels' colour space (None: no profile).
-    pub profile: Option<Profile>,
+    pub profile: Option<Icc>,
     /// The source photo's EXIF data.
     pub exif: Option<Exif>,
 }
@@ -675,9 +870,12 @@ pub struct Meta {
 impl Meta {
     /// An sRGB image without camera data.
     pub fn srgb() -> Self {
-        Self { profile: Some(Profile::Srgb), exif: None }
+        Self::new(Profile::Srgb, None)
     }
     pub fn new(profile: Profile, exif: Option<Exif>) -> Self {
+        Self { profile: Some(Icc::Own(profile)), exif }
+    }
+    pub fn with(profile: Icc, exif: Option<Exif>) -> Self {
         Self { profile: Some(profile), exif }
     }
 }
@@ -739,7 +937,7 @@ mod tests {
         x.exif.push(Entry::rationals(0x829A, false, &[(1, 640)]));
         x.exif.push(Entry::ascii(0xA434, "NIKKOR Z 24-70mm f/4 S"));
         x.gps.push(Entry::rationals(0x0002, false, &[(49, 1), (35, 1), (1234, 100)]));
-        let good = x.block(100, 50, Some(Profile::Srgb));
+        let good = x.block(100, 50, Some(&Icc::Own(Profile::Srgb)));
         let mut rng = rand_chacha::ChaCha8Rng::seed_from_u64(7);
         for n in 0..good.len() {
             let _ = Exif::from_block(&good[..n]);
@@ -770,7 +968,7 @@ mod tests {
         x.exif.push(Entry::ascii(0xA434, "11-20mm"));
         x.gps.push(Entry::ascii(0x0001, "N"));
         x.gps.push(Entry::rationals(0x0002, false, &[(49, 1), (35, 1), (1234, 100)]));
-        let b = x.block(4000, 2000, Some(Profile::Srgb));
+        let b = x.block(4000, 2000, Some(&Icc::Own(Profile::Srgb)));
         let y = Exif::from_block(&b).unwrap();
         assert_eq!(y.get(0x010F).unwrap().text().unwrap(), "NIKON CORPORATION");
         assert_eq!(y.get(0x829A).unwrap().ratio(), Some(10.0));

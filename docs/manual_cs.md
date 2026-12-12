@@ -1112,18 +1112,21 @@ ne JPEG nebo PNG.
 
 **Barevný profil a údaje fotoaparátu.** Soubory TIFF, PNG a JPEG nesou
 barevný profil (ICC), takže je editory a prohlížeče jako darktable, GIMP nebo
-Lightroom zobrazí se správnými barvami: sRGB u fotek a roztažených obrázků,
-lineární sRGB u lineárních dat z fotek FITS nebo XISF (u stacků také Adobe RGB,
-viz 8). Nesou i údaje fotoaparátu (EXIF) z referenční fotky: fotoaparát,
-objektiv, expoziční čas, clonu, ISO, ohniskovou vzdálenost, datum a čas
-a polohu GPS, pokud ji fotoaparát zaznamenal; panorama je označené jako
-nepootočené a vytvořené programem PanoStitch. Postprocessing zachová údaje
-fotoaparátu ze souboru, který otevřel. Stacky nesou jen profil. FITS a XISF
-mají svá vlastní astronomická klíčová slova.
+Lightroom zobrazí se správnými barvami. Obrázek zachová barevný prostor toho,
+z čeho vznikl: stack v Adobe RGB zůstane Adobe RGB (viz 8), fotka z telefonu
+v Display P3 zůstane Display P3. Fotky RAW a fotky bez profilu dají sRGB,
+lineární data z fotek FITS nebo XISF lineární sRGB (po roztažení sRGB);
+panorama z fotek s různými profily je sRGB. Obrázky nesou i údaje fotoaparátu
+(EXIF) z referenční fotky: fotoaparát, objektiv, expoziční čas, clonu, ISO,
+ohniskovou vzdálenost, datum a čas; panorama je označené jako nepootočené
+a vytvořené programem PanoStitch. Postprocessing zachová barevný prostor
+i údaje fotoaparátu ze souboru, který otevřel. Stacky nesou jen profil. FITS
+a XISF mají svá vlastní astronomická klíčová slova.
 
 Zrušte zaškrtnutí **Údaje fotoaparátu (EXIF)** nad tlačítkem Uložit (Panorama
-a Dodatečné úpravy), chcete-li ukládat bez nich, např. ke sdílení obrázku bez
-místa, kde vznikl; volba se pamatuje.
+a Dodatečné úpravy), chcete-li ukládat bez nich. **Poloha GPS**, kterou
+fotoaparát nebo telefon zaznamenal, se přidá jen se zaškrtnutím vlastního
+políčka, aby sdílený obrázek neprozradil místo. Obě volby se pamatují.
 
 ---
 

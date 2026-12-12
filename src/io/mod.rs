@@ -9,7 +9,7 @@ pub mod xisf;
 use crate::image::{Img, Rgb};
 use std::path::Path;
 
-pub use meta::{Exif, Meta, Profile};
+pub use meta::{Exif, Icc, Meta, Profile};
 pub use raw::{available_raw_decoders, orient, orientation_code, shot_info, RawDecoder, ShotInfo, WhiteBalance};
 
 pub const RAW_EXTS: &[&str] = &[
@@ -197,18 +197,18 @@ pub fn save_rgb16_with(path: &str, w: usize, h: usize, buf: Vec<u16>, meta: &Met
     let im: image::ImageBuffer<image::Rgb<u16>, Vec<u16>> = image::ImageBuffer::from_raw(w as u32, h as u32, buf).ok_or("bad buffer")?;
     im.save(path).map_err(|e| err(e.to_string()))?;
     if matches!(ext_of(path).as_str(), "tif" | "tiff") {
-        meta::patch_tiff(path, w, h, meta.profile, meta.exif.as_ref()).map_err(err)?;
+        meta::patch_tiff(path, w, h, meta.profile.as_ref(), meta.exif.as_ref()).map_err(err)?;
     }
     Ok(())
 }
 
 /// Give an encoder the colour profile and EXIF block (JPEG, PNG).
 fn add_meta(enc: &mut impl image::ImageEncoder, w: usize, h: usize, meta: &Meta) {
-    if let Some(p) = meta.profile {
-        let _ = enc.set_icc_profile(p.icc());
+    if let Some(p) = &meta.profile {
+        let _ = enc.set_icc_profile(p.bytes());
     }
     if let Some(x) = &meta.exif {
-        let block = x.block(w, h, meta.profile);
+        let block = x.block(w, h, meta.profile.as_ref());
         // A JPEG segment holds at most 64 KB: rather no camera data than no file.
         if block.len() <= 60_000 {
             let _ = enc.set_exif_metadata(block);
@@ -242,7 +242,7 @@ pub fn save_rgb8_with(path: &str, w: usize, h: usize, buf: Vec<u8>, jpeg_quality
             let im: image::ImageBuffer<image::Rgb<u8>, Vec<u8>> = image::ImageBuffer::from_raw(w as u32, h as u32, buf).ok_or("bad buffer")?;
             im.save(path).and_then(|_| {
                 if matches!(ext_of(path).as_str(), "tif" | "tiff") {
-                    meta::patch_tiff(path, w, h, meta.profile, meta.exif.as_ref()).map_err(|e| image::ImageError::IoError(std::io::Error::other(e)))?;
+                    meta::patch_tiff(path, w, h, meta.profile.as_ref(), meta.exif.as_ref()).map_err(|e| image::ImageError::IoError(std::io::Error::other(e)))?;
                 }
                 Ok(())
             })

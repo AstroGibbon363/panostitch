@@ -92,13 +92,14 @@ fn fits_header(bytes: &[u8], mut pos: usize) -> Result<(Header, usize), String> 
         let block = &bytes[pos..pos + 2880];
         pos += 2880;
         for k in 0..36 {
-            let card = String::from_utf8_lossy(&block[80 * k..80 * k + 80]).to_string();
-            let key = card[..8].trim().to_string();
+            // Sliced as bytes: a stray non-ASCII byte must not shift the columns.
+            let card = &block[80 * k..80 * k + 80];
+            let key = String::from_utf8_lossy(&card[..8]).trim().to_string();
             if key == "END" {
                 return Ok((hdr, pos));
             }
-            if &card[8..10] == "= " {
-                hdr.insert(key, fits_value(&card[10..]));
+            if &card[8..10] == b"= " {
+                hdr.insert(key, fits_value(&String::from_utf8_lossy(&card[10..])));
             }
         }
     }
@@ -126,7 +127,7 @@ pub fn read_fits(path: &str, half: bool) -> Result<Img, String> {
             .collect();
         let bitpix = hdr.get("BITPIX").and_then(|v| v.as_i64()).ok_or("FITS header without BITPIX")?;
         let bp = bytes_per(bitpix)?;
-        let n: usize = if naxis == 0 { 0 } else { dims.iter().product() };
+        let n: usize = if naxis == 0 { 0 } else { dims.iter().try_fold(1usize, |a, &d| a.checked_mul(d)).ok_or("Damaged FITS header (image size)")? };
         let xt = hdr.get("XTENSION").map(|v| v.as_str()).unwrap_or_else(|| "IMAGE".into());
         if naxis >= 2 && n > 0 && xt.trim() == "IMAGE" {
             return fits_image(&bytes, data, &hdr, bitpix, &dims, half);
@@ -135,8 +136,11 @@ pub fn read_fits(path: &str, half: bool) -> Result<Img, String> {
             return Err(format!("{} is tile-compressed (.fz); decompress it first (e.g. with funpack).", basename(path)));
         }
         let pcount = hdr.get("PCOUNT").and_then(|v| v.as_i64()).unwrap_or(0).max(0) as usize;
-        let nbytes = n * bp + pcount;
-        pos = data + 2880 * nbytes.div_ceil(2880);
+        let next = n.checked_mul(bp).and_then(|b| b.checked_add(pcount)).and_then(|b| b.div_ceil(2880).checked_mul(2880)).and_then(|b| b.checked_add(data));
+        pos = match next {
+            Some(p) => p,
+            None => return Err("Damaged FITS header (data size)".into()),
+        };
         if pos >= bytes.len() {
             return Err(format!("{} contains no image.", basename(path)));
         }
@@ -144,9 +148,9 @@ pub fn read_fits(path: &str, half: bool) -> Result<Img, String> {
 }
 
 fn fits_image(bytes: &[u8], data: usize, hdr: &Header, bitpix: i64, dims: &[usize], half: bool) -> Result<Img, String> {
-    let n: usize = dims.iter().product();
+    let n: usize = dims.iter().try_fold(1usize, |a, &d| a.checked_mul(d)).ok_or("Damaged FITS header (image size)")?;
     let bp = bytes_per(bitpix)?;
-    if data + n * bp > bytes.len() {
+    if n.checked_mul(bp).and_then(|b| b.checked_add(data)).is_none_or(|end| end > bytes.len()) {
         return Err("Truncated FITS data".into());
     }
     let raw = &bytes[data..data + n * bp];

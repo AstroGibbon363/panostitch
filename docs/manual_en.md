@@ -1108,18 +1108,21 @@ JPEG or PNG.
 
 **Colour profile and camera data.** TIFF, PNG and JPEG files carry a colour
 profile (ICC), so editors and viewers such as darktable, GIMP or Lightroom show
-them with the right colours: sRGB for photos and stretched images, linear sRGB
-for linear data from FITS or XISF photos (stacks: also Adobe RGB, see 8). They
-also carry the camera data (EXIF) of the reference photo: camera, lens,
-exposure time, aperture, ISO, focal length, date and time, and the GPS
-position if the camera recorded one; the panorama is marked as upright and as
-made by PanoStitch. Post-processing keeps the camera data of the file it
-opened. Stacks carry the profile only. FITS and XISF keep their own astronomy
-keywords.
+them with the right colours. A picture keeps the colour space of what it was
+made from: an Adobe RGB stack stays Adobe RGB (see 8), a phone photo in
+Display P3 stays Display P3. RAW photos and photos without a profile give sRGB,
+linear data from FITS or XISF photos linear sRGB (sRGB once stretched); a
+panorama of photos with different profiles is sRGB. Pictures also carry the
+camera data (EXIF) of the reference photo: camera, lens, exposure time,
+aperture, ISO, focal length, date and time; the panorama is marked as upright
+and as made by PanoStitch. Post-processing keeps the colour space and the
+camera data of the file it opened. Stacks carry the profile only. FITS and
+XISF keep their own astronomy keywords.
 
 Untick **Camera data (EXIF)** above the Save button (Panorama and
-Post-processing) to save without it, e.g. to share a picture without the place
-it was taken; the choice is remembered.
+Post-processing) to save without it. The **GPS position** the camera or phone
+recorded goes along only when its own box is ticked, so a shared picture does
+not give the place away. Both choices are remembered.
 
 ---
 

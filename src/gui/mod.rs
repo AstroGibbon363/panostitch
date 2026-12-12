@@ -1043,35 +1043,73 @@ fn load_prefs() -> Prefs {
     // Night and the welcome window unless chosen otherwise (Night: everything, as before Day mode existed).
     let on = |k: &str| t.get(k).and_then(|v| v.as_bool()).unwrap_or(true);
     KEEP_EXIF.store(on("keep_exif"), std::sync::atomic::Ordering::Relaxed);
+    KEEP_GPS.store(b("keep_gps"), std::sync::atomic::Ordering::Relaxed);
     Prefs { dark: b("dark"), modern: b("modern"), simple: b("simple"), night: on("night"), welcome: on("welcome"), tours: on("tours"), tours_seen: t.get("tours_seen").and_then(|v| v.as_integer()).unwrap_or(0) as u8, lang }
 }
 fn save_prefs(p: Prefs) {
     let dir = config_dir();
     let _ = std::fs::create_dir_all(&dir);
-    let _ = std::fs::write(dir.join("ui.toml"), format!("dark = {}\nmodern = {}\nsimple = {}\nnight = {}\nwelcome = {}\ntours = {}\ntours_seen = {}\nlang = \"{}\"\nkeep_exif = {}\n", p.dark, p.modern, p.simple, p.night, p.welcome, p.tours, p.tours_seen, p.lang.code(), keep_exif()));
+    let _ = std::fs::write(dir.join("ui.toml"), format!("dark = {}\nmodern = {}\nsimple = {}\nnight = {}\nwelcome = {}\ntours = {}\ntours_seen = {}\nlang = \"{}\"\nkeep_exif = {}\nkeep_gps = {}\n", p.dark, p.modern, p.simple, p.night, p.welcome, p.tours, p.tours_seen, p.lang.code(), keep_exif(), keep_gps()));
 }
 
 /// Whether saved images keep the camera data (EXIF) of their source photo
 /// (one choice for every tab, kept with the settings).
 static KEEP_EXIF: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
-/// Set when the choice changed, so the settings are saved.
+/// The GPS position goes along only when chosen: a shared picture would give the place away.
+static KEEP_GPS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+/// Set when a choice changed, so the settings are saved.
 static EXIF_CHANGED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 pub fn keep_exif() -> bool {
     KEEP_EXIF.load(std::sync::atomic::Ordering::Relaxed)
 }
+pub fn keep_gps() -> bool {
+    KEEP_GPS.load(std::sync::atomic::Ordering::Relaxed)
+}
 
-/// The checkbox for keeping the camera data in saved images.
-pub fn exif_checkbox(ui: &mut egui::Ui) {
-    let mut keep = keep_exif();
-    if ui
-        .checkbox(&mut keep, tr("Camera data (EXIF)"))
-        .on_hover_text(tr("Keep the camera, lens, exposure, date and GPS position of the photo in the saved TIFF, PNG or JPEG. Off: the file carries none, e.g. to share it without the place it was taken. The colour profile is saved either way."))
-        .changed()
-    {
-        KEEP_EXIF.store(keep, std::sync::atomic::Ordering::Relaxed);
-        EXIF_CHANGED.store(true, std::sync::atomic::Ordering::Relaxed);
+/// What the camera-data boxes say, taken when saving starts (the save runs in the background).
+#[derive(Clone, Copy, Debug)]
+pub struct CameraData {
+    keep: bool,
+    gps: bool,
+}
+
+impl CameraData {
+    pub fn now() -> Self {
+        Self { keep: keep_exif(), gps: keep_gps() }
     }
+    /// The camera data of the photo at `path` to save along (None when the box is off).
+    pub fn read(self, path: &str) -> Option<crate::io::Exif> {
+        let mut x = crate::io::Exif::read(path).filter(|_| self.keep)?;
+        if !self.gps {
+            x.gps.clear();
+        }
+        Some(x).filter(|x| !x.is_empty())
+    }
+}
+
+/// The checkboxes for keeping the camera data (and its GPS position) in saved images.
+pub fn exif_checkbox(ui: &mut egui::Ui) {
+    use std::sync::atomic::Ordering::Relaxed;
+    let (mut keep, mut gps) = (keep_exif(), keep_gps());
+    ui.horizontal_wrapped(|ui| {
+        if ui
+            .checkbox(&mut keep, tr("Camera data (EXIF)"))
+            .on_hover_text(tr("Keep the camera, lens, exposure and date of the photo in the saved TIFF, PNG or JPEG. Off: the file carries none. The colour profile is saved either way."))
+            .changed()
+        {
+            KEEP_EXIF.store(keep, Relaxed);
+            EXIF_CHANGED.store(true, Relaxed);
+        }
+        if ui
+            .add_enabled(keep, egui::Checkbox::new(&mut gps, tr("GPS position")))
+            .on_hover_text(tr("Also keep where the photo was taken, if the camera or phone recorded it. Off unless chosen, so a shared picture does not give the place away."))
+            .changed()
+        {
+            KEEP_GPS.store(gps, Relaxed);
+            EXIF_CHANGED.store(true, Relaxed);
+        }
+    });
 }
 
 /// Where a crash is recorded.

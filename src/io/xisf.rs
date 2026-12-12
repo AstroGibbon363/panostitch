@@ -92,6 +92,9 @@ pub fn read_xisf(path: &str, half: bool) -> Result<Img, String> {
     if geom.len() > 3 {
         return Err(format!("{name}: only 2-D images are supported."));
     }
+    if geom.len() < 2 || geom.contains(&0) {
+        return Err(format!("{name}: damaged image geometry."));
+    }
     let (w, h) = (geom[0], geom[1]);
     let c = if geom.len() >= 3 { geom[2] } else { 1 };
     let fmt = a.get("sampleFormat").cloned().unwrap_or_else(|| "UInt16".into());
@@ -108,15 +111,17 @@ pub fn read_xisf(path: &str, half: bool) -> Result<Img, String> {
     }
     let pos: usize = loc[1].parse().map_err(|_| "bad location")?;
     let size: usize = loc[2].parse().map_err(|_| "bad location")?;
-    if pos + size > bytes.len() {
+    if pos.checked_add(size).is_none_or(|end| end > bytes.len()) {
         return Err(format!("{name}: the image data is incomplete."));
     }
+    let n = w.checked_mul(h).and_then(|n| n.checked_mul(c)).filter(|n| n.checked_mul(bp).is_some()).ok_or_else(|| format!("{name}: damaged image geometry."))?;
     let blk = xisf_decompress(
         &bytes[pos..pos + size],
         a.get("compression").map(|s| s.as_str()).unwrap_or(""),
         a.get("subblocks").map(|s| s.as_str()).unwrap_or(""),
-    )?;
-    let n = w * h * c;
+        n * bp,
+    )
+    .map_err(|e| format!("{name}: {e}"))?;
     if blk.len() < n * bp {
         return Err(format!("{name}: the image data is incomplete."));
     }
@@ -177,13 +182,15 @@ pub fn read_xisf(path: &str, half: bool) -> Result<Img, String> {
     Ok(plane(0).map(|x| [x, x, x]))
 }
 
-fn xisf_decompress(blk: &[u8], comp: &str, subblocks: &str) -> Result<Vec<u8>, String> {
+/// `expect`: the image's size in bytes (no block may claim to unpack to more).
+fn xisf_decompress(blk: &[u8], comp: &str, subblocks: &str, expect: usize) -> Result<Vec<u8>, String> {
     if comp.is_empty() {
         return Ok(blk.to_vec());
     }
     let parts: Vec<&str> = comp.split(':').collect();
     let mut codec = parts[0].to_string();
     let usize_: usize = parts.get(1).and_then(|s| s.parse().ok()).ok_or("bad compression")?;
+    let damaged = || "damaged compressed data".to_string();
     let item: usize = parts.get(2).and_then(|s| s.parse().ok()).unwrap_or(1);
     let shuffled = codec.ends_with("+sh");
     if shuffled {
@@ -194,20 +201,25 @@ fn xisf_decompress(blk: &[u8], comp: &str, subblocks: &str) -> Result<Vec<u8>, S
     } else {
         subblocks
             .split(':')
-            .map(|sb| {
-                let c: Vec<usize> = sb.split(',').map(|x| x.parse().unwrap_or(0)).collect();
-                (c[0], c[1])
+            .map(|sb| match sb.split(',').map(|x| x.trim().parse::<usize>()).collect::<Vec<_>>()[..] {
+                [Ok(c), Ok(u)] => Ok((c, u)),
+                _ => Err(damaged()),
             })
-            .collect()
+            .collect::<Result<_, _>>()?
     };
     let mut out = Vec::new();
-    let mut p = 0;
+    let mut p = 0usize;
     for (cs, us) in chunks {
-        let src = &blk[p..p + cs];
+        // Sizes from the file: checked before anything is cut or allocated (a
+        // block may hold a little more than the image, never far more).
+        if out.len().saturating_add(us) > expect.saturating_mul(2).saturating_add(1 << 20) {
+            return Err(damaged());
+        }
+        let src = p.checked_add(cs).and_then(|end| blk.get(p..end)).ok_or_else(damaged)?;
         p += cs;
         let part = match codec.as_str() {
             "zlib" => {
-                let mut d = flate2::read::ZlibDecoder::new(src);
+                let mut d = flate2::read::ZlibDecoder::new(src).take(us as u64);
                 let mut v = Vec::with_capacity(us);
                 d.read_to_end(&mut v).map_err(|e| format!("zlib: damaged data ({e})"))?;
                 v

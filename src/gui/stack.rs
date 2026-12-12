@@ -824,7 +824,7 @@ fn stack_report(r: &StackResult, secs: f64, calib: &str, nlights: usize) -> supe
             Some(m) => {
                 let size: Vec<i64> = m.get("size").and_then(|v| v.as_array()).map(|a| a.iter().filter_map(|x| x.as_integer()).collect()).unwrap_or_default();
                 let r: Vec<i64> = m.get("runs").and_then(|v| v.as_array()).map(|a| a.iter().filter_map(|x| x.as_integer()).collect()).unwrap_or_default();
-                if size.len() == 2 { Bits::from_runs(&r, size[0] as usize, size[1] as usize) } else { Bits::new(0, 0) }
+                if size.len() == 2 && size.iter().all(|&n| n > 0) { Bits::from_runs(&r, size[0] as usize, size[1] as usize) } else { Bits::new(0, 0) }
             }
             None => Bits::new(0, 0),
         };
@@ -1494,6 +1494,15 @@ fn stack_report(r: &StackResult, secs: f64, calib: &str, nlights: usize) -> supe
                     .changed()
                 {
                     c.upright = !ignore;
+                    // A sky region drawn on the frame no longer fits a turned one ("sky above the
+                    // line" cannot turn by 90°): it is cleared, and the user is told.
+                    let frame = self.shown.clone().or_else(|| self.files[0].first().cloned());
+                    let drawn = c.sky.line.is_some() || c.sky.mask.any();
+                    if drawn && frame.is_some_and(|f| io::orientation_code(&f) != 1) {
+                        c.sky.line = None;
+                        c.sky.mask = Bits::new(0, 0);
+                        self.status = tr("The frame turned, so the sky region was cleared: draw it again.").into();
+                    }
                     // The preview turns with it.
                     self.disp = None;
                     let shown = self.shown.clone();

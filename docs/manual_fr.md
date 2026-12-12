@@ -1186,19 +1186,24 @@ ou TIFF, pas en JPEG ou PNG.
 
 **Profil couleur et données de l'appareil.** Les fichiers TIFF, PNG et JPEG
 contiennent un profil couleur (ICC), si bien que les éditeurs et visionneuses
-comme darktable, GIMP ou Lightroom les affichent avec les bonnes couleurs :
-sRGB pour les photos et les images étirées, sRGB linéaire pour les données
-linéaires issues de photos FITS ou XISF (les empilements aussi Adobe RGB,
-voir 8). Ils contiennent aussi les données de l'appareil (EXIF) de la photo de
+comme darktable, GIMP ou Lightroom les affichent avec les bonnes couleurs. Une
+image garde l'espace colorimétrique de ce dont elle est faite : un empilement
+en Adobe RGB reste en Adobe RGB (voir 8), une photo de téléphone en Display P3
+reste en Display P3. Les photos RAW et les photos sans profil donnent du sRGB,
+les données linéaires de photos FITS ou XISF du sRGB linéaire (du sRGB une
+fois étirées) ; un panorama de photos aux profils différents est en sRGB. Les
+images contiennent aussi les données de l'appareil (EXIF) de la photo de
 référence : appareil, objectif, temps de pose, ouverture, ISO, focale, date et
-heure, et la position GPS si l'appareil l'a enregistrée ; le panorama est
-marqué comme droit et créé par PanoStitch. Le post-traitement conserve les
-données de l'appareil du fichier ouvert. Les empilements ne contiennent que le
-profil. FITS et XISF gardent leurs propres mots-clés d'astronomie.
+heure ; le panorama est marqué comme droit et créé par PanoStitch. Le
+post-traitement conserve l'espace colorimétrique et les données de l'appareil
+du fichier ouvert. Les empilements ne contiennent que le profil. FITS et XISF
+gardent leurs propres mots-clés d'astronomie.
 
 Décochez **Données de l'appareil (EXIF)** au-dessus du bouton Enregistrer
-(Panorama et Post-traitement) pour enregistrer sans elles, p. ex. pour partager
-une image sans le lieu de la prise de vue ; le choix est mémorisé.
+(Panorama et Post-traitement) pour enregistrer sans elles. La **position GPS**
+enregistrée par l'appareil ou le téléphone n'est incluse que si sa propre case
+est cochée, pour qu'une image partagée ne révèle pas le lieu. Les deux choix
+sont mémorisés.
 
 ---
 

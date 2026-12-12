@@ -303,7 +303,8 @@ pub fn resize<T: Px>(a: &Image<T>, ratio: f64) -> Image<T> {
     }
     let mut ratio = ratio;
     let mut src = std::borrow::Cow::Borrowed(a);
-    let k = if ratio < 1.0 { (1.0 / ratio).floor() as usize } else { 1 };
+    // Blocks no larger than the short side (a thin strip must not average to nothing).
+    let k = if ratio < 1.0 { ((1.0 / ratio).floor() as usize).min(a.w.min(a.h)) } else { 1 };
     if k >= 2 {
         src = std::borrow::Cow::Owned(block_average(a, k));
         ratio *= k as f64;
@@ -333,7 +334,7 @@ pub fn resize_exact<T: Px>(a: &Image<T>, hh: usize, ww: usize) -> Image<T> {
 pub fn crop_resize<T: Px>(a: &Image<T>, x0: f64, y0: f64, cw: f64, ch: f64, hh: usize, ww: usize) -> Image<T> {
     let r = (ww as f64 / cw).min(hh as f64 / ch);
     let mut src = std::borrow::Cow::Borrowed(a);
-    let k = if r < 1.0 { (1.0 / r).floor() as usize } else { 1 };
+    let k = if r < 1.0 { ((1.0 / r).floor() as usize).min(a.w.min(a.h)) } else { 1 };
     if k >= 2 {
         src = std::borrow::Cow::Owned(block_average(a, k));
     }
@@ -515,17 +516,22 @@ impl Bits {
         out
     }
 
-    /// The mask back from [`Bits::to_runs`].
+    /// The mask back from [`Bits::to_runs`]. A size no mask has (from a
+    /// damaged project file) gives an empty mask.
     pub fn from_runs(r: &[i64], rows: usize, cols: usize) -> Bits {
+        if rows.checked_mul(cols).is_none_or(|n| n > 1 << 26) {
+            return Bits::new(0, 0);
+        }
         let mut m = Bits::new(rows, cols);
         let mut p = 0usize;
         for (k, &n) in r.iter().enumerate() {
-            for q in p..(p + n.max(0) as usize).min(rows * cols) {
-                if k % 2 == 1 {
+            let end = p.saturating_add(n.max(0) as usize).min(rows * cols);
+            if k % 2 == 1 {
+                for q in p..end {
                     m.set(q % rows, q / rows, true);
                 }
             }
-            p += n.max(0) as usize;
+            p = end;
         }
         m
     }

@@ -626,6 +626,21 @@ impl Sink {
         }
     }
 
+    /// Frame `k` (counted from 0, as pushed) once more: an image sequence copies
+    /// its file, so 16-bit frames stay 16-bit. False for the other outputs.
+    fn repeat(&mut self, k: usize) -> Result<bool, String> {
+        match self {
+            Sink::Seq { stem, ext, written, .. } => {
+                let from = written.get(k).cloned().ok_or("internal error: no such frame")?;
+                let name = format!("{}_{:04}.{ext}", stem.to_string_lossy(), written.len() + 1);
+                std::fs::copy(&from, &name).map_err(|e| format!("{}: {e}", basename(&name)))?;
+                written.push(name);
+                Ok(true)
+            }
+            _ => Ok(false),
+        }
+    }
+
     /// Close the output; the number of files written.
     fn finish(self) -> Result<usize, String> {
         match self {
@@ -746,7 +761,9 @@ pub fn make(s: &Settings, progress: &(dyn Fn(&str, f64, f64) -> Result<(), Strin
     let mut written = 0usize;
     let r = (|| -> Result<(), String> {
         let dir = Path::new(out).parent().filter(|d| !d.as_os_str().is_empty()).map(|d| d.to_path_buf()).unwrap_or_else(|| PathBuf::from("."));
-        let mut back = if s.bounce && n > 2 { Some(tempfile::tempfile_in(&dir).map_err(|e| format!("Cannot write a temporary file in {}: {e}", dir.display()))?) } else { None };
+        // The way back: image sequences copy their files; videos (8-bit) replay an 8-bit copy.
+        let seq = matches!(sink, Sink::Seq { .. });
+        let mut back = if s.bounce && n > 2 && !seq { Some(tempfile::tempfile_in(&dir).map_err(|e| format!("Cannot write a temporary file in {}: {e}", dir.display()))?) } else { None };
         let mut last: Option<Img> = None;
         let mut emit = |img: Img, sink: &mut Sink, written: &mut usize| -> Result<(), String> {
             sink.push(&img)?;
@@ -775,6 +792,13 @@ pub fn make(s: &Settings, progress: &(dyn Fn(&str, f64, f64) -> Result<(), Strin
         if let Some(last) = &last {
             for _ in 0..(s.hold_last.max(0.0) * s.fps as f64).round() as usize {
                 sink.push(last)?;
+                written += 1;
+            }
+        }
+        if s.bounce && n > 2 && seq {
+            progress("Playing back", done, total)?;
+            for i in (1..n - 1).rev() {
+                sink.repeat(i)?;
                 written += 1;
             }
         }

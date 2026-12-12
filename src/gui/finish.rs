@@ -26,6 +26,7 @@ struct Loaded {
     full: Arc<Img>,
     proxy: Arc<Img>,
     scale: f64,
+    icc: io::Icc,
 }
 
 struct Preview {
@@ -85,6 +86,8 @@ pub struct FinishTab {
     proxy: Option<Arc<Img>>,
     scale: f64,
     linear: bool,
+    /// The colour space of the opened file's pixel values (its embedded profile).
+    icc: io::Icc,
     pub p: FinishParams,
     /// Keep the settings when another image is opened (same look for several panels).
     keep: bool,
@@ -142,6 +145,7 @@ impl Default for FinishTab {
             proxy: None,
             scale: 1.0,
             linear: false,
+            icc: io::Icc::Own(io::Profile::Srgb),
             p: FinishParams::default(),
             keep: false,
             display: ViewStretch::default(),
@@ -262,7 +266,9 @@ impl FinishTab {
                 let long = full.w.max(full.h);
                 let scale = if long > PREVIEW_EDGE { PREVIEW_EDGE as f64 / long as f64 } else { 1.0 };
                 let proxy = if scale < 1.0 { crate::image::resize(&full, scale) } else { full.clone() };
-                Ok(Loaded { path, full: Arc::new(full), proxy: Arc::new(proxy), scale })
+                // FITS and XISF data is linear sRGB; other files say what they hold (an Adobe RGB stack, a phone's Display P3).
+                let icc = if io::is_astro(&path) { io::Icc::Own(io::Profile::LinearSrgb) } else { io::Icc::read(&path) };
+                Ok(Loaded { path, full: Arc::new(full), proxy: Arc::new(proxy), scale, icc })
             })
             .unwrap_or_else(|_| Err(panic_text()));
             let _ = tx.send(Msg::Loaded(gen, r));
@@ -298,6 +304,7 @@ impl FinishTab {
                             self.full = Some(l.full);
                             self.proxy = Some(l.proxy);
                             self.scale = l.scale;
+                            self.icc = l.icc;
                             self.shown = None;
                             self.tex = None;
                             self.before_tex = None;
@@ -586,7 +593,10 @@ impl FinishTab {
         let (p, scale, tx) = (self.p.clone(), self.scale, self.tx.clone());
         // Linear only makes sense for linear input (a stretch is chosen).
         let linear = self.save_linear && p.stretch != StretchMode::Off;
-        let source = Some(self.path.clone()).filter(|_| super::keep_exif());
+        let (source, camera) = (self.path.clone(), super::CameraData::now());
+        // The file keeps the opened one's colour space; a stretch gives linear data the tone
+        // curve (FITS / XISF data saved as shown is sRGB, as before).
+        let icc = if linear || (p.stretch == StretchMode::Off && !io::is_astro(&self.path)) { self.icc.clone() } else { self.icc.clone().stretched() };
         crate::sys::background(move || {
             let r = std::panic::catch_unwind(|| -> Result<(String, Box<Settings>), String> {
                 // Measure on the preview copy, as shown, so the saved file looks the same.
@@ -603,7 +613,7 @@ impl FinishTab {
                 }
                 let img = finish::export_size(&img, &p);
                 // The opened file's camera data (a panorama's: its reference photo's) goes along.
-                let meta = io::Meta::new(if linear { io::Profile::LinearSrgb } else { io::Profile::Srgb }, source.as_deref().and_then(io::Exif::read));
+                let meta = io::Meta::with(icc, camera.read(&source));
                 io::save_image_with(&out, &img, p.jpeg_quality, &meta)?;
                 let extra = if linear { tr(", linear: stretch, light, curves, colour, detail and the sky / foreground looks left out") } else if local.is_some() { tr(", sky and foreground looks") } else { "" };
                 Ok((crate::trf!("Saved {} ({}×{} px; {}{}).", out, img.w, img.h, finish::summary(&p, tr), extra), Box::new((p, local))))

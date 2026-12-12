@@ -933,3 +933,192 @@ fn saved_images_carry_profile_and_exif() {
     cfg.save_linear = Some(true);
     assert_eq!(cfg.profile("m.tif"), io::Profile::LinearSrgb);
 }
+
+
+/// Embedded colour profiles read back as what they are: PanoStitch's own in
+/// TIFF, PNG and JPEG, the usual names of other programs (version 2 and 4
+/// profiles), and any other RGB profile as its bytes.
+#[test]
+fn embedded_profiles_are_recognised() {
+    use io::{Icc, Meta, Profile};
+    let img = smooth_scene(200, 300, 4);
+    let dir = tempfile::tempdir().unwrap();
+    let pj = |n: &str| dir.path().join(n).to_string_lossy().to_string();
+    for p in [Profile::Srgb, Profile::LinearSrgb, Profile::AdobeRgb, Profile::LinearAdobeRgb] {
+        for ext in ["tif", "png", "jpg"] {
+            let f = pj(&format!("{}.{ext}", p.name().replace(' ', "_")));
+            io::save_image_with(&f, &img, 90, &Meta::new(p, None)).unwrap();
+            assert_eq!(Icc::read(&f), Icc::Own(p), "{f}");
+        }
+    }
+    // No profile, a RAW name, FITS: sRGB (the caller treats FITS as linear).
+    let f = pj("none.png");
+    io::save_image_with(&f, &img, 90, &Meta::default()).unwrap();
+    assert_eq!(Icc::read(&f), Icc::Own(Profile::Srgb));
+    assert_eq!(Icc::read("/nonexistent/x.nef"), Icc::Own(Profile::Srgb));
+    // Another RGB profile is carried as it is; a greyscale one is not taken for RGB.
+    let mut other = Profile::AdobeRgb.icc();
+    let at = other.windows(16).position(|b| b == b"Adobe RGB (1998)").unwrap();
+    other[at..at + 16].copy_from_slice(b"Wide Gamut RGB  ");
+    for ext in ["tif", "png", "jpg"] {
+        let f = pj(&format!("other.{ext}"));
+        io::save_image_with(&f, &img, 90, &Meta::with(Icc::Copied(other.clone()), None)).unwrap();
+        assert_eq!(Icc::read(&f), Icc::Copied(other.clone()), "{ext}");
+    }
+    let mut grey = other.clone();
+    grey[16..20].copy_from_slice(b"GRAY");
+    let f = pj("grey.jpg");
+    io::save_image_with(&f, &img, 90, &Meta::with(Icc::Copied(grey), None)).unwrap();
+    assert_eq!(Icc::read(&f), Icc::Own(Profile::Srgb));
+    // Names as other programs write them: a version 2 "desc" and a version 4 "mluc" text.
+    let v4 = |name: &str| -> Vec<u8> {
+        let u: Vec<u8> = name.encode_utf16().flat_map(|c| c.to_be_bytes()).collect();
+        let mut tag = b"mluc\0\0\0\0".to_vec();
+        tag.extend(1u32.to_be_bytes());
+        tag.extend(12u32.to_be_bytes());
+        tag.extend(b"enUS");
+        tag.extend((u.len() as u32).to_be_bytes());
+        tag.extend(28u32.to_be_bytes());
+        tag.extend(u);
+        let mut p = vec![0u8; 128];
+        p[16..20].copy_from_slice(b"RGB ");
+        p[36..40].copy_from_slice(b"acsp");
+        p.extend(1u32.to_be_bytes());
+        p.extend(b"desc");
+        p.extend(144u32.to_be_bytes());
+        p.extend((tag.len() as u32).to_be_bytes());
+        p.extend(tag);
+        let n = p.len() as u32;
+        p[0..4].copy_from_slice(&n.to_be_bytes());
+        p
+    };
+    assert_eq!(Profile::recognise(&v4("sRGB IEC61966-2.1")), Some(Profile::Srgb));
+    assert_eq!(Profile::recognise(&v4("Adobe RGB (1998)")), Some(Profile::AdobeRgb));
+    assert_eq!(Profile::recognise(&v4("Display P3")), None);
+    let mut v2 = Profile::Srgb.icc();
+    let at = v2.windows(4).position(|b| b == b"sRGB").unwrap();
+    v2[at..at + 4].copy_from_slice(b"Wide");
+    assert_eq!(Profile::recognise(&v2), None);
+    // Linear data made viewable takes the curve; curved data keeps it.
+    assert_eq!(Icc::Own(Profile::LinearAdobeRgb).stretched(), Icc::Own(Profile::AdobeRgb));
+    assert_eq!(Icc::Own(Profile::Srgb).stretched(), Icc::Own(Profile::Srgb));
+}
+
+/// Cancel (an error from `progress`) stops loading the frames, not only once
+/// every frame has been loaded, and stops combining.
+#[test]
+fn cancel_stops_loading_and_combining() {
+    use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+    let n = 60;
+    let calls = AtomicUsize::new(0);
+    let loader = |_: &str| -> Result<Img, String> {
+        calls.fetch_add(1, Ordering::SeqCst);
+        std::thread::sleep(std::time::Duration::from_millis(100));
+        Ok(smooth_scene(64, 64, 1))
+    };
+    let cfg = sk::StackConfig { stars: (0..n).map(|i| format!("/nonexistent/f{i:03}.tif")).collect(), ..Default::default() };
+    for at in ["Loading, calibrating", "Combining"] {
+        calls.store(0, Ordering::SeqCst);
+        let cancel = AtomicBool::new(false);
+        let progress = |m: &str| -> Result<(), String> {
+            if m.starts_with(at) {
+                cancel.store(true, Ordering::SeqCst); // Cancel pressed
+            }
+            if cancel.load(Ordering::SeqCst) {
+                Err("Cancelled.".into())
+            } else {
+                Ok(())
+            }
+        };
+        let r = sk::stack(&cfg, false, &progress, Some(&loader));
+        assert_eq!(r.err().as_deref(), Some("Cancelled."), "{at}");
+        let loaded = calls.load(Ordering::SeqCst);
+        if at.starts_with("Loading") {
+            assert!(loaded < n / 2, "Cancel at the first loaded frame, yet {loaded} of {n} frames were loaded");
+        }
+    }
+}
+
+/// Damaged or unusual files give an error (or open), never a panic; a hard
+/// crop of a tiny image keeps a pixel; the saved size is the one shown.
+#[test]
+fn damaged_files_and_tiny_images() {
+    let dir = tempfile::tempdir().unwrap();
+    let pj = |n: &str| dir.path().join(n).to_string_lossy().to_string();
+    let load = |p: &str| std::panic::catch_unwind(|| io::load_any(p, &Default::default())).unwrap_or_else(|_| panic!("reading {p} panicked"));
+    // FITS: a non-ASCII byte in a keyword is skipped; an absurd size is an error.
+    let card = |s: &[u8]| {
+        let mut c = s.to_vec();
+        c.resize(80, b' ');
+        c
+    };
+    let fits = |extra: &[u8], n1: &[u8]| {
+        let mut h = Vec::new();
+        for c in [&b"SIMPLE  =                    T"[..], b"BITPIX  =                    8", b"NAXIS   =                    2", n1, b"NAXIS2  =                    4", extra, b"END"] {
+            h.extend(card(c));
+        }
+        h.resize(2880, b' ');
+        h.extend(vec![10u8; 16]);
+        h.resize(2 * 2880, 0);
+        h
+    };
+    std::fs::write(pj("odd.fits"), fits(b"OBSERV\xc5R= 'x'", b"NAXIS1  =                    4")).unwrap();
+    let img = load(&pj("odd.fits")).expect("the image opens");
+    assert_eq!((img.w, img.h), (4, 4));
+    std::fs::write(pj("huge.fits"), fits(b"COMMENT", b"NAXIS1  = 9223372036854775807")).unwrap();
+    assert!(load(&pj("huge.fits")).is_err());
+    // XISF: one-value geometry, broken subblocks, sizes past the file.
+    let xisf = |attrs: &str| {
+        let xml = format!(r#"<?xml version="1.0"?><xisf version="1.0"><Image {attrs} sampleFormat="UInt8"/></xisf>"#);
+        let mut b = b"XISF0100".to_vec();
+        b.extend((xml.len() as u32).to_le_bytes());
+        b.extend([0u8; 4]);
+        b.extend(xml.as_bytes());
+        b.resize(4096 + 100, 0);
+        b
+    };
+    for (k, attrs) in [
+        r#"geometry="100" location="attachment:4096:100""#,
+        r#"geometry="10:10:1" location="attachment:4096:100" compression="zlib:100" subblocks="5""#,
+        r#"geometry="10:10:1" location="attachment:4096:100" compression="zlib:100" subblocks="500,100""#,
+        r#"geometry="10:10:1" location="attachment:4096:100" compression="lz4:99999999999""#,
+        r#"geometry="10:10:1" location="attachment:18446744073709551615:100""#,
+        r#"geometry="4294967296:4294967296:3" location="attachment:4096:100""#,
+    ]
+    .iter()
+    .enumerate()
+    {
+        let p = pj(&format!("odd{k}.xisf"));
+        std::fs::write(&p, xisf(attrs)).unwrap();
+        assert!(load(&p).is_err(), "{attrs}");
+    }
+    // Masks from damaged project files: an impossible size, endless runs.
+    assert!(Bits::from_runs(&[5, 3], usize::MAX, 2).is_empty());
+    let m = Bits::from_runs(&[2, i64::MAX, i64::MAX, -4], 4, 4);
+    assert_eq!(m.count(), 14);
+    // A thin strip shrunk a lot (its short side below the averaging block).
+    let strip = Img::from_fn(300, 2, |y, _| [y as f32 / 300.0; 3]);
+    let r = panostitch::image::resize(&strip, 0.03);
+    assert_eq!((r.h, r.w), (9, 1));
+    assert!((r.px[4][0] - 0.5).abs() < 0.1, "{:?}", r.px);
+    let r = panostitch::image::resize_exact(&strip, 9, 1);
+    assert_eq!((r.h, r.w), (9, 1));
+    // Post-processing: a hard crop of a tiny image; the predicted size is exact.
+    let mut rng = ChaCha8Rng::seed_from_u64(6);
+    for k in 0..300 {
+        let (w, h) = (rng.gen_range(1..120), rng.gen_range(1..120));
+        let img = Img::from_fn(h, w, |y, x| [x as f32 / w as f32, 0.5, y as f32 / h as f32]);
+        let p = panostitch::finish::FinishParams {
+            crop: [rng.gen_range(0.0..0.99), rng.gen_range(0.0..0.99), rng.gen_range(0.0..0.5), rng.gen_range(0.0..0.5)],
+            quarter: rng.gen_range(0..4),
+            angle: if k % 3 == 0 { rng.gen_range(-10.0..10.0) } else { 0.0 },
+            long_edge: if k % 2 == 0 { rng.gen_range(1..150) } else { 0 },
+            ..Default::default()
+        };
+        let g = std::panic::catch_unwind(|| panostitch::finish::geometry(&img, &p)).unwrap_or_else(|_| panic!("{w}×{h} {p:?}"));
+        assert!(g.w >= 1 && g.h >= 1);
+        assert_eq!(panostitch::finish::cropped_size(w, h, &p), (g.w, g.h), "{w}×{h}");
+        let out = panostitch::finish::export_size(&g, &p);
+        assert_eq!(panostitch::finish::output_size(w, h, &p), (out.w, out.h), "{w}×{h} {p:?}");
+    }
+}
