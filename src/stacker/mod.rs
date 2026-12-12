@@ -198,6 +198,26 @@ impl StackConfig {
     pub fn saves_linear(&self, path: &str) -> bool {
         self.save_linear.unwrap_or_else(|| crate::io::is_astro(path))
     }
+
+    /// The colour space of the file saved to `path` (see `saves_linear`): the
+    /// linear data is linear sRGB; the image has the chosen colour space, with
+    /// its curve unless the tone is Linear.
+    pub fn profile(&self, path: &str) -> crate::io::Profile {
+        use crate::io::Profile;
+        let adobe = self.color_space == ColorSpace::AdobeRgb;
+        match (self.saves_linear(path) || self.tone == Tone::Linear, adobe && !self.saves_linear(path)) {
+            (true, false) => Profile::LinearSrgb,
+            (true, true) => Profile::LinearAdobeRgb,
+            (false, false) => Profile::Srgb,
+            (false, true) => Profile::AdobeRgb,
+        }
+    }
+
+    /// Save the stack's linear data or its image to `path`, as `saves_linear` says, with the colour profile.
+    pub fn save(&self, path: &str, linear: &crate::image::Img, image: &crate::image::Img) -> Result<(), String> {
+        let img = if self.saves_linear(path) { linear } else { image };
+        crate::io::save_image_with(path, img, 95, &crate::io::Meta { profile: Some(self.profile(path)), exif: None })
+    }
 }
 
 impl Default for StackConfig {

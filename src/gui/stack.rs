@@ -1320,7 +1320,7 @@ fn stack_report(r: &StackResult, secs: f64, calib: &str, nlights: usize) -> supe
             (4, crate::trf!("Frame rejection: {}", if c.reject.auto { tr("Auto") } else { tr("Off") }), c.reject.auto),
             (
                 5,
-                crate::trf!("RAW conversion: {} WB, {}{}", tr(WB.iter().find(|w| w.0 == c.raw.wb).map(|w| w.1).unwrap_or("Camera")), DEM.iter().find(|d| d.0 == c.raw.quality).map(|d| d.1).unwrap_or("AHD"), if c.raw.half { tr(", half size") } else { "" }),
+                crate::trf!("RAW conversion: {} WB, {}{}", tr(WB.iter().find(|w| w.0 == c.raw.wb).map(|w| w.1).unwrap_or("Camera")), DEM.iter().find(|d| d.0 == c.raw.quality).map(|d| d.1).unwrap_or("AHD"), if c.raw.half { tr(", half size") } else { "" }) + if c.upright { "" } else { tr(", EXIF orientation ignored") },
                 true,
             ),
             (6, crate::trf!("Reduce dynamic noises: {}", onoff(c.dynamic_noise)), c.dynamic_noise),
@@ -1486,6 +1486,19 @@ fn stack_report(r: &StackResult, secs: f64, calib: &str, nlights: usize) -> supe
                     ui.checkbox(&mut c.raw.half, tr("Half size"));
                     ui.end_row();
                 });
+                // A safety switch for sets whose orientation tags are wrong or mixed; almost always off.
+                let mut ignore = !c.upright;
+                if ui
+                    .checkbox(&mut ignore, tr("Ignore EXIF orientation"))
+                    .on_hover_text(tr("Stack the frames as the sensor recorded them, not turned upright by the base frame's orientation tag. Only for a set whose tags are wrong or mixed (e.g. the camera pointed straight up); leave it off otherwise. Choose it before drawing a sky region."))
+                    .changed()
+                {
+                    c.upright = !ignore;
+                    // The preview turns with it.
+                    self.disp = None;
+                    let shown = self.shown.clone();
+                    self.show_preview(shown);
+                }
                 note(ui, "RAW conversion");
             }
             Some(6) => {

@@ -2,12 +2,14 @@
 //! RAW (`raw`), FITS (`fits`) and XISF (`xisf`).
 
 pub mod fits;
+pub mod meta;
 pub mod raw;
 pub mod xisf;
 
 use crate::image::{Img, Rgb};
 use std::path::Path;
 
+pub use meta::{Exif, Meta, Profile};
 pub use raw::{available_raw_decoders, orient, orientation_code, shot_info, RawDecoder, ShotInfo, WhiteBalance};
 
 pub const RAW_EXTS: &[&str] = &[
@@ -140,8 +142,15 @@ pub fn save_panorama(path: &str, img: &Img) -> Result<(), String> {
     save_image(path, img, 95)
 }
 
-/// As `save_panorama`, with the JPEG quality (1…100).
+/// As `save_panorama`, with the JPEG quality (1…100). TIFF, PNG and JPEG are
+/// tagged as sRGB.
 pub fn save_image(path: &str, img: &Img, jpeg_quality: u8) -> Result<(), String> {
+    save_image_with(path, img, jpeg_quality, &Meta::srgb())
+}
+
+/// As `save_image`, with the colour profile and EXIF data to embed (TIFF,
+/// PNG, JPEG; FITS and XISF carry their own keywords).
+pub fn save_image_with(path: &str, img: &Img, jpeg_quality: u8, meta: &Meta) -> Result<(), String> {
     if is_fits(path) {
         return fits::write_fits(path, img);
     }
@@ -151,8 +160,8 @@ pub fn save_image(path: &str, img: &Img, jpeg_quality: u8) -> Result<(), String>
     let e = ext_of(path);
     let (w, h) = (img.w, img.h);
     match e.as_str() {
-        "tif" | "tiff" | "png" => save_rgb16(path, w, h, to_rgb16(img)),
-        _ => save_rgb8(path, w, h, to_rgb8(img), jpeg_quality),
+        "tif" | "tiff" | "png" => save_rgb16_with(path, w, h, to_rgb16(img), meta),
+        _ => save_rgb8_with(path, w, h, to_rgb8(img), jpeg_quality, meta),
     }
 }
 
@@ -169,23 +178,74 @@ pub fn to_rgb16(img: &Img) -> Vec<u16> {
 
 /// Save 16-bit RGB samples (`w × h`, row by row) as TIFF or PNG.
 pub fn save_rgb16(path: &str, w: usize, h: usize, buf: Vec<u16>) -> Result<(), String> {
+    save_rgb16_with(path, w, h, buf, &Meta::srgb())
+}
+
+/// As `save_rgb16`, embedding the colour profile and EXIF data.
+pub fn save_rgb16_with(path: &str, w: usize, h: usize, buf: Vec<u16>, meta: &Meta) -> Result<(), String> {
+    let err = |e: String| format!("Cannot save {}: {e}", basename(path));
+    if ext_of(path) == "png" {
+        use image::ImageEncoder;
+        let file = std::fs::File::create(path).map_err(|e| err(e.to_string()))?;
+        let mut enc = image::codecs::png::PngEncoder::new(std::io::BufWriter::new(file));
+        add_meta(&mut enc, w, h, meta);
+        // The encoder takes 16-bit samples in native byte order (PNG's big-endian is its business).
+        let bytes: Vec<u8> = buf.iter().flat_map(|v| v.to_ne_bytes()).collect();
+        drop(buf);
+        return enc.write_image(&bytes, w as u32, h as u32, image::ExtendedColorType::Rgb16).map_err(|e| err(e.to_string()));
+    }
     let im: image::ImageBuffer<image::Rgb<u16>, Vec<u16>> = image::ImageBuffer::from_raw(w as u32, h as u32, buf).ok_or("bad buffer")?;
-    im.save(path).map_err(|e| format!("Cannot save {}: {e}", basename(path)))
+    im.save(path).map_err(|e| err(e.to_string()))?;
+    if matches!(ext_of(path).as_str(), "tif" | "tiff") {
+        meta::patch_tiff(path, w, h, meta.profile, meta.exif.as_ref()).map_err(err)?;
+    }
+    Ok(())
+}
+
+/// Give an encoder the colour profile and EXIF block (JPEG, PNG).
+fn add_meta(enc: &mut impl image::ImageEncoder, w: usize, h: usize, meta: &Meta) {
+    if let Some(p) = meta.profile {
+        let _ = enc.set_icc_profile(p.icc());
+    }
+    if let Some(x) = &meta.exif {
+        let block = x.block(w, h, meta.profile);
+        // A JPEG segment holds at most 64 KB: rather no camera data than no file.
+        if block.len() <= 60_000 {
+            let _ = enc.set_exif_metadata(block);
+        }
+    }
 }
 
 /// Save 8-bit RGB bytes (`w × h`, row by row) as JPEG (with the quality, 1…100), BMP, or another 8-bit type.
 pub fn save_rgb8(path: &str, w: usize, h: usize, buf: Vec<u8>, jpeg_quality: u8) -> Result<(), String> {
+    save_rgb8_with(path, w, h, buf, jpeg_quality, &Meta::srgb())
+}
+
+/// As `save_rgb8`, embedding the colour profile and EXIF data (JPEG, PNG, TIFF).
+pub fn save_rgb8_with(path: &str, w: usize, h: usize, buf: Vec<u8>, jpeg_quality: u8, meta: &Meta) -> Result<(), String> {
+    use image::ImageEncoder;
     let res = match ext_of(path).as_str() {
         "jpg" | "jpeg" => {
             let file = std::fs::File::create(path).map_err(|e| e.to_string())?;
             let mut wr = std::io::BufWriter::new(file);
-            let enc = image::codecs::jpeg::JpegEncoder::new_with_quality(&mut wr, jpeg_quality.clamp(1, 100));
-            use image::ImageEncoder;
+            let mut enc = image::codecs::jpeg::JpegEncoder::new_with_quality(&mut wr, jpeg_quality.clamp(1, 100));
+            add_meta(&mut enc, w, h, meta);
+            enc.write_image(&buf, w as u32, h as u32, image::ExtendedColorType::Rgb8)
+        }
+        "png" => {
+            let file = std::fs::File::create(path).map_err(|e| e.to_string())?;
+            let mut enc = image::codecs::png::PngEncoder::new(std::io::BufWriter::new(file));
+            add_meta(&mut enc, w, h, meta);
             enc.write_image(&buf, w as u32, h as u32, image::ExtendedColorType::Rgb8)
         }
         _ => {
             let im: image::ImageBuffer<image::Rgb<u8>, Vec<u8>> = image::ImageBuffer::from_raw(w as u32, h as u32, buf).ok_or("bad buffer")?;
-            im.save(path)
+            im.save(path).and_then(|_| {
+                if matches!(ext_of(path).as_str(), "tif" | "tiff") {
+                    meta::patch_tiff(path, w, h, meta.profile, meta.exif.as_ref()).map_err(|e| image::ImageError::IoError(std::io::Error::other(e)))?;
+                }
+                Ok(())
+            })
         }
     };
     res.map_err(|e| format!("Cannot save {}: {e}", basename(path)))

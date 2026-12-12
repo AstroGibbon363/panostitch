@@ -2,7 +2,7 @@
 
 use super::*;
 use crate::image::{median_f64, Bits, Gray, Img};
-use crate::io::{basename, is_astro, save_panorama};
+use crate::io::{basename, is_astro};
 use std::path::Path;
 use std::time::Instant;
 
@@ -440,7 +440,7 @@ pub fn stack(cfg: &StackConfig, preview: bool, progress: Progress, loader: Optio
                 let g = fi.gain;
                 let mut img = resample(&store, k, &fi.warp, cfg.interpolation == Interpolation::Lanczos);
                 img.map_inplace(move |c| [c[0] * g[0], c[1] * g[1], c[2] * g[2]]);
-                save_panorama(&p, &img)?;
+                crate::io::save_image_with(&p, &img, 95, &crate::io::Meta { profile: Some(crate::io::Profile::LinearSrgb), exif: None })?;
                 saved.push(p);
             }
         }
@@ -477,7 +477,7 @@ pub fn stack(cfg: &StackConfig, preview: bool, progress: Progress, loader: Optio
             }
             if !preview {
                 let p = outdir.join(format!("{:04}{ext}", t + 1)).to_string_lossy().to_string();
-                save_panorama(&p, if cfg.saves_linear(&p) { &pp.linear } else { &pp.image })?;
+                cfg.save(&p, &pp.linear, &pp.image)?;
                 saved.push(p);
             }
         }
@@ -529,7 +529,7 @@ pub fn stack(cfg: &StackConfig, preview: bool, progress: Progress, loader: Optio
             return Err("No output file.".into());
         }
         progress(&format!("Saving {}…", basename(&cfg.output)))?;
-        save_panorama(&cfg.output, if cfg.saves_linear(&cfg.output) { &pp.linear } else { &pp.image })?;
+        cfg.save(&cfg.output, &pp.linear, &pp.image)?;
         saved.push(cfg.output.clone());
     }
     if !saved.is_empty() {

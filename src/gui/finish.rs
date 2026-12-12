@@ -549,7 +549,9 @@ impl FinishTab {
         if self.full.is_none() {
             self.status = tr("Open an image first.").into();
         } else if self.dialog.is_none() {
-            self.dialog = Some((dialogs::pick_save(tr("Save result"), &self.out), "save"));
+            let ext = io::ext_of(&self.out);
+            let ext = if ext.is_empty() { if self.linear { "tif" } else { "jpg" } } else { ext.as_str() };
+            self.dialog = Some((dialogs::pick_save_typed(tr("Save result"), &self.out, dialogs::output_types(ext, self.show.night)), "save"));
         }
     }
 
@@ -562,7 +564,9 @@ impl FinishTab {
         if self.saving {
             return;
         }
-        let out = self.out.trim().to_string();
+        // A name typed without a type: JPEG, or TIFF for linear data (as the suggested name).
+        let out = dialogs::with_image_ext(self.out.trim(), if self.linear { "tif" } else { "jpg" });
+        self.out = out.clone();
         if let Err(e) = crate::sys::check_writable(&out) {
             self.status = crate::trf!("Not saved: {}", e);
             return;
@@ -582,6 +586,7 @@ impl FinishTab {
         let (p, scale, tx) = (self.p.clone(), self.scale, self.tx.clone());
         // Linear only makes sense for linear input (a stretch is chosen).
         let linear = self.save_linear && p.stretch != StretchMode::Off;
+        let source = Some(self.path.clone()).filter(|_| super::keep_exif());
         crate::sys::background(move || {
             let r = std::panic::catch_unwind(|| -> Result<(String, Box<Settings>), String> {
                 // Measure on the preview copy, as shown, so the saved file looks the same.
@@ -597,7 +602,9 @@ impl FinishTab {
                     img = finish::with_local(img, full.w, full.h, &p, l, 1.0);
                 }
                 let img = finish::export_size(&img, &p);
-                io::save_image(&out, &img, p.jpeg_quality)?;
+                // The opened file's camera data (a panorama's: its reference photo's) goes along.
+                let meta = io::Meta::new(if linear { io::Profile::LinearSrgb } else { io::Profile::Srgb }, source.as_deref().and_then(io::Exif::read));
+                io::save_image_with(&out, &img, p.jpeg_quality, &meta)?;
                 let extra = if linear { tr(", linear: stretch, light, curves, colour, detail and the sky / foreground looks left out") } else if local.is_some() { tr(", sky and foreground looks") } else { "" };
                 Ok((crate::trf!("Saved {} ({}×{} px; {}{}).", out, img.w, img.h, finish::summary(&p, tr), extra), Box::new((p, local))))
             })
@@ -1040,6 +1047,7 @@ impl FinishTab {
                 ui.weak(tr("Saved linear: only turn and crop, background, colour calibration and white balance are applied."));
             }
         }
+        super::exif_checkbox(ui);
         ui.horizontal_wrapped(|ui| {
             let save = ui.add_enabled(!self.saving, egui::Button::new(egui::RichText::new(tr("⬇ Save")).strong())).on_hover_text(tr("Process the full image and save it (Ctrl+S)"));
             if save.clicked() {

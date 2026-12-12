@@ -30,7 +30,7 @@ pub fn note(name: &str) -> &'static str {
         "High dynamic range" => "Compresses the highlights instead of clipping them (bright stars, lights); with Auto brightness the dark parts are lifted more.", // tr
         "Reduce light pollution" => "Removes a model of the sky background, leaving an even, neutral sky. Correct the vignetting first (flat frames), or it gets worse.\n  Deep sky – a smooth polynomial; Degree 1 = a plain gradient, 2–4 = more curved glows.\n  Uneven – follows the glow tile by tile (wide-angle, domes of city light); fewer tiles = smoother. Very large structures (the Milky Way) may be reduced with many tiles.\nI.A.A. (Uneven + sky region): also corrects foreground areas with the colour of the glow.\nShow removed background shows the model in the Result view. Don't overdo it.", // tr
         "Enhance star light" => "Lifts the stars above their surroundings in the sky region; the background and its noise are left alone.", // tr
-        "Color space" => "Colours of the TIFF / JPEG output: sRGB (default) or Adobe RGB (wider gamut; no ICC profile is embedded – assign Adobe RGB in your editor). FITS / XISF are always linear sRGB.", // tr
+        "Color space" => "Colours of the TIFF / JPEG output: sRGB (default) or Adobe RGB (wider gamut). The file carries the matching colour profile (ICC), so editors and viewers show it right. FITS / XISF are always linear sRGB.", // tr
         _ => "",
     })
 }

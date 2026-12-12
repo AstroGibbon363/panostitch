@@ -751,7 +751,7 @@ tampoco se guardan.
 | **Región del cielo** | Dónde está el cielo. **Todo cielo**: toda la toma es cielo (sin primer plano, p. ej. tomas con telescopio o de cielo profundo). **Línea límite**: arrastre una línea a lo largo del horizonte. **Degradado**: la línea más una transición suave. **Máscara irregular**: pinte el cielo con el botón izquierdo, borre con el derecho; **Tamaño del pincel** (deslizador o rueda). **◎ Detectar cielo** pinta una primera máscara a partir del brillo y las estrellas – aproximada, así que revísela y corríjala con el pincel. **Difuminado de máscara** suaviza el borde de la máscara, solo dentro del cielo, para que el primer plano no reciba nada del cielo (sin halos en el horizonte). **Mostrar estrellas detectadas** marca con círculos las estrellas que la última ejecución encontró en la toma mostrada. |
 | **Sigma clipping** | Con qué rigor se quitan los valores atípicos (bajo / alto × σ). Lo habitual es 2–3; más bajo quita más pero deja más ruido. Necesita al menos 4 tomas, va mejor con 10+. |
 | **Descarte de tomas** | Deja fuera las tomas claramente peores que la típica: nubes o rocío (estrellas más débiles), pocas estrellas, estrellas borrosas o alargadas (enfoque, viento, trípode golpeado). |
-| **Conversión RAW** | Balance de blancos (cámara, media de la imagen, luz de día), interpolación cromática (AHD por defecto; DHT o AAHD suelen dar menos ruido de color a ISO alto) y **Medio tamaño** (4× menos píxeles, mucho más rápido). |
+| **Conversión RAW** | Balance de blancos (cámara, media de la imagen, luz de día), interpolación cromática (AHD por defecto; DHT o AAHD suelen dar menos ruido de color a ISO alto) y **Medio tamaño** (4× menos píxeles, mucho más rápido). **Ignorar la orientación EXIF** apila los fotogramas tal como los registró el sensor en lugar de girarlos según la etiqueta del fotograma base: solo para un conjunto con etiquetas erróneas o mezcladas (p. ej. la cámara apuntando hacia arriba), y antes de dibujar una región de cielo. |
 | **Reducir ruido dinámico** | Encuentra y quita píxeles calientes sin darks. |
 | **Reducir efectos de distorsión** | Corrige la distorsión del objetivo que deja trazas cortas en las esquinas de secuencias largas: **Objetivo**, **Compleja** (gran angulares extremos, refracción cerca del horizonte) o **Auto**. |
 | **Unir 4 píxeles** | Suma píxeles de 2×2: más brillo y menos ruido, mitad de ancho y alto. |
@@ -789,7 +789,7 @@ ajustes, **⬇ Guardar resultado…** guarda de nuevo.
 | **Brillo automático** | Pone el cielo en un nivel agradable sin quemar las estrellas más brillantes. |
 | **Alto rango dinámico** | Comprime las estrellas brillantes y las luces en vez de recortarlas. |
 | **Tono** | **curva sRGB** (como hace una cámara), **Estirado MTF** (punto negro, medios tonos, punto blanco; automático o a mano), **Estirado arcsinh** (factor de estirado; conserva los colores de las estrellas), **Estirado GHS** (hiperbólico generalizado: intensidad, intensidad local, punto de simetría) o **Lineal** (sin curva). En arcsinh y GHS el punto negro (y en GHS el punto de simetría) se miden en el fondo del cielo salvo que desmarque **Punto negro desde el fondo**. |
-| **Espacio de color** | sRGB o Adobe RGB para la salida TIFF y JPEG. |
+| **Espacio de color** | sRGB o Adobe RGB para la salida TIFF y JPEG, con el perfil de color correspondiente (ICC) en el archivo. |
 | **Guardar: Lineal / Estirada** | **Lineal (para procesar)**: el archivo recibe la luz tal como se midió (tras extracción de fondo, calibración de color y brillo), para la pestaña Posprocesado, Siril o PixInsight; en visores normales se ve oscura, así que use FITS, XISF o TIFF. **Estirada (para ver)**: el archivo recibe la imagen tal como se muestra, lista para ver y compartir. Mientras no elija, FITS / XISF reciben datos lineales y TIFF / PNG / JPEG la imagen estirada. |
 | **⇄ Usar en la unión de panorámicas (panel)** | Añade el resultado guardado a la pestaña Unión de panorámicas, como un panel de una panorámica (ver 8.7). |
 
@@ -1115,8 +1115,11 @@ de archivo sigue la extensión:
 | `.jpg` | 8 bits por canal, archivo más pequeño; tal como se ve |
 | `.fits` / `.fit` / `.fts` | coma flotante de 32 bits, tres planos de color; **lineal** (con exposición y factores de brillo, pero **sin estirado** ni recorte), para software de astronomía |
 
-Cuando todas las imágenes cargadas son FITS, el nombre de archivo sugerido
-termina en `.fits`.
+**Formato** (sobre **Tamaño de salida**) elige el tipo. **automático** sigue a
+las fotos y muestra lo que elige: JPEG si todas las fotos son JPEG (móviles),
+FITS o XISF si todas las imágenes lo son, si no TIFF de 16 bits. El diálogo de
+guardar ofrece los mismos tipos (en Windows en *Tipo*); un nombre escrito sin
+tipo recibe el elegido.
 
 **Tamaño de salida** (sobre el botón de guardar) fija el tamaño de la
 panorámica guardada, en % de la resolución completa de la cámara; la línea de
@@ -1160,6 +1163,22 @@ brillo), para software de astronomía, y **Estirada (para ver)** tal como se
 muestra. Mientras no elija, FITS y XISF son lineales y TIFF, PNG y JPEG
 estirados. Los datos lineales necesitan muchos niveles: guárdelos como FITS,
 XISF o TIFF, no como JPEG o PNG.
+
+**Perfil de color y datos de la cámara.** Los archivos TIFF, PNG y JPEG
+llevan un perfil de color (ICC), así que editores y visores como darktable,
+GIMP o Lightroom los muestran con los colores correctos: sRGB para fotos e
+imágenes estiradas, sRGB lineal para datos lineales de fotos FITS o XISF (los
+apilados también Adobe RGB, véase 8). También llevan los datos de la cámara
+(EXIF) de la foto de referencia: cámara, objetivo, tiempo de exposición,
+diafragma, ISO, distancia focal, fecha y hora, y la posición GPS si la cámara
+la registró; la panorámica queda marcada como derecha y hecha con PanoStitch.
+El posprocesado conserva los datos de la cámara del archivo que abrió. Los
+apilados llevan solo el perfil. FITS y XISF conservan sus propias palabras
+clave astronómicas.
+
+Desmarque **Datos de la cámara (EXIF)** sobre el botón Guardar (Panorámica y
+Posprocesado) para guardar sin ellos, p. ej. para compartir una imagen sin el
+lugar donde se tomó; la elección se recuerda.
 
 ---
 

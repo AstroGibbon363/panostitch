@@ -765,7 +765,7 @@ Platz speichern. Auch Master (Dark, Bias, Flat) werden nicht gespeichert.
 | **Himmelsregion** | Wo der Himmel ist. **Ganzer Himmel**: das ganze Bild ist Himmel (kein Vordergrund, z. B. Teleskopaufnahmen). **Grenzlinie**: eine Linie entlang des Horizonts ziehen. **Verlauf**: die Linie mit weichem Übergang. **Unregelmäßige Maske**: den Himmel mit der linken Maustaste malen, mit der rechten radieren; **Pinselgröße** (Schieberegler oder Mausrad). **Himmel erkennen** malt eine erste Maske aus Helligkeit und Sternen – ungefähr, also prüfen und mit dem Pinsel korrigieren. **Maske weichzeichnen** macht den Rand der Maske weich, nur zum Himmel hin, sodass der Vordergrund nichts vom Himmel abbekommt (keine Säume am Horizont). **Gefundene Sterne zeigen** kreist die Sterne ein, die der letzte Lauf in der gezeigten Aufnahme gefunden hat. |
 | **Sigma-Clipping** | Wie streng Ausreißer entfernt werden (unten / oben × σ). Üblich sind 2–3; kleinere Werte entfernen mehr, lassen aber mehr Rauschen. Braucht mindestens 4 Aufnahmen, am besten 10 und mehr. |
 | **Aussortieren** | Lässt Aufnahmen weg, die deutlich schlechter als die typische sind: Wolken oder Tau (schwächere Sterne), wenige Sterne, unscharfe oder längliche Sterne (Fokus, Wind, angestoßenes Stativ). |
-| **RAW-Konvertierung** | Weißabgleich (Kamera, Bilddurchschnitt, Tageslicht), Demosaicing (Vorgabe AHD; DHT oder AAHD haben bei hoher ISO oft weniger Farbrauschen) und **halbe Größe** (4× weniger Pixel, viel schneller). |
+| **RAW-Konvertierung** | Weißabgleich (Kamera, Bilddurchschnitt, Tageslicht), Demosaicing (Vorgabe AHD; DHT oder AAHD haben bei hoher ISO oft weniger Farbrauschen) und **halbe Größe** (4× weniger Pixel, viel schneller). **EXIF-Ausrichtung ignorieren** stackt die Bilder so, wie der Sensor sie aufgenommen hat, statt sie nach der Marke des Basisbilds aufzurichten: nur für einen Satz mit falschen oder gemischten Marken (z. B. Kamera senkrecht nach oben) und vor dem Zeichnen einer Himmelsregion. |
 | **Dynamisches Rauschen mindern** | Findet und entfernt Hotpixel auch ohne Dunkelbilder. |
 | **Verzeichnungseffekte mindern** | Korrigiert Objektivverzeichnung, die in den Ecken langer Serien kurze Spuren hinterlässt: **Objektiv**, **Komplex** (Ultraweitwinkel, Refraktion am Horizont) oder **Auto**. |
 | **4 Pixel zusammenfassen** | Addiert 2×2 Pixel: heller und rauschärmer, halbe Breite und Höhe. |
@@ -805,7 +805,7 @@ Einstellungen, **Ergebnis speichern…** speichert erneut.
 | **Automatische Helligkeit** | Bringt den Himmel auf eine angenehme Helligkeit, ohne die hellsten Sterne zu beschneiden. |
 | **Hoher Dynamikumfang** | Komprimiert helle Sterne und Lichter, statt sie zu beschneiden. |
 | **Ton** | **sRGB-Kurve** (wie eine Kamera), **MTF-Streckung** (Schwarzpunkt, Mitteltöne, Weißpunkt; automatisch oder von Hand), **Arcsinh-Streckung** (Streckfaktor; erhält die Sternfarben), **GHS-Streckung** (generalisiert hyperbolisch: Stärke, lokale Intensität, Symmetriepunkt) oder **Linear** (keine Kurve). Bei Arcsinh und GHS werden der Schwarzpunkt (und bei GHS der Symmetriepunkt) am Himmelshintergrund gemessen, außer Sie wählen **Schwarzpunkt aus dem Hintergrund** ab. |
-| **Farbraum** | sRGB oder Adobe RGB für TIFF- und JPEG-Ausgabe. |
+| **Farbraum** | sRGB oder Adobe RGB für TIFF- und JPEG-Ausgabe, mit dem passenden Farbprofil (ICC) in der Datei. |
 | **Speichern: Linear / Gestreckt** | **Linear (zur Bearbeitung)**: die Datei erhält das Licht wie gemessen (nach Hintergrundextraktion, Farbkalibrierung und Helligkeit), für den Tab Nachbearbeitung, Siril oder PixInsight; in gewöhnlichen Betrachtern wirkt es dunkel, daher FITS, XISF oder TIFF. **Gestreckt (zum Ansehen)**: die Datei erhält das Bild wie gezeigt, bereit zum Ansehen und Teilen. Solange Sie nicht wählen, erhalten FITS / XISF lineare Daten und TIFF / PNG / JPEG das gestreckte Bild. |
 | **Im Stitcher verwenden** | Fügt das gespeicherte Ergebnis als ein Teilbild eines Panoramas in den Reiter Panorama-Stitcher ein (siehe 8.7). |
 
@@ -1132,8 +1132,11 @@ Dateityp richtet sich nach der Endung:
 | `.jpg` | 8 Bit pro Kanal, kleinere Datei; wie angezeigt |
 | `.fits` / `.fit` / `.fts` | 32-Bit-Gleitkomma, drei Farbebenen; **linear** (Belichtung und Helligkeitsfaktoren angewendet, aber **keine Streckung** und kein Beschneiden), für Astronomie-Software |
 
-Sind alle geladenen Bilder FITS, endet der vorgeschlagene Dateiname auf
-`.fits`.
+**Format** (über **Ausgabegröße**) wählt den Typ. **automatisch** richtet sich
+nach den Fotos und zeigt, was es wählt: JPEG, wenn alle Fotos JPEG sind
+(Handys), FITS oder XISF, wenn alle Bilder es sind, sonst 16-Bit-TIFF. Der
+Speichern-Dialog bietet dieselben Typen (unter Windows bei *Dateityp*); ein
+ohne Typ eingetippter Name bekommt den gewählten.
 
 **Ausgabegröße** (über der Speichern-Schaltfläche) legt die Größe des
 gespeicherten Panoramas fest, in % der vollen Kameraauflösung; die Zeile
@@ -1177,6 +1180,22 @@ Helligkeitsfaktoren), für Astronomie-Software, und **Gestreckt (zum Ansehen)**
 so, wie es gezeigt wird. Solange Sie nicht wählen, sind FITS und XISF linear
 und TIFF, PNG und JPEG gestreckt. Lineare Daten brauchen viele Stufen:
 speichern Sie sie als FITS, XISF oder TIFF, nicht als JPEG oder PNG.
+
+**Farbprofil und Kameradaten.** TIFF-, PNG- und JPEG-Dateien enthalten ein
+Farbprofil (ICC), sodass Editoren und Betrachter wie darktable, GIMP oder
+Lightroom sie in den richtigen Farben zeigen: sRGB für Fotos und gestreckte
+Bilder, lineares sRGB für lineare Daten aus FITS- oder XISF-Fotos (Stacks auch
+Adobe RGB, siehe 8). Sie enthalten auch die Kameradaten (EXIF) des
+Referenzfotos: Kamera, Objektiv, Belichtungszeit, Blende, ISO, Brennweite,
+Datum und Uhrzeit sowie die GPS-Position, falls die Kamera sie aufgezeichnet
+hat; das Panorama ist als aufrecht und als mit PanoStitch erstellt markiert.
+Die Nachbearbeitung behält die Kameradaten der geöffneten Datei. Stacks
+enthalten nur das Profil. FITS und XISF behalten ihre eigenen
+Astronomie-Schlüsselwörter.
+
+Entfernen Sie den Haken bei **Kameradaten (EXIF)** über der Schaltfläche
+Speichern (Panorama und Nachbearbeitung), um ohne sie zu speichern, z. B. um
+ein Bild ohne den Aufnahmeort zu teilen; die Wahl wird gemerkt.
 
 ---
 

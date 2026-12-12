@@ -168,7 +168,16 @@ pub fn open_files(title: &str, multiple: bool, filter: Option<(&str, Vec<String>
 
 /// Choose where to save. Outer None = no dialog tool; inner None = cancelled.
 pub fn save_file(title: &str, default: &str) -> Option<Option<String>> {
+    save_file_typed(title, default, &[])
+}
+
+/// As `save_file`, offering the file `types` ((description, extension), the
+/// first one chosen) where the dialog has a list of types (Windows, zenity,
+/// yad, kdialog: the first type only).
+pub fn save_file_typed(title: &str, default: &str, types: &[(String, String)]) -> Option<Option<String>> {
     let t = tool()?;
+    // A '|' would break the Windows list; ';' a glob.
+    let types: Vec<(String, String)> = types.iter().map(|(d, e)| (d.replace(['|', ';'], " "), e.trim_start_matches('.').to_string())).filter(|(_, e)| !e.is_empty()).collect();
     // A bare name (no folder yet) goes to the folder used last.
     let joined;
     let default = if std::path::Path::new(default).parent().is_none_or(|d| d.as_os_str().is_empty()) {
@@ -184,12 +193,21 @@ pub fn save_file(title: &str, default: &str) -> Option<Option<String>> {
     match t {
         "zenity" => {
             c.args(["--file-selection", "--save", &format!("--title={title}"), &format!("--filename={default}")]);
+            for (d, e) in &types {
+                c.arg(format!("--file-filter={d} | *.{e} *.{}", e.to_uppercase()));
+            }
         }
         "yad" => {
             c.args(["--file", "--save", "--confirm-overwrite", &format!("--title={title}"), "--width=1000", "--height=650", &format!("--filename={default}")]);
+            for (d, e) in &types {
+                c.arg(format!("--file-filter={d} | *.{e} *.{}", e.to_uppercase()));
+            }
         }
         "kdialog" => {
             c.args(["--title", title, "--getsavefilename", default]);
+            if let Some((d, e)) = types.first() {
+                c.arg(format!("{d} (*.{e})"));
+            }
         }
         "osascript" => {
             let loc = if std::path::Path::new(&dir).is_dir() { format!(" default location (POSIX file {})", applescript(&dir)) } else { String::new() };
@@ -197,8 +215,8 @@ pub fn save_file(title: &str, default: &str) -> Option<Option<String>> {
         }
         _ => {
             let script = format!(
-                "{PS_HEAD}$d = New-Object System.Windows.Forms.SaveFileDialog; $d.Title = {}; $d.FileName = {}; {}if ($d.ShowDialog() -eq 'OK') {{ [Console]::Out.Write($d.FileName) }}",
-                ps(title), ps(&name), if std::path::Path::new(&dir).is_dir() { format!("$d.InitialDirectory = {}; ", ps(&dir)) } else { String::new() }
+                "{PS_HEAD}$d = New-Object System.Windows.Forms.SaveFileDialog; $d.Title = {}; $d.FileName = {}; {}{}if ($d.ShowDialog() -eq 'OK') {{ [Console]::Out.Write($d.FileName) }}",
+                ps(title), ps(&name), if std::path::Path::new(&dir).is_dir() { format!("$d.InitialDirectory = {}; ", ps(&dir)) } else { String::new() }, win_types(&types)
             );
             c.args(["-NoProfile", "-STA", "-Command", &script]);
         }
@@ -208,6 +226,41 @@ pub fn save_file(title: &str, default: &str) -> Option<Option<String>> {
         remember_folder(f);
     }
     Some(r)
+}
+
+/// The "Save as type" list of a Windows save dialog (PowerShell), the first
+/// type chosen. In a try block: a list Windows refuses leaves the dialog without one.
+fn win_types(types: &[(String, String)]) -> String {
+    let Some((_, first)) = types.first() else { return String::new() };
+    let list = types.iter().map(|(d, e)| format!("{d} (*.{e})|*.{e}")).collect::<Vec<_>>().join("|");
+    format!("try {{ $d.Filter = {}; $d.FilterIndex = 1; $d.DefaultExt = {}; $d.AddExtension = $true }} catch {{ }}; ", ps(&list), ps(first))
+}
+
+/// `path` with the extension `ext` added when it has none of the image types
+/// PanoStitch saves (a name typed without one, or with another).
+pub fn with_image_ext(path: &str, ext: &str) -> String {
+    let e = crate::io::ext_of(path);
+    if path.trim().is_empty() || crate::io::OUTPUT_FORMATS.iter().any(|f| f.0 == e) || matches!(e.as_str(), "tiff" | "jpeg" | "fit" | "fts" | "bmp") {
+        path.to_string()
+    } else {
+        format!("{path}.{ext}")
+    }
+}
+
+/// The save formats to offer, the one with extension `cur` first; FITS and XISF only with `night`.
+pub fn output_types(cur: &str, night: bool) -> Vec<(String, String)> {
+    let cur = match cur {
+        "tiff" => "tif",
+        "jpeg" => "jpg",
+        "fit" | "fts" => "fits",
+        c => c,
+    };
+    let mut v: Vec<(String, String)> = crate::io::OUTPUT_FORMATS.iter().filter(|(e, _)| night || !crate::io::is_astro(&format!("x.{e}")) || *e == cur).map(|(e, d)| (super::i18n::tr(d).to_string(), e.to_string())).collect();
+    if let Some(k) = v.iter().position(|(_, e)| e == cur) {
+        let t = v.remove(k);
+        v.insert(0, t);
+    }
+    v
 }
 
 /// What a dialog thread hands back.
@@ -229,10 +282,15 @@ pub fn pick_images() -> Receiver<Picked> {
 
 /// A save location, on a worker thread.
 pub fn pick_save(title: &str, default: &str) -> Receiver<Picked> {
+    pick_save_typed(title, default, vec![])
+}
+
+/// A save location for a file of one of `types` (see `save_file_typed`), on a worker thread.
+pub fn pick_save_typed(title: &str, default: &str, types: Vec<(String, String)>) -> Receiver<Picked> {
     let (tx, rx) = channel();
     let (t, d) = (title.to_string(), default.to_string());
     std::thread::spawn(move || {
-        let r = save_file(&t, &d);
+        let r = save_file_typed(&t, &d, &types);
         let _ = tx.send(r.map(Picked::Save).unwrap_or(Picked::NoTool));
     });
     rx
@@ -267,4 +325,23 @@ pub fn pick_open(title: &str, what: &str, ext: &str) -> Receiver<Picked> {
         let _ = tx.send(r.map(Picked::Files).unwrap_or(Picked::NoTool));
     });
     rx
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn save_types() {
+        let v = output_types("jpg", false);
+        assert_eq!(v.iter().map(|t| t.1.as_str()).collect::<Vec<_>>(), ["jpg", "tif", "png"]);
+        assert_eq!(output_types("fits", true)[0].1, "fits");
+        let w = win_types(&v);
+        assert!(w.starts_with("try { $d.Filter = 'JPEG, 8-bit (as shown) (*.jpg)|*.jpg|TIFF, 16-bit (as shown) (*.tif)|*.tif|PNG, 16-bit (as shown) (*.png)|*.png'; $d.FilterIndex = 1; $d.DefaultExt = 'jpg';"), "{w}");
+        assert_eq!(win_types(&[]), "");
+        assert_eq!(with_image_ext("/a/pano", "jpg"), "/a/pano.jpg");
+        assert_eq!(with_image_ext("/a/pano.JPEG", "tif"), "/a/pano.JPEG");
+        assert_eq!(with_image_ext("/a/pano.v2", "tif"), "/a/pano.v2.tif");
+        assert_eq!(with_image_ext("", "tif"), "");
+    }
 }

@@ -737,7 +737,7 @@ zapisywane.
 | **Obszar nieba** | Gdzie jest niebo. **Całe niebo**: cała klatka to niebo (bez pierwszego planu, np. ujęcia przez teleskop lub deep sky). **Linia graniczna**: przeciągnij linię wzdłuż horyzontu. **Gradient**: linia plus łagodne przejście. **Nieregularna maska**: maluj niebo lewym przyciskiem myszy, wymazuj prawym; **Rozmiar pędzla** (suwak lub kółko myszy). **◎ Wykryj niebo** maluje pierwszą maskę na podstawie jasności i gwiazd – w przybliżeniu, więc ją sprawdź i popraw pędzlem. **Rozmycie maski** zmiękcza krawędź maski, tylko wewnątrz nieba, więc pierwszy plan nic z nieba nie dostaje (bez poświat wzdłuż horyzontu). **Pokaż wykryte gwiazdy** zakreśla gwiazdy, które ostatni przebieg znalazł w pokazanej klatce. |
 | **Sigma clipping** | Jak surowo usuwane są wartości odstające (dolny / górny × σ). Zwykle 2–3; niżej usuwa więcej, ale zostawia więcej szumu. Wymaga co najmniej 4 klatek, najlepiej 10+. |
 | **Odrzucanie klatek** | Pomija klatki wyraźnie gorsze od typowej: chmury lub rosa (słabsze gwiazdy), mało gwiazd, rozmyte lub wydłużone gwiazdy (ostrość, wiatr, potrącony statyw). |
-| **Konwersja RAW** | Balans bieli (z aparatu, średnia obrazu, światło dzienne), demozaikowanie (domyślnie AHD; DHT lub AAHD często dają mniej szumu kolorowego przy wysokim ISO) i **Połowa rozmiaru** (4× mniej pikseli, dużo szybciej). |
+| **Konwersja RAW** | Balans bieli (z aparatu, średnia obrazu, światło dzienne), demozaikowanie (domyślnie AHD; DHT lub AAHD często dają mniej szumu kolorowego przy wysokim ISO) i **Połowa rozmiaru** (4× mniej pikseli, dużo szybciej). **Ignoruj orientację EXIF** składa klatki tak, jak zapisała je matryca, zamiast obracać je według znacznika klatki bazowej: tylko dla zestawu ze złymi lub mieszanymi znacznikami (np. aparat skierowany prosto w górę), i przed narysowaniem obszaru nieba. |
 | **Redukuj szum dynamiczny** | Znajduje i usuwa gorące piksele bez darków. |
 | **Redukuj efekty dystorsji** | Koryguje dystorsję obiektywu, która zostawia krótkie ślady w rogach długich serii: **Obiektyw**, **Złożona** (ultraszerokie kąty, refrakcja przy horyzoncie) lub **Auto**. |
 | **Połącz 4 piksele** | Sumuje piksele 2×2: jaśniej i mniej szumu, połowa szerokości i wysokości. |
@@ -775,7 +775,7 @@ ustawieniami, **⬇ Zapisz wynik…** zapisuje ponownie.
 | **Automatyczna jasność** | Ustawia niebo na przyjemnym poziomie bez przepalania najjaśniejszych gwiazd. |
 | **Wysoki zakres dynamiki** | Kompresuje jasne gwiazdy i światła zamiast je obcinać. |
 | **Ton** | **krzywa sRGB** (jak w aparacie), **Rozciągnięcie MTF** (punkt czerni, półtony, punkt bieli; automatycznie lub ręcznie), **Rozciągnięcie arcsinh** (współczynnik rozciągania; zachowuje kolory gwiazd), **Rozciągnięcie GHS** (uogólnione hiperboliczne: siła, intensywność lokalna, punkt symetrii) lub **Liniowy** (bez krzywej). Dla arcsinh i GHS punkt czerni (a dla GHS punkt symetrii) mierzy się na tle nieba, chyba że odznaczysz **Punkt czerni z tła**. |
-| **Przestrzeń barw** | sRGB lub Adobe RGB dla wyniku TIFF i JPEG. |
+| **Przestrzeń barw** | sRGB lub Adobe RGB dla wyniku TIFF i JPEG, z pasującym profilem kolorów (ICC) w pliku. |
 | **Zapisz: Liniowy / Rozciągnięty** | **Liniowy (do obróbki)**: plik dostaje światło tak, jak zostało zmierzone (po ekstrakcji tła, kalibracji kolorów i jasności), dla karty Obróbka, Siril lub PixInsight; w zwykłych przeglądarkach wygląda ciemno, więc FITS, XISF lub TIFF. **Rozciągnięty (do oglądania)**: plik dostaje obraz tak, jak jest pokazany, gotowy do oglądania i udostępniania. Dopóki nie wybierzesz, FITS / XISF dostają dane liniowe, a TIFF / PNG / JPEG obraz rozciągnięty. |
 | **⇄ Użyj w Łączeniu panoram (fragment panoramy)** | Dodaje zapisany wynik do karty Łączenie panoram jako jeden fragment panoramy (zob. 8.7). |
 
@@ -1090,8 +1090,11 @@ rozszerzenia:
 | `.jpg` | 8 bitów na kanał, mniejszy plik; tak, jak widać |
 | `.fits` / `.fit` / `.fts` | 32-bitowe liczby zmiennoprzecinkowe, trzy płaszczyzny kolorów; **liniowo** (z ekspozycją i współczynnikami jasności, ale **bez rozciągania** i obcinania), dla programów astronomicznych |
 
-Gdy wszystkie wczytane zdjęcia to FITS, proponowana nazwa pliku kończy się na
-`.fits`.
+**Format** (nad **Rozmiarem wyniku**) wybiera typ. **automatycznie** kieruje się
+zdjęciami i pokazuje, co wybierze: JPEG, gdy wszystkie zdjęcia są w JPEG
+(telefony), FITS lub XISF, gdy wszystkie obrazy takie są, w przeciwnym razie
+16-bitowy TIFF. Okno zapisu oferuje te same typy (w Windows w *Zapisz jako
+typ*); nazwa wpisana bez typu dostaje wybrany.
 
 **Rozmiar wyniku** (nad przyciskiem zapisu) ustala wielkość zapisanej panoramy,
 w % pełnej rozdzielczości aparatu; wiersz pod nim pokazuje rozmiar w pikselach
@@ -1133,6 +1136,21 @@ jasności), dla oprogramowania astronomicznego, a **Rozciągnięty (do
 oglądania)** tak, jak jest pokazana. Dopóki nie wybierzesz, FITS i XISF są
 liniowe, a TIFF, PNG i JPEG rozciągnięte. Dane liniowe potrzebują wielu
 poziomów: zapisuj je jako FITS, XISF lub TIFF, nie JPEG ani PNG.
+
+**Profil kolorów i dane aparatu.** Pliki TIFF, PNG i JPEG zawierają profil
+kolorów (ICC), więc edytory i przeglądarki takie jak darktable, GIMP czy
+Lightroom pokazują je we właściwych kolorach: sRGB dla zdjęć i obrazów
+rozciągniętych, liniowe sRGB dla danych liniowych ze zdjęć FITS lub XISF
+(stosy także Adobe RGB, zob. 8). Zawierają też dane aparatu (EXIF) ze zdjęcia
+referencyjnego: aparat, obiektyw, czas naświetlania, przysłonę, ISO,
+ogniskową, datę i godzinę oraz pozycję GPS, jeśli aparat ją zapisał; panorama
+jest oznaczona jako prosta i utworzona przez PanoStitch. Obróbka końcowa
+zachowuje dane aparatu z otwartego pliku. Stosy zawierają tylko profil. FITS
+i XISF zachowują własne słowa kluczowe astronomiczne.
+
+Odznacz **Dane aparatu (EXIF)** nad przyciskiem Zapisz (Panorama i Obróbka
+końcowa), aby zapisywać bez nich, np. by udostępnić obraz bez miejsca jego
+wykonania; wybór jest zapamiętywany.
 
 ---
 

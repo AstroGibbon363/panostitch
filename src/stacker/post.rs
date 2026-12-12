@@ -807,7 +807,7 @@ pub fn postprocess_summary(cfg: &StackConfig) -> String {
 /// linear or stretched (see `StackConfig::saves_linear`).
 pub fn save_result(res: &super::StackResult, cfg: &StackConfig) -> Result<String, String> {
     let p = postprocess(&res.raw, &res.weight, cfg, res.fwhm, None);
-    crate::io::save_panorama(&cfg.output, if cfg.saves_linear(&cfg.output) { &p.linear } else { &p.image })?;
+    cfg.save(&cfg.output, &p.linear, &p.image)?;
     Ok(cfg.output.clone())
 }
 

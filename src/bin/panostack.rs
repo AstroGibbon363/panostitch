@@ -31,6 +31,8 @@ const HELP: &str = "Star stacking from the command line (the same engine as the 
   --half              decode RAW files at half size (faster, less memory)
   --raw-decoder D     built-in (default) | libraw | rawtherapee | darktable | dcraw | auto
   --wb W              white balance of RAW files: camera (default) | auto | daylight
+  --ignore-orientation  stack the frames as the sensor recorded them, not turned
+                      upright by the base frame's EXIF orientation tag
   --no-reject         keep every frame (no automatic rejection)
   --distortion D      lens | complex | auto (distortion correction)
   --lp F[:S]          light pollution: deep[:strength] or uneven[:strength] (strength 0–100, default 50)
@@ -145,6 +147,7 @@ fn main() {
                 cfg.sigma = sk::Sigma { low: v[0], high: v[1], iters: 3 };
             }
             "--half" => cfg.raw.half = true,
+            "--ignore-orientation" => cfg.upright = false,
             "--raw-decoder" => {
                 let d = next(&mut i);
                 cfg.raw.decoder = io::RawDecoder::from_name(&d).unwrap_or_else(|| fail(format!("unknown RAW decoder {d}")));

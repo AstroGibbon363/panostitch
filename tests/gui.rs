@@ -95,7 +95,11 @@ fn stitcher_tab_end_to_end() {
     let paths: Vec<String> = (0..3)
         .map(|k| {
             let p = pj(&d, &format!("frame{k}.png"));
-            panostitch::io::save_panorama(&p, &sc.crop(0, 500, k * 400, k * 400 + 500)).unwrap();
+            // Camera data that tells the photos apart: the panorama takes its reference photo's.
+            let mut x = panostitch::io::Exif::default();
+            x.ifd0.push(panostitch::io::meta::Entry::ascii(0x0110, &format!("Camera {k}")));
+            let meta = panostitch::io::Meta::new(panostitch::io::Profile::Srgb, Some(x));
+            panostitch::io::save_image_with(&p, &sc.crop(0, 500, k * 400, k * 400 + 500), 95, &meta).unwrap();
             p
         })
         .collect();
@@ -172,6 +176,13 @@ fn stitcher_tab_end_to_end() {
         assert!(row("Size").starts_with(&format!("{}×{} px", img.w, img.h)), "{rep:?}");
         assert!(row("File").contains(&format!("pano.{ext}")), "{rep:?}");
         assert!(!row("Stitching").is_empty() && !row("Saving").is_empty(), "{rep:?}");
+        if ext == "tif" {
+            // The reference photo's camera data and an sRGB profile (#6, #7).
+            let x = panostitch::io::Exif::read(&out).expect("no EXIF in the panorama");
+            assert_eq!(x.get(0x0110).and_then(|e| e.text()), Some(format!("Camera {}", w.app.stitch.t_ref().unwrap())));
+            let bytes = std::fs::read(&out).unwrap();
+            assert!(bytes.windows(8).any(|b| b == b"desc\0\0\0\0") && bytes.windows(4).any(|b| b == b"sRGB"), "no sRGB profile");
+        }
     }
 
     // Closing asks first while the work is not saved in a project.
@@ -564,6 +575,13 @@ fn drop_remember_and_recent() {
         panostitch::io::save_panorama(&pj(&night, &format!("f{k}.jpg")), &scene(120, 180, 40 + k)).unwrap();
     }
     std::fs::write(pj(&night, "notes.txt"), "not an image").unwrap();
+
+    // Phone-style JPEG photos: the panorama is saved as JPEG unless chosen otherwise.
+    let mut wp = Win::new(vec![]);
+    assert_eq!(wp.app.stitch.t_auto_format(), "tif", "no photos yet");
+    wp.app.drop_files(vec![night.clone()]);
+    wp.idle("loading JPEGs");
+    assert_eq!(wp.app.stitch.t_auto_format(), "jpg");
 
     // A folder dropped on the Timelapse tab adds its images (only the images).
     let mut w = Win::new(vec![]);

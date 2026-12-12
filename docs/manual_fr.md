@@ -762,7 +762,7 @@ flat) ne sont pas enregistrés non plus.
 | **Zone du ciel** | Où se trouve le ciel. **Tout le ciel** : toute l'image est du ciel (pas de premier plan, p. ex. prises au télescope ou de ciel profond). **Ligne de séparation** : tracez une ligne le long de l'horizon. **Dégradé** : la ligne plus une transition douce. **Masque irrégulier** : peignez le ciel avec le bouton gauche, effacez avec le droit ; **Taille du pinceau** (curseur ou molette). **◎ Détecter le ciel** peint un premier masque d'après la luminosité et les étoiles – approximatif, vérifiez-le donc et corrigez-le au pinceau. **Adoucir le masque** adoucit le bord du masque, seulement à l'intérieur du ciel, pour que le premier plan ne reçoive rien du ciel (pas de halo le long de l'horizon). **Montrer les étoiles détectées** entoure les étoiles trouvées par le dernier passage dans l'image affichée. |
 | **Sigma clipping** | La sévérité du retrait des valeurs aberrantes (bas / haut × σ). 2–3 est habituel ; plus bas en retire davantage mais laisse plus de bruit. Demande au moins 4 images, idéalement 10+. |
 | **Rejet des images** | Écarte les images nettement moins bonnes que la typique : nuages ou rosée (étoiles plus faibles), peu d'étoiles, étoiles floues ou allongées (mise au point, vent, trépied heurté). |
-| **Conversion RAW** | Balance des blancs (appareil, moyenne de l'image, lumière du jour), dématriçage (AHD par défaut ; DHT ou AAHD donnent souvent moins de bruit chromatique à ISO élevé) et **Demi-taille** (4× moins de pixels, bien plus rapide). |
+| **Conversion RAW** | Balance des blancs (appareil, moyenne de l'image, lumière du jour), dématriçage (AHD par défaut ; DHT ou AAHD donnent souvent moins de bruit chromatique à ISO élevé) et **Demi-taille** (4× moins de pixels, bien plus rapide). **Ignorer l'orientation EXIF** empile les images telles que le capteur les a enregistrées au lieu de les redresser selon la balise de l'image de base : seulement pour une série aux balises erronées ou mélangées (p. ex. appareil pointé droit vers le haut), et avant de dessiner une région de ciel. |
 | **Réduire le bruit dynamique** | Trouve et enlève les pixels chauds sans darks. |
 | **Réduire les effets de distorsion** | Corrige la distorsion de l'objectif qui laisse de courts filés dans les coins des longues séquences : **Objectif**, **Complexe** (ultra grands-angles, réfraction près de l'horizon) ou **Auto**. |
 | **Fusionner 4 pixels** | Additionne les pixels par 2×2 : plus lumineux et moins bruité, moitié moins large et haut. |
@@ -802,7 +802,7 @@ réglages, **⬇ Enregistrer le résultat…** enregistre à nouveau.
 | **Luminosité automatique** | Place le ciel à un niveau agréable sans écrêter les étoiles les plus brillantes. |
 | **Grande plage dynamique** | Comprime les étoiles brillantes et les lumières au lieu de les écrêter. |
 | **Tonalité** | **courbe sRGB** (comme un appareil photo), **Étirement MTF** (point noir, tons moyens, point blanc ; automatique ou à la main), **Étirement arcsinh** (facteur d'étirement ; garde les couleurs des étoiles), **Étirement GHS** (hyperbolique généralisé : force, intensité locale, point de symétrie) ou **Linéaire** (sans courbe). Pour arcsinh et GHS, le point noir (et le point de symétrie de GHS) sont mesurés sur le fond du ciel, sauf si vous décochez **Point noir depuis le fond**. |
-| **Espace colorimétrique** | sRGB ou Adobe RGB pour la sortie TIFF et JPEG. |
+| **Espace colorimétrique** | sRGB ou Adobe RGB pour la sortie TIFF et JPEG, avec le profil couleur correspondant (ICC) dans le fichier. |
 | **Enregistrer : Linéaire / Étirée** | **Linéaire (pour traitement)** : le fichier reçoit la lumière telle que mesurée (après extraction du fond, calibration des couleurs et luminosité), pour l'onglet Post-traitement, Siril ou PixInsight ; elle paraît sombre dans les visionneuses ordinaires, d'où FITS, XISF ou TIFF. **Étirée (pour la visualisation)** : le fichier reçoit l'image telle qu'affichée, prête à être vue et partagée. Tant que vous ne choisissez pas, FITS / XISF reçoivent des données linéaires et TIFF / PNG / JPEG l'image étirée. |
 | **⇄ Utiliser dans l'Assemblage (panneau de panorama)** | Ajoute le résultat enregistré à l'onglet Assemblage de panoramas, comme un panneau d'un panorama (voir 8.7). |
 
@@ -1134,8 +1134,11 @@ type de fichier suit l'extension :
 | `.jpg` | 8 bits par canal, fichier plus petit ; tel qu'affiché |
 | `.fits` / `.fit` / `.fts` | virgule flottante 32 bits, trois plans de couleur ; **linéaire** (exposition et facteurs de luminosité appliqués, mais **sans étirement** ni écrêtage), pour les logiciels d'astronomie |
 
-Quand toutes les images chargées sont des FITS, le nom de fichier proposé se
-termine par `.fits`.
+**Format** (au-dessus de **Taille de sortie**) choisit le type. **automatique**
+suit les photos et indique ce qu'il choisit : JPEG si toutes les photos sont en
+JPEG (téléphones), FITS ou XISF si toutes les images le sont, sinon TIFF
+16 bits. La boîte d'enregistrement propose les mêmes types (sous Windows dans
+*Type*) ; un nom saisi sans type reçoit celui choisi.
 
 **Taille de sortie** (au-dessus du bouton d'enregistrement) fixe la taille du
 panorama enregistré, en % de la pleine résolution des photos ; la ligne en
@@ -1180,6 +1183,22 @@ et **Étirée (pour la visualisation)** tel qu'affiché. Tant que vous ne
 choisissez pas, FITS et XISF sont linéaires et TIFF, PNG et JPEG étirés. Les
 données linéaires demandent beaucoup de niveaux : enregistrez-les en FITS, XISF
 ou TIFF, pas en JPEG ou PNG.
+
+**Profil couleur et données de l'appareil.** Les fichiers TIFF, PNG et JPEG
+contiennent un profil couleur (ICC), si bien que les éditeurs et visionneuses
+comme darktable, GIMP ou Lightroom les affichent avec les bonnes couleurs :
+sRGB pour les photos et les images étirées, sRGB linéaire pour les données
+linéaires issues de photos FITS ou XISF (les empilements aussi Adobe RGB,
+voir 8). Ils contiennent aussi les données de l'appareil (EXIF) de la photo de
+référence : appareil, objectif, temps de pose, ouverture, ISO, focale, date et
+heure, et la position GPS si l'appareil l'a enregistrée ; le panorama est
+marqué comme droit et créé par PanoStitch. Le post-traitement conserve les
+données de l'appareil du fichier ouvert. Les empilements ne contiennent que le
+profil. FITS et XISF gardent leurs propres mots-clés d'astronomie.
+
+Décochez **Données de l'appareil (EXIF)** au-dessus du bouton Enregistrer
+(Panorama et Post-traitement) pour enregistrer sans elles, p. ex. pour partager
+une image sans le lieu de la prise de vue ; le choix est mémorisé.
 
 ---
 

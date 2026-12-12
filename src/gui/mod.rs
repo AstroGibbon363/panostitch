@@ -844,6 +844,9 @@ impl App {
             self.finish.open(p);
             self.tab = Tab::Finish;
         }
+        if EXIF_CHANGED.swap(false, std::sync::atomic::Ordering::Relaxed) {
+            save_prefs(self.prefs);
+        }
         // A stacking project opened (or dropped) in Day mode: stacking needs Night.
         if self.tab == Tab::Stack && !self.prefs.night {
             self.prefs.night = true;
@@ -1039,12 +1042,36 @@ fn load_prefs() -> Prefs {
         .unwrap_or(i18n::Lang::En);
     // Night and the welcome window unless chosen otherwise (Night: everything, as before Day mode existed).
     let on = |k: &str| t.get(k).and_then(|v| v.as_bool()).unwrap_or(true);
+    KEEP_EXIF.store(on("keep_exif"), std::sync::atomic::Ordering::Relaxed);
     Prefs { dark: b("dark"), modern: b("modern"), simple: b("simple"), night: on("night"), welcome: on("welcome"), tours: on("tours"), tours_seen: t.get("tours_seen").and_then(|v| v.as_integer()).unwrap_or(0) as u8, lang }
 }
 fn save_prefs(p: Prefs) {
     let dir = config_dir();
     let _ = std::fs::create_dir_all(&dir);
-    let _ = std::fs::write(dir.join("ui.toml"), format!("dark = {}\nmodern = {}\nsimple = {}\nnight = {}\nwelcome = {}\ntours = {}\ntours_seen = {}\nlang = \"{}\"\n", p.dark, p.modern, p.simple, p.night, p.welcome, p.tours, p.tours_seen, p.lang.code()));
+    let _ = std::fs::write(dir.join("ui.toml"), format!("dark = {}\nmodern = {}\nsimple = {}\nnight = {}\nwelcome = {}\ntours = {}\ntours_seen = {}\nlang = \"{}\"\nkeep_exif = {}\n", p.dark, p.modern, p.simple, p.night, p.welcome, p.tours, p.tours_seen, p.lang.code(), keep_exif()));
+}
+
+/// Whether saved images keep the camera data (EXIF) of their source photo
+/// (one choice for every tab, kept with the settings).
+static KEEP_EXIF: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
+/// Set when the choice changed, so the settings are saved.
+static EXIF_CHANGED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+pub fn keep_exif() -> bool {
+    KEEP_EXIF.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+/// The checkbox for keeping the camera data in saved images.
+pub fn exif_checkbox(ui: &mut egui::Ui) {
+    let mut keep = keep_exif();
+    if ui
+        .checkbox(&mut keep, tr("Camera data (EXIF)"))
+        .on_hover_text(tr("Keep the camera, lens, exposure, date and GPS position of the photo in the saved TIFF, PNG or JPEG. Off: the file carries none, e.g. to share it without the place it was taken. The colour profile is saved either way."))
+        .changed()
+    {
+        KEEP_EXIF.store(keep, std::sync::atomic::Ordering::Relaxed);
+        EXIF_CHANGED.store(true, std::sync::atomic::Ordering::Relaxed);
+    }
 }
 
 /// Where a crash is recorded.

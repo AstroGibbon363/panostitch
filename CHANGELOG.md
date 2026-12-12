@@ -1,5 +1,16 @@
 # Changes
 
+## v0.4.7 (in development)
+
+Saved images carry their colour profile and the camera's data; the file type in plain sight.
+
+- **A colour profile in every saved TIFF, PNG and JPEG** ([#6](https://github.com/AstroGibbon363/panostitch/issues/6)): the files had none, so darktable showed a PNG panorama much lighter than PanoStitch did, until sRGB was set by hand. Photos and stretched images are now tagged sRGB, linear data linear sRGB, and stacks saved in Adobe RGB as Adobe RGB (the note in the Stacking tab no longer asks you to assign it in your editor).
+- **The camera's data (EXIF) goes into the panorama** ([#7](https://github.com/AstroGibbon363/panostitch/issues/7), thanks to Silvio Grosso for the report): camera, lens, exposure time, aperture, ISO, focal length, date and time and the GPS position of the reference photo, from RAW, JPEG, TIFF and PNG photos; the panorama is marked as upright and as made by PanoStitch. Post-processing keeps the data of the file it opened, so it survives *⬇ Save & post-process*.
+- **Camera data (EXIF)**, a check box above Save in the Panorama and Post-processing tabs: untick it to save without the camera data (e.g. to share a picture without the place it was taken). Remembered; the colour profile is saved either way.
+- **The file type is easier to find:** the save dialog lists the types (on Windows *Save as type* was empty, so only typing `.jpg` gave a JPEG), and **Format: automatic** follows the photos and says what it picks: JPEG for JPEG photos (phones), FITS / XISF for astronomy files, else 16-bit TIFF. A name typed without a type gets the chosen one, in Post-processing too (it failed before).
+- **Ignore EXIF orientation** (Star stacking, RAW conversion; `panostack --ignore-orientation`): a safety switch for sets whose orientation tags are wrong or mixed. Off by default.
+- Manual: *Colour profile and camera data* and the file types in chapter 13 (Saving), the orientation switch in chapter 8, all six languages.
+
 ## v0.4.6
 
 Released 2026-12-09. Stability fixes: phone photos upright and linked, loading on a PC with little memory, tabs left busy in the background, undo right after a change.

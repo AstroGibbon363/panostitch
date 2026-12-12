@@ -868,3 +868,68 @@ fn pair_acceptance_counts_the_overlap() {
     assert!(st::accept_pair(1000, st::STRONG_INLIERS, &h, hh, ww, 20, &many).0);
     assert!(!st::accept_pair(1000, st::STRONG_INLIERS - 1, &h, hh, ww, 20, &many).0);
 }
+
+/// Saved images carry a colour profile (#6) and the source photo's EXIF data
+/// (#7): JPEG, PNG and TIFF; a TIFF still reads back as the same pixels.
+#[test]
+fn saved_images_carry_profile_and_exif() {
+    use image::ImageDecoder;
+    // Not tiny: the image crate reads TIFF tags only up to about the image's own size.
+    let img = smooth_scene(200, 300, 9);
+    let dir = tempfile::tempdir().unwrap();
+    let pj = |n: &str| dir.path().join(n).to_string_lossy().to_string();
+    // A "camera" JPEG to take the data from.
+    let mut cam = io::Exif::default();
+    cam.ifd0.push(io::meta::Entry::ascii(0x010F, "NIKON CORPORATION"));
+    cam.ifd0.push(io::meta::Entry::ascii(0x0110, "NIKON Z 8"));
+    cam.exif.push(io::meta::Entry::short(0x8827, 1000));
+    cam.exif.push(io::meta::Entry::ascii(0x9003, "2025:01:23 12:54:37"));
+    cam.exif.push(io::meta::Entry::ascii(0xA434, "NIKKOR Z MC 105mm f/2.8 VR S"));
+    let src = pj("camera.jpg");
+    io::save_image_with(&src, &img, 90, &io::Meta::new(io::Profile::Srgb, Some(cam))).unwrap();
+    let x = io::Exif::read(&src).expect("the camera JPEG's EXIF");
+    let icc = |p: &str| -> Vec<u8> {
+        let r = image::ImageReader::open(p).unwrap().with_guessed_format().unwrap();
+        r.into_decoder().unwrap().icc_profile().unwrap().expect(p)
+    };
+    for (name, profile, desc) in [("p.tif", io::Profile::Srgb, "sRGB"), ("p.png", io::Profile::Srgb, "sRGB"), ("p.jpg", io::Profile::Srgb, "sRGB"), ("lin.tif", io::Profile::LinearSrgb, "Linear sRGB"), ("a.png", io::Profile::AdobeRgb, "Adobe RGB")] {
+        let p = pj(name);
+        io::save_image_with(&p, &img, 95, &io::Meta::new(profile, Some(x.clone()))).unwrap();
+        let back = io::Exif::read(&p).unwrap_or_else(|| panic!("{name}: no EXIF"));
+        let text = |t: u16| back.get(t).and_then(|e| e.text()).unwrap_or_default();
+        assert_eq!(text(0x0110), "NIKON Z 8", "{name}");
+        assert_eq!(text(0xA434), "NIKKOR Z MC 105mm f/2.8 VR S", "{name}");
+        assert_eq!(text(0x9003), "2025:01:23 12:54:37", "{name}");
+        assert_eq!(back.get(0x8827).and_then(|e| e.uint()), Some(1000), "{name}");
+        let prof = icc(&p);
+        assert!(prof.windows(desc.len()).any(|w| w == desc.as_bytes()), "{name}: profile is not {desc}");
+        let l = io::load_any(&p, &io::LoadOptions::default()).unwrap();
+        assert_eq!((l.h, l.w), (200, 300), "{name}");
+        if !name.ends_with("jpg") {
+            let err = l.px.iter().zip(&img.px).map(|(a, b)| (a[0] - b[0]).abs()).fold(0f32, f32::max);
+            assert!(err < 1e-4, "{name}: pixels changed by {err}");
+        }
+    }
+    // Camera data too large for a JPEG segment (a 64 KB description): saved without it, not failed.
+    let mut big = x.clone();
+    big.ifd0.push(io::meta::Entry::ascii(0x010E, &"x".repeat(65_000)));
+    let p = pj("big.jpg");
+    io::save_image_with(&p, &img, 90, &io::Meta::new(io::Profile::Srgb, Some(big.clone()))).unwrap();
+    assert!(io::Exif::read(&p).is_none());
+    io::save_image_with(&pj("big.tif"), &img, 90, &io::Meta::new(io::Profile::Srgb, Some(big))).unwrap();
+    assert!(io::Exif::read(&pj("big.tif")).is_some_and(|x| x.get(0x010E).is_some()));
+    // Without camera data: still the profile (a darktable user saw a PNG too light without it).
+    let p = pj("plain.png");
+    io::save_panorama(&p, &img).unwrap();
+    assert!(icc(&p).windows(4).any(|w| w == b"sRGB"));
+    // A stack: linear data is linear sRGB; the image has the chosen colour space and curve.
+    let mut cfg = sk::StackConfig::default();
+    assert_eq!(cfg.profile("m.fits"), io::Profile::LinearSrgb);
+    assert_eq!(cfg.profile("m.tif"), io::Profile::Srgb);
+    cfg.color_space = sk::ColorSpace::AdobeRgb;
+    assert_eq!(cfg.profile("m.jpg"), io::Profile::AdobeRgb);
+    cfg.tone = sk::Tone::Linear;
+    assert_eq!(cfg.profile("m.tif"), io::Profile::LinearAdobeRgb);
+    cfg.save_linear = Some(true);
+    assert_eq!(cfg.profile("m.tif"), io::Profile::LinearSrgb);
+}

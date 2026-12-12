@@ -115,6 +115,12 @@ impl W {
         }
         panic!("button {label:?} never scrolled into the window");
     }
+    /// Click the first button whose label starts with `start` (e.g. a section with its summary).
+    fn button_starting(&mut self, start: &str) {
+        let label = self.nodes.iter().filter(|(_, n)| n.role() == Role::Button).filter_map(|(_, n)| n.label()).find(|l| l.starts_with(start)).map(|l| l.to_string());
+        let label = label.unwrap_or_else(|| panic!("no button starting {start:?}:\n{}", self.dump()));
+        self.button(&label);
+    }
     /// Click the check box labelled `label`; returns whether it is ticked after.
     fn checkbox(&mut self, label: &str) -> bool {
         let r = self.nodes.iter().find(|(_, n)| n.role() == Role::CheckBox && n.label() == Some(label)).and_then(|(_, n)| rect_of(n));
@@ -271,7 +277,11 @@ fn shots(dir: &std::path::Path) -> Vec<String> {
     (0..3)
         .map(|k| {
             let p = dir.join(format!("frame{k}.png")).to_string_lossy().to_string();
-            panostitch::io::save_panorama(&p, &sc.crop(0, 500, k * 400, k * 400 + 500)).unwrap();
+            // Camera data that tells the photos apart.
+            let mut x = panostitch::io::Exif::default();
+            x.ifd0.push(panostitch::io::meta::Entry::ascii(0x0110, &format!("Camera {k}")));
+            let meta = panostitch::io::Meta::new(panostitch::io::Profile::Srgb, Some(x));
+            panostitch::io::save_image_with(&p, &sc.crop(0, 500, k * 400, k * 400 + 500), 95, &meta).unwrap();
             p
         })
         .collect()
@@ -313,6 +323,26 @@ fn panorama_steps_by_clicks() {
     w.button("Uncrop");
     w.idle("uncrop");
     assert!(!w.app.stitch.t_cropped());
+
+    // The file type: "automatic" says what it means (PNG photos: TIFF); JPEG from the menu.
+    w.combo("automatic: TIFF", "JPEG");
+    w.frames(2);
+    assert!(w.nodes.iter().any(|(_, n)| n.role() == Role::ComboBox && n.value() == Some("JPEG, 8-bit (as shown)")), "JPEG not shown as chosen:\n{}", w.dump());
+    // Camera data: on by default; off saves the panorama without it (the colour profile stays).
+    let has_profile = |p: &str| std::fs::read(p).unwrap().windows(4).any(|b| b == b"sRGB");
+    assert!(!w.checkbox("Camera data (EXIF)"), "the camera data box was not ticked at first");
+    let bare = dir.path().join("bare.jpg").to_string_lossy().to_string();
+    w.app.stitch.t_save(&bare);
+    w.idle("save without EXIF");
+    assert!(panostitch::io::Exif::read(&bare).is_none(), "camera data saved although switched off");
+    assert!(has_profile(&bare));
+    assert!(w.checkbox("Camera data (EXIF)"));
+    let full = dir.path().join("full.jpg").to_string_lossy().to_string();
+    w.app.stitch.t_save(&full);
+    w.idle("save with EXIF");
+    let x = panostitch::io::Exif::read(&full).expect("no camera data");
+    assert_eq!(x.get(0x0110).and_then(|e| e.text()), Some(format!("Camera {}", w.app.stitch.t_ref().unwrap())));
+    assert!(has_profile(&full));
 }
 
 /// Star stacking by clicks: light frames dropped on the window, the Milky Way
@@ -339,6 +369,19 @@ fn stacking_and_post_processing_by_clicks() {
     assert_eq!(w.app.stack.t_files()[0].len(), 6, "{}", w.app.stack.t_status());
     w.combo("choose…", "Milky Way landscape");
     assert!(w.app.stack.t_status().starts_with("Preset"), "{}", w.app.stack.t_status());
+    // The safety switch for orientation tags: off, ticked by a click, then off again.
+    assert!(w.app.stack.t_cfg().upright);
+    // The "Advanced" header (a collapsing header, not a plain button).
+    let adv = w.nodes.iter().find(|(_, n)| n.label() == Some("Advanced") || n.value() == Some("Advanced")).and_then(|(_, n)| rect_of(n));
+    let adv = adv.unwrap_or_else(|| panic!("no Advanced header: {:?}", w.nodes.iter().filter_map(|(_, n)| n.label().map(|l| format!("{:?} {l}", n.role()))).collect::<Vec<_>>()));
+    w.click(adv.center());
+    w.frames(2);
+    w.button_starting("RAW conversion");
+    w.frames(2);
+    assert!(w.checkbox("Ignore EXIF orientation"));
+    assert!(!w.app.stack.t_cfg().upright);
+    assert!(!w.checkbox("Ignore EXIF orientation"));
+    assert!(w.app.stack.t_cfg().upright);
     let out = dir.path().join("night.tif").to_string_lossy().to_string();
     w.app.stack.t_cfg().output = out.clone(); // typed in the path box
     w.frames(2);

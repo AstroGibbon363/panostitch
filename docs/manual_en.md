@@ -709,7 +709,7 @@ with more free space. Masters (dark, bias, flat) are not saved either.
 | **Sky region** | Where the sky is. **All sky**: the whole frame is sky (no foreground, e.g. telescope or deep-sky shots). **Boundary line**: drag a line along the horizon. **Gradient**: the line plus a soft transition. **Irregular mask**: paint the sky with the left mouse button, erase with the right one; **Brush size** (slider or mouse wheel). **Detect sky** paints a first mask from the brightness and the stars – approximate, so check it and correct it with the brush. **Mask feather** softens the mask's edge, inside the sky only, so the foreground gets none of the sky (no halos along the horizon). **Show detected stars** circles the stars the last run found in the shown frame. |
 | **Sigma clipping** | How strictly outliers are removed (low / high × σ). 2–3 is usual; lower removes more but leaves more noise. Needs at least 4 frames, works best with 10+. |
 | **Frame rejection** | Leaves out frames clearly worse than the typical one: clouds or dew (dimmer stars), few stars, blurred or elongated stars (focus, wind, a bumped tripod). |
-| **RAW conversion** | White balance (camera, image average, daylight), demosaicing (AHD by default; DHT or AAHD often give less colour noise at high ISO) and **half size** (4× fewer pixels, much faster). |
+| **RAW conversion** | White balance (camera, image average, daylight), demosaicing (AHD by default; DHT or AAHD often give less colour noise at high ISO) and **half size** (4× fewer pixels, much faster). **Ignore EXIF orientation** stacks the frames as the sensor recorded them instead of turning them upright by the base frame's tag: only for a set whose tags are wrong or mixed (e.g. the camera pointed straight up), and before drawing a sky region. |
 | **Reduce dynamic noises** | Finds and removes hot pixels without dark frames. |
 | **Reduce distor. effects** | Corrects lens distortion that leaves short trails in the corners of long sequences: **Lens**, **Complex** (ultra wide-angle lenses, refraction near the horizon) or **Auto**. |
 | **Merge 4 pixels** | Adds up 2×2 pixels: brighter and less noisy, half the width and height. |
@@ -746,7 +746,7 @@ Applied to the stacked result at once; **Start** saves with these settings,
 | **Auto brightness** | Puts the sky at a pleasant level without clipping the brightest stars. |
 | **High dynamic range** | Compresses bright stars and lights instead of clipping them. |
 | **Tone** | **sRGB curve** (as a camera does), **MTF stretch** (black point, midtones, white point; automatic or by hand), **Arcsinh stretch** (stretch factor; keeps star colours), **GHS stretch** (generalized hyperbolic: stretch, local intensity, symmetry point) or **Linear** (no curve). For Arcsinh and GHS the black point (and GHS's symmetry point) are measured on the sky background unless you untick **Black point from the background**. |
-| **Color space** | sRGB or Adobe RGB for TIFF and JPEG output. |
+| **Color space** | sRGB or Adobe RGB for TIFF and JPEG output, with the matching colour profile (ICC) in the file. |
 | **Save: Linear / Stretched** | **Linear (for processing)**: the file gets the light as measured (after background extraction, colour calibration and brightness), for the Post-processing tab, Siril or PixInsight; it looks dark in ordinary viewers, so use FITS, XISF or TIFF. **Stretched (for viewing)**: the file gets the image as shown, ready to view and share. Until you choose, FITS / XISF get linear data and TIFF / PNG / JPEG the stretched image. |
 | **Use in the Stitcher** | Adds the saved result to the Panorama stitcher tab, as one panel of a panorama (see 8.7). |
 
@@ -1059,7 +1059,11 @@ the extension:
 | `.jpg` | 8 bits per channel, smaller file; as shown |
 | `.fits` / `.fit` / `.fts` | 32-bit float, three colour planes; **linear** (exposure and brightness factors applied, but **no stretch**, no clipping), for astronomy software |
 
-When all loaded images are FITS, the suggested file name ends in `.fits`.
+**Format** (above **Output size**) chooses the type. **automatic** follows the
+photos and says what it picks: JPEG when all photos are JPEG (phones), FITS or
+XISF when all images are, otherwise 16-bit TIFF. The save dialog offers the
+same types (on Windows under *Save as type*); a name typed without a type gets
+the chosen one.
 
 **Output size** (above the Save button) sets how big the saved panorama is, in
 % of the photos' full camera resolution; the line below it shows the size in
@@ -1101,6 +1105,21 @@ applied), for astronomy software, and **Stretched (for viewing)** saves it as
 shown. Until you choose, FITS and XISF are linear and TIFF, PNG and JPEG
 stretched. Linear data needs many levels: use FITS, XISF or TIFF for it, not
 JPEG or PNG.
+
+**Colour profile and camera data.** TIFF, PNG and JPEG files carry a colour
+profile (ICC), so editors and viewers such as darktable, GIMP or Lightroom show
+them with the right colours: sRGB for photos and stretched images, linear sRGB
+for linear data from FITS or XISF photos (stacks: also Adobe RGB, see 8). They
+also carry the camera data (EXIF) of the reference photo: camera, lens,
+exposure time, aperture, ISO, focal length, date and time, and the GPS
+position if the camera recorded one; the panorama is marked as upright and as
+made by PanoStitch. Post-processing keeps the camera data of the file it
+opened. Stacks carry the profile only. FITS and XISF keep their own astronomy
+keywords.
+
+Untick **Camera data (EXIF)** above the Save button (Panorama and
+Post-processing) to save without it, e.g. to share a picture without the place
+it was taken; the choice is remembered.
 
 ---
 
