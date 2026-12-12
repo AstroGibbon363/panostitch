@@ -1332,7 +1332,7 @@ fn vignetting_is_found_in_the_overlaps() {
         .collect();
     let g: Vec<st::M3> = (0..4).map(|k| st::M3::new(1.0, 0.0, (k * step) as f64, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0)).collect();
     let refs: Vec<&Img> = photos.iter().collect();
-    let v = vignette::estimate(&refs, &g, &[st::Lens::default(); 4], &[(0, 1), (1, 2), (2, 3)], 0).unwrap();
+    let v = vignette::estimate(&refs, &g, &[st::Lens::default(); 4], &[(0, 1), (1, 2), (2, 3)], 0, false).unwrap();
     let corner = vignette::ln_falloff(&v.b, 1.0);
     assert!((corner - vignette::ln_falloff(&b_true, 1.0)).abs() < 0.03, "corners {corner:.3} (true {:.3}), {:?}", vignette::ln_falloff(&b_true, 1.0), v);
     for k in 1..4 {
@@ -1343,8 +1343,91 @@ fn vignetting_is_found_in_the_overlaps() {
     // The same photos without vignetting: none found.
     let flat: Vec<Img> = (0..4).map(|k| Img::from_vec(h, w, (0..h * w).map(|n| { let v = sky(((n % w) + k * step) as f64, (n / w) as f64) as f32; [v, v, v] }).collect())).collect();
     let refs: Vec<&Img> = flat.iter().collect();
-    let v0 = vignette::estimate(&refs, &g, &[st::Lens::default(); 4], &[(0, 1), (1, 2), (2, 3)], 0).unwrap();
+    let v0 = vignette::estimate(&refs, &g, &[st::Lens::default(); 4], &[(0, 1), (1, 2), (2, 3)], 0, false).unwrap();
     assert!(vignette::ln_falloff(&v0.b, 1.0).abs() < 0.03, "{:?}", v0.b);
+}
+
+/// Each photo's own gradient (the sky brightening towards a town while the
+/// panorama was shot) is found in the overlaps together with the vignetting:
+/// the photos then agree where they overlap, which they cannot without it.
+#[test]
+fn gradients_per_photo_are_found_in_the_overlaps() {
+    use st::vignette;
+    let (h, w, step) = (600usize, 900usize, 600usize);
+    let sky = |x: f64, y: f64| 0.25 + 0.15 * (x / 700.0).sin() + 0.2 * y / h as f64 + 0.05 * (y / 230.0 + x / 410.0).cos();
+    let b_true = [-0.45, 0.1, 0.0];
+    let gains = [1.0, 1.2, 0.85, 1.1];
+    // Left / right they do not grow along the row on average (the last as the
+    // first): that alone the overlaps cannot tell from vignetting.
+    let tilts = [[0.0, 0.0], [0.25, -0.1], [-0.15, 0.2], [0.0, 0.1]];
+    let make = |with_tilt: bool| -> Vec<Img> {
+        (0..4)
+            .map(|k| {
+                Img::from_vec(
+                    h,
+                    w,
+                    (0..h * w)
+                        .map(|n| {
+                            let (y, x) = (n / w, n % w);
+                            let (fx, fy) = (x as f64 + 1.0, y as f64 + 1.0);
+                            let t = if with_tilt { vignette::ln_tilt(tilts[k], fx, fy, h, w) } else { 0.0 };
+                            let v = sky((x + k * step) as f64, y as f64) * gains[k] * (vignette::ln_falloff(&b_true, vignette::radius2(fx, fy, h, w)) + t).exp();
+                            [v as f32, (v * 1.1) as f32, (v * 1.3) as f32]
+                        })
+                        .collect(),
+                )
+            })
+            .collect()
+    };
+    let g: Vec<st::M3> = (0..4).map(|k| st::M3::new(1.0, 0.0, (k * step) as f64, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0)).collect();
+    let lenses = [st::Lens::default(); 4];
+    let pairs = [(0, 1), (1, 2), (2, 3)];
+    let photos = make(true);
+    let refs: Vec<&Img> = photos.iter().collect();
+    let v = vignette::estimate(&refs, &g, &lenses, &pairs, 0, true).unwrap();
+    // What the overlaps of a row can tell: a gradient common to every photo looks
+    // like the sky's own (it is left in), and one growing steadily along the row
+    // like vignetting. Up / down: the differences between the photos; left /
+    // right: how the differences change from photo to photo.
+    for k in 1..4 {
+        let (found, truth) = (v.tilts[k][1] - v.tilts[0][1], tilts[k][1] - tilts[0][1]);
+        assert!((found - truth).abs() < 0.03, "photo {k}, up / down: {found:.3} for {truth:.3}; {:?}", v.tilts);
+    }
+    for k in 1..3 {
+        let second = |t: &dyn Fn(usize) -> f64| t(k + 1) - 2.0 * t(k) + t(k - 1);
+        let (found, truth) = (second(&|i| v.tilts[i][0]), second(&|i| tilts[i][0]));
+        assert!((found - truth).abs() < 0.04, "photo {k}, left / right: {found:.3} for {truth:.3}; {:?}", v.tilts);
+    }
+    let corner = vignette::ln_falloff(&v.b, 1.0);
+    assert!((corner - vignette::ln_falloff(&b_true, 1.0)).abs() < 0.04, "corners {corner:.3} (true {:.3})", vignette::ln_falloff(&b_true, 1.0));
+    assert!(v.spread < 0.006, "the overlaps agree: {:.4}", v.spread);
+    // Without the gradients the same photos keep disagreeing where they overlap.
+    let v0 = vignette::estimate(&refs, &g, &lenses, &pairs, 0, false).unwrap();
+    assert!(v0.tilts.iter().all(|t| *t == [0.0; 2]));
+    assert!(v0.spread > 3.0 * v.spread && v0.spread > 0.01, "{:.4} vs {:.4}", v0.spread, v.spread);
+    // Photos without gradients of their own: next to none found (under 0.05 EV,
+    // about 3 %: what the light pull on the fall-off leaves along the row).
+    let plain = make(false);
+    let refs: Vec<&Img> = plain.iter().collect();
+    let vp = vignette::estimate(&refs, &g, &lenses, &pairs, 0, true).unwrap();
+    assert!(vp.tilts.iter().all(|&t| vignette::tilt_ev(t) < 0.05), "{:?}", vp.tilts);
+    assert!((vignette::ln_falloff(&vp.b, 1.0) - vignette::ln_falloff(&b_true, 1.0)).abs() < 0.04, "{:?}", vp.b);
+}
+
+/// The composer takes a photo's own gradient out: a flat grey photo with a
+/// gradient comes out flat.
+#[test]
+fn compose_takes_a_photos_gradient_out() {
+    use st::vignette;
+    let (h, w) = (200usize, 300usize);
+    let t = [0.4, -0.2];
+    let img = Img::from_vec(h, w, (0..h * w).map(|n| { let v = (0.3 * vignette::ln_tilt(t, (n % w) as f64 + 1.0, (n / w) as f64 + 1.0, h, w).exp()) as f32; [v, v, v] }).collect());
+    let c = [(w as f64 + 1.0) / 2.0, (h as f64 + 1.0) / 2.0];
+    let cp = st::ComposeParams { projection: st::Projection::Rectilinear, f: 400.0, c, blend: st::Blend::Average, tilts: vec![t], ..Default::default() };
+    let (out, _) = st::compose(&[&img], &[st::M3::identity()], (-140.0, 140.0, -90.0, 90.0), &cp, &[1.0], &[1.0], &[(h, w)], false);
+    let vals: Vec<f32> = out.px.iter().map(|p| p[0]).filter(|&v| v > 0.0).collect();
+    let (lo, hi) = vals.iter().fold((f32::MAX, 0.0f32), |(a, b), &v| (a.min(v), b.max(v)));
+    assert!(vals.len() > 1000 && (hi / lo - 1.0) < 0.01, "flat after: {lo:.4}–{hi:.4} of {}", vals.len());
 }
 
 /// Mono frames (a mono camera) are kept as one channel and stack to the same
@@ -1511,4 +1594,40 @@ fn rbf_without_a_sky_region() {
         let p = sk::postprocess(&img, &wt, &cfg, 2.0, None);
         assert!(p.samples.len() > 8, "{mode:?}: {} samples", p.samples.len());
     }
+}
+
+/// A pair counts its inliers against the matches where the two images overlap,
+/// not against wrong matches elsewhere (repeating patterns, things near a
+/// hand-held camera); fifty agreeing inliers make a pair whatever their share.
+#[test]
+fn pair_acceptance_counts_the_overlap() {
+    // Image j (400 × 600) lies 450 px right of image i: they share a strip 150 px wide.
+    let h = st::M3::new(1.0, 0.0, 450.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0);
+    let (hh, ww) = (400usize, 600usize);
+    let mut pi: Vec<st::Pt> = Vec::new();
+    let mut pj: Vec<st::Pt> = Vec::new();
+    // 40 right matches in the shared strip.
+    for k in 0..40 {
+        let (x, y) = (5.0 + (k % 8) as f64 * 17.0, 10.0 + (k / 8) as f64 * 70.0);
+        pj.push([x, y]);
+        pi.push([x + 450.0, y]);
+    }
+    // 300 wrong matches outside it (a railing repeated across both photos).
+    for k in 0..300 {
+        pj.push([200.0 + (k % 20) as f64 * 19.0, 5.0 + (k / 20) as f64 * 25.0]);
+        pi.push([10.0 + (k % 20) as f64 * 20.0, 7.0 + (k / 20) as f64 * 25.0]);
+    }
+    let inl: Vec<st::Pt> = pj[..40].to_vec();
+    let nf = st::matches_in_overlap(&h, &pi, &pj, (hh, ww), (hh, ww));
+    assert_eq!(nf, 40, "matches in the overlap");
+    assert!(st::accept_pair(nf, 40, &h, hh, ww, 20, &inl).0, "accepted");
+    // Counted against all 340 matches it was rejected.
+    assert!(!st::accept_pair(pi.len(), 40, &h, hh, ww, 20, &inl).0);
+    // 30 wrong matches inside the strip as well: 40 of 70 is still a pair; 12 of 70 is not.
+    assert!(st::accept_pair(70, 40, &h, hh, ww, 10, &inl).0);
+    assert!(!st::accept_pair(70, 12, &h, hh, ww, 10, &inl[..12]).0);
+    // Fifty inliers are a pair even among a thousand matches.
+    let many: Vec<st::Pt> = (0..50).map(|k| [5.0 + (k % 10) as f64 * 14.0, 10.0 + (k / 10) as f64 * 80.0]).collect();
+    assert!(st::accept_pair(1000, st::STRONG_INLIERS, &h, hh, ww, 20, &many).0);
+    assert!(!st::accept_pair(1000, st::STRONG_INLIERS - 1, &h, hh, ww, 20, &many).0);
 }

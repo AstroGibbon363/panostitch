@@ -757,6 +757,8 @@ pub const T: &[(&str, &str)] = &[
     ("light", "światło"),
     ("little_planet", "mała planeta"),
     ("macro / microscope", "makro / mikroskop"),
+    ("handheld / phone / indoors", "z ręki / telefon / wnętrza"),
+    ("Photos taken by hand (a phone, a camera without a tripod), also indoors or of things nearby: looser matching that allows for the hand's small shifts.", "Zdjęcia z ręki (telefon, aparat bez statywu), także we wnętrzach lub bliskich obiektów: luźniejsze dopasowanie, które znosi drobne przesunięcia ręki."),
     ("matching / pairs", "dopasowanie / pary"),
     ("mercator", "Mercator"),
     ("mollweide", "Mollweide"),
@@ -1353,4 +1355,8 @@ pub const T: &[(&str, &str)] = &[
     ("an image's vignetting", "winietowanie zdjęcia"),
     ("No samples to show yet: run Quick preview or Start.", "Brak jeszcze próbek do pokazania: uruchom szybki podgląd lub Start."),
     ("The samples of the reference filter (Hα, else L); each filter gets its own.", "Próbki filtra odniesienia (Hα, inaczej L); każdy filtr ma własne."),
+    ("Gradients per photo", "Gradienty w każdym zdjęciu"),
+    ("gradients per photo", "gradienty w każdym zdjęciu"),
+    (" Gradients per photo up to {} EV from the middle to a corner.", " Gradienty w zdjęciach do {} EV od środka do rogu."),
+    ("Also take out a gradient of each photo's own, measured with ◌ Vignetting: for seams where the sky got brighter on one side while the panorama was shot (a town, the dawn, the moon), a flare, or a lens darker on one side. Only what makes the photos disagree is taken out; the sky's own gradient stays (Post-processing can remove it).", "Usuwa też własny gradient każdego zdjęcia, zmierzony razem z ◌ Winietowaniem: na szwy tam, gdzie niebo podczas robienia panoramy pojaśniało z jednej strony (miasto, świt, Księżyc), na odblask albo obiektyw ciemniejszy z jednej strony. Usuwane jest tylko to, czym zdjęcia się różnią; własny gradient nieba zostaje (może go usunąć Obróbka)."),
 ];

@@ -757,6 +757,8 @@ pub const T: &[(&str, &str, &str)] = &[
     ("light", "světlo", "Licht"),
     ("little_planet", "malá planeta", "kleiner Planet"),
     ("macro / microscope", "makro / mikroskop", "Makro / Mikroskop"),
+    ("handheld / phone / indoors", "z ruky / mobil / interiér", "aus der Hand / Handy / innen"),
+    ("Photos taken by hand (a phone, a camera without a tripod), also indoors or of things nearby: looser matching that allows for the hand's small shifts.", "Fotky z ruky (mobil, fotoaparát bez stativu), i v interiéru nebo blízkých věcí: volnější párování, které snese drobné posuny ruky.", "Aus der Hand fotografiert (Handy, Kamera ohne Stativ), auch drinnen oder nahe Dinge: lockerere Zuordnung, die kleine Verschiebungen der Hand zulässt."),
     ("matching / pairs", "párování / páry", "Zuordnen / Paare"),
     ("mercator", "Mercator", "Mercator"),
     ("mollweide", "Mollweide", "Mollweide"),
@@ -1353,4 +1355,8 @@ pub const T: &[(&str, &str, &str)] = &[
     ("an image's vignetting", "vinětace snímku", "Vignettierung eines Bildes"),
     ("No samples to show yet: run Quick preview or Start.", "Zatím nejsou vzorky k zobrazení: spusťte Rychlý náhled nebo Start.", "Noch keine Proben zu zeigen: Schnellvorschau oder Start ausführen."),
     ("The samples of the reference filter (Hα, else L); each filter gets its own.", "Vzorky referenčního filtru (Hα, jinak L); každý filtr má své vlastní.", "Die Proben des Referenzfilters (Hα, sonst L); jeder Filter bekommt eigene."),
+    ("Gradients per photo", "Přechody v každé fotce", "Verläufe je Foto"),
+    ("gradients per photo", "přechody v každé fotce", "Verläufe je Foto"),
+    (" Gradients per photo up to {} EV from the middle to a corner.", " Přechody v jednotlivých fotkách až {} EV od středu do rohu.", " Verläufe je Foto bis {} EV von der Mitte zu einer Ecke."),
+    ("Also take out a gradient of each photo's own, measured with ◌ Vignetting: for seams where the sky got brighter on one side while the panorama was shot (a town, the dawn, the moon), a flare, or a lens darker on one side. Only what makes the photos disagree is taken out; the sky's own gradient stays (Post-processing can remove it).", "Odstraní i vlastní přechod jasu každé fotky, změřený s ◌ Vinětací: pro švy tam, kde obloha během focení panoramatu na jedné straně zjasněla (město, svítání, Měsíc), pro odlesk nebo objektiv tmavší na jedné straně. Odstraní se jen to, v čem se fotky neshodují; přechod oblohy samotné zůstane (odstraní ho Dodatečné úpravy).", "Nimmt auch einen eigenen Verlauf jedes Fotos heraus, gemessen mit ◌ Vignettierung: für Nähte, wo der Himmel während der Aufnahme des Panoramas auf einer Seite heller wurde (eine Stadt, die Dämmerung, der Mond), für einen Reflex oder ein Objektiv, das auf einer Seite dunkler ist. Nur was die Fotos unterscheidet, wird herausgenommen; der eigene Verlauf des Himmels bleibt (die Nachbearbeitung kann ihn entfernen)."),
 ];

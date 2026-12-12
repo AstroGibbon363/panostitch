@@ -57,8 +57,9 @@ nahoře; tato příručka je v programu i pod tlačítkem **? Nápověda** (F1).
 ### 1.1 Požadavky
 
 - **Nic se neinstaluje.** Program je jediný soubor, `panostitch`
-  (`panostitch.exe` na Windows), a k tomu `panostack` pro skládání hvězd z
-  příkazové řádky. Na Linuxu potřebuje grafický ovladač s OpenGL a X11 nebo
+  (`panostitch.exe` na Windows), a k tomu `panocli`, který dělá totéž
+  z příkazové řádky bez okna (viz
+  [Použití bez okna](#15-použití-bez-okna)). Na Linuxu potřebuje grafický ovladač s OpenGL a X11 nebo
   Wayland, což má každé grafické prostředí.
 - **Soubory RAW z fotoaparátu** nepotřebují nic dalšího: dekodér RAW je
   součástí programu. Pokud máte nainstalovaný `dcraw_emu` z LibRaw,
@@ -72,7 +73,8 @@ nahoře; tato příručka je v programu i pod tlačítkem **? Nápověda** (F1).
 
 Pro sestavení programu ze zdrojového kódu potřebujete Rust
 (<https://rustup.rs>): `cargo build --release` vytvoří
-`target/release/panostitch` a `target/release/panostack`.
+`target/release/panostitch`, `target/release/panocli` a
+`target/release/panostack`.
 
 ### 1.2 Spuštění programu
 
@@ -94,7 +96,9 @@ panostitch noc.tlproj               # otevře se na kartě Timelapse
 - Okno se otevře do jedné až dvou sekund. Pokud se neobjeví, spusťte program
   z terminálu: vypíše tam chybová hlášení.
 - Dlouhé úlohy používají nejvýš 85 % jader procesoru a nechávají 15 % paměti
-  volných, takže počítač zůstane použitelný.
+  volných, takže počítač zůstane použitelný. Fotky se načítají po tolika
+  najednou, kolik volná paměť dovolí: počítač s malou pamětí jich načte
+  najednou méně, místo aby mu paměť došla.
 
 **Při prvním spuštění** se otevře **uvítací okno**: zvolte jazyk (angličtina,
 pokud nevyberete jiný), vzhled (tmavý nebo světlý, moderní nebo klasický) a co
@@ -234,10 +238,13 @@ dál měnit.
 | Předvolba | Pro | Hlavní nastavení |
 |---|---|---|
 | **denní krajina** | denní panoramy, fotoaparát otáčený na místě | slabé odšumění, homografie, cylindrická projekce |
+| **z ruky / mobil / interiér** | fotky z ruky (mobil, fotoaparát bez stativu), interiéry, blízké věci | více rohů, volnější párování, které snese drobné posuny ruky, homografie, cylindrická projekce |
 | **astro / noční krajina** | noční obloha, Mléčná dráha nad krajinou | silné odšumění, volnější párování, sférická projekce, vyšší práh rohů (méně falešných rohů v šumu). Jas: **Automatická expozice** nebo **Expozice (EV)**; předvolby ho nemění |
 | **deep-sky mozaika** | mozaiky hvězdných polí z dalekohledu, např. FITS | málo odšumění (hvězdy jsou malé), model podobnosti (posun + rotace pole), bez zpřesnění, přímočará projekce; použijte **Automatické roztažení** |
 | **makro / mikroskop** | preparát nebo stolek posouvaný pod pevným fotoaparátem | model posunu (snímky se jen posouvají), bez zpřesnění, přímočará projekce |
 | **sken / plochý dokument** | mapy, obrazy, dokumenty fotografované po částech | afinní model, bez zpřesnění, přímočará projekce |
+
+Fotky na výšku se otočí podle značky orientace (JPEG, TIFF a PNG z mobilů a fotoaparátů i RAW soubory), jak je ukazují jiné programy.
 
 ### 4.1 Snímky (Images)
 
@@ -510,7 +517,7 @@ planet, tunel, rybí oko, stereografická ani příčné projekce.
 | **ukázat nepropojené obrázky** | Ukáže i snímky, které se nepodařilo propojit, v řadě pod panoramou, aby je šlo umístit ručně. |
 | **Automatická expozice** | Nastaví **Expozice** podle aktuálního náhledu: typický jas na střední šedou, aniž by se přepálilo víc než nejjasnějších 0,5 % (hvězdy, lampy). |
 | **Vyrovnat** | Spočítá jasové faktory snímků tak, aby si překryvy odpovídaly. |
-| **◌ Vinětace** | Změří v překryvech tmavší rohy snímků (vinětaci) spolu s jasem každého snímku a obojí odstraní: žádné pruhy na čisté modré nebo noční obloze tam, kde se snímky potkávají. Jeden průběh pro všechny snímky (jeden objektiv). Dalším kliknutím se vypne; ukládá se do projektu. **Vinětace: rohy tmavší (EV)** pod tím nastaví míru ručně, i bez měření (pak prostý pokles k rohům); **Vinětace ±** v *Opravit vybraný snímek* změní podíl jednoho snímku (−1 žádná, +1 dvojnásobná). |
+| **◌ Vinětace** | Změří v překryvech tmavší rohy snímků (vinětaci) spolu s jasem každého snímku a obojí odstraní: žádné pruhy na čisté modré nebo noční obloze tam, kde se snímky potkávají. Jeden průběh pro všechny snímky (jeden objektiv). Dalším kliknutím se vypne; ukládá se do projektu. **Vinětace: rohy tmavší (EV)** pod tím nastaví míru ručně, i bez měření (pak prostý pokles k rohům); **Vinětace ±** v *Opravit vybraný snímek* změní podíl jednoho snímku (−1 žádná, +1 dvojnásobná). **Přechody v každé fotce** (zapnuto) změří i vlastní přechod jasu každé fotky, jednu stranu jasnější než druhou, a odstraní ho: pro švy tam, kde obloha během focení na jedné straně zjasněla (město, svítání, Měsíc), pro odlesk nebo objektiv tmavší na jedné straně. Odstraní se jen to, v čem se fotky neshodují; přechod oblohy samotné zůstane (pro pozdější extrakci pozadí). Stavový řádek uvede největší nalezený přechod. |
 | **Vynulovat posuny** | Zruší všechna ruční posunutí. |
 | **Automatický ořez** | Ořízne panoramu na největší obdélník, který je celý pokrytý snímky, takže zmizí černé zubaté okraje. Náhled pak ukazuje oříznutý výsledek a **Uložit panorama…** ho uloží. Stavový řádek uvede, kolik panoramy zůstalo. Nejdřív narovnejte horizont (Pitch, Roll); z prohnuté panoramy zbude jen úzký pruh. |
 | **Zrušit ořez** | Zruší ořez. Ořez se zruší i automaticky, když změníte cokoli, co snímky posune (projekci, ohnisko, yaw, pitch, roll, ruční posuny, párování). |
@@ -895,7 +902,7 @@ result…** uloží znovu.
 
 | Nastavení | Co dělá |
 |---|---|
-| **Extrakce pozadí** | Odečte hladký model pozadí oblohy (přechody od světelného znečištění, Měsíce, vinětace); obloha si ponechá průměrnou úroveň. Pro **Celou oblohu** (deep sky) může být **Model** **RBF**: pružná plocha proložená vzorkovacími čtverci oblohy, která zvládne několik září nebo jasný roh, na což polynom nestačí; **Vzorků na řádek** (čtverce podél delší strany) a **Vyhlazení** určují, jak těsně plocha sleduje pozadí; **Tolerance mřížky** určuje, jak moc smí čtverec vyčnívat, než se počítá za objekt (vyšší ponechá víc), a **Zobrazit vzorky** je vyznačí na výsledku (zelená použito, červená vynecháno). Hvězdy, galaxie, mlhoviny a Mléčná dráha i okolí kolem nich se ze vzorků vynechají samy. Krajinky (ostatní oblasti oblohy) používají **Polynom** zvoleného **Stupně**. |
+| **Extrakce pozadí** | Odečte hladký model pozadí oblohy (přechody od světelného znečištění, Měsíce, vinětace); obloha si ponechá průměrnou úroveň. Pro **Celou oblohu** (deep sky) může být **Model** **RBF**: pružná plocha proložená vzorkovacími čtverci oblohy, která zvládne několik září nebo jasný roh, na což polynom nestačí; **Vzorků na řádek** (čtverce podél delší strany) a **Vyhlazení** určují, jak těsně plocha sleduje pozadí; **Tolerance mřížky** určuje, jak moc smí čtverec vyčnívat, než se počítá za objekt (vyšší ponechá víc), a **Zobrazit vzorky** je vyznačí na výsledku (zelená použito, červená vynecháno). Hvězdy, galaxie, mlhoviny a Mléčná dráha i okolí kolem nich se ze vzorků vynechají samy. Krajinky (ostatní oblasti oblohy) používají **Polynom** zvoleného **Stupně**. **Síla** (také v Dodatečných úpravách) určuje, kolik z nalezeného přechodu se odebere: u velké mlhoviny nebo galaxie přes celý snímek vezme model její část za pozadí a ztmaví ji; nižší síla (např. 50 %) jí víc zachová. |
 | **Kalibrace barev** | **Auto**: pozadí oblohy bude neutrálně šedé a průměrná hvězda bílá. **Ruční**: na výsledku natáhněte **▭ Oblast pozadí** přes prázdnou oblohu a **▭ Bílá reference** přes něco, co má být v průměru bílé (pole hvězd, galaxie, hvězda podobná Slunci); **Teplota** a **Odstín** doladí navíc. Bez oblastí platí jen teplota a odstín. |
 | **Snížit barevný šum** | Odstraní barevné tečky a skvrny: vlnková redukce šumu jen na barevných složkách, jas zůstane přesně jako byl. |
 | **Světelné znečištění** | **Deep sky**: odstraní hladkou záři. **Nerovnoměrné**: sleduje záři po dlaždicích (kopule světla měst na širokoúhlých snímcích). **Síla** určuje, kolik se odstraní. Nejdřív opravte vinětaci (vinětační snímky), jinak se zhorší. |
@@ -939,8 +946,8 @@ udrží jejich jas a barvy stejné.
   pixels**.
 - Pro zpracování v jiných programech ukládejte do `.fits` a zapněte **Linear
   (for processing)**.
-- Z terminálu skládá bez okna `panostack`; `panostack --help` vypíše jeho
-  volby (viz [Použití bez okna](#15-použití-bez-okna)).
+- Z terminálu skládá bez okna `panocli stack`; `panocli stack --help` vypíše
+  jeho volby (viz [Použití bez okna](#15-použití-bez-okna)).
 
 ### 8.9 Filtry a úzkopásmové snímky (mono kamery)
 
@@ -966,6 +973,9 @@ a SII. Přidejte celou noc jako snímky oblohy (stačí složka):
   filtr, nebo jedna sada pro všechny. Filtr, který zůstane bez flatů nebo
   darků, je oranžově. Darky několika expozic se vyberou podle expozice snímků
   oblohy.
+- **Málo snímků jednoho filtru:** filtr jen se 2 nebo 3 snímky se zprůměruje
+  (vyřazování odlehlých hodnot potřebuje aspoň 4 snímky), ostatní se skládají
+  podle nastavení.
 
 Se dvěma a více filtry **Start** složí každý filtr zvlášť (mono: třetina
 paměti a času), stacky navzájem zarovná podle hvězd (na Hα, jinak L), ořízne
@@ -1341,18 +1351,19 @@ ne JPEG nebo PNG.
 | **Snímky FITS jsou zelené** | Surová data barevných kamer nemají vyvážení bílé. Nejdřív je složte a barevně zkalibrujte, nebo barvy výsledku upravte v astronomickém softwaru. |
 | **Málo žlutých bodů** | Snižte **Práh rohů**; zvyšte **Max. počet bodů**; zvyšte **Velikost pro detekci**. |
 | **Body hlavně na trávě, obloze nebo šumu** | Zvyšte **Odšumění** na 2–3. |
-| **Snímky označené UNLINKED** | Prohlédněte si je: opravdu se překrývají s jiným snímkem? Zvyšte **Poměrový test** (0,85–0,9) a **Max. vzdálenost** (0,4), snižte **Min. inlierů**, zvyšte **Odšumění** a znovu klikněte na **Spárovat**. Pokud to nepomůže, zapněte **ukázat nepropojené obrázky** a umístěte je pomocí **Ctrl + tažení**. |
+| **Snímky označené UNLINKED** | Prohlédněte si je: opravdu se překrývají s jiným snímkem? Fotky z ruky (mobil): zvolte předvolbu **z ruky / mobil / interiér** a znovu **Spárovat**. Zvyšte **Poměrový test** (0,85–0,9) a **Max. vzdálenost** (0,4), snižte **Min. inlierů**, zvyšte **Odšumění** a znovu klikněte na **Spárovat**. Pokud to nepomůže, zapněte **ukázat nepropojené obrázky** a umístěte je pomocí **Ctrl + tažení**. |
 | **Díra v zenitu nebo snímky jen s oblohou nepropojené** | Použijte soubory RAW (je potřeba jejich ohnisková vzdálenost a čas pořízení), nechte **všechny páry** a znovu **Spárovat**: snímky jen s oblohou se pak spárují podle hvězd. Každý snímek oblohy potřebuje pár desítek hvězd a dobrý překryv se sousedy. |
 | **Řady mířící dolů (nebo nadir) nepropojené** | Země fotografovaná zblízka se posune při sebemenším pohybu fotoaparátu (paralaxa) a tráva v noci je hlavně šum. Foťte řady se zemí z panoramatické hlavy, která se otáčí kolem objektivu, nebo nadir dodatečně zakryjte. |
 | **Mraky, voda nebo jiné pohyblivé věci** | Mezi snímky se mění, takže je nelze spolehlivě spárovat (snímky jen s mraky obvykle zůstanou nepropojené). Takové části foťte rychle po sobě, nebo je umístěte ručně. |
 | **Použila se špatná dvojice** (čáry všemi směry, snímky na špatném místě) | Vyberte ji v nabídce **Pár** a klikněte na **Zahodit pár**. Se zapnutým **zpřesnit** se většina takových dvojic vyřadí automaticky. |
 | **Duchové (zdvojené předměty)** | Nechte zapnuté **zpřesnit** a použijte **Blend → smart** (výchozí). Zbývající problémy pocházejí z věcí, které se mezi snímky změnily (např. svítilna rozsvícená jen na jednom snímku), nebo z **paralaxy**: blízké předměty se vůči pozadí posunou, když se fotoaparát neotáčí kolem objektivu (tzv. nodálního bodu). |
 | **Viditelné jasové skoky** | **◌ Vinětace** (pruhy na čisté obloze) nebo **Vyrovnat**, potom jednotlivé snímky dolaďte pomocí **Jas (výběr)**. |
+| **Šev, kde je jedna fotka na jedné straně jasnější** | **◌ Vinětace** se zapnutými **Přechody v každé fotce**: obloha během focení zjasněla (světla města, svítání, Měsíc), nebo odlesk. |
 | **Prohnutý horizont** | Upravte **Sklon** (a **Naklonění**, je-li šikmý). |
 | **Silně roztažený horní nebo dolní okraj** | Použijte projekci **sférická**; stavový řádek ji navrhne, když panorama sahá hodně nahoru nebo dolů. |
 | **Panorama stlačená nebo roztažená** | Upravte **Ohnisko (× auto)**. |
 | **Obrovská, zkreslená panorama** | Špatná dvojice (zkontrolujte dvojice), nebo použijte **sférická** / **válcová** místo rectilinear. |
-| **Pomalé nebo dochází paměť** | Před načtením zapněte **poloviční velikost**; snižte **Velikost náhledu**. Snímky v plném rozlišení potřebují zhruba 12 bajtů na pixel, asi 300 MB na 24MP snímek. U mnoha snímků trvá párování *all pairs* déle; *grid* je rychlejší, když rozložení znáte. |
+| **Pomalé nebo dochází paměť** | Před načtením zapněte **poloviční velikost**; snižte **Velikost náhledu**. Snímky v plném rozlišení potřebují zhruba 12 bajtů na pixel, asi 300 MB na 24MP snímek (75 MB v poloviční velikosti). U mnoha snímků trvá párování *all pairs* déle; *grid* je rychlejší, když rozložení znáte. Když uložení potřebuje víc paměti, než je volné, zpráva řekne, jaká **Výstupní velikost** se vejde. |
 | **Auto crop ponechá jen úzký pruh** | Panorama je prohnutá. Nejdřív ji narovnejte pomocí **Sklon** a **Naklonění** (a zvolte vhodnou projekci), potom znovu **Automatický ořez**. |
 | **Projekt se otevře bez některých snímků** | Stavový řádek vypíše chybějící soubory. Byly přesunuty nebo přejmenovány, a ne spolu se souborem projektu. Vraťte je zpět, nebo je přidejte znovu a spárujte. |
 | **Zpět nic neudělá** | Zpět pracuje s ustálenými změnami; po poslední změně chvíli počkejte. Zatímco běží krok (*Busy*), čeká. |
@@ -1362,16 +1373,81 @@ ne JPEG nebo PNG.
 
 ## 15. Použití bez okna
 
-**Skládání hvězd z terminálu:** `panostack` skládá stejně jako karta skládání
-hvězd. `panostack --help` vypíše všechny volby. Příklady:
+`panocli` (`panocli.exe`) dělá to, co karty, ale bez okna: na serveru, přes
+SSH, ve skriptu nebo pro dávku panoramat přes noc. Běží na něm vlastní kód
+okna, takže výsledky jsou stejné, a nastavení okna nikdy nemění.
+`panocli --help` vypíše příkazy, `panocli PŘÍKAZ --help` volby jednoho z nich.
+Průběh se vypisuje do terminálu (`--quiet` nic); návratový kód je 0, když se
+soubor zapsal, jinak 1 se zprávou o chybě.
+
+| Příkaz | Co dělá |
+|---|---|
+| `panocli pano SNÍMKY…` | Panorama, jako karta Panorama (snímky, složka nebo `.panoproj`). |
+| `panocli stack SVĚTLA…` | Skládání hvězd, jako karta Skládání hvězd (také `panostack`). |
+| `panocli combine STACKY…` | Mono stacky několika filtrů spojené do barvy (Dodatečné úpravy, Spojit kanály). |
+| `panocli finish SNÍMEK` | Dodatečné úpravy: uložená předvolba, roztažení, světlo, barvy, velikost. |
+| `panocli timelapse SNÍMKY…` | Video timelapse (MP4, WebM, GIF) nebo číslované obrázky. |
+| `panocli run PROJEKT` | Uložený projekt, udělaný jako v okně (`.panoproj`, `.stackproj`, `.tlproj`). |
+
+**Panoramata:**
 
 ```
-panostack --mode freeze --horizon 0.62 --darks darks/ -o noc.tif svetla/
-panostack --mode trails --fade in --fill-gaps --auto-sky -o stopy.jpg svetla/
-panostack --preview svetla/            # rychlá kontrola, nic se neukládá
+panocli pano snimky/ -o pano.tif                          # všechny snímky ze složky
+panocli pano *.NEF --preset astro --projection spherical --auto-horizon \
+        --vignetting --crop -o mlecna_draha.tif
+panocli pano snimky/ --size 50 --save-project pano.panoproj -o male.jpg
+panocli run pano.panoproj -o pano.tif                     # projekt připravený v okně
 ```
 
-Na konci se vypíše přehled snímků a záznam postupu.
+`--preset` day, handheld, astro, deep-sky, macro nebo scan; `--projection` kterákoli
+z [Projekcí](#6-projekce) (např. `cylindrical`, `fisheye`, `little_planet`);
+`--blend` smart, feather, seam nebo average; `--yaw`, `--pitch`, `--roll`
+ve stupních; `--auto-horizon`; `--vignetting` (s přechody v každé fotce,
+`--no-gradients` bez nich), nebo `--corners EV` ručně; `--crop`
+(automatický ořez); `--fill` (vyplnit prázdná místa); `--size PROCENTA`;
+`--no-solve` (bez astrometrie). `--pairs` vypíše každou dvojici snímků: spárované body, inliery a zda byla přijata, nebo proč ne. Projekt si ponechá svá párování; `--rematch`
+páruje znovu.
+
+**Skládání hvězd:**
+
+```
+panocli stack --preset milky-way --darks darks/ -o noc.tif svetla/
+panocli stack --mode trails --fade in --fill-gaps --auto-sky -o stopy.jpg svetla/
+panocli stack --preset narrowband --darks darks/ --flats flats/ -o m16.fits svetla/
+panocli stack --preview svetla/                           # rychlá kontrola, nic se neukládá
+```
+
+Všechna nastavení karty mají svou volbu: předvolby (`milky-way`, `trails`,
+`deep-sky`, `narrowband`), kalibrační snímky, oblast oblohy (`--horizon`,
+`--auto-sky`, `--all-sky`), vyřazování, normalizace, extrakce pozadí
+(`--bgx`, `--bg-model rbf`, `--bg-strength`), kalibrace barev, roztažení,
+a pro filtry: `--filter 1=Ha` (filtrové kolo, které zapisuje jen pozici),
+`--palette SHO`, `--strength SII=2`, `--green`, `--magenta`,
+`--cal OIII:flats=Ha` (kalibrace filtru od jiného), `--plain` (jen stacky,
+bez barevného obrázku). Na konci se vypíše přehled snímků a záznam postupu.
+`panostack` je tentýž příkaz (`panostack VOLBY SVĚTLA…`).
+
+**Spojení kanálů, dodatečné úpravy, timelapse:**
+
+```
+panocli combine m16_Ha.fits m16_OIII.fits m16_SII.fits --palette SHO --green 0.6 -o m16.fits
+panocli combine cervena.fits=R zelena.fits=G modra.fits=B --stretch auto -o rgb.tif
+panocli finish pano.tif --preset "Můj noční vzhled" --long-edge 2048 -o forum.jpg
+panocli finish stack.fits --stretch auto --bgx --colorcal --saturation 1.2 -o vysledek.tif
+panocli timelapse snimky/ --fps 25 --resolution 4k --deflicker strong --zoom 0.1 -o noc.mp4
+```
+
+Filtr stacku se vezme z klíčového slova FILTER nebo z názvu, nebo se zadá
+za `=`. `--preset` použije předvolbu uloženou v kartě Dodatečné úpravy;
+`--look SOUBOR` načte soubor předvolby. Formát timelapse se řídí názvem
+výstupu (`.mp4`, `.webm`, `.gif`, jinak číslované obrázky); MP4 a WebM
+potřebují ffmpeg.
+
+**Méně paměti:** server, sdílený počítač nebo kontejner může programu dát
+méně paměti, než stroj má. Limity kontejnerů (cgroups na Linuxu) se dodrží
+samy; `PANOSTITCH_MAX_MEMORY=6` omezí program na 6 GB na každém systému
+(i v okně). Snímky se pak načítají po menším počtu a soubor příliš velký pro
+uložení řekne, jaká výstupní velikost se vejde.
 
 **Spojování z vlastního programu v Rustu:** přidejte PanoStitch jako závislost
 (`panostitch = { path = "…/PanoStitch" }` v souboru `Cargo.toml`), potom:
@@ -1434,7 +1510,8 @@ Skládání hvězd z kódu: vyplňte `stacker::StackConfig` (začněte od
 | Soubor | Účel |
 |---|---|
 | `panostitch` (`panostitch.exe`) | Program (okno). |
-| `panostack` (`panostack.exe`) | Skládání hvězd z příkazové řádky (`panostack --help`). |
+| `panocli` (`panocli.exe`) | Vše z příkazové řádky, bez okna (`panocli --help`). |
+| `panostack` (`panostack.exe`) | Skládání hvězd z příkazové řádky (`panostack --help`, totéž co `panocli stack`). |
 | `*.panoproj`, `*.stackproj`, `*.tlproj` | Vaše soubory projektů (kamkoli je uložíte). |
 | `ui.toml` ve složce nastavení | Přepínače vzhledu (viz [Spuštění programu](#12-spuštění-programu)). |
 | `remembered/`, `recent_projects.txt`, `last_folder.txt` ve složce nastavení | Nastavení pro příští spuštění, nedávné projekty, složka, ve které začínají dialogy. Smazáním začnete načisto. |
@@ -1442,8 +1519,6 @@ Skládání hvězd z kódu: vyplňte `stacker::StackConfig` (začněte od
 | `docs/manual_en.md`, `docs/manual_de.md`, `docs/manual_es.md`, `docs/manual_fr.md`, `docs/manual_pl.md` | Příručka v angličtině, němčině, španělštině, francouzštině a polštině. |
 
 Zdrojový kód (pro vlastní sestavení programu):
-
-**Síla** pod Extrakcí pozadí (také v Dodatečných úpravách) určuje, kolik z nalezeného gradientu se odebere: u velké mlhoviny nebo galaxie přes celý snímek vezme model její část za pozadí a ztmaví ji; nižší síla (např. 50 %) jí víc zachová. **Ukázat vzorky** ukáže, které čtverce se použily.
 
 | Cesta | Obsah |
 |---|---|
@@ -1453,6 +1528,7 @@ Zdrojový kód (pro vlastní sestavení programu):
 | `src/stacker/` | Skládání hvězd. |
 | `src/finish.rs` | Dodatečné úpravy: geometrie, roztažení (MTF, arcsinh, GHS), vyvážení bílé, světla, křivky, barvy, detail. |
 | `src/gui/` | Okno: čtyři karty, dialogy souborů, vestavěná příručka a texty okna v šesti jazycích (`i18n_*.rs`). |
-| `src/bin/` | Oba programy, `panostitch` a `panostack`. |
-| `tests/` | Testy: skládání na umělých nočních scénách, spojování, dodatečné úpravy, formáty souborů a karty okna. Spustíte je příkazem `cargo test --release`. |
+| `src/cli.rs` | Příkazová řádka (`panocli`). |
+| `src/bin/` | Programy: `panostitch` (okno), `panocli` a `panostack`. |
+| `tests/` | Testy: skládání na umělých nočních scénách, spojování, dodatečné úpravy, formáty souborů, karty okna (také proklikané jako uživatel) a příkazová řádka. Spustíte je příkazem `cargo test --release`. |
 | `examples/scripted.rs` | Použití spojování z vlastního kódu v Rustu. |

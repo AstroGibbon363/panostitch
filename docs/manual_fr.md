@@ -57,8 +57,9 @@ manuel se trouve aussi dans le programme, sous **? Aide** (F1).
 ### 1.1 Configuration requise
 
 - **Rien à installer.** Le programme est un seul fichier, `panostitch`
-  (`panostitch.exe` sous Windows), plus `panostack` pour empiler des étoiles en
-  ligne de commande. Sous Linux, il faut un pilote graphique avec OpenGL et X11
+  (`panostitch.exe` sous Windows), plus `panocli`, qui fait la même chose en
+  ligne de commande, sans fenêtre (voir
+  [Utilisation sans la fenêtre](#15-utilisation-sans-la-fenêtre)). Sous Linux, il faut un pilote graphique avec OpenGL et X11
   ou Wayland, comme sur tout bureau.
 - **Les fichiers RAW** ne demandent rien de plus : un décodeur RAW est intégré.
   `dcraw_emu` de LibRaw, RawTherapee, darktable ou dcraw sont aussi utilisés
@@ -71,7 +72,8 @@ manuel se trouve aussi dans le programme, sous **? Aide** (F1).
 
 Pour compiler le programme à partir du code source, il faut Rust
 (<https://rustup.rs>) : `cargo build --release` produit
-`target/release/panostitch` et `target/release/panostack`.
+`target/release/panostitch`, `target/release/panocli` et
+`target/release/panostack`.
 
 ### 1.2 Lancer le programme
 
@@ -94,7 +96,10 @@ panostitch nuit.tlproj              # s'ouvre dans l'onglet Timelapse
 - La fenêtre s'ouvre en une ou deux secondes. Si aucune n'apparaît, lancez le
   programme depuis un terminal : les messages d'erreur y sont affichés.
 - Les tâches longues utilisent au plus 85 % des cœurs du processeur et laissent
-  15 % de la mémoire libre, pour que l'ordinateur reste utilisable.
+  15 % de la mémoire libre, pour que l'ordinateur reste utilisable. Les photos
+  sont chargées autant à la fois que la mémoire libre le permet : un
+  ordinateur avec peu de mémoire en charge moins à la fois au lieu d'en
+  manquer.
 
 **Le premier démarrage** ouvre la **fenêtre d'accueil** : choisissez la langue
 (l'anglais si vous n'en choisissez pas d'autre), l'apparence (sombre ou claire,
@@ -243,10 +248,13 @@ valeur peut encore être changée ensuite.
 | Préréglage | Pour | Réglages principaux |
 |---|---|---|
 | **paysage de jour** | panoramas de jour, appareil tourné sur place | débruitage léger, homographie, cylindrique |
+| **à main levée / téléphone / intérieur** | photos à main levée (téléphone, appareil sans trépied), intérieurs, objets proches | plus de coins, appariement plus souple qui tolère les petits décalages de la main, homographie, cylindrique |
 | **astro / paysage de nuit** | ciels nocturnes, Voie lactée sur un paysage | fort débruitage, appariement plus souple, sphérique, seuil des coins plus haut (moins de faux coins dans le bruit). Luminosité : **Exposition automatique** ou **Exposition (EV)** ; les préréglages n'y touchent pas |
 | **mosaïque de ciel profond** | mosaïques de champs stellaires au télescope, p. ex. FITS | peu de débruitage (les étoiles sont minuscules), modèle de similitude (décalage + rotation de champ), pas d'affinage, rectilinéaire ; utilisez **Étirement automatique** |
 | **macro / microscope** | une lame ou une platine déplacée sous un appareil fixe | modèle de translation (les images ne font que se décaler), pas d'affinage, rectilinéaire |
 | **scan / document plat** | cartes, tableaux, documents photographiés par morceaux | modèle affine, pas d'affinage, rectilinéaire |
+
+Les photos en portrait sont redressées selon leur étiquette d'orientation (JPEG, TIFF et PNG de téléphones et d'appareils, comme les fichiers RAW), comme les montrent les autres programmes.
 
 ### 4.1 Images
 
@@ -540,7 +548,7 @@ transverses.
 | **montrer les images non reliées** | Montre aussi les images qui n'ont pas pu être reliées, sur une rangée sous le panorama, pour les placer à la main. |
 | **Exposition automatique** | Règle l'**Exposition** d'après l'aperçu actuel : la luminosité typique en gris moyen, sans écrêter plus que les 0,5 % les plus brillants (étoiles, lampes). |
 | **Égaliser** | Calcule des facteurs de luminosité par image pour que les recouvrements concordent. |
-| **◌ Vignetage** | Mesure les coins plus sombres des photos (vignetage) dans les recouvrements, avec la luminosité de chaque photo, et retire les deux : pas de bandes dans un ciel bleu ou nocturne dégagé là où les photos se rejoignent. Une seule courbe pour toutes les photos (un objectif). Cliquer à nouveau le désactive ; il est enregistré dans le projet. **Vignetage : coins plus sombres (EV)** en dessous règle la quantité à la main, même sans mesure (une chute simple alors) ; **Vignetage ±** dans *Corriger l'image choisie* change la part d'une photo (−1 aucune, +1 double). |
+| **◌ Vignetage** | Mesure les coins plus sombres des photos (vignetage) dans les recouvrements, avec la luminosité de chaque photo, et retire les deux : pas de bandes dans un ciel bleu ou nocturne dégagé là où les photos se rejoignent. Une seule courbe pour toutes les photos (un objectif). Cliquer à nouveau le désactive ; il est enregistré dans le projet. **Vignetage : coins plus sombres (EV)** en dessous règle la quantité à la main, même sans mesure (une chute simple alors) ; **Vignetage ±** dans *Corriger l'image choisie* change la part d'une photo (−1 aucune, +1 double). **Dégradés par photo** (activé) mesure aussi le dégradé propre à chaque photo, un côté plus clair que l'autre, et le retire : pour les raccords où le ciel s'est éclairci d'un côté pendant la prise du panorama (une ville, l'aube, la lune), un reflet, ou un objectif plus sombre d'un côté. Seul ce qui fait que les photos ne concordent pas est retiré ; le dégradé propre au ciel reste (pour l'extraction du fond ensuite). La ligne d'état indique le plus fort dégradé trouvé. |
 | **Réinitialiser les décalages** | Annule tous les déplacements manuels. |
 | **Recadrage automatique** | Coupe le panorama au plus grand rectangle entièrement couvert d'images, les bords noirs et irréguliers disparaissent. L'aperçu montre alors le résultat recadré, et **⬇ Enregistrer le panorama…** l'enregistre. La ligne d'état indique quelle part est gardée. Redressez d'abord l'horizon (tangage, roulis) ; un panorama courbé ne laisse qu'un rectangle étroit. |
 | **Annuler le recadrage** | Retire le recadrage. Il est aussi retiré automatiquement quand vous changez quoi que ce soit qui déplace les images (projection, focale, lacet, tangage, roulis, déplacements, appariement). |
@@ -957,7 +965,7 @@ réglages, **⬇ Enregistrer le résultat…** enregistre à nouveau.
 
 | Réglage | Effet |
 |---|---|
-| **Extraction du fond** | Soustrait un modèle lisse du fond du ciel (dégradés dus à la pollution lumineuse, à la Lune, au vignetage) ; le ciel garde son niveau moyen. Pour **Tout le ciel** (ciel profond), le **Modèle** peut être **RBF** : une surface souple passant par des cases d'échantillons du ciel, qui suit plusieurs halos ou un coin lumineux, ce qu'un polynôme ne peut pas ; **Échantillons par ligne** (cases le long du grand côté) et **Lissage** règlent la fidélité ; **Tolérance de la grille** règle jusqu'où une case peut dépasser avant de compter comme un objet (plus haut en garde plus), et **Afficher les échantillons** les marque sur le résultat (vert utilisé, rouge écarté). Les étoiles, galaxies, nébuleuses et la Voie lactée, ainsi que leurs abords, sont écartés des échantillons d'eux-mêmes. Les paysages (autres régions du ciel) utilisent le **Polynôme** du **Degré** choisi. |
+| **Extraction du fond** | Soustrait un modèle lisse du fond du ciel (dégradés dus à la pollution lumineuse, à la Lune, au vignetage) ; le ciel garde son niveau moyen. Pour **Tout le ciel** (ciel profond), le **Modèle** peut être **RBF** : une surface souple passant par des cases d'échantillons du ciel, qui suit plusieurs halos ou un coin lumineux, ce qu'un polynôme ne peut pas ; **Échantillons par ligne** (cases le long du grand côté) et **Lissage** règlent la fidélité ; **Tolérance de la grille** règle jusqu'où une case peut dépasser avant de compter comme un objet (plus haut en garde plus), et **Afficher les échantillons** les marque sur le résultat (vert utilisé, rouge écarté). Les étoiles, galaxies, nébuleuses et la Voie lactée, ainsi que leurs abords, sont écartés des échantillons d'eux-mêmes. Les paysages (autres régions du ciel) utilisent le **Polynôme** du **Degré** choisi. **Force** (aussi dans Post-traitement) règle quelle part du dégradé trouvé est retirée : sur une grande nébuleuse ou galaxie qui remplit l'image, le modèle en prend une partie pour du fond et l'assombrit ; une force plus basse (p. ex. 50 %) en garde davantage. |
 | **Calibration des couleurs** | **Auto** : rend le fond du ciel gris neutre et l'étoile moyenne blanche. **Manuel** : sur le résultat, tracez **▭ Zone de fond** sur du ciel vide et **▭ Référence blanche** sur ce qui doit être blanc en moyenne (un champ d'étoiles, une galaxie, une étoile semblable au Soleil) ; **Température** et **Teinte** ajustent en plus. Sans zones, seules température et teinte s'appliquent. |
 | **Réduire le bruit chromatique** | Supprime les points et taches de couleur : réduction du bruit par ondelettes sur les couches de couleur seulement, la luminosité reste exactement la même. |
 | **Pollution lumineuse** | **Ciel profond** : enlève une lueur lisse. **Irrégulière** : suit la lueur tuile par tuile (dômes de lumière des villes en grand-angle). **Intensité** règle la quantité retirée. Corrigez d'abord le vignetage (flats), sinon c'est pire. |
@@ -1006,8 +1014,8 @@ panneaux garde leur luminosité et leurs couleurs identiques.
   sinon.
 - Pour traiter dans d'autres programmes, enregistrez en `.fits` et activez
   **Linéaire (pour traitement)**.
-- Depuis un terminal, `panostack` empile sans la fenêtre ; `panostack --help`
-  liste ses options (voir [Utilisation sans la fenêtre](#15-utilisation-sans-la-fenêtre)).
+- Depuis un terminal, `panocli stack` empile sans la fenêtre ;
+  `panocli stack --help` liste ses options (voir [Utilisation sans la fenêtre](#15-utilisation-sans-la-fenêtre)).
 
 ### 8.9 Filtres et bande étroite (caméras mono)
 
@@ -1035,6 +1043,9 @@ dossier suffit) :
   des flats par filtre, ou un jeu pour tous. Un filtre resté sans flats ou
   darks est affiché en orange. Les darks de plusieurs temps de pose sont
   choisis selon le temps de pose des images de lumière.
+- **Peu d'images d'un filtre :** un filtre avec seulement 2 ou 3 images est
+  moyenné (rejeter les valeurs aberrantes demande au moins 4 images) ; les
+  autres sont empilés comme choisi.
 
 Avec deux filtres ou plus, **Démarrer** empile chaque filtre à part (mono :
 un tiers de la mémoire et du temps), aligne les empilements entre eux sur
@@ -1444,18 +1455,19 @@ ou TIFF, pas en JPEG ou PNG.
 | **Les images FITS paraissent vertes** | Les images brutes de caméras couleur ne sont pas équilibrées en blanc. Empilez-les et calibrez les couleurs d'abord, ou corrigez la couleur du résultat dans un logiciel d'astronomie. |
 | **Peu de points clés jaunes** | Baissez le **Seuil des coins** ; montez **Points clés max.** ; montez **Taille de détection (px)**. |
 | **Points clés surtout sur l'herbe, le ciel ou le bruit** | Montez **Débruitage (σ px)** à 2–3. |
-| **Images marquées UNLINKED** | Regardez-les : chevauchent-elles vraiment une autre image ? Montez **Test du ratio** (0,85–0,9) et **Distance max.** (0,4), baissez **Inliers min.**, montez **Débruitage (σ px)**, puis **Apparier** à nouveau. Si cela échoue encore, activez **montrer les images non reliées** et placez-les avec **Ctrl+glisser**. |
+| **Images marquées UNLINKED** | Regardez-les : chevauchent-elles vraiment une autre image ? Photos à main levée (téléphone) : choisissez le préréglage **à main levée / téléphone / intérieur** et **Apparier** de nouveau. Montez **Test du ratio** (0,85–0,9) et **Distance max.** (0,4), baissez **Inliers min.**, montez **Débruitage (σ px)**, puis **Apparier** à nouveau. Si cela échoue encore, activez **montrer les images non reliées** et placez-les avec **Ctrl+glisser**. |
 | **Un trou au zénith, ou des images de ciel seul non reliées (UNLINKED)** | Utilisez les fichiers RAW (leur focale et leur heure de prise sont nécessaires), gardez **toutes les paires** et cliquez de nouveau sur **Apparier** : les images de ciel seul sont alors appariées par leurs étoiles. Chaque image de ciel a besoin de quelques dizaines d'étoiles et d'un bon recouvrement avec ses voisines. |
 | **Rangées vers le bas (ou le nadir) non reliées** | Le sol photographié de près se décale au moindre mouvement de l'appareil (parallaxe), et l'herbe de nuit n'est presque que du bruit. Prenez les rangées du sol avec une tête panoramique qui tourne autour de l'objectif, ou masquez le nadir après coup. |
 | **Nuages, eau ou autres choses qui bougent** | Ils changent d'une prise à l'autre et ne peuvent pas être appariés de façon fiable (les images ne montrant que des nuages restent en général non reliées). Photographiez ces parties vite, l'une après l'autre, ou placez-les à la main. |
 | **Une mauvaise paire est utilisée** (lignes dans tous les sens, images au mauvais endroit) | Sélectionnez-la dans le menu **Paire** et cliquez sur **Écarter la paire**. Avec **affiner** activé, la plupart de ces paires sont rejetées automatiquement. |
 | **Fantômes (objets dédoublés)** | Gardez **affiner** activé et utilisez **Fusion → intelligent** (par défaut). Les problèmes restants viennent de choses qui ont changé entre les prises (p. ex. une lampe allumée sur une seule photo), ou de la **parallaxe** : les objets proches se décalent par rapport au fond quand l'appareil ne tourne pas autour de son objectif (le « point nodal »). |
 | **Marches de luminosité visibles** | **◌ Vignetage** (bandes dans un ciel clair) ou **Égaliser**, puis affinez image par image avec **Luminosité (sél.)**. |
+| **Un raccord où une photo est plus claire d'un côté** | **◌ Vignetage** avec **Dégradés par photo** activé : le ciel s'est éclairci pendant la prise de vue (lumières d'une ville, aube, lune), ou un reflet. |
 | **Horizon courbé** | Ajustez **Tangage (°)** (et **Roulis (°)** s'il penche). |
 | **Haut ou bas très étiré** | Utilisez la projection **sphérique** ; la ligne d'état la propose quand le panorama monte ou descend très loin. |
 | **Panorama comprimé ou étiré** | Ajustez **Focale (× auto)**. |
 | **Panorama énorme et déformé** | Une mauvaise paire (vérifiez les paires), ou utilisez **sphérique** / **cylindrique** au lieu de rectilinéaire. |
-| **Lent ou mémoire insuffisante** | Activez **RAW en demi-taille** avant le chargement ; baissez **Taille de l'aperçu (px)**. Les images en pleine résolution demandent environ 12 octets par pixel chacune, environ 300 Mo pour une image de 24 Mpx. Avec beaucoup d'images, l'appariement *toutes les paires* prend plus de temps ; *grille* est plus rapide si vous connaissez la disposition. |
+| **Lent ou mémoire insuffisante** | Activez **RAW en demi-taille** avant le chargement ; baissez **Taille de l'aperçu (px)**. Les images en pleine résolution demandent environ 12 octets par pixel chacune, environ 300 Mo pour une image de 24 Mpx (75 Mo en demi-taille). Avec beaucoup d'images, l'appariement *toutes les paires* prend plus de temps ; *grille* est plus rapide si vous connaissez la disposition. Quand l'enregistrement demande plus de mémoire qu'il n'en reste, le message indique quelle **Taille de sortie** convient. |
 | **Le recadrage automatique ne garde qu'une fine bande** | Le panorama est courbé. Redressez-le d'abord avec **Tangage (°)** et **Roulis (°)** (et choisissez une projection adaptée), puis **Recadrage automatique** à nouveau. |
 | **Un projet s'ouvre sans certaines images** | La ligne d'état liste les fichiers manquants. Ils ont été déplacés ou renommés, et pas avec le fichier de projet. Remettez-les en place, ou ajoutez-les à nouveau et appariez. |
 | **Annuler ne fait rien** | L'annulation porte sur des changements stabilisés ; attendez un instant après le dernier changement. Pendant une étape (*Occupé*), l'annulation attend. |
@@ -1465,17 +1477,86 @@ ou TIFF, pas en JPEG ou PNG.
 
 ## 15. Utilisation sans la fenêtre
 
-**Empilement d'étoiles depuis un terminal :** `panostack` fait le même
-empilement que l'onglet Empilement d'étoiles. `panostack --help` liste toutes
-les options. Exemples :
+`panocli` (`panocli.exe`) fait ce que font les onglets, sans fenêtre : sur un
+serveur, par SSH, dans un script ou pour une série de panoramas pendant la
+nuit. Il exécute le code même de la fenêtre, les résultats sont donc les
+mêmes, et il ne modifie jamais les réglages de la fenêtre. `panocli --help`
+liste les commandes, `panocli COMMANDE --help` les options de l'une d'elles.
+La progression s'affiche dans le terminal (`--quiet` : rien) ; le code de
+sortie vaut 0 quand le fichier a été écrit, 1 avec un message d'erreur sinon.
+
+| Commande | Ce qu'elle fait |
+|---|---|
+| `panocli pano IMAGES…` | Un panorama, comme l'onglet Panorama (images, un dossier ou un `.panoproj`). |
+| `panocli stack LIGHTS…` | Empilement d'étoiles, comme l'onglet Empilement d'étoiles (aussi `panostack`). |
+| `panocli combine EMPILEMENTS…` | Des empilements mono de plusieurs filtres combinés en couleur (Post-traitement, Combiner les canaux). |
+| `panocli finish IMAGE` | Post-traitement : un préréglage enregistré, étirement, lumière, couleur, taille. |
+| `panocli timelapse IMAGES…` | Une vidéo timelapse (MP4, WebM, GIF) ou des images numérotées. |
+| `panocli run PROJET` | Un projet enregistré, réalisé comme dans la fenêtre (`.panoproj`, `.stackproj`, `.tlproj`). |
+
+**Panoramas :**
 
 ```
-panostack --mode freeze --horizon 0.62 --darks darks/ -o nuit.tif lights/
-panostack --mode trails --fade in --fill-gaps --auto-sky -o files.jpg lights/
-panostack --preview lights/            # vérification rapide, rien n'est enregistré
+panocli pano photos/ -o pano.tif                          # toutes les images d'un dossier
+panocli pano *.NEF --preset astro --projection spherical --auto-horizon \
+        --vignetting --crop -o voie_lactee.tif
+panocli pano photos/ --size 50 --save-project pano.panoproj -o petit.jpg
+panocli run pano.panoproj -o pano.tif                     # un projet préparé dans la fenêtre
 ```
 
-Le rapport des images et le journal du traitement sont affichés à la fin.
+`--preset` day, handheld, astro, deep-sky, macro ou scan ; `--projection` l'une des
+[Projections](#6-projections) (p. ex. `cylindrical`, `fisheye`,
+`little_planet`) ; `--blend` smart, feather, seam ou average ; `--yaw`,
+`--pitch`, `--roll` en degrés ; `--auto-horizon` ; `--vignetting` (avec les
+dégradés par photo, `--no-gradients` sans), ou `--corners EV` à la main ;
+`--crop` (recadrage automatique) ; `--fill` (remplir les zones vides) ;
+`--size POURCENT` ; `--no-solve` (sans résolution astrométrique). `--pairs` affiche chaque paire d'images : points appariés, inliers, et si elle a été acceptée ou pourquoi pas. Un projet
+garde ses appariements ; `--rematch` apparie de nouveau.
+
+**Empilement d'étoiles :**
+
+```
+panocli stack --preset milky-way --darks darks/ -o nuit.tif lights/
+panocli stack --mode trails --fade in --fill-gaps --auto-sky -o filees.jpg lights/
+panocli stack --preset narrowband --darks darks/ --flats flats/ -o m16.fits lights/
+panocli stack --preview lights/                          # vérification rapide, rien n'est enregistré
+```
+
+Tous les réglages de l'onglet ont leur option : les préréglages
+(`milky-way`, `trails`, `deep-sky`, `narrowband`), les images de calibration,
+la région du ciel (`--horizon`, `--auto-sky`, `--all-sky`), le rejet, la
+normalisation, l'extraction du fond (`--bgx`, `--bg-model rbf`,
+`--bg-strength`), l'étalonnage des couleurs, l'étirement et, pour les
+filtres : `--filter 1=Ha` (une roue à filtres qui n'écrit que sa position),
+`--palette SHO`, `--strength SII=2`, `--green`, `--magenta`,
+`--cal OIII:flats=Ha` (la calibration d'un filtre prise d'un autre),
+`--plain` (les empilements seuls, sans image couleur). Le rapport des images
+et le journal du traitement s'affichent à la fin. `panostack` est la même
+commande (`panostack OPTIONS LIGHTS…`).
+
+**Combiner, post-traiter, timelapses :**
+
+```
+panocli combine m16_Ha.fits m16_OIII.fits m16_SII.fits --palette SHO --green 0.6 -o m16.fits
+panocli combine rouge.fits=R vert.fits=G bleu.fits=B --stretch auto -o rgb.tif
+panocli finish pano.tif --preset "Mon rendu de nuit" --long-edge 2048 -o forum.jpg
+panocli finish stack.fits --stretch auto --bgx --colorcal --saturation 1.2 -o resultat.tif
+panocli timelapse images/ --fps 25 --resolution 4k --deflicker strong --zoom 0.1 -o nuit.mp4
+```
+
+Le filtre d'un empilement vient de son mot-clé FILTER ou de son nom, ou est
+donné après `=`. `--preset` utilise un préréglage enregistré dans l'onglet
+Post-traitement ; `--look FICHIER` lit un fichier de préréglage. Le format du
+timelapse suit le nom de sortie (`.mp4`, `.webm`, `.gif`, sinon des images
+numérotées) ; MP4 et WebM demandent ffmpeg.
+
+**Moins de mémoire :** un serveur, un ordinateur partagé ou un conteneur
+peuvent donner au programme moins de mémoire que la machine n'en a. Les
+limites des conteneurs (cgroups de Linux) sont respectées d'elles-mêmes ;
+`PANOSTITCH_MAX_MEMORY=6` limite le programme à 6 Go sur tout système (aussi
+dans la fenêtre). Les images sont alors chargées moins à la fois, et un
+fichier trop grand pour être enregistré indique quelle taille de sortie
+convient.
 
 **Assembler depuis votre propre programme Rust :** ajoutez PanoStitch comme
 dépendance (`panostitch = { path = "…/PanoStitch" }` dans votre `Cargo.toml`),
@@ -1540,7 +1621,8 @@ partir de `StackConfig::default()`) et appelez
 | Fichier | Rôle |
 |---|---|
 | `panostitch` (`panostitch.exe`) | Le programme (la fenêtre). |
-| `panostack` (`panostack.exe`) | Empilement d'étoiles en ligne de commande (`panostack --help`). |
+| `panocli` (`panocli.exe`) | Tout en ligne de commande, sans fenêtre (`panocli --help`). |
+| `panostack` (`panostack.exe`) | Empilement d'étoiles en ligne de commande (`panostack --help`, la même chose que `panocli stack`). |
 | `*.panoproj`, `*.stackproj`, `*.tlproj` | Vos fichiers de projet (où que vous les enregistriez). |
 | `ui.toml` dans le dossier de réglages | Les interrupteurs d'apparence et la langue (voir [Lancer le programme](#12-lancer-le-programme)). |
 | `remembered/`, `recent_projects.txt`, `last_folder.txt` dans le dossier de réglages | Les réglages gardés pour la session suivante, les projets récents, le dossier où s'ouvrent les boîtes de dialogue. Supprimez-les pour repartir de zéro. |
@@ -1548,8 +1630,6 @@ partir de `StackConfig::default()`) et appelez
 | `docs/manual_en.md`, `docs/manual_cs.md`, `docs/manual_de.md`, `docs/manual_es.md`, `docs/manual_pl.md` | Le manuel en anglais, tchèque, allemand, espagnol et polonais. |
 
 Code source (pour compiler le programme vous-même) :
-
-**Force** sous Extraction du fond (aussi dans Post-traitement) règle quelle part du gradient trouvé est retirée : sur une grande nébuleuse ou galaxie qui remplit l'image, le modèle en prend une partie pour du fond et l'assombrit ; une force plus basse (p. ex. 50 %) en garde davantage. **Afficher les échantillons** montre quelles cases ont servi.
 
 | Chemin | Contenu |
 |---|---|
@@ -1559,6 +1639,7 @@ Code source (pour compiler le programme vous-même) :
 | `src/stacker/` | Empilement d'étoiles. |
 | `src/finish.rs` | Post-traitement : géométrie, étirements (MTF, arcsinh, GHS), balance des blancs, lumière, courbes, couleur, détail. |
 | `src/gui/` | La fenêtre : les quatre onglets, les boîtes de dialogue, le manuel intégré et les textes de la fenêtre en six langues (`i18n_*.rs`). |
-| `src/bin/` | Les deux programmes, `panostitch` et `panostack`. |
-| `tests/` | Tests : empilement sur des scènes nocturnes synthétiques, assemblage, post-traitement, formats de fichier et les onglets de la fenêtre. Lancez-les avec `cargo test --release`. |
+| `src/cli.rs` | La ligne de commande (`panocli`). |
+| `src/bin/` | Les programmes : `panostitch` (la fenêtre), `panocli` et `panostack`. |
+| `tests/` | Tests : empilement sur des scènes nocturnes synthétiques, assemblage, post-traitement, formats de fichier, les onglets de la fenêtre (aussi cliqués comme le ferait un utilisateur) et la ligne de commande. Lancez-les avec `cargo test --release`. |
 | `examples/scripted.rs` | Utiliser l'assemblage depuis votre propre code Rust. |

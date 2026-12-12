@@ -185,7 +185,9 @@ fn fits_image(bytes: &[u8], data: usize, hdr: &Header, bitpix: i64, dims: &[usiz
         -64 => a.extend(raw.chunks_exact(8).map(|c| f64::from_be_bytes(c.try_into().unwrap()) as f32)),
         _ => return Err(format!("Unsupported BITPIX {bitpix}")),
     }
-    a.iter_mut().for_each(|v| *v = *v * bscale + bzero);
+    if bitpix < 0 {
+        a.iter_mut().for_each(|v| *v = *v * bscale + bzero);
+    }
     // Scale to about 0…1.
     let top = if bitpix > 0 {
         let bits = (8 * bp) as i32;
@@ -214,7 +216,12 @@ fn fits_image(bytes: &[u8], data: usize, hdr: &Header, bitpix: i64, dims: &[usiz
             }
         }
     };
-    a.iter_mut().for_each(|v| *v = if v.is_finite() { *v / top } else { 0.0 });
+    if bitpix > 0 {
+        // integers: offset and scale in one pass (always finite)
+        a.iter_mut().for_each(|v| *v = (*v * bscale + bzero) / top);
+    } else {
+        a.iter_mut().for_each(|v| *v = if v.is_finite() { *v / top } else { 0.0 });
+    }
     let (w, h) = (dims[0], dims[1]);
     let planes = if dims.len() >= 3 { dims[2] } else { 1 };
     // FITS stores x (NAXIS1) fastest, rows bottom first by default.
@@ -239,6 +246,17 @@ fn fits_image(bytes: &[u8], data: usize, hdr: &Header, bitpix: i64, dims: &[usiz
         String::new()
     };
     let pat = cfa.pattern(&pat);
+    let order = hdr.get("ROWORDER").map(|v| v.as_str().trim().to_uppercase()).unwrap_or_else(|| "BOTTOM-UP".into());
+    let flip = order != "TOP-DOWN";
+    if planes == 1 && !bayer.contains(&pat.as_str()) {
+        // Mono: straight into the image, rows flipped on the way (one copy, not three).
+        let mut px = Vec::with_capacity(w * h);
+        for i in 0..h {
+            let r = if flip { h - 1 - i } else { i };
+            px.extend(a[r * w..(r + 1) * w].iter().map(|&v| [v, v, v]));
+        }
+        return Ok(Img { w, h, px });
+    }
     let mut img = if planes == 1 && bayer.contains(&pat.as_str()) {
         debayer(&plane(0), &pat, half)
     } else if planes >= 3 {
@@ -247,8 +265,7 @@ fn fits_image(bytes: &[u8], data: usize, hdr: &Header, bitpix: i64, dims: &[usiz
     } else {
         plane(0).map(|v| [v, v, v])
     };
-    let order = hdr.get("ROWORDER").map(|v| v.as_str().trim().to_uppercase()).unwrap_or_else(|| "BOTTOM-UP".into());
-    if order != "TOP-DOWN" {
+    if flip {
         img = img.flip_rows();
     }
     Ok(img)

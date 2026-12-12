@@ -499,6 +499,8 @@ pub struct ComposeParams {
     pub vignette: [f64; 3],
     /// Each rendered photo's share of it (1 = as `vignette`, 0 = none; missing: 1).
     pub vignette_k: Vec<f64>,
+    /// Each rendered photo's own gradient, taken out (see `vignette::ln_tilt`; missing: none).
+    pub tilts: Vec<[f64; 2]>,
 }
 
 /// A dab of a source mask: a disc in the photo's own pixels (1-based), adding
@@ -629,7 +631,7 @@ impl ComposeParams {
 
 impl Default for ComposeParams {
     fn default() -> Self {
-        Self { scale: 1.0, projection: Projection::Rectilinear, f: 1000.0, c: [0.0, 0.0], blend: Blend::Feather, lenses: Vec::new(), sharpness: 1.0, deghost: 0.12, levels: None, sky: None, force: None, vignette: [0.0; 3], vignette_k: Vec::new() }
+        Self { scale: 1.0, projection: Projection::Rectilinear, f: 1000.0, c: [0.0, 0.0], blend: Blend::Feather, lenses: Vec::new(), sharpness: 1.0, deghost: 0.12, levels: None, sky: None, force: None, vignette: [0.0; 3], vignette_k: Vec::new(), tilts: Vec::new() }
     }
 }
 
@@ -708,7 +710,10 @@ impl<S: Sample> Sampler<'_, S> {
             col = [(col[0] + d[0]).max(0.0), (col[1] + d[1]).max(0.0), (col[2] + d[2]).max(0.0)];
         }
         let k = p.vignette_k.get(i).copied().unwrap_or(1.0);
-        let v = if p.vignette == [0.0; 3] || k == 0.0 { 1.0 } else { (-k * super::vignette::ln_falloff(&p.vignette, super::vignette::radius2(ox, oy, h, w))).exp() };
+        let mut v = if p.vignette == [0.0; 3] || k == 0.0 { 1.0 } else { (-k * super::vignette::ln_falloff(&p.vignette, super::vignette::radius2(ox, oy, h, w))).exp() };
+        if let Some(&t) = p.tilts.get(i).filter(|t| **t != [0.0; 2]) {
+            v *= (-super::vignette::ln_tilt(t, ox, oy, h, w)).exp();
+        }
         let col = col.scale((self.gains[i] * v) as f32);
         Some((col, wt, dist))
     }
@@ -884,16 +889,20 @@ pub fn compose<S: Sample>(imgs: &[&S], g: &[M3], box_: (f64, f64, f64, f64), p: 
             // Not right up to the chosen photo's edge: the switch happens inside
             // the overlap, where the multi-band blend makes it gradual.
             let margin = 0.06 * sizes[ki].0.min(sizes[ki].1) as f64;
-            for (y, x) in pix {
-                // A photo asked for by a source mask stays.
-                if fmap.is_some_and(|(_, fm)| fm[y * wc + x] > 0.5) {
-                    continue;
-                }
-                if let Some((_, _, dist)) = s.sample(ki, (x + 1) as f64, (y + 1) as f64) {
-                    if dist >= margin {
-                        sel[y * wc + x] = kbest;
+            // (sampling is the slow part: in parallel, then set)
+            let take: Vec<usize> = pix
+                .par_iter()
+                .filter_map(|&(y, x)| {
+                    // A photo asked for by a source mask stays.
+                    if fmap.is_some_and(|(_, fm)| fm[y * wc + x] > 0.5) {
+                        return None;
                     }
-                }
+                    let (_, _, dist) = s.sample(ki, (x + 1) as f64, (y + 1) as f64)?;
+                    (dist >= margin).then_some(y * wc + x)
+                })
+                .collect();
+            for k in take {
+                sel[k] = kbest;
             }
         }
     }
@@ -994,12 +1003,12 @@ pub fn largest_rectangle(m: &Bits) -> Option<((usize, usize), (usize, usize))> {
 
 // One step down / up a Gaussian pyramid: level-l pixel i sits at level-(l+1) position (i+1)/2.
 fn pyr_down<T: Px>(a: &Image<T>) -> Image<T> {
-    let b = blur(a, 1.0);
-    let (h, w) = (a.h.div_ceil(2), a.w.div_ceil(2));
-    Image::from_fn(h, w, |i, j| b.at(2 * i, 2 * j))
+    crate::image::blur_half(a, 1.0)
 }
 fn pyr_up<T: Px>(a: &Image<T>, h: usize, w: usize) -> Image<T> {
-    Image::from_fn(h, w, |i, j| bilinear(a, (i as f64 + 2.0) / 2.0, (j as f64 + 2.0) / 2.0))
+    let ys: Vec<f64> = (0..h).map(|i| (i as f64 + 2.0) / 2.0).collect();
+    let xs: Vec<f64> = (0..w).map(|j| (j as f64 + 2.0) / 2.0).collect();
+    crate::image::bilinear_grid(a, &ys, &xs)
 }
 
 /// Multi-band blending (Burt & Adelson): fine detail comes from the photo chosen
@@ -1061,15 +1070,17 @@ fn multiband<S: Sample>(s: &Sampler<S>, n: usize, sel: &[i32], covered: &Gray, h
         let mut gw: Vec<Gray> = Vec::new();
         for l in 0..=lmax {
             gi.push(iv.zip_map(&vl, |c, v| if v > 1e-3 { c.scale(1.0 / v) } else { Rgb::zero() }));
-            gv.push(vl.clone());
-            gw.push(wl.clone());
-            if l == lmax {
-                break;
+            if l < lmax {
+                iv = pyr_down(&iv);
+                let (v, w) = (pyr_down(&vl), pyr_down(&wl));
+                gv.push(std::mem::replace(&mut vl, v));
+                gw.push(std::mem::replace(&mut wl, w));
+            } else {
+                gv.push(std::mem::replace(&mut vl, Gray::new(0, 0)));
+                gw.push(std::mem::replace(&mut wl, Gray::new(0, 0)));
             }
-            iv = pyr_down(&iv);
-            vl = pyr_down(&vl);
-            wl = pyr_down(&wl);
         }
+        drop(iv);
         // Pull-push: outside the photo, continue each level smoothly from the coarser one.
         {
             let valid: Vec<bool> = gv[lmax].px.iter().map(|&v| v > 1e-3).collect();
@@ -1091,8 +1102,11 @@ fn multiband<S: Sample>(s: &Sampler<S>, n: usize, sel: &[i32], covered: &Gray, h
         }
         for l in (0..lmax).rev() {
             let up = pyr_up(&gi[l + 1], gi[l].h, gi[l].w);
-            let px: Vec<Rgb> = (0..gi[l].len()).map(|k| if gv[l].px[k] > 1e-3 { gi[l].px[k] } else { up.px[k] }).collect();
-            gi[l] = Img::from_vec(gi[l].h, gi[l].w, px);
+            gi[l].px.par_iter_mut().zip(gv[l].px.par_iter()).zip(up.px.par_iter()).for_each(|((g, &v), &u)| {
+                if v <= 1e-3 {
+                    *g = u;
+                }
+            });
         }
         for l in 0..=lmax {
             let lap = if l == lmax {
@@ -1111,16 +1125,15 @@ fn multiband<S: Sample>(s: &Sampler<S>, n: usize, sel: &[i32], covered: &Gray, h
             if hh == 0 || ww == 0 {
                 continue;
             }
-            let numl = &mut num[l];
-            let denl = &mut den[l];
-            for r in 0..hh {
+            let gwl = &gw[l];
+            let rows = num[l].px[oy * dw..(oy + hh) * dw].par_chunks_mut(dw).zip(den[l].px[oy * dw..(oy + hh) * dw].par_chunks_mut(dw));
+            rows.enumerate().for_each(|(r, (nrow, drow))| {
                 for c in 0..ww {
-                    let wgt = gw[l].px[r * lap.w + c];
-                    let k = (oy + r) * dw + ox + c;
-                    numl.px[k] = numl.px[k].add(lap.px[r * lap.w + c].scale(wgt));
-                    denl.px[k] += wgt;
+                    let wgt = gwl.px[r * lap.w + c];
+                    nrow[ox + c] = nrow[ox + c].add(lap.px[r * lap.w + c].scale(wgt));
+                    drow[ox + c] += wgt;
                 }
-            }
+            });
         }
     }
     let lev: Vec<Img> = (0..=lmax).map(|l| num[l].zip_map(&den[l], |c, d| if d > 1e-6 { c.scale(1.0 / d) } else { Rgb::zero() })).collect();

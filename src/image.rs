@@ -232,32 +232,74 @@ pub fn blur<T: Px>(a: &Image<T>, sigma: f64) -> Image<T> {
     let k = gauss_kernel(sigma);
     let r = (k.len() / 2) as i64;
     let (h, w) = (a.h as i64, a.w as i64);
-    // Vertical pass.
+    // Vertical pass: whole rows at a time (contiguous, the compiler vectorises it).
     let mut b = Image::<T>::new(a.h, a.w);
     b.px.par_chunks_mut(a.w).enumerate().for_each(|(i, row)| {
-        for (j, out) in row.iter_mut().enumerate() {
-            let mut s = T::zero();
-            for t in -r..=r {
-                let ii = (i as i64 + t).clamp(0, h - 1) as usize;
-                s = s.add(a.px[ii * a.w + j].scale(k[(t + r) as usize]));
+        for t in -r..=r {
+            let ii = (i as i64 + t).clamp(0, h - 1) as usize;
+            let kt = k[(t + r) as usize];
+            for (out, p) in row.iter_mut().zip(&a.px[ii * a.w..(ii + 1) * a.w]) {
+                *out = out.add(p.scale(kt));
             }
-            *out = s;
         }
     });
-    // Horizontal pass.
+    // Horizontal pass: the inside tap by tap over the whole row (vectorises; the
+    // same order of additions per pixel), the borders clamped.
     let mut c = Image::<T>::new(a.h, a.w);
     c.px.par_chunks_mut(a.w).enumerate().for_each(|(i, row)| {
         let src = &b.px[i * a.w..(i + 1) * a.w];
-        for (j, out) in row.iter_mut().enumerate() {
+        let ru = r as usize;
+        let inner = if a.w > 2 * ru { ru..a.w - ru } else { 0..0 };
+        for (t, &kt) in k.iter().enumerate().filter(|_| !inner.is_empty()) {
+            let n = inner.len();
+            for (out, p) in row[inner.clone()].iter_mut().zip(&src[inner.start + t - ru..inner.start + t - ru + n]) {
+                *out = out.add(p.scale(kt));
+            }
+        }
+        for j in (0..a.w).filter(|j| !inner.contains(j)) {
             let mut s = T::zero();
             for t in -r..=r {
                 let jj = (j as i64 + t).clamp(0, w - 1) as usize;
                 s = s.add(src[jj].scale(k[(t + r) as usize]));
             }
-            *out = s;
+            row[j] = s;
         }
     });
     c
+}
+
+/// `blur(a, sigma)` at the pixels (2i, 2j) only: the step down a Gaussian
+/// pyramid, a quarter of the work of blurring everything (the same sums).
+pub fn blur_half<T: Px>(a: &Image<T>, sigma: f64) -> Image<T> {
+    let (h2, w2) = (a.h.div_ceil(2), a.w.div_ceil(2));
+    if sigma <= 0.0 || a.is_empty() {
+        return Image::from_fn(h2, w2, |i, j| a.at(2 * i, 2 * j));
+    }
+    let k = gauss_kernel(sigma);
+    let r = (k.len() / 2) as i64;
+    let (h, w) = (a.h as i64, a.w as i64);
+    let mut out = Image::<T>::new(h2, w2);
+    out.px.par_chunks_mut(w2).enumerate().for_each(|(i, orow)| {
+        // vertical pass of row 2i, whole width
+        let mut row = vec![T::zero(); a.w];
+        for t in -r..=r {
+            let ii = (2 * i as i64 + t).clamp(0, h - 1) as usize;
+            let kt = k[(t + r) as usize];
+            for (o, p) in row.iter_mut().zip(&a.px[ii * a.w..(ii + 1) * a.w]) {
+                *o = o.add(p.scale(kt));
+            }
+        }
+        // horizontal pass at the even columns
+        for (j, o) in orow.iter_mut().enumerate() {
+            let mut s = T::zero();
+            for t in -r..=r {
+                let jj = (2 * j as i64 + t).clamp(0, w - 1) as usize;
+                s = s.add(row[jj].scale(k[(t + r) as usize]));
+            }
+            *o = s;
+        }
+    });
+    out
 }
 
 /// Average k×k blocks (fast integer downscale).
@@ -294,6 +336,30 @@ pub fn bilinear<T: Px>(img: &Image<T>, y: f64, x: f64) -> T {
     let top = p(y0, x0).scale(1.0 - dx).add(p(y0, x1).scale(dx));
     let bot = p(y1, x0).scale(1.0 - dx).add(p(y1, x1).scale(dx));
     top.scale(1.0 - dy).add(bot.scale(dy))
+}
+
+/// Bilinear interpolation on a separable grid: output pixel (i, j) is
+/// `bilinear(img, ys[i], xs[j])`, exactly, with the per-axis work (rounding,
+/// clamping) done once per row and column instead of per pixel.
+pub fn bilinear_grid<T: Px>(img: &Image<T>, ys: &[f64], xs: &[f64]) -> Image<T> {
+    let axis = |v: f64, n: usize| {
+        let n = n as i64;
+        let v0 = (v.floor() as i64).clamp(1, (n - 1).max(1));
+        let v1 = (v0 + 1).min(n);
+        ((v0 - 1) as usize, (v1 - 1) as usize, ((v - v0 as f64) as f32).clamp(0.0, 1.0))
+    };
+    let xt: Vec<(usize, usize, f32)> = xs.iter().map(|&x| axis(x, img.w)).collect();
+    let mut out = Image::<T>::new(ys.len(), xs.len());
+    out.px.par_chunks_mut(xs.len().max(1)).zip(ys.par_iter()).for_each(|(row, &y)| {
+        let (y0, y1, dy) = axis(y, img.h);
+        let (r0, r1) = (img.row(y0), img.row(y1));
+        for (o, &(x0, x1, dx)) in row.iter_mut().zip(&xt) {
+            let top = r0[x0].scale(1.0 - dx).add(r0[x1].scale(dx));
+            let bot = r1[x0].scale(1.0 - dx).add(r1[x1].scale(dx));
+            *o = top.scale(1.0 - dy).add(bot.scale(dy));
+        }
+    });
+    out
 }
 
 /// Resize by `ratio` (≤ 1 gives an anti-aliased downscale).
@@ -358,18 +424,79 @@ pub fn to_full(v: f64, s: f64) -> f64 {
 // Statistics
 // --------------------------------------------------------------------------
 
-/// Median of a slice (sorted in place); NaN for an empty slice.
+/// Median of a slice (reordered in place); NaN for an empty slice.
 pub fn median(v: &mut [f32]) -> f32 {
     let n = v.len();
     if n == 0 {
         return f32::NAN;
     }
-    v.sort_unstable_by(|a, b| a.total_cmp(b));
+    // Selection, not a full sort (the median of every pixel's frames when stacking).
+    let (lo, m, _) = v.select_nth_unstable_by(n / 2, |a, b| a.total_cmp(b));
+    let m = *m;
     if n % 2 == 1 {
-        v[n / 2]
+        m
     } else {
-        0.5 * (v[n / 2 - 1] + v[n / 2])
+        // The largest of the lower half.
+        0.5 * (lo.iter().copied().fold(f32::NEG_INFINITY, |a, b| if b.total_cmp(&a).is_gt() { b } else { a }) + m)
     }
+}
+
+/// A 16-bit float (IEEE half, as stored by `half::f16`) as f32, exactly: one
+/// load from a table of all 65 536 values (256 KB, built at compile time).
+/// `half` checks the processor for F16C on every value; bit arithmetic is
+/// cheaper but a load is cheaper still. Stacking spends most of its time here.
+#[inline(always)]
+pub fn h2f(h: u16) -> f32 {
+    HALF_TABLE[h as usize]
+}
+
+static HALF_TABLE: [f32; 65536] = {
+    let mut t = [0f32; 65536];
+    let mut i = 0;
+    while i < 65536 {
+        t[i] = half_bits(i as u16);
+        i += 1;
+    }
+    t
+};
+
+/// An f32 as the bits of a 16-bit float, rounded to nearest even, exactly as
+/// `half::f16::from_f32` gives it (without its per-value processor check).
+/// After F. Giesen's float_to_half_fast3_rtne.
+#[inline(always)]
+pub fn f2h(v: f32) -> u16 {
+    let u = v.to_bits();
+    let sign = u & 0x8000_0000;
+    let a = u ^ sign;
+    let o = if a >= (127 + 16) << 23 {
+        // Inf or NaN (NaN keeps its top mantissa bits, as `half` does)
+        if a > 255 << 23 { 0x7e00 | ((a >> 13) & 0x3ff) } else { 0x7c00 }
+    } else if a < 113 << 23 {
+        // subnormal or zero: the float addition rounds the mantissa
+        const MAGIC: u32 = ((127 - 15) + (23 - 10) + 1) << 23;
+        (f32::from_bits(a) + f32::from_bits(MAGIC)).to_bits() - MAGIC
+    } else {
+        let odd = (a >> 13) & 1;
+        (a.wrapping_add(((15u32.wrapping_sub(127)) << 23).wrapping_add(0xfff)) + odd) >> 13
+    };
+    (o | (sign >> 16)) as u16
+}
+
+/// The conversion behind `HALF_TABLE` (after F. Giesen's half_to_float_fast).
+const fn half_bits(h: u16) -> f32 {
+    const SHIFTED_EXP: u32 = 0x7c00 << 13;
+    let h = h as u32;
+    let mut o = (h & 0x7fff) << 13;
+    let exp = SHIFTED_EXP & o;
+    o += (127 - 15) << 23;
+    let v = if exp == SHIFTED_EXP {
+        o + ((128 - 16) << 23) // Inf / NaN
+    } else if exp == 0 {
+        (f32::from_bits(o + (1 << 23)) - f32::from_bits(113 << 23)).to_bits() // zero / subnormal
+    } else {
+        o
+    };
+    f32::from_bits(v | ((h & 0x8000) << 16))
 }
 
 /// Median of an iterator of values.
@@ -481,8 +608,80 @@ mod tests {
     fn median_quantile() {
         let mut v = vec![3.0, 1.0, 2.0, 4.0];
         assert_eq!(median(&mut v), 2.5);
+        assert_eq!(median(&mut [5.0, 1.0, 3.0]), 3.0);
+        assert_eq!(median(&mut [7.0, 7.0, 1.0, 9.0, 1.0, 2.0]), 4.5);
+        v.sort_by(f32::total_cmp);
         assert_eq!(quantile_sorted(&v, 0.0), 1.0);
         assert_eq!(quantile_sorted(&v, 1.0), 4.0);
+    }
+
+    /// The blur gives exactly the plain clamped convolution, also for images
+    /// narrower or lower than its kernel.
+    #[test]
+    fn blur_matches_plain_convolution() {
+        for (h, w, sigma) in [(9, 40, 1.0), (5, 3, 1.0), (1, 7, 2.0), (30, 2, 0.7), (17, 17, 2.5)] {
+            let a = Gray::from_vec(h, w, (0..h * w).map(|i| ((i * 7919) % 113) as f32 / 113.0).collect());
+            let k = gauss_kernel(sigma);
+            let r = (k.len() / 2) as i64;
+            let at = |img: &Gray, y: i64, x: i64| img.at(y.clamp(0, h as i64 - 1) as usize, x.clamp(0, w as i64 - 1) as usize);
+            let v = Gray::from_fn(h, w, |y, x| (-r..=r).fold(0.0, |s, t| s + at(&a, y as i64 + t, x as i64) * k[(t + r) as usize]));
+            let e = Gray::from_fn(h, w, |y, x| (-r..=r).fold(0.0, |s, t| s + at(&v, y as i64, x as i64 + t) * k[(t + r) as usize]));
+            assert_eq!(blur(&a, sigma).px, e.px, "{h}×{w}, σ {sigma}");
+        }
+    }
+
+    /// The pyramid step gives exactly every second pixel of the full blur.
+    #[test]
+    fn blur_half_is_subsampled_blur() {
+        for (h, w) in [(9, 40), (5, 3), (1, 7), (30, 2), (17, 17), (1, 1)] {
+            let a = Gray::from_vec(h, w, (0..h * w).map(|i| ((i * 7919) % 113) as f32 / 113.0).collect());
+            let b = blur(&a, 1.0);
+            let e = Gray::from_fn(h.div_ceil(2), w.div_ceil(2), |i, j| b.at(2 * i, 2 * j));
+            assert_eq!(blur_half(&a, 1.0).px, e.px, "{h}×{w}");
+        }
+    }
+
+    /// The grid version gives exactly what `bilinear` gives per pixel, also
+    /// outside the image and for 1-pixel-wide images.
+    #[test]
+    fn bilinear_grid_matches_bilinear() {
+        for (h, w) in [(9, 40), (1, 7), (6, 1), (17, 17)] {
+            let a = Gray::from_vec(h, w, (0..h * w).map(|i| ((i * 7919) % 113) as f32 / 113.0).collect());
+            let ys: Vec<f64> = (0..2 * h + 3).map(|i| i as f64 / 2.0 - 0.3).collect();
+            let xs: Vec<f64> = (0..2 * w + 3).map(|j| j as f64 / 2.0 + 0.1).collect();
+            let e = Gray::from_fn(ys.len(), xs.len(), |i, j| bilinear(&a, ys[i], xs[j]));
+            assert_eq!(bilinear_grid(&a, &ys, &xs).px, e.px, "{h}×{w}");
+        }
+    }
+
+    /// The fast half → float conversion gives exactly what `half` gives, for all 65 536 values.
+    #[test]
+    fn half_to_float_exact() {
+        for b in 0..=u16::MAX {
+            let (a, e) = (h2f(b), half::f16::from_bits(b).to_f32());
+            assert!(a.to_bits() == e.to_bits() || (a.is_nan() && e.is_nan()), "{b:#06x}: {a} vs {e}");
+        }
+    }
+
+    /// The fast float → half conversion rounds exactly as `half` does: every
+    /// 61st bit pattern and the neighbours of every half value's halfway points.
+    #[test]
+    fn float_to_half_exact() {
+        let check = |u: u32| {
+            let v = f32::from_bits(u);
+            let (a, e) = (f2h(v), half::f16::from_f32(v).to_bits());
+            let nan = |b: u16| b & 0x7c00 == 0x7c00 && b & 0x3ff != 0;
+            assert!(a == e || (nan(a) && nan(e)), "{u:#010x} ({v}): {a:#06x} vs {e:#06x}");
+        };
+        for u in (0..=u32::MAX).step_by(61) {
+            check(u);
+        }
+        for b in 0..=u16::MAX {
+            let m = f32::from_bits(h2f(b).to_bits().wrapping_add(1 << 12)).to_bits(); // halfway to the next half
+            for d in [-1i64, 0, 1] {
+                check((m as i64 + d) as u32);
+            }
+        }
     }
 }
 
@@ -582,11 +781,11 @@ pub struct HalfImg {
 
 impl HalfImg {
     pub fn from_img(a: &Img) -> Self {
-        Self { w: a.w, h: a.h, px: a.px.par_iter().map(|c| c.map(half::f16::from_f32)).collect() }
+        Self { w: a.w, h: a.h, px: a.px.par_iter().map(|c| c.map(|v| half::f16::from_bits(f2h(v)))).collect() }
     }
     #[inline]
     fn at(&self, y: usize, x: usize) -> Rgb {
-        self.px[y * self.w + x].map(|v| v.to_f32())
+        self.px[y * self.w + x].map(|v| h2f(v.to_bits()))
     }
 }
 

@@ -414,7 +414,8 @@ impl FinishTab {
         dir.join(format!("{stem}_final.{}", if linear { "tif" } else { "jpg" })).to_string_lossy().to_string()
     }
 
-    fn poll(&mut self, ctx: &egui::Context) {
+    /// Take in what the background jobs sent (also while the tab is not on show).
+    pub(crate) fn poll(&mut self, ctx: &egui::Context) {
         while let Ok(m) = self.rx.try_recv() {
             match m {
                 Msg::Aligned(r) => {
@@ -1279,7 +1280,8 @@ impl FinishTab {
                 self.view.zoom = 1.0;
             }
             let tip = |v: &Vec<(Snap, String)>, key: &str| format!("{} ({key})", v.last().map(|u| u.1.clone()).unwrap_or_else(|| tr("nothing").into()));
-            if ui.add_enabled(!self.undo.is_empty(), egui::Button::new(tr("↶ Undo"))).on_hover_text(tip(&self.undo, "Ctrl+Z")).on_disabled_hover_text(tr("Nothing to undo")).clicked() {
+            // A change still settling (the last 0.4 s) can be undone too.
+            if ui.add_enabled(!self.undo.is_empty() || self.pending.is_some(), egui::Button::new(tr("↶ Undo"))).on_hover_text(tip(&self.undo, "Ctrl+Z")).on_disabled_hover_text(tr("Nothing to undo")).clicked() {
                 self.step(false);
             }
             if ui.add_enabled(!self.redo.is_empty(), egui::Button::new(tr("↷ Redo"))).on_hover_text(tip(&self.redo, "Ctrl+Y")).on_disabled_hover_text(tr("Nothing to redo")).clicked() {
@@ -1711,6 +1713,14 @@ impl FinishTab {
             self.combine = c;
         }
         self.align_channels();
+    }
+    /// The look (every slider of the left column; `panocli finish`).
+    pub fn cli_params(&mut self) -> &mut FinishParams {
+        &mut self.p
+    }
+    /// The saved presets' names.
+    pub fn cli_presets(&mut self) -> Vec<String> {
+        self.preset_list()
     }
     pub fn t_combine_cfg(&mut self) -> &mut CombineCfg {
         &mut self.combine

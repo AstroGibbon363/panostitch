@@ -20,7 +20,8 @@ A desktop program for landscape and night-sky photography, in four tabs:
   camera move.
 
 **☀ Day / ★ Night** switches between the tools for daylight photos and the
-full set for the night sky.
+full set for the night sky. Everything also runs from the command line,
+without a window (`panocli`, see below).
 
 ## Screenshots
 
@@ -45,7 +46,7 @@ and Windows are on the [Releases page](https://github.com/AstroGibbon363/panosti
 
 ```
 panostitch [images or project files …]   # the window
-panostack [options] LIGHT_FRAMES_OR_FOLDER # star stacking, no window (see --help)
+panocli COMMAND [options]                # the same without a window (panocli --help)
 ```
 
 **User manual:** [English](docs/manual_en.md) · [Česky](docs/manual_cs.md) ·
@@ -55,14 +56,52 @@ inside the program (F1 opens the chapter of the tab you are in). The Timelapse t
 makes MP4 and WebM videos with ffmpeg if it is installed (optional; animated
 GIF and numbered images work without it).
 
+## Command line
+
+`panocli` runs the tabs' own code without a window (a server, SSH, scripts,
+batches), so the results match the window's. Each command lists its options
+with `--help`; the exit code is 0 when the file was written.
+
+| Command | Does what |
+|---|---|
+| `panocli pano IMAGES…` | Panorama (images, a folder, or a `.panoproj`) |
+| `panocli stack LIGHTS…` | Star stacking, calibration, filters and narrowband (also `panostack`) |
+| `panocli combine STACKS…` | Mono stacks of several filters into one colour image |
+| `panocli finish IMAGE` | Post-processing: a saved preset, stretch, light, colour, size |
+| `panocli timelapse FRAMES…` | Timelapse video (MP4, WebM, GIF) or numbered images |
+| `panocli run PROJECT` | A project saved in the window (`.panoproj`, `.stackproj`, `.tlproj`) |
+
+```
+# Panoramas
+panocli pano shots/ -o pano.tif
+panocli pano phone/*.jpg --preset handheld --pairs -o cafe.jpg
+panocli pano *.NEF --preset astro --projection spherical --auto-horizon \
+        --vignetting --crop -o milky_way.tif
+panocli run pano.panoproj -o pano.tif
+
+# Star stacking
+panocli stack --preset milky-way --darks darks/ -o night.tif lights/
+panocli stack --mode trails --fade in --fill-gaps --auto-sky -o trails.jpg lights/
+panocli stack --preset narrowband --darks darks/ --flats flats/ -o m16.fits lights/
+
+# Combining filters, post-processing, timelapses
+panocli combine m16_Ha.fits m16_OIII.fits m16_SII.fits --palette SHO --green 0.6 -o m16.fits
+panocli finish stack.fits --stretch auto --bgx --colorcal --long-edge 2048 -o forum.jpg
+panocli timelapse frames/ --fps 25 --resolution 4k --deflicker strong --zoom 0.1 -o night.mp4
+```
+
+The whole list of options is in the manual, chapter 15
+([English](docs/manual_en.md#15-use-without-the-window)). `PANOSTITCH_MAX_MEMORY=6`
+keeps the program to 6 GB (container limits are followed by themselves).
+
 ## Building
 
 Needs Rust (https://rustup.rs). On Linux also the usual X11/Wayland and OpenGL
 development libraries (present on any desktop install).
 
 ```
-cargo build --release      # target/release/panostitch and panostack
-cargo test --release       # engine, post-processing, time-lapse, file formats, and the window's tabs (headless)
+cargo build --release      # target/release/panostitch, panocli and panostack
+cargo test --release       # engine, post-processing, time-lapse, file formats, the window's tabs (headless, also clicked as a user would), the command line
 ```
 
 Build on each target system (Windows, macOS, Linux); the result is a single
@@ -79,8 +118,9 @@ executable of about 15 MB that needs nothing else.
 | `src/finish.rs` | The Post-processing tab's engine: geometry, stretches (MTF, arcsinh, GHS), white balance, light, curves, colour, detail, sky and foreground looks |
 | `src/timelapse.rs` | Time-lapse videos: shapes and sizes, camera move, deflicker, projects, GIF and numbered images, MP4 / WebM through ffmpeg |
 | `src/gui/` | The window (egui): stitcher, stacking, post-processing and timelapse tabs, file dialogs, the built-in manual (`help.rs`), texts in six languages (`i18n.rs`, `i18n_*.rs`) |
-| `src/bin/` | `panostitch` (window) and `panostack` (command line) |
-| `tests/` | Tests: stacking on synthetic night scenes, stitching, post-processing, time-lapse videos, file formats, the window's tabs, translations and the manuals' links |
+| `src/cli.rs` | The command line (`panocli`): the tabs run without a window |
+| `src/bin/` | `panostitch` (window), `panocli` and `panostack` (command line) |
+| `tests/` | Tests: stacking on synthetic night scenes, stitching, post-processing, time-lapse videos, file formats, the window's tabs (also by real clicks), the command line, translations and the manuals' links |
 | `examples/` | Using the library from your own Rust code |
 | `docs/` | User manual in English, Czech, German, Spanish, French and Polish (Markdown) |
 

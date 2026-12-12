@@ -51,9 +51,10 @@ the tab you need. In the program, **F1** opens the chapter of the tab you are in
 ### 1.1 Requirements
 
 - **Nothing to install.** The program is one file, `panostitch`
-  (`panostitch.exe` on Windows), plus `panostack` for star stacking from the
-  command line. On Linux it needs a graphics driver with OpenGL and X11 or
-  Wayland, as every desktop has.
+  (`panostitch.exe` on Windows), plus `panocli` that does the same from the
+  command line, without a window (see
+  [Use without the window](#15-use-without-the-window)). On Linux it needs a
+  graphics driver with OpenGL and X11 or Wayland, as every desktop has.
 - **Camera RAW files** need nothing extra: a RAW decoder is built in.
   LibRaw's `dcraw_emu`, RawTherapee, darktable or dcraw are used too if you
   have them installed (see [RAW files](#11-raw-files)).
@@ -64,7 +65,8 @@ the tab you need. In the program, **F1** opens the chapter of the tab you are in
 
 To build the program from its source code you need Rust
 (<https://rustup.rs>): `cargo build --release` makes
-`target/release/panostitch` and `target/release/panostack`.
+`target/release/panostitch`, `target/release/panocli` and
+`target/release/panostack`.
 
 ### 1.2 Starting the program
 
@@ -86,7 +88,9 @@ panostitch night.tlproj             # opens in the Timelapse tab
 - The window opens within a second or two. If no window appears, start the
   program from a terminal: error messages are shown there.
 - Long jobs use at most 85 % of the CPU cores and leave 15 % of the memory
-  free, so the computer stays usable.
+  free, so the computer stays usable. Photos are loaded as many at a time as
+  the free memory allows, so a PC with little memory loads fewer at once
+  instead of running out.
 
 **The first start** opens the **welcome window**: choose the language (English
 unless you pick another), the look (dark or light, modern or classic) and what
@@ -224,10 +228,13 @@ changed afterwards.
 | Preset | For | Main settings |
 |---|---|---|
 | **day landscape** | daylight panoramas, camera rotated in place | light denoising, homography, cylindrical |
+| **handheld / phone / indoors** | photos taken by hand (a phone, a camera without a tripod), indoors, things nearby | more corners, looser matching that allows for the hand's small shifts, homography, cylindrical |
 | **astro / night landscape** | night skies, Milky Way over a landscape | strong denoising, looser matching, spherical, higher corner threshold (fewer false corners in the noise). Brightness: **Auto exposure** or **Exposure (EV)**; presets leave it alone |
 | **deep-sky mosaic** | telescope mosaics of star fields, e.g. FITS | little denoising (stars are tiny), similarity model (shift + field rotation), no refinement, rectilinear; use **Auto stretch** |
 | **macro / microscope** | a slide or stage moved under a fixed camera | translation model (frames only shift), no refinement, rectilinear |
 | **scan / flat document** | maps, paintings, documents photographed in parts | affine model, no refinement, rectilinear |
+
+Portrait photos are turned upright by their orientation tag (JPEG, TIFF and PNG from phones and cameras as well as RAW files), as they show in other programs.
 
 ### 4.1 Images
 
@@ -503,7 +510,7 @@ tunnel, fisheye, stereographic or the transverse projections.
 | **show unlinked images** | Also shows images that could not be linked, in a row below the panorama, for placing by hand. |
 | **Auto exposure** | Sets **Exposure** from the current preview: typical brightness to middle grey, without clipping more than the brightest 0.5 % (stars, lamps). |
 | **Even out** | Computes per-image brightness factors that make the overlaps match. |
-| **◌ Vignetting** | Measures the photos' darker corners (vignetting) where they overlap, together with each photo's brightness, and takes both out: no bands in a clear blue or night sky where the photos meet. One fall-off for all photos (one lens). Click again to switch it off; it is saved in the project. **Vignetting: corners darker (EV)** below sets the amount by hand, also without measuring (a plain fall-off then); **Vignetting ±** in *Correct selected image* changes one photo's share (−1 none, +1 twice). |
+| **◌ Vignetting** | Measures the photos' darker corners (vignetting) where they overlap, together with each photo's brightness, and takes both out: no bands in a clear blue or night sky where the photos meet. One fall-off for all photos (one lens). Click again to switch it off; it is saved in the project. **Vignetting: corners darker (EV)** below sets the amount by hand, also without measuring (a plain fall-off then); **Vignetting ±** in *Correct selected image* changes one photo's share (−1 none, +1 twice). **Gradients per photo** (on by default) also measures each photo's own gradient, one side brighter than the other, and takes it out: for seams where the sky got brighter on one side while you shot the panorama (a town, the dawn, the moon), a flare, or a lens darker on one side. Only what makes the photos disagree is taken out; the sky's own gradient stays (for background extraction later). The status line says the largest gradient found. |
 | **Reset moves** | Undoes all manual moves. |
 | **Auto crop** | Cuts the panorama to the largest rectangle that is completely covered by images, so the black, ragged edges disappear. The preview then shows the cropped result, and **Save panorama…** saves it. The status line says how much of the panorama is kept. Straighten the horizon (Pitch, Roll) first; a bent panorama leaves only a thin rectangle. |
 | **Uncrop** | Removes the crop. The crop is also removed automatically when you change anything that moves the images (projection, focal, yaw, pitch, roll, moves, matching). |
@@ -888,7 +895,7 @@ Applied to the stacked result at once; **Start** saves with these settings,
 
 | Setting | What it does |
 |---|---|
-| **Background extraction** | Subtracts a smooth model of the sky background (gradients from light pollution, moonlight, vignetting); the sky keeps its average level. For **All sky** (deep sky) the **Model** can be **RBF**: a flexible surface through sample boxes of the sky, which follows several glows or a bright corner that a polynomial cannot; **Samples per line** (boxes along the long side) and **Smoothing** set how closely it follows; **Grid tolerance** sets how far a box may stand out before it counts as an object (higher keeps more), and **Show the samples** marks them on the result (green used, red left out). Stars, galaxies, nebulae and the Milky Way, and the area just around them, are left out of the samples automatically. Landscapes (other sky regions) use the **Polynomial** of the chosen **Degree**. |
+| **Background extraction** | Subtracts a smooth model of the sky background (gradients from light pollution, moonlight, vignetting); the sky keeps its average level. For **All sky** (deep sky) the **Model** can be **RBF**: a flexible surface through sample boxes of the sky, which follows several glows or a bright corner that a polynomial cannot; **Samples per line** (boxes along the long side) and **Smoothing** set how closely it follows; **Grid tolerance** sets how far a box may stand out before it counts as an object (higher keeps more), and **Show the samples** marks them on the result (green used, red left out). Stars, galaxies, nebulae and the Milky Way, and the area just around them, are left out of the samples automatically. Landscapes (other sky regions) use the **Polynomial** of the chosen **Degree**. **Strength** (also in Post-processing) sets how much of the gradient found is taken out: on a large nebula or galaxy that fills the frame the model takes part of it for background and darkens it; a lower strength (e.g. 50 %) keeps more of it. |
 | **Color calibration** | **Auto**: makes the sky background neutral grey and the average star white. **Manual**: drag **▭ Background area** over empty sky and **▭ White reference** over something that should be white on average (a star field, a galaxy, a sun-like star) on the result; **Temperature** and **Tint** adjust on top. Without areas only temperature and tint apply. |
 | **Reduce colour noise** | Removes coloured speckles and blotches: wavelet noise reduction on the colour layers only, the brightness stays exactly as it was. |
 | **Light pollution** | **Deep sky**: removes a smooth glow. **Uneven**: follows the glow tile by tile (domes of city light in wide-angle shots). **Strength** sets how much is removed. Correct the vignetting first (vignetting images), or it gets worse. |
@@ -934,8 +941,8 @@ brightness and colours alike.
   when it does not.
 - For processing in other programs, save as `.fits` and switch on **Linear
   (for processing)**.
-- From a terminal, `panostack` stacks without the window; `panostack --help`
-  lists its options (see [Use without the window](#15-use-without-the-window)).
+- From a terminal, `panocli stack` stacks without the window; `panocli stack
+  --help` lists its options (see [Use without the window](#15-use-without-the-window)).
 
 ### 8.9 Filters and narrowband (mono cameras)
 
@@ -961,6 +968,9 @@ Hα, OIII and SII. Add the whole night as light frames (a folder works):
   flats per filter, or one set for all. A filter left without flats or darks
   is shown in orange. Darks of several exposures are matched to the lights'
   exposure.
+- **Few frames of a filter:** a filter with only 2 or 3 frames is averaged
+  (rejecting outliers needs at least 4 frames), the others are stacked as
+  chosen.
 
 With two or more filters, **Start** stacks each filter on its own (mono: a
 third of the memory and time), aligns the stacks to each other on their stars
@@ -1343,18 +1353,19 @@ JPEG or PNG.
 | **FITS images look green** | Raw colour-camera frames are not white-balanced. Stack and colour-calibrate them first, or correct the colour of the result in astronomy software. |
 | **Few yellow keypoints** | Lower the **Corner threshold**; raise **Max keypoints**; raise **Detection size**. |
 | **Keypoints mostly on grass, sky or noise** | Raise **Denoise** to 2–3. |
-| **Images marked UNLINKED** | Look at them: do they really overlap another image? Raise **Ratio test** (0.85–0.9) and **Max distance** (0.4), lower **Min. inliers**, raise **Denoise**, then **Match** again. If it still fails, switch on **show unlinked images** and place them with **Ctrl+drag**. |
+| **Images marked UNLINKED** | Look at them: do they really overlap another image? Photos taken by hand (a phone): choose the **handheld / phone / indoors** preset and **Match** again. Raise **Ratio test** (0.85–0.9) and **Max distance** (0.4), lower **Min. inliers**, raise **Denoise**, then **Match** again. If it still fails, switch on **show unlinked images** and place them with **Ctrl+drag**. |
 | **A hole at the zenith, or sky-only frames UNLINKED** | Use the RAW files (their focal length and capture time are needed), keep **all pairs**, and **Match** again: sky-only frames are then matched by their stars. Each sky frame needs a few dozen stars and a good overlap with its neighbours. |
 | **Rows looking down (or the nadir) UNLINKED** | Ground shot from close by shifts with the smallest movement of the camera (parallax), and grass at night is mostly noise. Shoot the ground rows from a panoramic head that turns around the lens, or patch the nadir later. |
 | **Clouds, water, or other moving things** | They change between shots, so they cannot be matched reliably (frames showing only clouds usually stay unlinked). Shoot such parts quickly one after another, or place them by hand. |
 | **A wrong pair is used** (lines in all directions, images in the wrong place) | Select it in the **Pair** menu and click **Discard pair**. With **refine** on, most such pairs are rejected automatically. |
 | **Ghosting (doubled objects)** | Keep **refine** on and use **Blend → smart** (default). Remaining problems come from things that changed between shots (e.g. a torch switched on in only one photo), or from **parallax**: close objects shift against the background when the camera is not rotated around its lens (the "nodal point"). |
 | **Visible brightness steps** | **◌ Vignetting** (bands in a clear sky), or **Even out**, then fine-tune per image with **Brightness (sel.)**. |
+| **A seam where one photo is brighter on one side** | **◌ Vignetting** with **Gradients per photo** on: the sky brightened during the shooting (town lights, dawn, moon), or a flare. |
 | **Horizon curved** | Adjust **Pitch** (and **Roll** if tilted). |
 | **Strongly stretched top or bottom** | Use the **spherical** projection; the status line suggests it when the panorama reaches far up or down. |
 | **Panorama squeezed or stretched** | Adjust **Focal (× auto)**. |
 | **Huge, distorted panorama** | A wrong pair (check the pairs), or use **spherical** / **cylindrical** instead of rectilinear. |
-| **Slow or out of memory** | Turn on **half size** before loading; lower **Preview size**. Full-resolution images need roughly 12 bytes per pixel each, about 300 MB for a 24 MP image. With many images, *all pairs* matching takes longer; *grid* is faster when you know the layout. |
+| **Slow or out of memory** | Turn on **half size** before loading; lower **Preview size**. Full-resolution images need roughly 12 bytes per pixel each, about 300 MB for a 24 MP image (75 MB at half size). With many images, *all pairs* matching takes longer; *grid* is faster when you know the layout. When saving needs more memory than is free, the message says which **Output size** fits. |
 | **Auto crop keeps only a thin strip** | The panorama is bent. Straighten it with **Pitch** and **Roll** (and choose a suitable projection) first, then **Auto crop** again. |
 | **A project opens without some images** | The status line lists the missing files. They were moved or renamed, and not together with the project file. Put them back, or add them again and match. |
 | **Undo does nothing** | Undo works on settled changes; wait a moment after the last change. While a step runs (*Busy*), undo waits. |
@@ -1364,16 +1375,81 @@ JPEG or PNG.
 
 ## 15. Use without the window
 
-**Star stacking from a terminal:** `panostack` runs the same stacking as the
-Star stacking tab. `panostack --help` lists all options. Examples:
+`panocli` (`panocli.exe`) does what the tabs do, without a window: on a
+server, over SSH, in a script, or for a batch of panoramas at night. It runs
+the window's own code, so the results are the same, and it never changes the
+window's settings. `panocli --help` lists the commands, `panocli COMMAND
+--help` the options of one. Progress goes to the terminal (`--quiet` for
+none); the exit code is 0 when the file was written, 1 with an error message
+otherwise.
+
+| Command | Does what |
+|---|---|
+| `panocli pano IMAGES…` | A panorama, as the Panorama tab (images, a folder, or a `.panoproj`). |
+| `panocli stack LIGHTS…` | Star stacking, as the Star stacking tab (also `panostack`). |
+| `panocli combine STACKS…` | Mono stacks of several filters combined into colour (Post-processing, Combine channels). |
+| `panocli finish IMAGE` | Post-processing: a saved preset, stretch, light, colour, size. |
+| `panocli timelapse FRAMES…` | A timelapse video (MP4, WebM, GIF) or numbered images. |
+| `panocli run PROJECT` | A saved project made as in the window (`.panoproj`, `.stackproj`, `.tlproj`). |
+
+**Panoramas:**
 
 ```
-panostack --mode freeze --horizon 0.62 --darks darks/ -o night.tif lights/
-panostack --mode trails --fade in --fill-gaps --auto-sky -o trails.jpg lights/
-panostack --preview lights/            # quick check, nothing saved
+panocli pano shots/ -o pano.tif                          # all images of a folder
+panocli pano *.NEF --preset astro --projection spherical --auto-horizon \
+        --vignetting --crop -o milky_way.tif
+panocli pano shots/ --size 50 --save-project pano.panoproj -o small.jpg
+panocli run pano.panoproj -o pano.tif                     # a project set up in the window
 ```
 
-The frame report and the process log are printed at the end.
+`--preset` day, handheld, astro, deep-sky, macro or scan; `--projection` any of the
+[Projections](#6-projections) (e.g. `cylindrical`, `fisheye`, `little_planet`);
+`--blend` smart, feather, seam or average; `--yaw`, `--pitch`, `--roll` in
+degrees; `--auto-horizon`; `--vignetting` (with gradients per photo,
+`--no-gradients` without), or `--corners EV` by hand; `--crop` (auto crop);
+`--fill` (fill empty areas); `--size PCT`; `--no-solve` (no plate solving). `--pairs` prints each pair of images: its matched points, inliers, and whether it was accepted or why not.
+A project keeps its matches; `--rematch` matches again.
+
+**Star stacking:**
+
+```
+panocli stack --preset milky-way --darks darks/ -o night.tif lights/
+panocli stack --mode trails --fade in --fill-gaps --auto-sky -o trails.jpg lights/
+panocli stack --preset narrowband --darks darks/ --flats flats/ -o m16.fits lights/
+panocli stack --preview lights/                          # quick check, nothing saved
+```
+
+All the tab's settings have an option: the presets (`milky-way`, `trails`,
+`deep-sky`, `narrowband`), calibration frames, the sky region (`--horizon`,
+`--auto-sky`, `--all-sky`), rejection, normalisation, background extraction
+(`--bgx`, `--bg-model rbf`, `--bg-strength`), colour calibration, the stretch,
+and for filters: `--filter 1=Ha` (a filter wheel that writes only its
+position), `--palette SHO`, `--strength SII=2`, `--green`, `--magenta`,
+`--cal OIII:flats=Ha` (a filter's calibration from another), `--plain` (the
+stacks only, no colour image). The frame report and the process log are
+printed at the end. `panostack` is the same command (`panostack OPTIONS
+LIGHTS…`).
+
+**Combining, post-processing, timelapses:**
+
+```
+panocli combine m16_Ha.fits m16_OIII.fits m16_SII.fits --palette SHO --green 0.6 -o m16.fits
+panocli combine red.fits=R green.fits=G blue.fits=B --stretch auto -o rgb.tif
+panocli finish pano.tif --preset "My night look" --long-edge 2048 -o forum.jpg
+panocli finish stack.fits --stretch auto --bgx --colorcal --saturation 1.2 -o out.tif
+panocli timelapse frames/ --fps 25 --resolution 4k --deflicker strong --zoom 0.1 -o night.mp4
+```
+
+A stack's filter comes from its FILTER keyword or name, or is given after `=`.
+`--preset` uses a preset saved in the Post-processing tab; `--look FILE`
+reads a preset file. The timelapse's format follows the output name (`.mp4`,
+`.webm`, `.gif`, else numbered images); MP4 and WebM need ffmpeg.
+
+**Less memory:** a server, a shared PC or a container may give the program
+less memory than the machine has. Container limits (Linux cgroups) are
+followed by themselves; `PANOSTITCH_MAX_MEMORY=6` keeps the program to 6 GB
+on any system (in the window too). Images are then loaded fewer at a time,
+and a file too large to save says which output size fits.
 
 **Stitching from your own Rust program:** add PanoStitch as a dependency
 (`panostitch = { path = "…/PanoStitch" }` in your `Cargo.toml`), then:
@@ -1436,7 +1512,8 @@ Star stacking from code: fill a `stacker::StackConfig` (start from
 | File | Purpose |
 |---|---|
 | `panostitch` (`panostitch.exe`) | The program (the window). |
-| `panostack` (`panostack.exe`) | Star stacking from the command line (`panostack --help`). |
+| `panocli` (`panocli.exe`) | Everything from the command line, without a window (`panocli --help`). |
+| `panostack` (`panostack.exe`) | Star stacking from the command line (`panostack --help`, the same as `panocli stack`). |
 | `*.panoproj`, `*.stackproj`, `*.tlproj` | Your project files (wherever you save them). |
 | `ui.toml` in the settings folder | The appearance switches (see [Starting the program](#12-starting-the-program)). |
 | `remembered/`, `recent_projects.txt`, `last_folder.txt` in the settings folder | The settings kept for the next session, the recent projects, the folder file dialogs start in. Delete them to start afresh. |
@@ -1444,8 +1521,6 @@ Star stacking from code: fill a `stacker::StackConfig` (start from
 | `docs/manual_cs.md`, `docs/manual_de.md`, `docs/manual_es.md`, `docs/manual_fr.md`, `docs/manual_pl.md` | The manual in Czech, German, Spanish, French and Polish. |
 
 Source code (to build the program yourself):
-
-**Strength** under Background extraction (also in Post-processing) sets how much of the gradient found is taken out: on a large nebula or galaxy that fills the frame the model takes part of it for background and darkens it; a lower strength (e.g. 50 %) keeps more of it. **Show the samples** shows which boxes were used.
 
 | Path | Contents |
 |---|---|
@@ -1455,6 +1530,7 @@ Source code (to build the program yourself):
 | `src/stacker/` | Star stacking. |
 | `src/finish.rs` | Post-processing: geometry, stretches (MTF, arcsinh, GHS), white balance, light, curves, colour, detail. |
 | `src/gui/` | The window: the four tabs, the file dialogs, the built-in manual and the window's texts in six languages (`i18n_*.rs`). |
-| `src/bin/` | The two programs, `panostitch` and `panostack`. |
-| `tests/` | Tests: stacking on synthetic night scenes, stitching, post-processing, file formats, and the tabs of the window. Run them with `cargo test --release`. |
+| `src/cli.rs` | The command line (`panocli`). |
+| `src/bin/` | The programs: `panostitch` (the window), `panocli` and `panostack`. |
+| `tests/` | Tests: stacking on synthetic night scenes, stitching, post-processing, file formats, the tabs of the window (also clicked as a user would), the command line. Run them with `cargo test --release`. |
 | `examples/scripted.rs` | Using the stitcher from your own Rust code. |

@@ -55,7 +55,7 @@ jobs:
           dir=panostitch-${GITHUB_REF_NAME//\//-}-${{ matrix.name }}
           mkdir -p "$dir/docs"
           ext=""; [ "$RUNNER_OS" = "Windows" ] && ext=".exe"
-          cp target/release/panostitch$ext target/release/panostack$ext "$dir/"
+          cp target/release/panostitch$ext target/release/panostack$ext target/release/panocli$ext "$dir/"
           cp README.md CHANGELOG.md LICENSE "$dir/"
           cp docs/manual_*.md "$dir/docs/"
           cp assets/fonts/LICENSE-DejaVu.txt "$dir/docs/"
@@ -82,7 +82,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           {
-            echo "Downloads for Linux and Windows (macOS: build from source, see the README). Unzip and start panostitch; panostack stacks star images from the command line. The manual is in docs/."
+            echo "Downloads for Linux and Windows (macOS: build from source, see the README). Unzip and start panostitch; panocli does the same from the command line (panoramas, stacking, post-processing, timelapses: panocli --help). The manual is in docs/."
             echo
             # This version's section of CHANGELOG.md, without its heading
             awk -v v="## $GITHUB_REF_NAME" '$0==v{on=1;next} /^## /{on=0} on' CHANGELOG.md

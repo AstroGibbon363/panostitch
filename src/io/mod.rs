@@ -141,15 +141,27 @@ pub fn load_any(path: &str, opt: &LoadOptions) -> Result<Img, String> {
     if RAW_EXTS.contains(&e) {
         return raw::load_raw(path, opt);
     }
-    load_plain(path)
+    load_plain_oriented(path, opt.orient)
 }
 
-/// JPEG, PNG, TIFF, BMP through the `image` crate (8 or 16 bit → 0…1).
+/// JPEG, PNG, TIFF, BMP through the `image` crate (8 or 16 bit → 0…1), turned
+/// upright by the EXIF orientation tag (phones and cameras store portrait
+/// photos sideways with a tag saying so).
 pub fn load_plain(path: &str) -> Result<Img, String> {
+    load_plain_oriented(path, true)
+}
+
+/// As `load_plain`; `orient` false keeps the image as stored (stacking).
+pub fn load_plain_oriented(path: &str, orient: bool) -> Result<Img, String> {
+    use image::ImageDecoder;
+    let err = |e: image::ImageError| format!("{}: {e}", basename(path));
     let mut reader = image::ImageReader::open(path).map_err(|e| format!("{}: {e}", basename(path)))?;
     reader.no_limits();
     let reader = reader.with_guessed_format().map_err(|e| format!("{}: {e}", basename(path)))?;
-    let dyn_img = reader.decode().map_err(|e| format!("{}: {e}", basename(path)))?;
+    let mut dec = reader.into_decoder().map_err(err)?;
+    let o = if orient { dec.orientation().unwrap_or(image::metadata::Orientation::NoTransforms) } else { image::metadata::Orientation::NoTransforms };
+    let mut dyn_img = image::DynamicImage::from_decoder(dec).map_err(err)?;
+    dyn_img.apply_orientation(o);
     Ok(from_dynamic(dyn_img))
 }
 
@@ -201,12 +213,21 @@ pub fn save_image(path: &str, img: &Img, jpeg_quality: u8) -> Result<(), String>
 
 /// 16-bit RGB samples (clamped to 0…1).
 pub fn to_rgb16(img: &Img) -> Vec<u16> {
-    let mut buf: Vec<u16> = Vec::with_capacity(img.len() * 3);
-    for p in &img.px {
-        for c in p {
-            buf.push((if c.is_nan() { 0.0 } else { c.clamp(0.0, 1.0) } * 65535.0).round() as u16);
+    quantise(img, 65535.0)
+}
+
+/// Samples clamped to 0…1 times `top`, rounded half up (as `round` does for
+/// these non-negative values; adding ½ in f64 is exact, and `round` would be a
+/// library call per sample on processors without SSE 4.1). NaN gives 0.
+fn quantise<T: TryFrom<u32> + Default + Copy + Send>(img: &Img, top: f32) -> Vec<T> {
+    use rayon::prelude::*;
+    let mut buf = vec![T::default(); img.len() * 3];
+    buf.par_chunks_mut(3 * 4096).zip(img.px.par_chunks(4096)).for_each(|(out, px)| {
+        for (o, &c) in out.iter_mut().zip(px.iter().flatten()) {
+            let v = if c.is_nan() { 0.0 } else { c.clamp(0.0, 1.0) } * top;
+            *o = T::try_from((v as f64 + 0.5) as u32).unwrap_or_default();
         }
-    }
+    });
     buf
 }
 
@@ -236,14 +257,7 @@ pub fn save_rgb8(path: &str, w: usize, h: usize, buf: Vec<u8>, jpeg_quality: u8)
 
 /// 8-bit RGB bytes (clamped to 0…1).
 pub fn to_rgb8(img: &Img) -> Vec<u8> {
-    let mut buf: Vec<u8> = Vec::with_capacity(img.len() * 3);
-    for p in &img.px {
-        for c in p {
-            let v = if c.is_nan() { 0.0 } else { c.clamp(0.0, 1.0) };
-            buf.push((v * 255.0).round() as u8);
-        }
-    }
-    buf
+    quantise(img, 255.0)
 }
 
 /// Colour image from a Bayer mosaic `m` (rows top first) with pattern `pat`
@@ -377,4 +391,52 @@ pub fn exposure_of(path: &str) -> Option<f64> {
         }
     }
     None
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A JPEG as phones write portrait photos: stored sideways, with an EXIF
+    /// orientation tag (6: turn 90° clockwise to view). Loaded upright.
+    #[test]
+    fn jpeg_turned_upright_by_its_exif_tag() {
+        let dir = tempfile::tempdir().unwrap();
+        // Stored 60 × 40 (landscape), bright on the left: upright it is 40 × 60, bright at the top.
+        let img = Img::from_fn(40, 60, |_, x| if x < 10 { [1.0; 3] } else { [0.1; 3] });
+        let plain = dir.path().join("plain.jpg").to_string_lossy().to_string();
+        save_image(&plain, &img, 95).unwrap();
+        let mut bytes = std::fs::read(&plain).unwrap();
+        // APP1 Exif segment, big-endian TIFF with one entry: Orientation (0x0112) = 6.
+        let mut tiff: Vec<u8> = b"MM\x00\x2a\x00\x00\x00\x08".to_vec();
+        tiff.extend([0, 1, 0x01, 0x12, 0, 3, 0, 0, 0, 1, 0, 6, 0, 0, 0, 0, 0, 0]);
+        let mut seg = b"Exif\x00\x00".to_vec();
+        seg.extend(tiff);
+        let len = (seg.len() + 2) as u16;
+        let mut app1 = vec![0xFF, 0xE1, (len >> 8) as u8, len as u8];
+        app1.extend(seg);
+        bytes.splice(2..2, app1);
+        let tagged = dir.path().join("phone.jpg").to_string_lossy().to_string();
+        std::fs::write(&tagged, &bytes).unwrap();
+        let up = load_any(&tagged, &LoadOptions::default()).unwrap();
+        assert_eq!((up.w, up.h), (40, 60), "turned upright");
+        assert!(up.at(3, 20)[0] > 0.8 && up.at(55, 20)[0] < 0.3, "bright side at the top");
+        // As stored, for stacking.
+        let raw = load_any(&tagged, &LoadOptions { orient: false, ..Default::default() }).unwrap();
+        assert_eq!((raw.w, raw.h), (60, 40));
+        // Without a tag: as stored.
+        assert_eq!(load_plain(&plain).unwrap().w, 60);
+    }
+
+    /// The fast 8 / 16-bit conversion rounds exactly as `f32::round` does.
+    #[test]
+    fn quantise_rounds_like_round() {
+        let vals: Vec<f32> = (0..200_000).map(|i| i as f32 / 199_999.0 * 1.2 - 0.1).chain([f32::NAN, 0.5 / 65535.0, 0.5 / 255.0, 1.0, f32::INFINITY]).collect();
+        let n = vals.len() / 3;
+        let img = Img::from_vec(1, n, (0..n).map(|i| [vals[3 * i], vals[3 * i + 1], vals[3 * i + 2]]).collect());
+        let r = |v: f32, top: f32| (if v.is_nan() { 0.0 } else { v.clamp(0.0, 1.0) } * top).round();
+        let flat = img.px.iter().flatten();
+        assert!(to_rgb16(&img).iter().zip(flat.clone()).all(|(&q, &v)| q as f32 == r(v, 65535.0)));
+        assert!(to_rgb8(&img).iter().zip(flat).all(|(&q, &v)| q as f32 == r(v, 255.0)));
+    }
 }

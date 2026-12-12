@@ -757,6 +757,8 @@ pub const T: &[(&str, &str)] = &[
     ("light", "lumière"),
     ("little_planet", "petite planète"),
     ("macro / microscope", "macro / microscope"),
+    ("handheld / phone / indoors", "à main levée / téléphone / intérieur"),
+    ("Photos taken by hand (a phone, a camera without a tripod), also indoors or of things nearby: looser matching that allows for the hand's small shifts.", "Photos à main levée (téléphone, appareil sans trépied), aussi en intérieur ou d'objets proches : un appariement plus souple qui tolère les petits décalages de la main."),
     ("matching / pairs", "appariement / paires"),
     ("mercator", "Mercator"),
     ("mollweide", "Mollweide"),
@@ -1353,4 +1355,8 @@ pub const T: &[(&str, &str)] = &[
     ("an image's vignetting", "le vignetage d'une image"),
     ("No samples to show yet: run Quick preview or Start.", "Pas encore d'échantillons à montrer : lancez l'aperçu rapide ou Démarrer."),
     ("The samples of the reference filter (Hα, else L); each filter gets its own.", "Les échantillons du filtre de référence (Hα, sinon L) ; chaque filtre a les siens."),
+    ("Gradients per photo", "Dégradés par photo"),
+    ("gradients per photo", "dégradés par photo"),
+    (" Gradients per photo up to {} EV from the middle to a corner.", " Dégradés par photo jusqu’à {} EV du centre à un coin."),
+    ("Also take out a gradient of each photo's own, measured with ◌ Vignetting: for seams where the sky got brighter on one side while the panorama was shot (a town, the dawn, the moon), a flare, or a lens darker on one side. Only what makes the photos disagree is taken out; the sky's own gradient stays (Post-processing can remove it).", "Retire aussi un dégradé propre à chaque photo, mesuré avec ◌ Vignetage : pour les raccords là où le ciel s’est éclairci d’un côté pendant la prise du panorama (une ville, l’aube, la lune), un reflet ou un objectif plus sombre d’un côté. Seul ce qui fait différer les photos est retiré ; le dégradé propre du ciel reste (le Post-traitement peut l’enlever)."),
 ];

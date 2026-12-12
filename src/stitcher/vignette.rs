@@ -9,6 +9,13 @@
 //! Where two photos show the same point, ln I_i − ln I_j = (G_i − G_j) +
 //! Σ b_k (r_i^2k − r_j^2k), linear in the unknowns; solved robustly (Huber),
 //! as clouds, people or stars that moved disagree.
+//!
+//! Optionally each photo also gets a gradient of its own, ln T_i = t_i · (u, v)
+//! across the photo (u, v: from the centre, over half the diagonal): the sky
+//! brightening towards a town or the dawn while the panorama was shot, a
+//! flare, a lens that is darker on one side. It is pulled lightly towards
+//! none, so only what makes the photos disagree is taken out, not the sky's
+//! own gradient (that is for background extraction later).
 
 use super::render::{distort, undistort, Lens};
 use super::M3;
@@ -26,11 +33,37 @@ pub fn radius2(x: f64, y: f64, h: usize, w: usize) -> f64 {
     ((x - cx).powi(2) + (y - cy).powi(2)) / ((w * w + h * h) as f64 / 4.0)
 }
 
+/// Position (u, v) of pixel (x, y) (1-based) of an h × w photo: from its
+/// centre, over half its diagonal (u² + v² = r²).
+pub fn uv(x: f64, y: f64, h: usize, w: usize) -> (f64, f64) {
+    let (cx, cy) = ((w as f64 + 1.0) / 2.0, (h as f64 + 1.0) / 2.0);
+    let hd = ((w * w + h * h) as f64).sqrt() / 2.0;
+    ((x - cx) / hd, (y - cy) / hd)
+}
+
+/// ln T of a photo's own gradient `t` at pixel (x, y) of an h × w photo.
+pub fn ln_tilt(t: [f64; 2], x: f64, y: f64, h: usize, w: usize) -> f64 {
+    let (u, v) = uv(x, y, h, w);
+    t[0] * u + t[1] * v
+}
+
+/// The strongest gradient: how much brighter one side of the photo is than
+/// the middle (EV, from the centre to the corner the gradient points to).
+pub fn tilt_ev(t: [f64; 2]) -> f64 {
+    t[0].hypot(t[1]) / std::f64::consts::LN_2
+}
+
+/// The largest a photo's gradient may be: 1 EV from the centre to a corner.
+/// More is moving light (clouds, car lights), not a gradient to take out.
+const MAX_TILT: f64 = std::f64::consts::LN_2;
+
 /// The result: the fall-off and each photo's brightness (gain, indexed like the photos).
 #[derive(Clone, Debug)]
 pub struct Vignetting {
     pub b: [f64; 3],
     pub gains: Vec<f64>,
+    /// Each photo's own gradient (see `ln_tilt`; zeros when not measured).
+    pub tilts: Vec<[f64; 2]>,
     /// Number of point pairs used, and their spread (ln units) after the fit.
     pub samples: usize,
     pub spread: f64,
@@ -65,7 +98,8 @@ impl Vignetting {
 /// Find the vignetting from the photos `imgs`, placed by `g` (photo pixel →
 /// reference plane, as the composer uses them) with lens distortion `lenses`,
 /// over the overlapping `pairs`. `fixed`: the photo whose gain stays 1.
-pub fn estimate(imgs: &[&Img], g: &[M3], lenses: &[Lens], pairs: &[(usize, usize)], fixed: usize) -> Result<Vignetting, String> {
+/// `tilts`: also each photo's own gradient.
+pub fn estimate(imgs: &[&Img], g: &[M3], lenses: &[Lens], pairs: &[(usize, usize)], fixed: usize, tilts: bool) -> Result<Vignetting, String> {
     let n = imgs.len();
     if n < 2 || pairs.is_empty() {
         return Err("Needs two or more matched photos.".into());
@@ -93,7 +127,8 @@ pub fn estimate(imgs: &[&Img], g: &[M3], lenses: &[Lens], pairs: &[(usize, usize
         (v > 0.01 && v < 0.92 && spread < 0.04 * v + 0.002).then_some(v)
     };
     // Point pairs: a grid over photo i, mapped into photo j through the placements.
-    let mut rows: Vec<(usize, usize, f64, f64, f64)> = Vec::new(); // i, j, r²_i, r²_j, ln I_i − ln I_j
+    // i, j, (u, v) in photo i, (u, v) in photo j, ln I_i − ln I_j
+    let mut rows: Vec<(usize, usize, (f64, f64), (f64, f64), f64)> = Vec::new();
     for &(i, j) in pairs {
         let (hi, wi) = (imgs[i].h, imgs[i].w);
         let (hj, wj) = (imgs[j].h, imgs[j].w);
@@ -110,52 +145,98 @@ pub fn estimate(imgs: &[&Img], g: &[M3], lenses: &[Lens], pairs: &[(usize, usize
                 }
                 let (xj, yj) = distort(q[0] / q[2], q[1] / q[2], cj, lenses[j]);
                 let (Some(vi), Some(vj)) = (value(i, x, y), value(j, xj, yj)) else { continue };
-                rows.push((i, j, radius2(x, y, hi, wi), radius2(xj, yj, hj, wj), vi.ln() - vj.ln()));
+                rows.push((i, j, uv(x, y, hi, wi), uv(xj, yj, hj, wj), vi.ln() - vj.ln()));
             }
         }
     }
     if rows.len() < 50 {
         return Err(format!("Too little flat overlap to measure ({} points).", rows.len()));
     }
-    // Unknowns: G_0 … G_{n−1}, b1, b2, b3; G_fixed = 0 (a heavy row), a light pull of b towards 0.
-    let m = n + 3;
-    let mut x = DVector::<f64>::zeros(m);
-    let mut wts = vec![1.0; rows.len()];
-    for _ in 0..8 {
-        let mut a = DMatrix::<f64>::zeros(m, m);
-        let mut rhs = DVector::<f64>::zeros(m);
-        for (k, &(i, j, ri, rj, d)) in rows.iter().enumerate() {
-            let mut row = vec![(i, 1.0), (j, -1.0)];
-            let p = |r: f64, e: i32| r.powi(e);
-            for e in 0..3 {
-                row.push((n + e, p(ri, e as i32 + 1) - p(rj, e as i32 + 1)));
-            }
-            let w = wts[k];
-            for &(u, cu) in &row {
-                rhs[u] += w * cu * d;
-                for &(v, cv) in &row {
-                    a[(u, v)] += w * cu * cv;
+    // Unknowns: G_0 … G_{n−1}, b1, b2, b3, then (with tilts) t_0u, t_0v, t_1u …;
+    // G_fixed = 0 (a heavy row), a light pull of b and of the tilts towards 0.
+    let nt = if tilts { 2 * n } else { 0 };
+    let m = n + 3 + nt;
+    let tu = |i: usize| n + 3 + 2 * i;
+    let r2 = |p: (f64, f64)| p.0 * p.0 + p.1 * p.1;
+    let row_of = |&(i, j, pi, pj, _): &(usize, usize, (f64, f64), (f64, f64), f64)| -> Vec<(usize, f64)> {
+        let mut row = vec![(i, 1.0), (j, -1.0)];
+        let (ri, rj) = (r2(pi), r2(pj));
+        for e in 0..3 {
+            row.push((n + e, ri.powi(e as i32 + 1) - rj.powi(e as i32 + 1)));
+        }
+        if tilts {
+            row.extend([(tu(i), pi.0), (tu(i) + 1, pi.1), (tu(j), -pj.0), (tu(j) + 1, -pj.1)]);
+        }
+        row
+    };
+    let predict = |x: &DVector<f64>, r: &(usize, usize, (f64, f64), (f64, f64), f64)| row_of(r).iter().map(|&(u, c)| x[u] * c).sum::<f64>();
+    // Robust least squares (Huber, 0.03 in ln: about 3 % of brightness).
+    // `b_fixed`: the fall-off held (a heavy pull); `t_held`: the tilts held at
+    // these values (all of them, in the order of the unknowns), else free.
+    let solve = |b_fixed: Option<[f64; 3]>, t_held: Option<&[f64]>| -> Result<DVector<f64>, String> {
+        let mut x = DVector::<f64>::zeros(m);
+        let mut wts = vec![1.0; rows.len()];
+        for _ in 0..8 {
+            let mut a = DMatrix::<f64>::zeros(m, m);
+            let mut rhs = DVector::<f64>::zeros(m);
+            for (k, r) in rows.iter().enumerate() {
+                let row = row_of(r);
+                let (w, d) = (wts[k], r.4);
+                for &(u, cu) in &row {
+                    rhs[u] += w * cu * d;
+                    for &(v, cv) in &row {
+                        a[(u, v)] += w * cu * cv;
+                    }
                 }
             }
+            a[(fixed, fixed)] += 1e6;
+            let ridge = 1e-3 * rows.len() as f64;
+            for e in 0..3 {
+                match b_fixed {
+                    Some(b) => {
+                        a[(n + e, n + e)] += 1e9;
+                        rhs[n + e] += 1e9 * b[e];
+                    }
+                    None => a[(n + e, n + e)] += ridge,
+                }
+            }
+            // About a hundredth of what a photo's own overlaps say about its gradient:
+            // decides only what the overlaps cannot (a gradient common to all photos).
+            for u in n + 3..m {
+                match t_held {
+                    Some(t) => {
+                        a[(u, u)] += 1e9;
+                        rhs[u] += 1e9 * t[u - n - 3];
+                    }
+                    None => a[(u, u)] += 4e-3 * rows.len() as f64 / n as f64,
+                }
+            }
+            x = a.lu().solve(&rhs).ok_or("The fit failed.")?;
+            for (k, r) in rows.iter().enumerate() {
+                let res = (r.4 - predict(&x, r)).abs();
+                wts[k] = if res < 0.03 { 1.0 } else { 0.03 / res };
+            }
         }
-        a[(fixed, fixed)] += 1e6;
-        let ridge = 1e-3 * rows.len() as f64;
-        for e in 0..3 {
-            a[(n + e, n + e)] += ridge;
+        Ok(x)
+    };
+    // First the lens's fall-off and the brightness, as without gradients. Then
+    // in turns the gradients (the fall-off held) and the fall-off (the gradients
+    // held): in a row of photos a gradient growing from photo to photo looks in
+    // the overlaps just like stronger vignetting, so they are never free together;
+    // the turns undo what the robust weights did to the first fall-off, when
+    // overlaps disagreed for the gradients not yet taken out.
+    let zeros = vec![0.0; nt];
+    let mut x = solve(None, Some(&zeros))?;
+    if tilts {
+        for _ in 0..3 {
+            x = solve(Some([x[n], x[n + 1], x[n + 2]]), None)?;
+            let t: Vec<f64> = (n + 3..m).map(|u| x[u]).collect();
+            x = solve(None, Some(&t))?;
         }
-        x = a.lu().solve(&rhs).ok_or("The fit failed.")?;
-        // Huber weights for the next round (0.03 in ln: about 3 % of brightness).
-        for (k, &(i, j, ri, rj, d)) in rows.iter().enumerate() {
-            let pred = x[i] - x[j] + (0..3).map(|e| x[n + e] * (ri.powi(e as i32 + 1) - rj.powi(e as i32 + 1))).sum::<f64>();
-            let res = (d - pred).abs();
-            wts[k] = if res < 0.03 { 1.0 } else { 0.03 / res };
-        }
+        x = solve(Some([x[n], x[n + 1], x[n + 2]]), None)?;
     }
     let b = [x[n], x[n + 1], x[n + 2]];
-    let mut res: Vec<f64> = rows
-        .iter()
-        .map(|&(i, j, ri, rj, d)| (d - (x[i] - x[j] + ln_falloff(&b, ri) - ln_falloff(&b, rj))).abs())
-        .collect();
+    let mut res: Vec<f64> = rows.iter().map(|r| (r.4 - predict(&x, r)).abs()).collect();
     res.sort_by(|p, q| p.total_cmp(q));
     let spread = res[res.len() / 2];
     // A plausible fall-off: brightest at the centre, corners not darker than 3 EV.
@@ -164,8 +245,18 @@ pub fn estimate(imgs: &[&Img], g: &[M3], lenses: &[Lens], pairs: &[(usize, usize
     if worst < -3.0 * std::f64::consts::LN_2 || rising {
         return Err("The overlaps do not show a plausible vignetting (moving clouds or light?).".into());
     }
+    let tilts = (0..n)
+        .map(|i| {
+            if !tilts {
+                return [0.0; 2];
+            }
+            let t = [x[tu(i)], x[tu(i) + 1]];
+            let k = (MAX_TILT / t[0].hypot(t[1]).max(1e-12)).min(1.0);
+            [t[0] * k, t[1] * k]
+        })
+        .collect();
     let gains = (0..n).map(|i| (-x[i]).exp()).collect();
-    Ok(Vignetting { b, gains, samples: rows.len(), spread })
+    Ok(Vignetting { b, gains, tilts, samples: rows.len(), spread })
 }
 
 #[cfg(test)]

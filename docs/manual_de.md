@@ -58,8 +58,9 @@ auch unter **? Hilfe** (F1).
 ### 1.1 Voraussetzungen
 
 - **Nichts zu installieren.** Das Programm ist eine einzige Datei,
-  `panostitch` (`panostitch.exe` unter Windows), dazu `panostack` zum
-  Sterne-Stacken von der Kommandozeile. Unter Linux braucht es einen
+  `panostitch` (`panostitch.exe` unter Windows), dazu `panocli`, das dasselbe
+  von der Kommandozeile ohne Fenster erledigt (siehe
+  [Verwendung ohne Fenster](#15-verwendung-ohne-fenster)). Unter Linux braucht es einen
   Grafiktreiber mit OpenGL sowie X11 oder Wayland, wie jeder Desktop sie hat.
 - **Kamera-RAW-Dateien** brauchen nichts weiter: ein RAW-Decoder ist
   eingebaut. Sind `dcraw_emu` (LibRaw), RawTherapee, darktable oder dcraw
@@ -73,7 +74,8 @@ auch unter **? Hilfe** (F1).
 
 Um das Programm aus dem Quellcode zu bauen, brauchen Sie Rust
 (<https://rustup.rs>): `cargo build --release` erzeugt
-`target/release/panostitch` und `target/release/panostack`.
+`target/release/panostitch`, `target/release/panocli` und
+`target/release/panostack`.
 
 ### 1.2 Programm starten
 
@@ -95,7 +97,9 @@ panostitch nacht.tlproj             # öffnet sich im Tab Timelapse
 - Das Fenster öffnet sich in ein bis zwei Sekunden. Erscheint keines, starten
   Sie das Programm aus einem Terminal: Fehlermeldungen stehen dann dort.
 - Lange Aufgaben nutzen höchstens 85 % der Prozessorkerne und lassen 15 % des
-  Speichers frei, sodass der Rechner benutzbar bleibt.
+  Speichers frei, sodass der Rechner benutzbar bleibt. Fotos werden so viele
+  auf einmal geladen, wie der freie Speicher erlaubt: Ein Rechner mit wenig
+  Speicher lädt weniger gleichzeitig, statt dass der Speicher ausgeht.
 
 **Beim ersten Start** öffnet sich das **Willkommensfenster**: Wählen Sie die
 Sprache (Englisch, wenn Sie keine andere wählen), das Aussehen (dunkel oder
@@ -242,10 +246,13 @@ sich danach weiter ändern.
 | Voreinstellung | Für | Wichtigste Einstellungen |
 |---|---|---|
 | **Tageslandschaft** | Tageslicht-Panoramen, Kamera auf der Stelle gedreht | leichtes Entrauschen, Homographie, zylindrische Projektion |
+| **aus der Hand / Handy / innen** | aus der Hand fotografiert (Handy, Kamera ohne Stativ), Innenräume, nahe Dinge | mehr Ecken, lockerere Zuordnung, die kleine Verschiebungen der Hand zulässt, Homographie, zylindrische Projektion |
 | **Astro / Nachtlandschaft** | Nachthimmel, Milchstraße über einer Landschaft | starkes Entrauschen, lockerere Zuordnung, sphärische Projektion, höhere Eckenschwelle (weniger falsche Ecken im Rauschen). Helligkeit: **Automatische Belichtung** oder **Belichtung (EV)**; Vorgaben ändern sie nicht |
 | **Deep-Sky-Mosaik** | Teleskop-Mosaike von Sternfeldern, z. B. FITS | wenig Entrauschen (Sterne sind klein), Ähnlichkeitsmodell (Verschiebung + Bildfeldrotation), keine Verfeinerung, geradlinige Projektion; **Automatisch strecken** verwenden |
 | **Makro / Mikroskop** | Objektträger oder Tisch unter einer festen Kamera verschoben | Verschiebungsmodell (Bilder verschieben sich nur), keine Verfeinerung, geradlinige Projektion |
 | **Scan / flaches Dokument** | Karten, Gemälde, Dokumente in Teilen fotografiert | affines Modell, keine Verfeinerung, geradlinige Projektion |
+
+Hochformatfotos werden nach ihrer Ausrichtungsmarke aufgerichtet (JPEG, TIFF und PNG von Handys und Kameras ebenso wie RAW-Dateien), wie andere Programme sie zeigen.
 
 ### 4.1 Bilder (Images)
 
@@ -540,7 +547,7 @@ Planet, Tunnel, Fischauge, stereografisch oder die transversalen Projektionen.
 | **nicht verbundene Bilder zeigen** | Zeigt auch nicht verbundene Bilder in einer Reihe unter dem Panorama, zum Platzieren von Hand. |
 | **Automatische Belichtung** | Setzt **Belichtung** anhand der aktuellen Vorschau: typische Helligkeit auf Mittelgrau, ohne mehr als die hellsten 0,5 % (Sterne, Lampen) zu beschneiden. |
 | **Angleichen** | Berechnet Helligkeitsfaktoren je Bild, damit die Überlappungen zusammenpassen. |
-| **◌ Vignettierung** | Misst die dunkleren Ecken der Fotos (Vignettierung) in den Überlappungen, zusammen mit der Helligkeit jedes Fotos, und entfernt beides: keine Streifen in klarem blauem oder nächtlichem Himmel, wo sich die Fotos treffen. Ein Verlauf für alle Fotos (ein Objektiv). Erneut klicken schaltet es ab; es wird im Projekt gespeichert. **Vignettierung: Ecken dunkler (EV)** darunter setzt die Stärke von Hand, auch ohne Messung (dann ein einfacher Abfall); **Vignettierung ±** unter *Ausgewähltes Bild korrigieren* ändert den Anteil eines Fotos (−1 keine, +1 doppelt). |
+| **◌ Vignettierung** | Misst die dunkleren Ecken der Fotos (Vignettierung) in den Überlappungen, zusammen mit der Helligkeit jedes Fotos, und entfernt beides: keine Streifen in klarem blauem oder nächtlichem Himmel, wo sich die Fotos treffen. Ein Verlauf für alle Fotos (ein Objektiv). Erneut klicken schaltet es ab; es wird im Projekt gespeichert. **Vignettierung: Ecken dunkler (EV)** darunter setzt die Stärke von Hand, auch ohne Messung (dann ein einfacher Abfall); **Vignettierung ±** unter *Ausgewähltes Bild korrigieren* ändert den Anteil eines Fotos (−1 keine, +1 doppelt). **Verläufe je Foto** (eingeschaltet) misst auch den eigenen Verlauf jedes Fotos, eine Seite heller als die andere, und nimmt ihn heraus: für Nähte, wo der Himmel während der Aufnahme auf einer Seite heller wurde (eine Stadt, die Dämmerung, der Mond), für einen Reflex oder ein Objektiv, das auf einer Seite dunkler ist. Nur was die Fotos unterscheidet, wird herausgenommen; der eigene Verlauf des Himmels bleibt (für die spätere Hintergrundextraktion). Die Statuszeile nennt den größten gefundenen Verlauf. |
 | **Verschiebungen zurücksetzen** | Macht alle manuellen Verschiebungen rückgängig. |
 | **Automatisch beschneiden** | Beschneidet das Panorama auf das größte Rechteck, das vollständig von Bildern bedeckt ist, sodass die schwarzen, ausgefransten Ränder verschwinden. Die Vorschau zeigt dann das beschnittene Ergebnis, und **Panorama speichern…** speichert es. Die Statuszeile nennt, wie viel vom Panorama erhalten bleibt. Richten Sie zuerst den Horizont aus (Pitch, Roll); von einem gebogenen Panorama bleibt nur ein schmaler Streifen. |
 | **Zuschnitt aufheben** | Hebt den Beschnitt auf. Der Beschnitt wird auch automatisch aufgehoben, wenn Sie etwas ändern, das die Bilder verschiebt (Projektion, Brennweite, Yaw, Pitch, Roll, Verschiebungen, Zuordnung). |
@@ -961,7 +968,7 @@ Einstellungen, **Ergebnis speichern…** speichert erneut.
 
 | Einstellung | Wirkung |
 |---|---|
-| **Hintergrundextraktion** | Zieht ein glattes Modell des Himmelshintergrunds ab (Verläufe durch Lichtverschmutzung, Mond, Vignettierung); der Himmel behält seine mittlere Helligkeit. Für **Ganzer Himmel** (Deep Sky) kann das **Modell** **RBF** sein: eine biegsame Fläche durch Musterfelder des Himmels, die mehreren Lichtglocken oder einer hellen Ecke folgt, was ein Polynom nicht kann; **Muster pro Zeile** (Felder entlang der langen Seite) und **Glättung** bestimmen, wie eng sie folgt; **Rastertoleranz** bestimmt, wie weit ein Feld herausragen darf, bevor es als Objekt gilt (höher behält mehr), und **Muster zeigen** markiert sie auf dem Ergebnis (grün verwendet, rot weggelassen). Sterne, Galaxien, Nebel und die Milchstraße samt ihrer Umgebung bleiben automatisch außen vor. Landschaften (andere Himmelsbereiche) verwenden das **Polynom** des gewählten **Grads**. |
+| **Hintergrundextraktion** | Zieht ein glattes Modell des Himmelshintergrunds ab (Verläufe durch Lichtverschmutzung, Mond, Vignettierung); der Himmel behält seine mittlere Helligkeit. Für **Ganzer Himmel** (Deep Sky) kann das **Modell** **RBF** sein: eine biegsame Fläche durch Musterfelder des Himmels, die mehreren Lichtglocken oder einer hellen Ecke folgt, was ein Polynom nicht kann; **Muster pro Zeile** (Felder entlang der langen Seite) und **Glättung** bestimmen, wie eng sie folgt; **Rastertoleranz** bestimmt, wie weit ein Feld herausragen darf, bevor es als Objekt gilt (höher behält mehr), und **Muster zeigen** markiert sie auf dem Ergebnis (grün verwendet, rot weggelassen). Sterne, Galaxien, Nebel und die Milchstraße samt ihrer Umgebung bleiben automatisch außen vor. Landschaften (andere Himmelsbereiche) verwenden das **Polynom** des gewählten **Grads**. **Stärke** (auch in der Nachbearbeitung) legt fest, wie viel vom gefundenen Verlauf entfernt wird: Bei einem großen Nebel oder einer Galaxie, die das Bild füllt, hält das Modell einen Teil davon für Hintergrund und dunkelt ihn ab; eine geringere Stärke (z. B. 50 %) behält mehr davon. |
 | **Farbkalibrierung** | **Auto**: macht den Himmelshintergrund neutral grau und den mittleren Stern weiß. **Manuell**: ziehen Sie auf dem Ergebnis **▭ Hintergrundbereich** über leeren Himmel und **▭ Weißreferenz** über etwas, das im Mittel weiß sein soll (ein Sternfeld, eine Galaxie, einen sonnenähnlichen Stern); **Temperatur** und **Tönung** passen zusätzlich an. Ohne Bereiche gelten nur Temperatur und Tönung. |
 | **Farbrauschen mindern** | Entfernt farbige Pünktchen und Flecken: Wavelet-Rauschminderung nur auf den Farbebenen, die Helligkeit bleibt genau wie sie war. |
 | **Lichtverschmutzung** | **Deep Sky**: entfernt ein glattes Glühen. **Ungleichmäßig**: folgt dem Glühen Kachel für Kachel (Lichtglocken von Städten im Weitwinkel). **Stärke** bestimmt, wie viel entfernt wird. Zuerst die Vignettierung korrigieren (Vignettierungsbilder), sonst wird es schlimmer. |
@@ -1011,8 +1018,8 @@ Teilbilder hält Helligkeit und Farben gleich.
   **Beste Pixel wählen**.
 - Zur Weiterverarbeitung in anderen Programmen als `.fits` speichern und
   **Linear (zur Bearbeitung)** einschalten.
-- Im Terminal stackt `panostack` ohne Fenster; `panostack --help` zeigt die
-  Optionen (siehe [Verwendung ohne Fenster](#15-verwendung-ohne-fenster)).
+- Im Terminal stackt `panocli stack` ohne Fenster; `panocli stack --help`
+  zeigt die Optionen (siehe [Verwendung ohne Fenster](#15-verwendung-ohne-fenster)).
 
 ### 8.9 Filter und Schmalband (Monokameras)
 
@@ -1040,6 +1047,9 @@ genügt):
   Arten: Flats je Filter oder ein Satz für alle. Ein Filter ohne Flats oder
   Darks wird orange angezeigt. Darks mehrerer Belichtungszeiten werden nach
   der Belichtung der Lights ausgewählt.
+- **Wenige Frames eines Filters:** Ein Filter mit nur 2 oder 3 Frames wird
+  gemittelt (das Verwerfen von Ausreißern braucht mindestens 4 Frames), die
+  anderen werden wie eingestellt gestackt.
 
 Mit zwei oder mehr Filtern stackt **Start** jeden Filter für sich (mono: ein
 Drittel des Speichers und der Zeit), richtet die Stacks an ihren Sternen
@@ -1439,18 +1449,19 @@ speichern Sie sie als FITS, XISF oder TIFF, nicht als JPEG oder PNG.
 | **FITS-Bilder wirken grün** | Rohdaten von Farbkameras sind nicht weißabgeglichen. Zuerst stacken und farbkalibrieren, oder die Farben des Ergebnisses in Astronomie-Software korrigieren. |
 | **Wenige gelbe Punkte** | **Eckenschwelle** senken; **Max. Merkmale** erhöhen; **Erkennungsgröße** erhöhen. |
 | **Punkte vor allem auf Gras, Himmel oder Rauschen** | **Entrauschen** auf 2–3 erhöhen. |
-| **Bilder mit UNLINKED markiert** | Ansehen: Überlappen sie wirklich mit einem anderen Bild? **Verhältnistest** (0,85–0,9) und **Max. Abstand** (0,4) erhöhen, **Min. Inlier** senken, **Entrauschen** erhöhen, dann erneut **Zuordnen**. Klappt es weiterhin nicht, **nicht verbundene Bilder zeigen** einschalten und die Bilder mit **Strg + Ziehen** platzieren. |
+| **Bilder mit UNLINKED markiert** | Ansehen: Überlappen sie wirklich mit einem anderen Bild? Aus der Hand fotografiert (Handy): Vorgabe **aus der Hand / Handy / innen** wählen und erneut **Zuordnen**. **Verhältnistest** (0,85–0,9) und **Max. Abstand** (0,4) erhöhen, **Min. Inlier** senken, **Entrauschen** erhöhen, dann erneut **Zuordnen**. Klappt es weiterhin nicht, **nicht verbundene Bilder zeigen** einschalten und die Bilder mit **Strg + Ziehen** platzieren. |
 | **Ein Loch im Zenit, oder Bilder nur mit Himmel UNLINKED** | Die RAW-Dateien verwenden (ihre Brennweite und Aufnahmezeit werden gebraucht), **alle Paare** beibehalten und erneut **Zuordnen**: Bilder nur mit Himmel werden dann über ihre Sterne zugeordnet. Jedes Himmelsbild braucht einige Dutzend Sterne und eine gute Überlappung mit seinen Nachbarn. |
 | **Reihen nach unten (oder der Nadir) UNLINKED** | Boden aus der Nähe verschiebt sich bei der kleinsten Bewegung der Kamera (Parallaxe), und Gras ist nachts vor allem Rauschen. Die Bodenreihen mit einem Panoramakopf aufnehmen, der sich um das Objektiv dreht, oder den Nadir später abdecken. |
 | **Wolken, Wasser oder andere bewegte Dinge** | Sie verändern sich zwischen den Aufnahmen und lassen sich daher nicht zuverlässig zuordnen (Bilder nur mit Wolken bleiben meist unverbunden). Solche Teile schnell nacheinander aufnehmen oder von Hand platzieren. |
 | **Ein falsches Paar wird verwendet** (Linien in alle Richtungen, Bilder am falschen Platz) | Im Menü **Paar** auswählen und **Paar verwerfen** klicken. Mit eingeschaltetem **verfeinern** werden die meisten solchen Paare automatisch verworfen. |
 | **Geisterbilder (doppelte Objekte)** | **verfeinern** eingeschaltet lassen und **Blend → smart** (Standard) verwenden. Verbleibende Probleme stammen von Dingen, die sich zwischen den Aufnahmen verändert haben (z. B. eine Taschenlampe, die nur auf einem Foto leuchtet), oder von **Parallaxe**: Nahe Objekte verschieben sich gegenüber dem Hintergrund, wenn die Kamera nicht um ihr Objektiv (den „Nodalpunkt“) gedreht wird. |
 | **Sichtbare Helligkeitssprünge** | **◌ Vignettierung** (Streifen im klaren Himmel) oder **Angleichen**, dann einzelne Bilder mit **Helligkeit (Ausw.)** feinjustieren. |
+| **Eine Naht, an der ein Foto auf einer Seite heller ist** | **◌ Vignettierung** mit eingeschalteten **Verläufen je Foto**: Der Himmel wurde während der Aufnahme heller (Stadtlichter, Dämmerung, Mond), oder ein Reflex. |
 | **Gebogener Horizont** | **Neigung** anpassen (und **Rollen**, wenn er schief ist). |
 | **Oben oder unten stark gedehnt** | Projektion **sphärisch** verwenden; die Statuszeile schlägt sie vor, wenn das Panorama weit nach oben oder unten reicht. |
 | **Panorama gestaucht oder gedehnt** | **Brennweite (× auto)** anpassen. |
 | **Riesiges, verzerrtes Panorama** | Ein falsches Paar (Paare prüfen), oder **sphärisch** / **zylindrisch** statt rectilinear verwenden. |
-| **Langsam oder Speicher reicht nicht** | Vor dem Laden **halbe Größe** einschalten; **Vorschaugröße** senken. Bilder in voller Auflösung brauchen etwa 12 Byte pro Pixel, rund 300 MB für ein 24-MP-Bild. Bei vielen Bildern dauert die Zuordnung *all pairs* länger; *grid* ist schneller, wenn Sie die Anordnung kennen. |
+| **Langsam oder Speicher reicht nicht** | Vor dem Laden **halbe Größe** einschalten; **Vorschaugröße** senken. Bilder in voller Auflösung brauchen etwa 12 Byte pro Pixel, rund 300 MB für ein 24-MP-Bild (75 MB in halber Größe). Bei vielen Bildern dauert die Zuordnung *all pairs* länger; *grid* ist schneller, wenn Sie die Anordnung kennen. Braucht das Speichern mehr Speicher als frei ist, nennt die Meldung die **Ausgabegröße**, die passt. |
 | **Auto crop lässt nur einen schmalen Streifen übrig** | Das Panorama ist gebogen. Zuerst mit **Neigung** und **Rollen** begradigen (und eine passende Projektion wählen), dann erneut **Automatisch beschneiden**. |
 | **Ein Projekt öffnet sich ohne einige Bilder** | Die Statuszeile listet die fehlenden Dateien auf. Sie wurden verschoben oder umbenannt, und nicht zusammen mit der Projektdatei. Zurücklegen oder erneut hinzufügen und zuordnen. |
 | **Rückgängig tut nichts** | Rückgängig wirkt auf abgeschlossene Änderungen; nach der letzten Änderung kurz warten. Während ein Schritt läuft (*Busy*), wartet es. |
@@ -1460,16 +1471,84 @@ speichern Sie sie als FITS, XISF oder TIFF, nicht als JPEG oder PNG.
 
 ## 15. Verwendung ohne Fenster
 
-**Sterne stacken im Terminal:** `panostack` stackt genauso wie der Tab
-Sterne stacken. `panostack --help` zeigt alle Optionen. Beispiele:
+`panocli` (`panocli.exe`) erledigt, was die Tabs tun, ohne Fenster: auf einem
+Server, über SSH, in einem Skript oder für einen Stapel Panoramen über Nacht.
+Es führt den Code des Fensters selbst aus, die Ergebnisse sind also dieselben,
+und es ändert nie die Einstellungen des Fensters. `panocli --help` listet die
+Befehle, `panocli BEFEHL --help` die Optionen eines Befehls. Der Fortschritt
+erscheint im Terminal (`--quiet`: keiner); der Rückgabewert ist 0, wenn die
+Datei geschrieben wurde, sonst 1 mit einer Fehlermeldung.
+
+| Befehl | Was er tut |
+|---|---|
+| `panocli pano BILDER…` | Ein Panorama, wie der Tab Panorama (Bilder, ein Ordner oder eine `.panoproj`). |
+| `panocli stack LIGHTS…` | Sterne stacken, wie der Tab Sterne stacken (auch `panostack`). |
+| `panocli combine STACKS…` | Mono-Stacks mehrerer Filter zu Farbe kombiniert (Nachbearbeitung, Kanäle kombinieren). |
+| `panocli finish BILD` | Nachbearbeitung: eine gespeicherte Vorgabe, Streckung, Licht, Farbe, Größe. |
+| `panocli timelapse FRAMES…` | Ein Zeitraffervideo (MP4, WebM, GIF) oder nummerierte Bilder. |
+| `panocli run PROJEKT` | Ein gespeichertes Projekt, erstellt wie im Fenster (`.panoproj`, `.stackproj`, `.tlproj`). |
+
+**Panoramen:**
 
 ```
-panostack --mode freeze --horizon 0.62 --darks darks/ -o nacht.tif lights/
-panostack --mode trails --fade in --fill-gaps --auto-sky -o spuren.jpg lights/
-panostack --preview lights/            # schnelle Kontrolle, nichts wird gespeichert
+panocli pano fotos/ -o pano.tif                           # alle Bilder eines Ordners
+panocli pano *.NEF --preset astro --projection spherical --auto-horizon \
+        --vignetting --crop -o milchstrasse.tif
+panocli pano fotos/ --size 50 --save-project pano.panoproj -o klein.jpg
+panocli run pano.panoproj -o pano.tif                     # ein im Fenster eingerichtetes Projekt
 ```
 
-Am Ende werden der Bildbericht und das Ablaufprotokoll ausgegeben.
+`--preset` day, handheld, astro, deep-sky, macro oder scan; `--projection` jede der
+[Projektionen](#6-projektionen) (z. B. `cylindrical`, `fisheye`,
+`little_planet`); `--blend` smart, feather, seam oder average; `--yaw`,
+`--pitch`, `--roll` in Grad; `--auto-horizon`; `--vignetting` (mit Verläufen
+je Foto, `--no-gradients` ohne), oder `--corners EV` von Hand; `--crop`
+(automatischer Zuschnitt); `--fill` (leere Bereiche füllen); `--size PROZENT`;
+`--no-solve` (keine Astrometrie). `--pairs` gibt jedes Bildpaar aus: zugeordnete Punkte, Inlier und ob es angenommen wurde oder warum nicht. Ein Projekt behält seine Zuordnungen;
+`--rematch` ordnet neu zu.
+
+**Sterne stacken:**
+
+```
+panocli stack --preset milky-way --darks darks/ -o nacht.tif lights/
+panocli stack --mode trails --fade in --fill-gaps --auto-sky -o spuren.jpg lights/
+panocli stack --preset narrowband --darks darks/ --flats flats/ -o m16.fits lights/
+panocli stack --preview lights/                          # schnelle Kontrolle, nichts wird gespeichert
+```
+
+Alle Einstellungen des Tabs haben eine Option: die Vorgaben (`milky-way`,
+`trails`, `deep-sky`, `narrowband`), Kalibrierbilder, der Himmelsbereich
+(`--horizon`, `--auto-sky`, `--all-sky`), Verwerfen, Normalisierung,
+Hintergrundextraktion (`--bgx`, `--bg-model rbf`, `--bg-strength`),
+Farbkalibrierung, die Streckung, und für Filter: `--filter 1=Ha` (ein
+Filterrad, das nur seine Position schreibt), `--palette SHO`,
+`--strength SII=2`, `--green`, `--magenta`, `--cal OIII:flats=Ha` (die
+Kalibrierung eines Filters von einem anderen), `--plain` (nur die Stacks,
+kein Farbbild). Der Bildbericht und das Prozessprotokoll erscheinen am Ende.
+`panostack` ist derselbe Befehl (`panostack OPTIONEN LIGHTS…`).
+
+**Kombinieren, Nachbearbeitung, Zeitraffer:**
+
+```
+panocli combine m16_Ha.fits m16_OIII.fits m16_SII.fits --palette SHO --green 0.6 -o m16.fits
+panocli combine rot.fits=R gruen.fits=G blau.fits=B --stretch auto -o rgb.tif
+panocli finish pano.tif --preset "Mein Nachtlook" --long-edge 2048 -o forum.jpg
+panocli finish stack.fits --stretch auto --bgx --colorcal --saturation 1.2 -o ergebnis.tif
+panocli timelapse frames/ --fps 25 --resolution 4k --deflicker strong --zoom 0.1 -o nacht.mp4
+```
+
+Der Filter eines Stacks kommt aus seinem FILTER-Schlüsselwort oder Namen,
+oder wird nach `=` angegeben. `--preset` verwendet eine im Tab
+Nachbearbeitung gespeicherte Vorgabe; `--look DATEI` liest eine
+Vorgabedatei. Das Format des Zeitraffers folgt dem Ausgabenamen (`.mp4`,
+`.webm`, `.gif`, sonst nummerierte Bilder); MP4 und WebM brauchen ffmpeg.
+
+**Weniger Speicher:** Ein Server, ein geteilter Rechner oder ein Container
+kann dem Programm weniger Speicher geben, als die Maschine hat.
+Container-Grenzen (Linux-cgroups) werden von selbst beachtet;
+`PANOSTITCH_MAX_MEMORY=6` hält das Programm auf jedem System bei 6 GB (auch
+im Fenster). Bilder werden dann zu weniger auf einmal geladen, und eine zum
+Speichern zu große Datei nennt die Ausgabegröße, die passt.
 
 **Zusammenfügen aus einem eigenen Rust-Programm:** PanoStitch als Abhängigkeit
 eintragen (`panostitch = { path = "…/PanoStitch" }` in der `Cargo.toml`), dann:
@@ -1532,7 +1611,8 @@ Sterne stacken im Code: einen `stacker::StackConfig` füllen (ausgehend von
 | Datei | Zweck |
 |---|---|
 | `panostitch` (`panostitch.exe`) | Das Programm (das Fenster). |
-| `panostack` (`panostack.exe`) | Sterne stacken von der Kommandozeile (`panostack --help`). |
+| `panocli` (`panocli.exe`) | Alles von der Kommandozeile, ohne Fenster (`panocli --help`). |
+| `panostack` (`panostack.exe`) | Sterne stacken von der Kommandozeile (`panostack --help`, dasselbe wie `panocli stack`). |
 | `*.panoproj`, `*.stackproj`, `*.tlproj` | Ihre Projektdateien (wo immer Sie sie speichern). |
 | `ui.toml` im Einstellungsordner | Die Schalter für das Aussehen (siehe [Programm starten](#12-programm-starten)). |
 | `remembered/`, `recent_projects.txt`, `last_folder.txt` im Einstellungsordner | Die für den nächsten Start gemerkten Einstellungen, die letzten Projekte, der Ordner, in dem Dateidialoge beginnen. Löschen, um frisch anzufangen. |
@@ -1540,8 +1620,6 @@ Sterne stacken im Code: einen `stacker::StackConfig` füllen (ausgehend von
 | `docs/manual_en.md`, `docs/manual_cs.md`, `docs/manual_es.md`, `docs/manual_fr.md`, `docs/manual_pl.md` | Das Handbuch auf Englisch, Tschechisch, Spanisch, Französisch und Polnisch. |
 
 Quellcode (um das Programm selbst zu bauen):
-
-**Stärke** unter Hintergrundextraktion (auch in der Nachbearbeitung) legt fest, wie viel vom gefundenen Gradienten entfernt wird: Bei einem großen Nebel oder einer Galaxie, die das Bild füllt, hält das Modell einen Teil davon für Hintergrund und dunkelt ihn ab; eine geringere Stärke (z. B. 50 %) behält mehr davon. **Proben anzeigen** zeigt, welche Felder benutzt wurden.
 
 | Pfad | Inhalt |
 |---|---|
@@ -1551,6 +1629,7 @@ Quellcode (um das Programm selbst zu bauen):
 | `src/stacker/` | Sterne stacken. |
 | `src/finish.rs` | Nachbearbeitung: Geometrie, Streckungen (MTF, Arcsinh, GHS), Weißabgleich, Licht, Kurven, Farbe, Detail. |
 | `src/gui/` | Das Fenster: die vier Tabs, die Dateidialoge, das eingebaute Handbuch und die Texte des Fensters in sechs Sprachen (`i18n_*.rs`). |
-| `src/bin/` | Die beiden Programme, `panostitch` und `panostack`. |
-| `tests/` | Tests: Stacken mit künstlichen Nachtszenen, Zusammenfügen, Nachbearbeitung, Dateiformate und die Tabs des Fensters. Ausführen mit `cargo test --release`. |
+| `src/cli.rs` | Die Kommandozeile (`panocli`). |
+| `src/bin/` | Die Programme: `panostitch` (das Fenster), `panocli` und `panostack`. |
+| `tests/` | Tests: Stacken mit künstlichen Nachtszenen, Zusammenfügen, Nachbearbeitung, Dateiformate, die Tabs des Fensters (auch wie von einem Benutzer angeklickt) und die Kommandozeile. Ausführen mit `cargo test --release`. |
 | `examples/scripted.rs` | Das Zusammenfügen aus eigenem Rust-Code verwenden. |

@@ -528,11 +528,17 @@ impl App {
     pub fn with_context(ctx: &egui::Context, paths: Vec<String>) -> Self {
         install_fonts(ctx);
         ctx.options_mut(|o| o.input_options.max_double_click_delay = DOUBLE_CLICK_S);
-        let prefs = load_prefs();
+        let mut prefs = load_prefs();
+        if headless() {
+            // The command line: every tool shown, messages in English.
+            (prefs.night, prefs.simple, prefs.lang) = (true, false, i18n::Lang::En);
+        }
         apply_style(ctx, prefs);
         let mut app = Self { tab: Tab::Stitch, prefs, stitch: stitch::StitchTab::default(), stack: stack::StackTab::default(), finish: finish::FinishTab::default(), timelapse: timelapse::TimelapseTab::default(), confirm_close: None, allow_close: false, help: help::Help::default(), welcome: welcome::Welcome::default(), night_hint_closed: false, tour: tour::Tour::default(), auto_tours: false };
         i18n::set_lang(app.prefs.lang);
-        app.restore_from(&config_dir().join(REMEMBERED));
+        if !headless() {
+            app.restore_from(&config_dir().join(REMEMBERED));
+        }
         // Project files open in their tab; images go to the stitcher.
         let (stackp, rest): (Vec<String>, Vec<String>) = paths.into_iter().partition(|p| p.to_lowercase().ends_with(stack::PROJECT_EXT));
         let (tlp, rest): (Vec<String>, Vec<String>) = rest.into_iter().partition(|p| p.to_lowercase().ends_with(crate::timelapse::PROJECT_EXT));
@@ -579,6 +585,19 @@ impl eframe::App for App {
     }
 }
 
+static HEADLESS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Run without a window (the command line, `panocli`): the last session is
+/// not restored, and nothing is written to the settings (the look chosen,
+/// recent projects, what is remembered between sessions).
+pub fn set_headless() {
+    HEADLESS.store(true, std::sync::atomic::Ordering::Relaxed);
+}
+
+pub fn headless() -> bool {
+    HEADLESS.load(std::sync::atomic::Ordering::Relaxed)
+}
+
 /// Folder (in the settings folder) with what is remembered between sessions.
 const REMEMBERED: &str = "remembered";
 /// How many recent projects are listed.
@@ -595,6 +614,9 @@ pub fn recent_projects() -> Vec<String> {
 
 /// Put a project at the top of the recent list.
 pub fn remember_project(path: &str) {
+    if headless() {
+        return;
+    }
     static LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
     let _g = LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let p = std::path::absolute(path).map(|p| p.to_string_lossy().to_string()).unwrap_or_else(|_| path.to_string());
@@ -893,6 +915,22 @@ impl App {
             self.prefs.night = true;
             save_prefs(self.prefs);
         }
+        // Background jobs of the tabs not on show deliver too: a job that ended
+        // meanwhile would otherwise keep its tab busy until it is shown again
+        // (the window repainting all the while, and closing warning of work
+        // that is done, e.g. after ⬇ Save & post-process).
+        if !matches!(self.tab, Tab::Stitch) {
+            self.stitch.poll(&ctx);
+        }
+        if !matches!(self.tab, Tab::Stack) {
+            self.stack.poll();
+        }
+        if !matches!(self.tab, Tab::Finish) {
+            self.finish.poll(&ctx);
+        }
+        if !matches!(self.tab, Tab::Timelapse) {
+            self.timelapse.poll(&ctx);
+        }
         match self.tab {
             Tab::Stitch => self.stitch.ui(ui, &ctx),
             Tab::Stack => self.stack.ui(ui, &ctx),
@@ -1028,6 +1066,9 @@ fn load_prefs() -> Prefs {
     Prefs { dark: b("dark"), modern: b("modern"), simple: b("simple"), night: on("night"), welcome: on("welcome"), tours: on("tours"), tours_seen: t.get("tours_seen").and_then(|v| v.as_integer()).unwrap_or(0) as u8, lang }
 }
 fn save_prefs(p: Prefs) {
+    if headless() {
+        return;
+    }
     let dir = config_dir();
     let _ = std::fs::create_dir_all(&dir);
     let _ = std::fs::write(dir.join("ui.toml"), format!("dark = {}\nmodern = {}\nsimple = {}\nnight = {}\nwelcome = {}\ntours = {}\ntours_seen = {}\nlang = \"{}\"\n", p.dark, p.modern, p.simple, p.night, p.welcome, p.tours, p.tours_seen, p.lang.code()));

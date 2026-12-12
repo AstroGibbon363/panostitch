@@ -12,5 +12,6 @@ pub mod finish;
 pub mod denoise;
 pub mod fill;
 pub mod timelapse;
+pub mod cli;
 
 pub use image::{Gray, Img, Rgb};

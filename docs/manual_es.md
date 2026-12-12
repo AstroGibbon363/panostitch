@@ -56,8 +56,9 @@ este manual también está dentro del programa, en **? Ayuda** (F1).
 ### 1.1 Requisitos
 
 - **No hay nada que instalar.** El programa es un solo archivo, `panostitch`
-  (`panostitch.exe` en Windows), más `panostack` para apilar estrellas desde
-  la línea de comandos. En Linux necesita un controlador gráfico con OpenGL y
+  (`panostitch.exe` en Windows), más `panocli`, que hace lo mismo desde la
+  línea de comandos sin ventana (ver
+  [Uso sin la ventana](#15-uso-sin-la-ventana)). En Linux necesita un controlador gráfico con OpenGL y
   X11 o Wayland, como tiene cualquier escritorio.
 - **Los archivos RAW de cámara** no necesitan nada más: lleva un decodificador
   RAW integrado. También se usan `dcraw_emu` de LibRaw, RawTherapee, darktable
@@ -69,7 +70,8 @@ este manual también está dentro del programa, en **? Ayuda** (F1).
 
 Para compilar el programa desde el código fuente necesita Rust
 (<https://rustup.rs>): `cargo build --release` crea
-`target/release/panostitch` y `target/release/panostack`.
+`target/release/panostitch`, `target/release/panocli` y
+`target/release/panostack`.
 
 ### 1.2 Iniciar el programa
 
@@ -91,7 +93,9 @@ panostitch noche.tlproj             # se abre en la pestaña Timelapse
 - La ventana se abre en uno o dos segundos. Si no aparece, inicie el programa
   desde un terminal: allí se muestran los mensajes de error.
 - Los trabajos largos usan como mucho el 85 % de los núcleos del procesador y
-  dejan libre el 15 % de la memoria, así el ordenador sigue usable.
+  dejan libre el 15 % de la memoria, así el ordenador sigue usable. Las fotos
+  se cargan tantas a la vez como permite la memoria libre: un ordenador con
+  poca memoria carga menos a la vez en lugar de quedarse sin ella.
 
 **El primer inicio** abre la **ventana de bienvenida**: elija el idioma (inglés
 si no elige otro), el aspecto (oscuro o claro, moderno o clásico) y qué
@@ -236,10 +240,13 @@ puede cambiar después.
 | Preajuste | Para | Ajustes principales |
 |---|---|---|
 | **paisaje de día** | panorámicas diurnas, cámara girada en el sitio | poca reducción de ruido, homografía, cilíndrica |
+| **a mano / móvil / interiores** | fotos a mano (móvil, cámara sin trípode), interiores, cosas cercanas | más esquinas, emparejado más tolerante que admite los pequeños desplazamientos de la mano, homografía, cilíndrica |
 | **astro / paisaje nocturno** | cielos nocturnos, Vía Láctea sobre un paisaje | mucha reducción de ruido, emparejado más tolerante, esférica, umbral de esquinas más alto (menos esquinas falsas en el ruido). Brillo: **Exposición automática** o **Exposición (EV)**; los ajustes predefinidos no lo cambian |
 | **mosaico de cielo profundo** | mosaicos de campos estelares con telescopio, p. ej. FITS | poca reducción de ruido (las estrellas son diminutas), modelo de semejanza (desplazamiento + rotación de campo), sin refinado, rectilínea; use **Estirado automático** |
 | **macro / microscopio** | un portaobjetos o una plataforma movidos bajo una cámara fija | modelo de traslación (las tomas solo se desplazan), sin refinado, rectilínea |
 | **escaneo / documento plano** | mapas, cuadros, documentos fotografiados por partes | modelo afín, sin refinado, rectilínea |
+
+Las fotos en vertical se enderezan según su etiqueta de orientación (JPEG, TIFF y PNG de móviles y cámaras, y también los RAW), como las muestran otros programas.
 
 ### 4.1 Imágenes
 
@@ -531,7 +538,7 @@ transversas.
 | **mostrar imágenes no enlazadas** | Muestra también las imágenes que no se pudieron enlazar, en una fila bajo la panorámica, para colocarlas a mano. |
 | **Exposición automática** | Fija la **Exposición** a partir de la vista previa actual: el brillo típico a gris medio, sin recortar más del 0,5 % más brillante (estrellas, farolas). |
 | **Igualar** | Calcula factores de brillo por imagen para que los solapes coincidan. |
-| **◌ Viñeteo** | Mide las esquinas más oscuras de las fotos (viñeteo) en los solapes, junto con el brillo de cada foto, y quita ambos: sin bandas en un cielo azul o nocturno despejado donde se unen las fotos. Una sola caída para todas las fotos (un objetivo). Otro clic lo desactiva; se guarda en el proyecto. **Viñeteo: esquinas más oscuras (EV)** debajo fija la cantidad a mano, también sin medir (entonces una caída simple); **Viñeteo ±** en *Corregir la imagen elegida* cambia la parte de una foto (−1 ninguna, +1 el doble). |
+| **◌ Viñeteo** | Mide las esquinas más oscuras de las fotos (viñeteo) en los solapes, junto con el brillo de cada foto, y quita ambos: sin bandas en un cielo azul o nocturno despejado donde se unen las fotos. Una sola caída para todas las fotos (un objetivo). Otro clic lo desactiva; se guarda en el proyecto. **Viñeteo: esquinas más oscuras (EV)** debajo fija la cantidad a mano, también sin medir (entonces una caída simple); **Viñeteo ±** en *Corregir la imagen elegida* cambia la parte de una foto (−1 ninguna, +1 el doble). **Degradados por foto** (activado) mide también el degradado propio de cada foto, un lado más claro que el otro, y lo quita: para costuras donde el cielo se aclaró por un lado mientras se tomaba el panorama (una ciudad, el amanecer, la luna), un destello o un objetivo más oscuro por un lado. Solo se quita lo que hace que las fotos no coincidan; el degradado propio del cielo se queda (para la extracción de fondo después). La línea de estado indica el mayor degradado encontrado. |
 | **Restablecer desplazamientos** | Deshace todos los desplazamientos manuales. |
 | **Recorte automático** | Recorta la panorámica al mayor rectángulo cubierto por completo por imágenes, así desaparecen los bordes negros e irregulares. La vista previa muestra entonces el resultado recortado, y **⬇ Guardar panorámica…** lo guarda. La línea de estado dice cuánto se conserva. Enderece antes el horizonte (cabeceo, alabeo); una panorámica curvada deja solo un rectángulo estrecho. |
 | **Quitar recorte** | Quita el recorte. El recorte también se quita solo cuando cambia algo que mueve las imágenes (proyección, focal, guiñada, cabeceo, alabeo, desplazamientos, emparejado). |
@@ -943,7 +950,7 @@ ajustes, **⬇ Guardar resultado…** guarda de nuevo.
 
 | Ajuste | Qué hace |
 |---|---|
-| **Extracción de fondo** | Resta un modelo suave del fondo del cielo (gradientes por contaminación lumínica, Luna, viñeteo); el cielo conserva su nivel medio. Para **Todo cielo** (cielo profundo) el **Modelo** puede ser **RBF**: una superficie flexible que pasa por cuadros de muestra del cielo y sigue varios resplandores o una esquina brillante, lo que un polinomio no puede; **Muestras por línea** (cuadros a lo largo del lado largo) y **Suavizado** fijan lo ajustada que va; **Tolerancia de la cuadrícula** fija cuánto puede destacar un cuadro antes de contar como objeto (más alto conserva más), y **Mostrar las muestras** las marca sobre el resultado (verde usada, rojo excluida). Las estrellas, galaxias, nebulosas y la Vía Láctea, y la zona de su alrededor, se excluyen de las muestras solas. Los paisajes (otras regiones de cielo) usan el **Polinomio** del **Grado** elegido. |
+| **Extracción de fondo** | Resta un modelo suave del fondo del cielo (gradientes por contaminación lumínica, Luna, viñeteo); el cielo conserva su nivel medio. Para **Todo cielo** (cielo profundo) el **Modelo** puede ser **RBF**: una superficie flexible que pasa por cuadros de muestra del cielo y sigue varios resplandores o una esquina brillante, lo que un polinomio no puede; **Muestras por línea** (cuadros a lo largo del lado largo) y **Suavizado** fijan lo ajustada que va; **Tolerancia de la cuadrícula** fija cuánto puede destacar un cuadro antes de contar como objeto (más alto conserva más), y **Mostrar las muestras** las marca sobre el resultado (verde usada, rojo excluida). Las estrellas, galaxias, nebulosas y la Vía Láctea, y la zona de su alrededor, se excluyen de las muestras solas. Los paisajes (otras regiones de cielo) usan el **Polinomio** del **Grado** elegido. **Intensidad** (también en Posprocesado) fija cuánto del degradado encontrado se quita: con una gran nebulosa o galaxia que llena la imagen, el modelo toma parte de ella por fondo y la oscurece; una intensidad menor (p. ej. 50 %) conserva más. |
 | **Calibración de color** | **Auto**: deja el fondo del cielo gris neutro y la estrella media blanca. **Manual**: arrastre sobre el resultado **▭ Zona de fondo** en cielo vacío y **▭ Referencia blanca** sobre algo que deba ser blanco en promedio (un campo de estrellas, una galaxia, una estrella como el Sol); **Temperatura** y **Matiz** ajustan además. Sin zonas solo cuentan temperatura y matiz. |
 | **Reducir ruido de color** | Quita los puntos y manchas de color: reducción de ruido por ondículas solo en las capas de color, el brillo queda exactamente igual. |
 | **Contaminación lumínica** | **Cielo profundo**: quita un resplandor suave. **Irregular**: sigue el resplandor celda a celda (cúpulas de luz de ciudades en tomas gran angulares). **Fuerza** fija cuánto se quita. Corrija antes el viñeteo (flats), o empeorará. |
@@ -992,8 +999,8 @@ mantiene iguales su brillo y sus colores.
   píxeles** cuando no.
 - Para procesar en otros programas, guarde como `.fits` y active **Lineal
   (para procesar)**.
-- Desde una terminal, `panostack` apila sin la ventana; `panostack --help`
-  lista sus opciones (ver [Uso sin la ventana](#15-uso-sin-la-ventana)).
+- Desde una terminal, `panocli stack` apila sin la ventana; `panocli stack
+  --help` lista sus opciones (ver [Uso sin la ventana](#15-uso-sin-la-ventana)).
 
 ### 8.9 Filtros y banda estrecha (cámaras mono)
 
@@ -1019,6 +1026,9 @@ estrecha Hα, OIII y SII. Añada toda la noche como lights (basta una carpeta):
   **Ninguno**. Así funcionan ambos casos: flats por filtro o un juego para
   todos. Un filtro sin flats o darks se muestra en naranja. Los darks de
   varias exposiciones se eligen según la exposición de los lights.
+- **Pocos fotogramas de un filtro:** un filtro con solo 2 o 3 fotogramas se
+  promedia (rechazar valores atípicos necesita al menos 4 fotogramas); los
+  demás se apilan como se haya elegido.
 
 Con dos o más filtros, **Iniciar** apila cada filtro por separado (mono: un
 tercio de la memoria y del tiempo), alinea los apilados entre sí por sus
@@ -1418,18 +1428,19 @@ XISF o TIFF, no como JPEG o PNG.
 | **Las imágenes FITS se ven verdes** | Las tomas RAW de cámaras a color no tienen balance de blancos. Apílelas y calibre el color antes, o corrija el color del resultado en software de astronomía. |
 | **Pocos puntos clave amarillos** | Baje el **Umbral de esquinas**; suba **Puntos clave máx.**; suba **Tamaño de detección (px)**. |
 | **Puntos clave sobre todo en hierba, cielo o ruido** | Suba **Reducir ruido (σ px)** a 2–3. |
-| **Imágenes marcadas UNLINKED** | Mírelas: ¿se solapan de verdad con otra imagen? Suba **Prueba de razón** (0,85–0,9) y **Distancia máx.** (0,4), baje **Inliers mín.**, suba **Reducir ruido (σ px)** y pulse **Emparejar** otra vez. Si sigue fallando, active **mostrar imágenes no enlazadas** y colóquelas con **Ctrl+arrastrar**. |
+| **Imágenes marcadas UNLINKED** | Mírelas: ¿se solapan de verdad con otra imagen? Fotos a mano (móvil): elija el ajuste **a mano / móvil / interiores** y vuelva a **Emparejar**. Suba **Prueba de razón** (0,85–0,9) y **Distancia máx.** (0,4), baje **Inliers mín.**, suba **Reducir ruido (σ px)** y pulse **Emparejar** otra vez. Si sigue fallando, active **mostrar imágenes no enlazadas** y colóquelas con **Ctrl+arrastrar**. |
 | **Un agujero en el cenit, o tomas solo de cielo sin enlazar (UNLINKED)** | Use los archivos RAW (se necesitan su distancia focal y su hora), mantenga **todos los pares** y pulse **Emparejar** de nuevo: las tomas solo de cielo se emparejan entonces por sus estrellas. Cada toma de cielo necesita unas decenas de estrellas y un buen solapamiento con sus vecinas. |
 | **Filas hacia abajo (o el nadir) sin enlazar** | El suelo fotografiado de cerca se desplaza con el menor movimiento de la cámara (paralaje), y la hierba de noche es sobre todo ruido. Haga las filas del suelo con un cabezal panorámico que gire alrededor del objetivo, o tape el nadir después. |
 | **Nubes, agua u otras cosas que se mueven** | Cambian entre tomas, así que no se pueden emparejar de forma fiable (las tomas con solo nubes suelen quedar sin enlazar). Haga esas partes rápido, una tras otra, o colóquelas a mano. |
 | **Se usa un par erróneo** (líneas en todas direcciones, imágenes en el sitio equivocado) | Selecciónelo en el menú **Par** y haga clic en **Descartar par**. Con **refinar** activado, la mayoría de esos pares se descartan solos. |
 | **Fantasmas (objetos duplicados)** | Mantenga **refinar** activado y use **Fusión → inteligente** (por defecto). Los problemas restantes vienen de cosas que cambiaron entre tomas (p. ej. una linterna encendida en una sola foto), o del **paralaje**: los objetos cercanos se desplazan contra el fondo cuando la cámara no gira alrededor de su objetivo (el «punto nodal»). |
 | **Escalones de brillo visibles** | **◌ Viñeteo** (bandas en un cielo despejado) o **Igualar**, y luego afinar por imagen con **Brillo (sel.)**. |
+| **Una costura donde una foto es más clara por un lado** | **◌ Viñeteo** con **Degradados por foto** activado: el cielo se aclaró mientras se fotografiaba (luces de una ciudad, amanecer, luna), o un destello. |
 | **Horizonte curvado** | Ajuste **Cabeceo (°)** (y **Alabeo (°)** si está inclinado). |
 | **Arriba o abajo muy estirado** | Use la proyección **esférica**; la línea de estado la sugiere cuando la panorámica llega muy arriba o abajo. |
 | **Panorámica comprimida o estirada** | Ajuste **Focal (× auto)**. |
 | **Panorámica enorme y deformada** | Un par erróneo (revise los pares), o use **esférica** / **cilíndrica** en vez de rectilínea. |
-| **Lento o sin memoria** | Active **RAW a medio tamaño** antes de cargar; baje **Tamaño de vista previa (px)**. Las imágenes a resolución completa necesitan unos 12 bytes por píxel cada una, unos 300 MB para una imagen de 24 MP. Con muchas imágenes, el emparejado de *todos los pares* tarda más; *rejilla* es más rápido si conoce la disposición. |
+| **Lento o sin memoria** | Active **RAW a medio tamaño** antes de cargar; baje **Tamaño de vista previa (px)**. Las imágenes a resolución completa necesitan unos 12 bytes por píxel cada una, unos 300 MB para una imagen de 24 MP (75 MB a medio tamaño). Con muchas imágenes, el emparejado de *todos los pares* tarda más; *rejilla* es más rápido si conoce la disposición. Cuando guardar necesita más memoria de la libre, el mensaje dice qué **Tamaño de salida** cabe. |
 | **El recorte automático deja solo una franja fina** | La panorámica está curvada. Enderécela antes con **Cabeceo (°)** y **Alabeo (°)** (y elija una proyección adecuada), luego **Recorte automático** otra vez. |
 | **Un proyecto se abre sin algunas imágenes** | La línea de estado lista los archivos que faltan. Se movieron o renombraron, y no junto con el archivo de proyecto. Devuélvalos a su sitio, o añádalos de nuevo y empareje. |
 | **Deshacer no hace nada** | Deshacer trabaja con cambios asentados; espere un momento tras el último cambio. Mientras se ejecuta un paso (*Ocupado*), deshacer espera. |
@@ -1439,17 +1450,85 @@ XISF o TIFF, no como JPEG o PNG.
 
 ## 15. Uso sin la ventana
 
-**Apilado de estrellas desde una terminal:** `panostack` hace el mismo apilado
-que la pestaña Apilado de estrellas. `panostack --help` lista todas las
-opciones. Ejemplos:
+`panocli` (`panocli.exe`) hace lo que hacen las pestañas, sin ventana: en un
+servidor, por SSH, en un script o para una tanda de panoramas durante la
+noche. Ejecuta el propio código de la ventana, así que los resultados son los
+mismos, y nunca cambia los ajustes de la ventana. `panocli --help` lista las
+órdenes y `panocli ORDEN --help` las opciones de una. El progreso sale en la
+terminal (`--quiet`: nada); el código de salida es 0 cuando se escribió el
+archivo y 1 con un mensaje de error en otro caso.
+
+| Orden | Qué hace |
+|---|---|
+| `panocli pano IMÁGENES…` | Un panorama, como la pestaña Panorama (imágenes, una carpeta o un `.panoproj`). |
+| `panocli stack LIGHTS…` | Apilado de estrellas, como la pestaña Apilado de estrellas (también `panostack`). |
+| `panocli combine APILADOS…` | Apilados mono de varios filtros combinados en color (Posprocesado, Combinar canales). |
+| `panocli finish IMAGEN` | Posprocesado: un preajuste guardado, estirado, luz, color, tamaño. |
+| `panocli timelapse FOTOGRAMAS…` | Un vídeo timelapse (MP4, WebM, GIF) o imágenes numeradas. |
+| `panocli run PROYECTO` | Un proyecto guardado, hecho como en la ventana (`.panoproj`, `.stackproj`, `.tlproj`). |
+
+**Panoramas:**
 
 ```
-panostack --mode freeze --horizon 0.62 --darks darks/ -o noche.tif lights/
-panostack --mode trails --fade in --fill-gaps --auto-sky -o trazas.jpg lights/
-panostack --preview lights/            # comprobación rápida, no se guarda nada
+panocli pano fotos/ -o pano.tif                           # todas las imágenes de una carpeta
+panocli pano *.NEF --preset astro --projection spherical --auto-horizon \
+        --vignetting --crop -o via_lactea.tif
+panocli pano fotos/ --size 50 --save-project pano.panoproj -o pequeno.jpg
+panocli run pano.panoproj -o pano.tif                     # un proyecto preparado en la ventana
 ```
 
-El informe de tomas y el registro del proceso se imprimen al final.
+`--preset` day, handheld, astro, deep-sky, macro o scan; `--projection` cualquiera de
+las [Proyecciones](#6-proyecciones) (p. ej. `cylindrical`, `fisheye`,
+`little_planet`); `--blend` smart, feather, seam o average; `--yaw`,
+`--pitch`, `--roll` en grados; `--auto-horizon`; `--vignetting` (con
+degradados por foto, `--no-gradients` sin ellos), o `--corners EV` a mano;
+`--crop` (recorte automático); `--fill` (rellenar zonas vacías);
+`--size PORCENTAJE`; `--no-solve` (sin resolución astrométrica). `--pairs` muestra cada pareja de imágenes: puntos emparejados, inliers y si se aceptó o por qué no. Un proyecto
+conserva sus emparejados; `--rematch` vuelve a emparejar.
+
+**Apilado de estrellas:**
+
+```
+panocli stack --preset milky-way --darks darks/ -o noche.tif lights/
+panocli stack --mode trails --fade in --fill-gaps --auto-sky -o trazas.jpg lights/
+panocli stack --preset narrowband --darks darks/ --flats flats/ -o m16.fits lights/
+panocli stack --preview lights/                          # comprobación rápida, no se guarda nada
+```
+
+Todos los ajustes de la pestaña tienen su opción: los preajustes
+(`milky-way`, `trails`, `deep-sky`, `narrowband`), las tomas de calibración,
+la región de cielo (`--horizon`, `--auto-sky`, `--all-sky`), el rechazo, la
+normalización, la extracción de fondo (`--bgx`, `--bg-model rbf`,
+`--bg-strength`), la calibración de color, el estirado y, para filtros:
+`--filter 1=Ha` (una rueda de filtros que solo escribe su posición),
+`--palette SHO`, `--strength SII=2`, `--green`, `--magenta`,
+`--cal OIII:flats=Ha` (la calibración de un filtro tomada de otro), `--plain`
+(solo los apilados, sin imagen en color). Al final se imprimen el informe de
+fotogramas y el registro del proceso. `panostack` es la misma orden
+(`panostack OPCIONES LIGHTS…`).
+
+**Combinar, posprocesar, timelapses:**
+
+```
+panocli combine m16_Ha.fits m16_OIII.fits m16_SII.fits --palette SHO --green 0.6 -o m16.fits
+panocli combine rojo.fits=R verde.fits=G azul.fits=B --stretch auto -o rgb.tif
+panocli finish pano.tif --preset "Mi look nocturno" --long-edge 2048 -o foro.jpg
+panocli finish stack.fits --stretch auto --bgx --colorcal --saturation 1.2 -o resultado.tif
+panocli timelapse fotogramas/ --fps 25 --resolution 4k --deflicker strong --zoom 0.1 -o noche.mp4
+```
+
+El filtro de un apilado sale de su palabra clave FILTER o de su nombre, o se
+indica tras `=`. `--preset` usa un preajuste guardado en la pestaña
+Posprocesado; `--look ARCHIVO` lee un archivo de preajuste. El formato del
+timelapse sigue al nombre de salida (`.mp4`, `.webm`, `.gif`, si no imágenes
+numeradas); MP4 y WebM necesitan ffmpeg.
+
+**Menos memoria:** un servidor, un ordenador compartido o un contenedor
+pueden dar al programa menos memoria de la que tiene la máquina. Los límites
+de los contenedores (cgroups de Linux) se respetan solos;
+`PANOSTITCH_MAX_MEMORY=6` limita el programa a 6 GB en cualquier sistema
+(también en la ventana). Las imágenes se cargan entonces menos a la vez, y un
+archivo demasiado grande para guardar indica qué tamaño de salida cabe.
 
 **Unir desde su propio programa en Rust:** añada PanoStitch como dependencia
 (`panostitch = { path = "…/PanoStitch" }` en su `Cargo.toml`) y luego:
@@ -1513,7 +1592,8 @@ de `StackConfig::default()`) y llame a
 | Archivo | Para qué sirve |
 |---|---|
 | `panostitch` (`panostitch.exe`) | El programa (la ventana). |
-| `panostack` (`panostack.exe`) | Apilado de estrellas desde la línea de comandos (`panostack --help`). |
+| `panocli` (`panocli.exe`) | Todo desde la línea de comandos, sin ventana (`panocli --help`). |
+| `panostack` (`panostack.exe`) | Apilado de estrellas desde la línea de comandos (`panostack --help`, lo mismo que `panocli stack`). |
 | `*.panoproj`, `*.stackproj`, `*.tlproj` | Sus archivos de proyecto (donde los guarde). |
 | `ui.toml` en la carpeta de ajustes | Los interruptores de aspecto y el idioma (ver [Iniciar el programa](#12-iniciar-el-programa)). |
 | `remembered/`, `recent_projects.txt`, `last_folder.txt` en la carpeta de ajustes | Los ajustes guardados para la siguiente sesión, los proyectos recientes, la carpeta en la que empiezan los diálogos. Bórrelos para empezar de cero. |
@@ -1521,8 +1601,6 @@ de `StackConfig::default()`) y llame a
 | `docs/manual_en.md`, `docs/manual_cs.md`, `docs/manual_de.md`, `docs/manual_fr.md`, `docs/manual_pl.md` | El manual en inglés, checo, alemán, francés y polaco. |
 
 Código fuente (para compilar el programa usted mismo):
-
-**Intensidad** bajo Extracción de fondo (también en Posprocesado) fija cuánto del gradiente encontrado se quita: con una gran nebulosa o galaxia que llena la imagen, el modelo toma parte de ella por fondo y la oscurece; una intensidad menor (p. ej. 50 %) conserva más. **Mostrar las muestras** enseña qué cuadros se usaron.
 
 | Ruta | Contenido |
 |---|---|
@@ -1532,6 +1610,7 @@ Código fuente (para compilar el programa usted mismo):
 | `src/stacker/` | Apilado de estrellas. |
 | `src/finish.rs` | Posprocesado: geometría, estirados (MTF, arcsinh, GHS), balance de blancos, luz, curvas, color, detalle. |
 | `src/gui/` | La ventana: las cuatro pestañas, los diálogos de archivos, el manual integrado y los textos de la ventana en seis idiomas (`i18n_*.rs`). |
-| `src/bin/` | Los dos programas, `panostitch` y `panostack`. |
-| `tests/` | Pruebas: apilado sobre escenas nocturnas sintéticas, unión, posprocesado, formatos de archivo y las pestañas de la ventana. Ejecútelas con `cargo test --release`. |
+| `src/cli.rs` | La línea de comandos (`panocli`). |
+| `src/bin/` | Los programas: `panostitch` (la ventana), `panocli` y `panostack`. |
+| `tests/` | Pruebas: apilado sobre escenas nocturnas sintéticas, unión, posprocesado, formatos de archivo, las pestañas de la ventana (también pulsadas como lo haría un usuario) y la línea de comandos. Ejecútelas con `cargo test --release`. |
 | `examples/scripted.rs` | Usar la unión desde su propio código Rust. |

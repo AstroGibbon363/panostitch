@@ -56,8 +56,8 @@ jest też w programie pod **? Pomoc** (F1).
 ### 1.1 Wymagania
 
 - **Nic nie trzeba instalować.** Program to jeden plik, `panostitch`
-  (`panostitch.exe` w Windows), plus `panostack` do stackowania gwiazd z
-  wiersza poleceń. W Linuksie potrzebny jest sterownik grafiki z OpenGL oraz X11
+  (`panostitch.exe` w Windows), plus `panocli`, który robi to samo z wiersza
+  poleceń, bez okna (zob. [Użycie bez okna](#15-użycie-bez-okna)). W Linuksie potrzebny jest sterownik grafiki z OpenGL oraz X11
   lub Wayland, jak w każdym środowisku graficznym.
 - **Pliki RAW z aparatu** nie wymagają niczego więcej: dekoder RAW jest
   wbudowany. Używane są też `dcraw_emu` z LibRaw, RawTherapee, darktable lub
@@ -70,7 +70,8 @@ jest też w programie pod **? Pomoc** (F1).
 
 Aby zbudować program z kodu źródłowego, potrzebny jest Rust
 (<https://rustup.rs>): `cargo build --release` tworzy
-`target/release/panostitch` i `target/release/panostack`.
+`target/release/panostitch`, `target/release/panocli` i
+`target/release/panostack`.
 
 ### 1.2 Uruchamianie programu
 
@@ -92,7 +93,9 @@ panostitch noc.tlproj               # otwiera się w karcie Timelapse
 - Okno otwiera się w sekundę lub dwie. Jeśli się nie pojawi, uruchom program
   z terminala: tam wyświetlą się komunikaty o błędach.
 - Długie zadania używają najwyżej 85 % rdzeni procesora i zostawiają 15 %
-  pamięci wolnej, więc komputer da się dalej używać.
+  pamięci wolnej, więc komputer da się dalej używać. Zdjęcia są wczytywane
+  po tyle naraz, ile pozwala wolna pamięć: komputer z małą ilością pamięci
+  wczytuje mniej naraz, zamiast ją wyczerpać.
 
 **Pierwsze uruchomienie** otwiera **okno powitalne**: wybierz język (angielski,
 jeśli nie wybierzesz innego), wygląd (ciemny lub jasny, nowoczesny lub
@@ -235,10 +238,13 @@ potem zmienić.
 | Ustawienie | Do czego | Główne parametry |
 |---|---|---|
 | **krajobraz dzienny** | panoramy dzienne, aparat obracany w miejscu | lekkie odszumianie, homografia, cylindryczna |
+| **z ręki / telefon / wnętrza** | zdjęcia z ręki (telefon, aparat bez statywu), wnętrza, bliskie obiekty | więcej narożników, luźniejsze dopasowanie, które znosi drobne przesunięcia ręki, homografia, cylindryczna |
 | **astro / krajobraz nocny** | nocne niebo, Droga Mleczna nad krajobrazem | mocne odszumianie, luźniejsze dopasowanie, sferyczna, wyższy próg narożników (mniej fałszywych narożników w szumie). Jasność: **Automatyczna ekspozycja** lub **Ekspozycja (EV)**; ustawienia wstępne jej nie zmieniają |
 | **mozaika deep-sky** | mozaiki pól gwiazdowych z teleskopu, np. FITS | małe odszumianie (gwiazdy są malutkie), model podobieństwa (przesunięcie + obrót pola), bez dopracowania, prostoliniowa; użyj **Automatyczne rozciągnięcie** |
 | **makro / mikroskop** | szkiełko lub stolik przesuwany pod nieruchomym aparatem | model przesunięcia (klatki tylko się przesuwają), bez dopracowania, prostoliniowa |
 | **skan / płaski dokument** | mapy, obrazy, dokumenty fotografowane częściami | model afiniczny, bez dopracowania, prostoliniowa |
+
+Zdjęcia pionowe są obracane według znacznika orientacji (JPEG, TIFF i PNG z telefonów i aparatów, a także pliki RAW), tak jak pokazują je inne programy.
 
 ### 4.1 Zdjęcia
 
@@ -522,7 +528,7 @@ poprzecznych.
 | **pokaż niepołączone zdjęcia** | Pokazuje też zdjęcia, których nie udało się połączyć, w rzędzie pod panoramą, do ręcznego rozmieszczenia. |
 | **Automatyczna ekspozycja** | Ustawia **Ekspozycję** z bieżącego podglądu: typowa jasność na średnią szarość, bez przepalania więcej niż najjaśniejszych 0,5 % (gwiazdy, lampy). |
 | **Wyrównaj** | Oblicza współczynniki jasności dla każdego zdjęcia, by zakładki do siebie pasowały. |
-| **◌ Winietowanie** | Mierzy w nakładkach ciemniejsze rogi zdjęć (winietowanie) razem z jasnością każdego zdjęcia i usuwa jedno i drugie: bez pasów na czystym niebieskim lub nocnym niebie tam, gdzie zdjęcia się stykają. Jeden spadek dla wszystkich zdjęć (jeden obiektyw). Ponowne kliknięcie wyłącza; zapisuje się w projekcie. **Winietowanie: rogi ciemniejsze (EV)** poniżej ustawia wielkość ręcznie, także bez pomiaru (wtedy prosty spadek); **Winietowanie ±** w *Popraw wybrane zdjęcie* zmienia udział jednego zdjęcia (−1 brak, +1 podwójnie). |
+| **◌ Winietowanie** | Mierzy w nakładkach ciemniejsze rogi zdjęć (winietowanie) razem z jasnością każdego zdjęcia i usuwa jedno i drugie: bez pasów na czystym niebieskim lub nocnym niebie tam, gdzie zdjęcia się stykają. Jeden spadek dla wszystkich zdjęć (jeden obiektyw). Ponowne kliknięcie wyłącza; zapisuje się w projekcie. **Winietowanie: rogi ciemniejsze (EV)** poniżej ustawia wielkość ręcznie, także bez pomiaru (wtedy prosty spadek); **Winietowanie ±** w *Popraw wybrane zdjęcie* zmienia udział jednego zdjęcia (−1 brak, +1 podwójnie). **Gradienty w każdym zdjęciu** (włączone) mierzą też własny gradient każdego zdjęcia, jedną stronę jaśniejszą od drugiej, i go usuwają: dla szwów tam, gdzie niebo pojaśniało z jednej strony podczas robienia panoramy (miasto, świt, Księżyc), dla odblasku albo obiektywu ciemniejszego z jednej strony. Usuwane jest tylko to, czym zdjęcia się różnią; własny gradient nieba zostaje (dla późniejszej ekstrakcji tła). Linia stanu podaje największy znaleziony gradient. |
 | **Resetuj przesunięcia** | Cofa wszystkie ręczne przesunięcia. |
 | **Automatyczne kadrowanie** | Przycina panoramę do największego prostokąta całkowicie pokrytego zdjęciami, więc znikają czarne, postrzępione brzegi. Podgląd pokazuje wtedy przycięty wynik, a **⬇ Zapisz panoramę…** go zapisuje. Pasek stanu podaje, ile panoramy zostaje. Najpierw wyprostuj horyzont (pochylenie, przechył); wygięta panorama zostawia tylko wąski prostokąt. |
 | **Usuń kadrowanie** | Usuwa kadrowanie. Kadrowanie znika też samo, gdy zmienisz coś, co przesuwa zdjęcia (projekcja, ogniskowa, odchylenie, pochylenie, przechył, przesunięcia, dopasowanie). |
@@ -922,7 +928,7 @@ ustawieniami, **⬇ Zapisz wynik…** zapisuje ponownie.
 
 | Ustawienie | Co robi |
 |---|---|
-| **Ekstrakcja tła** | Odejmuje gładki model tła nieba (gradienty od zanieczyszczenia światłem, Księżyca, winietowania); niebo zachowuje swój średni poziom. Dla **Całego nieba** (głębokie niebo) **Model** może być **RBF**: elastyczna powierzchnia przez pola próbek nieba, która nadąża za kilkoma łunami albo jasnym rogiem, czego wielomian nie potrafi; **Próbek na linię** (pola wzdłuż dłuższego boku) i **Wygładzanie** ustalają, jak ściśle powierzchnia nadąża; **Tolerancja siatki** ustala, jak bardzo pole może wystawać, zanim liczy się jako obiekt (wyżej zachowuje więcej), a **Pokaż próbki** zaznacza je na wyniku (zielony użyta, czerwony pominięta). Gwiazdy, galaktyki, mgławice i Droga Mleczna wraz z otoczeniem są pomijane w próbkach same. Krajobrazy (inne obszary nieba) używają **Wielomianu** wybranego **Stopnia**. |
+| **Ekstrakcja tła** | Odejmuje gładki model tła nieba (gradienty od zanieczyszczenia światłem, Księżyca, winietowania); niebo zachowuje swój średni poziom. Dla **Całego nieba** (głębokie niebo) **Model** może być **RBF**: elastyczna powierzchnia przez pola próbek nieba, która nadąża za kilkoma łunami albo jasnym rogiem, czego wielomian nie potrafi; **Próbek na linię** (pola wzdłuż dłuższego boku) i **Wygładzanie** ustalają, jak ściśle powierzchnia nadąża; **Tolerancja siatki** ustala, jak bardzo pole może wystawać, zanim liczy się jako obiekt (wyżej zachowuje więcej), a **Pokaż próbki** zaznacza je na wyniku (zielony użyta, czerwony pominięta). Gwiazdy, galaktyki, mgławice i Droga Mleczna wraz z otoczeniem są pomijane w próbkach same. Krajobrazy (inne obszary nieba) używają **Wielomianu** wybranego **Stopnia**. **Siła** (także w Obróbce) ustala, ile znalezionego gradientu zostanie usunięte: przy dużej mgławicy lub galaktyce wypełniającej kadr model bierze jej część za tło i ją przyciemnia; mniejsza siła (np. 50 %) zachowuje jej więcej. |
 | **Kalibracja kolorów** | **Auto**: czyni tło nieba neutralnie szarym, a przeciętną gwiazdę białą. **Ręczny**: na wyniku przeciągnij **▭ Obszar tła** na pustym niebie i **▭ Wzorzec bieli** na czymś, co średnio powinno być białe (pole gwiazd, galaktyka, gwiazda podobna do Słońca); **Temperatura** i **Odcień** dostrajają dodatkowo. Bez obszarów działają tylko temperatura i odcień. |
 | **Redukuj szum kolorowy** | Usuwa kolorowe kropki i plamy: redukcja szumu falkami tylko na warstwach koloru, jasność zostaje dokładnie taka, jaka była. |
 | **Zanieczyszczenie światłem** | **Deep sky**: usuwa gładką łunę. **Nierównomierne**: śledzi łunę kafelek po kafelku (łuny miast na ujęciach szerokokątnych). **Siła** ustala, ile jest usuwane. Najpierw skoryguj winietowanie (flaty), inaczej będzie gorzej. |
@@ -969,8 +975,8 @@ utrzymuje jednakową jasność i kolory.
   najlepsze piksele**, gdy nie.
 - Do obróbki w innych programach zapisz jako `.fits` i włącz **Liniowy (do
   obróbki)**.
-- Z terminala `panostack` stackuje bez okna; `panostack --help` wymienia jego
-  opcje (zob. [Użycie bez okna](#15-użycie-bez-okna)).
+- Z terminala `panocli stack` stackuje bez okna; `panocli stack --help`
+  wymienia jego opcje (zob. [Użycie bez okna](#15-użycie-bez-okna)).
 
 ### 8.9 Filtry i wąskie pasmo (kamery mono)
 
@@ -997,6 +1003,9 @@ OIII i SII. Dodaj całą noc jako klatki light (wystarczy folder):
   przypadki: flaty dla każdego filtra albo jeden zestaw dla wszystkich. Filtr
   bez flatów lub darków jest pokazany na pomarańczowo. Darki kilku ekspozycji
   są dobierane do ekspozycji klatek light.
+- **Mało klatek jednego filtra:** filtr z tylko 2 lub 3 klatkami jest
+  uśredniany (odrzucanie wartości odstających wymaga co najmniej 4 klatek),
+  pozostałe są stackowane zgodnie z ustawieniami.
 
 Przy dwóch lub więcej filtrach **Start** stackuje każdy filtr osobno (mono:
 jedna trzecia pamięci i czasu), wyrównuje stosy względem siebie według
@@ -1383,18 +1392,19 @@ poziomów: zapisuj je jako FITS, XISF lub TIFF, nie JPEG ani PNG.
 | **Obrazy FITS są zielone** | Surowe klatki z kamer kolorowych nie mają balansu bieli. Najpierw je zestackuj i skalibruj kolory albo popraw kolor wyniku w programie astronomicznym. |
 | **Mało żółtych punktów** | Obniż **Próg narożników**; zwiększ **Maks. punktów**; zwiększ **Rozmiar wykrywania (px)**. |
 | **Punkty głównie na trawie, niebie lub szumie** | Zwiększ **Odszumianie (σ px)** do 2–3. |
-| **Zdjęcia oznaczone UNLINKED** | Obejrzyj je: czy naprawdę zachodzą na inne zdjęcie? Zwiększ **Test proporcji** (0,85–0,9) i **Maks. odległość** (0,4), obniż **Min. inlierów**, zwiększ **Odszumianie (σ px)**, potem znów **Dopasuj**. Jeśli dalej się nie udaje, włącz **pokaż niepołączone zdjęcia** i rozmieść je przez **Ctrl+przeciąganie**. |
+| **Zdjęcia oznaczone UNLINKED** | Obejrzyj je: czy naprawdę zachodzą na inne zdjęcie? Zdjęcia z ręki (telefon): wybierz ustawienie **z ręki / telefon / wnętrza** i ponownie **Dopasuj**. Zwiększ **Test proporcji** (0,85–0,9) i **Maks. odległość** (0,4), obniż **Min. inlierów**, zwiększ **Odszumianie (σ px)**, potem znów **Dopasuj**. Jeśli dalej się nie udaje, włącz **pokaż niepołączone zdjęcia** i rozmieść je przez **Ctrl+przeciąganie**. |
 | **Dziura w zenicie lub klatki z samym niebem niepołączone (UNLINKED)** | Użyj plików RAW (potrzebne są ich ogniskowa i czas wykonania), zostaw **wszystkie pary** i znów kliknij **Dopasuj**: klatki z samym niebem są wtedy dopasowywane po gwiazdach. Każda klatka nieba potrzebuje kilkudziesięciu gwiazd i dobrego zachodzenia na sąsiednie. |
 | **Rzędy skierowane w dół (lub nadir) niepołączone** | Ziemia fotografowana z bliska przesuwa się przy najmniejszym ruchu aparatu (paralaksa), a trawa nocą to głównie szum. Fotografuj rzędy z ziemią z głowicy panoramicznej obracającej się wokół obiektywu albo zasłoń nadir później. |
 | **Chmury, woda lub inne ruchome rzeczy** | Zmieniają się między ujęciami, więc nie da się ich pewnie dopasować (klatki z samymi chmurami zwykle zostają niepołączone). Fotografuj takie części szybko jedna po drugiej albo rozmieść je ręcznie. |
 | **Używana jest zła para** (linie we wszystkich kierunkach, zdjęcia w złym miejscu) | Wybierz ją w menu **Para** i kliknij **Odrzuć parę**. Z włączonym **dopracuj** większość takich par jest odrzucana automatycznie. |
 | **Duchy (podwojone obiekty)** | Zostaw włączone **dopracuj** i użyj **Mieszanie → inteligentne** (domyślnie). Pozostałe problemy wynikają z rzeczy, które zmieniły się między ujęciami (np. latarka włączona tylko na jednym zdjęciu), albo z **paralaksy**: bliskie obiekty przesuwają się względem tła, gdy aparat nie obraca się wokół obiektywu („punkt nodalny”). |
 | **Widoczne skoki jasności** | **◌ Winietowanie** (pasy na czystym niebie) albo **Wyrównaj**, potem dostrój każde zdjęcie przez **Jasność (zazn.)**. |
+| **Szew, gdzie jedno zdjęcie jest jaśniejsze z jednej strony** | **◌ Winietowanie** z włączonymi **Gradientami w każdym zdjęciu**: niebo pojaśniało podczas fotografowania (światła miasta, świt, Księżyc) albo odblask. |
 | **Wygięty horyzont** | Ustaw **Pochylenie (°)** (i **Przechył (°)**, jeśli jest przekrzywiony). |
 | **Mocno rozciągnięta góra lub dół** | Użyj projekcji **sferyczna**; pasek stanu ją podpowiada, gdy panorama sięga daleko w górę lub w dół. |
 | **Panorama ściśnięta lub rozciągnięta** | Ustaw **Ogniskowa (× auto)**. |
 | **Ogromna, zniekształcona panorama** | Zła para (sprawdź pary) albo użyj **sferyczna** / **cylindryczna** zamiast prostoliniowej. |
-| **Wolno lub brak pamięci** | Włącz **RAW w połowie rozmiaru** przed wczytaniem; zmniejsz **Rozmiar podglądu (px)**. Zdjęcia w pełnej rozdzielczości potrzebują około 12 bajtów na piksel każde, około 300 MB dla zdjęcia 24 MP. Przy wielu zdjęciach dopasowanie *wszystkie pary* trwa dłużej; *siatka* jest szybsza, gdy znasz układ. |
+| **Wolno lub brak pamięci** | Włącz **RAW w połowie rozmiaru** przed wczytaniem; zmniejsz **Rozmiar podglądu (px)**. Zdjęcia w pełnej rozdzielczości potrzebują około 12 bajtów na piksel każde, około 300 MB dla zdjęcia 24 MP (75 MB w połowie rozmiaru). Przy wielu zdjęciach dopasowanie *wszystkie pary* trwa dłużej; *siatka* jest szybsza, gdy znasz układ. Gdy zapis potrzebuje więcej pamięci, niż jest wolnej, komunikat podaje, jaki **Rozmiar wyjściowy** się zmieści. |
 | **Automatyczne kadrowanie zostawia tylko wąski pasek** | Panorama jest wygięta. Najpierw ją wyprostuj przez **Pochylenie (°)** i **Przechył (°)** (i wybierz odpowiednią projekcję), potem znów **Automatyczne kadrowanie**. |
 | **Projekt otwiera się bez niektórych zdjęć** | Pasek stanu wymienia brakujące pliki. Zostały przeniesione lub przemianowane, i to nie razem z plikiem projektu. Przywróć je albo dodaj je ponownie i dopasuj. |
 | **Cofanie nic nie robi** | Cofanie działa na ustalonych zmianach; poczekaj chwilę po ostatniej zmianie. Gdy krok trwa (*Zajęty*), cofanie czeka. |
@@ -1404,17 +1414,83 @@ poziomów: zapisuj je jako FITS, XISF lub TIFF, nie JPEG ani PNG.
 
 ## 15. Użycie bez okna
 
-**Stackowanie gwiazd z terminala:** `panostack` wykonuje to samo stackowanie
-co karta Stackowanie gwiazd. `panostack --help` wymienia wszystkie opcje.
-Przykłady:
+`panocli` (`panocli.exe`) robi to, co karty, ale bez okna: na serwerze, przez
+SSH, w skrypcie albo dla serii panoram przez noc. Uruchamia własny kod okna,
+więc wyniki są takie same, i nigdy nie zmienia ustawień okna. `panocli --help`
+wymienia polecenia, `panocli POLECENIE --help` opcje jednego z nich. Postęp
+jest wypisywany w terminalu (`--quiet`: nic); kod wyjścia to 0, gdy plik
+został zapisany, w przeciwnym razie 1 z komunikatem o błędzie.
+
+| Polecenie | Co robi |
+|---|---|
+| `panocli pano ZDJĘCIA…` | Panorama, jak karta Panorama (zdjęcia, folder lub `.panoproj`). |
+| `panocli stack LIGHTY…` | Stackowanie gwiazd, jak karta Stackowanie gwiazd (także `panostack`). |
+| `panocli combine STOSY…` | Stosy mono kilku filtrów połączone w kolor (Obróbka, Połącz kanały). |
+| `panocli finish OBRAZ` | Obróbka: zapisany preset, rozciąganie, światło, kolor, rozmiar. |
+| `panocli timelapse KLATKI…` | Wideo timelapse (MP4, WebM, GIF) lub numerowane obrazy. |
+| `panocli run PROJEKT` | Zapisany projekt, wykonany jak w oknie (`.panoproj`, `.stackproj`, `.tlproj`). |
+
+**Panoramy:**
 
 ```
-panostack --mode freeze --horizon 0.62 --darks darks/ -o noc.tif lights/
-panostack --mode trails --fade in --fill-gaps --auto-sky -o slady.jpg lights/
-panostack --preview lights/            # szybkie sprawdzenie, nic nie jest zapisywane
+panocli pano zdjecia/ -o pano.tif                         # wszystkie zdjęcia z folderu
+panocli pano *.NEF --preset astro --projection spherical --auto-horizon \
+        --vignetting --crop -o droga_mleczna.tif
+panocli pano zdjecia/ --size 50 --save-project pano.panoproj -o male.jpg
+panocli run pano.panoproj -o pano.tif                     # projekt przygotowany w oknie
 ```
 
-Raport klatek i dziennik przetwarzania są wypisywane na końcu.
+`--preset` day, handheld, astro, deep-sky, macro lub scan; `--projection` dowolna
+z [Projekcji](#6-projekcje) (np. `cylindrical`, `fisheye`, `little_planet`);
+`--blend` smart, feather, seam lub average; `--yaw`, `--pitch`, `--roll`
+w stopniach; `--auto-horizon`; `--vignetting` (z gradientami w każdym
+zdjęciu, `--no-gradients` bez nich) albo `--corners EV` ręcznie; `--crop`
+(automatyczne kadrowanie); `--fill` (wypełnij puste obszary);
+`--size PROCENT`; `--no-solve` (bez astrometrii). `--pairs` wypisuje każdą parę zdjęć: dopasowane punkty, inliery i czy została przyjęta, a jeśli nie, to dlaczego. Projekt zachowuje swoje
+dopasowania; `--rematch` dopasowuje od nowa.
+
+**Stackowanie gwiazd:**
+
+```
+panocli stack --preset milky-way --darks darks/ -o noc.tif lights/
+panocli stack --mode trails --fade in --fill-gaps --auto-sky -o slady.jpg lights/
+panocli stack --preset narrowband --darks darks/ --flats flats/ -o m16.fits lights/
+panocli stack --preview lights/                          # szybkie sprawdzenie, nic nie jest zapisywane
+```
+
+Każde ustawienie karty ma swoją opcję: presety (`milky-way`, `trails`,
+`deep-sky`, `narrowband`), klatki kalibracyjne, obszar nieba (`--horizon`,
+`--auto-sky`, `--all-sky`), odrzucanie, normalizacja, ekstrakcja tła
+(`--bgx`, `--bg-model rbf`, `--bg-strength`), kalibracja kolorów,
+rozciąganie, a dla filtrów: `--filter 1=Ha` (koło filtrowe, które zapisuje
+tylko pozycję), `--palette SHO`, `--strength SII=2`, `--green`, `--magenta`,
+`--cal OIII:flats=Ha` (kalibracja filtra wzięta od innego), `--plain` (tylko
+stosy, bez obrazu kolorowego). Na końcu wypisywany jest raport klatek
+i dziennik przetwarzania. `panostack` to to samo polecenie
+(`panostack OPCJE LIGHTY…`).
+
+**Łączenie kanałów, obróbka, timelapse:**
+
+```
+panocli combine m16_Ha.fits m16_OIII.fits m16_SII.fits --palette SHO --green 0.6 -o m16.fits
+panocli combine czerwony.fits=R zielony.fits=G niebieski.fits=B --stretch auto -o rgb.tif
+panocli finish pano.tif --preset "Mój nocny wygląd" --long-edge 2048 -o forum.jpg
+panocli finish stack.fits --stretch auto --bgx --colorcal --saturation 1.2 -o wynik.tif
+panocli timelapse klatki/ --fps 25 --resolution 4k --deflicker strong --zoom 0.1 -o noc.mp4
+```
+
+Filtr stosu pochodzi ze słowa kluczowego FILTER lub z nazwy albo jest
+podany po `=`. `--preset` używa presetu zapisanego w karcie Obróbka;
+`--look PLIK` czyta plik presetu. Format timelapse wynika z nazwy wyjścia
+(`.mp4`, `.webm`, `.gif`, w przeciwnym razie numerowane obrazy); MP4 i WebM
+wymagają ffmpeg.
+
+**Mniej pamięci:** serwer, współdzielony komputer albo kontener mogą dać
+programowi mniej pamięci, niż ma maszyna. Limity kontenerów (cgroups
+w Linuksie) są przestrzegane same; `PANOSTITCH_MAX_MEMORY=6` ogranicza
+program do 6 GB w każdym systemie (także w oknie). Zdjęcia są wtedy
+wczytywane po mniej naraz, a plik zbyt duży do zapisu podaje, jaki rozmiar
+wyjściowy się zmieści.
 
 **Łączenie z własnego programu w Rust:** dodaj PanoStitch jako zależność
 (`panostitch = { path = "…/PanoStitch" }` w swoim `Cargo.toml`), potem:
@@ -1478,7 +1554,8 @@ Stackowanie gwiazd z kodu: wypełnij `stacker::StackConfig` (zaczynając od
 | Plik | Do czego służy |
 |---|---|
 | `panostitch` (`panostitch.exe`) | Program (okno). |
-| `panostack` (`panostack.exe`) | Stackowanie gwiazd z wiersza poleceń (`panostack --help`). |
+| `panocli` (`panocli.exe`) | Wszystko z wiersza poleceń, bez okna (`panocli --help`). |
+| `panostack` (`panostack.exe`) | Stackowanie gwiazd z wiersza poleceń (`panostack --help`, to samo co `panocli stack`). |
 | `*.panoproj`, `*.stackproj`, `*.tlproj` | Twoje pliki projektów (gdziekolwiek je zapiszesz). |
 | `ui.toml` w folderze ustawień | Przełączniki wyglądu i język (zob. [Uruchamianie programu](#12-uruchamianie-programu)). |
 | `remembered/`, `recent_projects.txt`, `last_folder.txt` w folderze ustawień | Ustawienia zapamiętane na następną sesję, ostatnie projekty, folder, w którym zaczynają okna wyboru plików. Usuń je, by zacząć od nowa. |
@@ -1486,8 +1563,6 @@ Stackowanie gwiazd z kodu: wypełnij `stacker::StackConfig` (zaczynając od
 | `docs/manual_en.md`, `docs/manual_cs.md`, `docs/manual_de.md`, `docs/manual_es.md`, `docs/manual_fr.md` | Podręcznik po angielsku, czesku, niemiecku, hiszpańsku i francusku. |
 
 Kod źródłowy (by samemu zbudować program):
-
-**Siła** pod Ekstrakcją tła (także w Obróbce) ustala, ile znalezionego gradientu jest usuwane: przy dużej mgławicy lub galaktyce wypełniającej kadr model bierze jej część za tło i ją przyciemnia; mniejsza siła (np. 50 %) zachowuje więcej. **Pokaż próbki** pokazuje, które pola zostały użyte.
 
 | Ścieżka | Zawartość |
 |---|---|
@@ -1497,6 +1572,7 @@ Kod źródłowy (by samemu zbudować program):
 | `src/stacker/` | Stackowanie gwiazd. |
 | `src/finish.rs` | Obróbka: geometria, rozciągania (MTF, arcsinh, GHS), balans bieli, światło, krzywe, kolor, szczegóły. |
 | `src/gui/` | Okno: cztery karty, okna wyboru plików, wbudowany podręcznik i teksty okna w sześciu językach (`i18n_*.rs`). |
-| `src/bin/` | Dwa programy, `panostitch` i `panostack`. |
-| `tests/` | Testy: stackowanie na syntetycznych scenach nocnych, łączenie, obróbka, formaty plików i karty okna. Uruchom je przez `cargo test --release`. |
+| `src/cli.rs` | Wiersz poleceń (`panocli`). |
+| `src/bin/` | Programy: `panostitch` (okno), `panocli` i `panostack`. |
+| `tests/` | Testy: stackowanie na syntetycznych scenach nocnych, łączenie, obróbka, formaty plików, karty okna (także klikane tak jak przez użytkownika) i wiersz poleceń. Uruchom je przez `cargo test --release`. |
 | `examples/scripted.rs` | Używanie łączenia z własnego kodu w Rust. |

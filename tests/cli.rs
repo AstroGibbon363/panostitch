@@ -1,0 +1,265 @@
+//! The command line: the real `panocli` and `panostack` programs run on
+//! synthetic images in a temporary folder, as a user would run them.
+
+use panostitch::image::{blur, Img};
+use rand::{Rng, SeedableRng};
+use rand_chacha::ChaCha8Rng;
+use std::path::Path;
+use std::process::Command;
+
+fn pj(d: &Path, name: &str) -> String {
+    d.join(name).to_string_lossy().to_string()
+}
+
+/// Runs a program of the package; (exit ok, stdout + stderr).
+fn run(bin: &str, args: &[&str], config: &Path) -> (bool, String) {
+    let o = Command::new(bin).args(args).env("PANOSTITCH_CONFIG", config).env("PANOSTITCH_LANG", "en").output().expect("program did not start");
+    let text = format!("{}{}", String::from_utf8_lossy(&o.stdout), String::from_utf8_lossy(&o.stderr));
+    (o.status.success(), text)
+}
+
+fn panocli(args: &[&str], config: &Path) -> (bool, String) {
+    run(env!("CARGO_BIN_EXE_panocli"), args, config)
+}
+
+fn scene(h: usize, w: usize, seed: u64) -> Img {
+    let mut r = ChaCha8Rng::seed_from_u64(seed);
+    blur(&Img::from_vec(h, w, (0..h * w).map(|_| [r.gen(), r.gen(), r.gen()]).collect()), 2.0)
+}
+
+fn star_frames(n: usize) -> Vec<Img> {
+    let (h, w) = (300usize, 420usize);
+    let mut r = ChaCha8Rng::seed_from_u64(1);
+    let stars: Vec<(f64, f64, f64)> = (0..300).map(|_| (r.gen::<f64>() * 672.0 - 126.0, r.gen::<f64>() * 420.0 - 90.0, 0.05 + r.gen::<f64>().powi(4) * 1.5)).collect();
+    (0..n)
+        .map(|k| {
+            let mut rng = ChaCha8Rng::seed_from_u64(100 + k as u64);
+            let mut img = Img::filled(h, w, [0.03, 0.035, 0.05]);
+            let th = k as f64 * 0.002;
+            let pole = (210.0, -450.0);
+            for &(x0, y0, f) in &stars {
+                let (dx, dy) = (x0 - pole.0, y0 - pole.1);
+                let (x, y) = (pole.0 + th.cos() * dx - th.sin() * dy, pole.1 + th.sin() * dx + th.cos() * dy);
+                if !(4.0..=416.0).contains(&x) || !(4.0..=170.0).contains(&y) {
+                    continue;
+                }
+                for yy in (y as i64 - 3)..=(y as i64 + 4) {
+                    for xx in (x as i64 - 3)..=(x as i64 + 4) {
+                        let v = (f * (-((xx as f64 - x).powi(2) + (yy as f64 - y).powi(2)) / 2.42).exp()) as f32;
+                        let p = &mut img[((yy - 1) as usize, (xx - 1) as usize)];
+                        p[0] += v;
+                        p[1] += v;
+                        p[2] += v;
+                    }
+                }
+            }
+            for y in 0..h {
+                for x in 0..w {
+                    let p = &mut img[(y, x)];
+                    if y > 180 {
+                        *p = [0.01, 0.009, 0.008];
+                    }
+                    let n: f32 = 0.002 * (rng.gen::<f32>() - 0.5) * 3.4;
+                    *p = [p[0] + n, p[1] + n, p[2] + n];
+                }
+            }
+            img
+        })
+        .collect()
+}
+
+fn size_of(p: &str) -> (usize, usize) {
+    let i = panostitch::io::load_plain(p).unwrap_or_else(|e| panic!("{p}: {e}"));
+    (i.w, i.h)
+}
+
+#[test]
+fn help_and_bad_arguments() {
+    let cfg = tempfile::tempdir().unwrap();
+    let (ok, t) = panocli(&["--help"], cfg.path());
+    assert!(ok && t.contains("panocli pano") && t.contains("panocli run"), "{t}");
+    for c in ["pano", "stack", "combine", "finish", "timelapse"] {
+        let (ok, t) = panocli(&[c, "--help"], cfg.path());
+        assert!(ok && t.contains(&format!("panocli {c}")), "{c}: {t}");
+    }
+    let (ok, t) = panocli(&["nonsense"], cfg.path());
+    assert!(!ok && t.contains("unknown command"), "{t}");
+    let (ok, t) = panocli(&["pano", "--frobnicate"], cfg.path());
+    assert!(!ok && t.contains("unknown option --frobnicate"), "{t}");
+    let (ok, t) = panocli(&["pano"], cfg.path());
+    assert!(!ok && t.contains("no images"), "{t}");
+    let (ok, t) = panocli(&["stack", "x.tif", "--sigma"], cfg.path());
+    assert!(!ok && t.contains("--sigma needs a value"), "{t}");
+    let (ok, t) = run(env!("CARGO_BIN_EXE_panostack"), &["--help"], cfg.path());
+    assert!(ok && t.contains("panostack LIGHT_FRAMES"), "{t}");
+    // Nothing of the window's settings was written.
+    assert_eq!(std::fs::read_dir(cfg.path()).unwrap().count(), 0, "settings written by the command line");
+}
+
+#[test]
+fn pano_from_the_command_line() {
+    let cfg = tempfile::tempdir().unwrap();
+    let dir = tempfile::tempdir().unwrap();
+    let d = dir.path();
+    let sc = scene(500, 1300, 5);
+    std::fs::create_dir(d.join("shots")).unwrap();
+    for k in 0..3 {
+        panostitch::io::save_panorama(&pj(d, &format!("shots/frame{k}.png")), &sc.crop(0, 500, k * 400, k * 400 + 500)).unwrap();
+    }
+    let out = pj(d, "pano.tif");
+    let proj = pj(d, "pano.panoproj");
+    let (ok, t) = panocli(&["pano", &pj(d, "shots"), "--projection", "cylindrical", "--vignetting", "--crop", "--size", "50", "--save-project", &proj, "-o", &out], cfg.path());
+    assert!(ok, "{t}");
+    let (w, h) = size_of(&out);
+    // 1300 × 500 px at 50 %, cropped: about 650 × 250.
+    assert!((560..=700).contains(&w) && (200..=260).contains(&h), "{w}×{h}\n{t}");
+    assert!(Path::new(&proj).exists());
+
+    // The project again, made by `run`: the same size (the project keeps the 50 %).
+    let out2 = pj(d, "again.jpg");
+    let (ok, t) = panocli(&["run", &proj, "-o", &out2, "--quiet"], cfg.path());
+    assert!(ok, "{t}");
+    let (w2, _) = size_of(&out2);
+    assert_eq!(w2, w);
+    assert_eq!(std::fs::read_dir(cfg.path()).unwrap().count(), 0, "settings written by the command line");
+
+    // The other options: a preset, blending, vignetting by hand, angles, fill, horizon.
+    let out3 = pj(d, "options.png");
+    let (ok, t) = panocli(&["pano", &pj(d, "shots"), "--preset", "day", "--blend", "feather", "--no-gradients", "--corners", "0.5", "--yaw", "5", "--roll", "1", "--auto-horizon", "--fill", "--size", "40", "-o", &out3], cfg.path());
+    assert!(ok, "{t}");
+    let (w3, _) = size_of(&out3);
+    assert!(w3 > 300, "{w3}");
+    // The hand-held preset, and each pair's result printed (also with --quiet).
+    let (ok, t) = panocli(&["pano", &pj(d, "shots"), "--preset", "handheld", "--pairs", "--quiet", "--size", "30", "-o", &pj(d, "hand.jpg")], cfg.path());
+    assert!(ok && t.contains("Pair 1–2") && t.contains("inliers"), "{t}");
+    let (ok, t) = panocli(&["pano", &pj(d, "shots"), "--preset", "sunset"], cfg.path());
+    assert!(!ok && t.contains("unknown preset"), "{t}");
+    let (ok, t) = panocli(&["pano", &pj(d, "shots"), "--projection", "flat"], cfg.path());
+    assert!(!ok && t.contains("unknown projection"), "{t}");
+
+    // One image is not a panorama.
+    let (ok, t) = panocli(&["pano", &pj(d, "shots/frame0.png"), "-o", &pj(d, "x.tif")], cfg.path());
+    assert!(!ok && t.contains("two or more"), "{t}");
+}
+
+#[test]
+fn stack_combine_finish_from_the_command_line() {
+    use panostitch::io::fits::{write_fits_with, Card};
+    let cfg = tempfile::tempdir().unwrap();
+    let dir = tempfile::tempdir().unwrap();
+    let d = dir.path();
+    std::fs::create_dir(d.join("lights")).unwrap();
+    for (k, img) in star_frames(9).into_iter().enumerate() {
+        let (f, g) = [("Ha", 1.0f32), ("OIII", 0.4), ("SII", 0.15)][k / 3];
+        let grey = img.map(|c| {
+            let l = c[1] * g;
+            [l, l, l]
+        });
+        let f = if k == 8 { "3" } else { f }; // a filter wheel's slot number instead of a name
+        write_fits_with(&pj(d, &format!("lights/light_{k:02}_300s.fits")), &grey, &[Card::text("IMAGETYP", "LIGHT", ""), Card::text("FILTER", f, ""), Card::num("EXPTIME", 300.0, "")]).unwrap();
+    }
+    // Narrowband preset, SHO palette: three plain stacks and a colour image.
+    let out = pj(d, "nebula.fits");
+    let (ok, t) = panocli(&["stack", &pj(d, "lights"), "--preset", "narrowband", "--filter", "3=SII", "--palette", "SHO", "--strength", "SII=2", "-o", &out], cfg.path());
+    assert!(ok, "{t}");
+    assert!(t.contains("Filters: Ha, OIII, SII") && t.contains("palette SHO"), "{t}");
+    let stacks: Vec<String> = ["Ha", "OIII", "SII"].iter().map(|f| pj(d, &format!("nebula_{f}.fits"))).collect();
+    for s in &stacks {
+        assert!(Path::new(s).exists(), "{s} missing:\n{t}");
+    }
+    assert!(Path::new(&out).exists() || Path::new(&pj(d, "nebula_SHO.fits")).exists(), "no colour image:\n{t}");
+
+    // panostack is the same command.
+    let (ok, t) = run(env!("CARGO_BIN_EXE_panostack"), &[&pj(d, "lights"), "--no-filters", "--all-sky", "--quiet", "-o", &pj(d, "all.tif")], cfg.path());
+    assert!(ok && Path::new(&pj(d, "all.tif")).exists(), "{t}");
+
+    // The plain stacks combined again, HOO, into a stretched TIFF.
+    let comb = pj(d, "hoo.tif");
+    let (ok, t) = panocli(&["combine", &stacks[0], &stacks[1], &format!("{}=SII", stacks[2]), "--palette", "HOO", "--stretch", "auto", "--saturation", "1.3", "-o", &comb], cfg.path());
+    assert!(ok, "{t}");
+    let (w, h) = size_of(&comb);
+    assert!(w > 300 && h > 200, "{w}×{h}");
+    let (ok, t) = panocli(&["combine", &stacks[0], "-o", &comb], cfg.path());
+    assert!(!ok && t.contains("two or more"), "{t}");
+
+    // Post-processing a finished image: smaller, a look.
+    let fin = pj(d, "final.jpg");
+    let (ok, t) = panocli(&["finish", &comb, "--exposure", "0.5", "--contrast", "0.2", "--quarter", "1", "--long-edge", "200", "-o", &fin], cfg.path());
+    assert!(ok, "{t}");
+    let (fw, fh) = size_of(&fin);
+    assert_eq!(fw.max(fh), 200, "{fw}×{fh}");
+    assert!(fh > fw, "turned a quarter: {fw}×{fh}");
+    // A look from a preset file, as the Post-processing tab saves it ([look]).
+    let look = pj(d, "look.toml");
+    let lk = panostitch::finish::FinishParams { exposure: 1.0, ..Default::default() };
+    let mut tbl = toml::Table::new();
+    tbl.insert("look".into(), toml::Value::try_from(&lk).unwrap());
+    std::fs::write(&look, toml::to_string(&tbl).unwrap()).unwrap();
+    let (bright, plain) = (pj(d, "bright.png"), pj(d, "plain.png"));
+    let (ok, t) = panocli(&["finish", &fin, "--look", &look, "-o", &bright], cfg.path());
+    assert!(ok, "{t}");
+    let (ok, t) = panocli(&["finish", &fin, "-o", &plain], cfg.path());
+    assert!(ok, "{t}");
+    let mean = |p: &str| {
+        let i = panostitch::io::load_plain(p).unwrap();
+        i.px.iter().map(|c| (c[0] + c[1] + c[2]) as f64).sum::<f64>() / i.px.len() as f64
+    };
+    assert!(mean(&bright) > 1.3 * mean(&plain), "{} vs {}", mean(&bright), mean(&plain));
+    let (ok, t) = panocli(&["finish", &comb, "--preset", "no such preset"], cfg.path());
+    assert!(!ok && t.contains("no preset"), "{t}");
+    assert_eq!(std::fs::read_dir(cfg.path()).unwrap().count(), 0, "settings written by the command line");
+}
+
+#[test]
+fn timelapse_from_the_command_line() {
+    let cfg = tempfile::tempdir().unwrap();
+    let dir = tempfile::tempdir().unwrap();
+    let d = dir.path();
+    std::fs::create_dir(d.join("frames")).unwrap();
+    for (k, img) in star_frames(6).into_iter().enumerate() {
+        panostitch::io::save_panorama(&pj(d, &format!("frames/f{k:03}.png")), &img).unwrap();
+    }
+    // Numbered images (no ffmpeg needed).
+    let seq = pj(d, "out.png");
+    let (ok, t) = panocli(&["timelapse", &pj(d, "frames"), "--resolution", "720p", "--aspect", "1:1", "--deflicker", "strong", "--zoom", "0.1", "--hold", "0.2", "--fps", "10", "-o", &seq], cfg.path());
+    assert!(ok, "{t}");
+    let made: Vec<_> = walk(d).into_iter().filter(|p| p.ends_with(".png") && !p.contains("frames")).collect();
+    assert!(made.len() >= 6, "{made:?}\n{t}");
+    let (w, h) = size_of(&made[0]);
+    // 1:1 from 420 × 300 frames; 720p is a limit, small frames are not enlarged.
+    assert_eq!((w, h), (300, 300), "{}", made[0]);
+    if panostitch::timelapse::find_ffmpeg().is_some() {
+        let mp4 = pj(d, "night.mp4");
+        let (ok, t) = panocli(&["timelapse", &pj(d, "frames"), "--pan", "0.2:left", "--bounce", "--quiet", "-o", &mp4], cfg.path());
+        assert!(ok && std::fs::metadata(&mp4).map(|m| m.len() > 1000).unwrap_or(false), "{t}");
+    }
+    // The clean-up with the neighbouring frames, with a sky mask and with the sky found.
+    let mask = panostitch::image::Img::from_fn(30, 42, |y, _| if y < 20 { [1.0; 3] } else { [0.0; 3] });
+    panostitch::io::save_panorama(&pj(d, "sky.png"), &mask).unwrap();
+    let clean = pj(d, "clean.tif");
+    let (ok, t) = panocli(&["timelapse", &pj(d, "frames"), "--hot-pixels", "--remove-trails", "--sky-frames", "3", "--foreground-frames", "5", "--sky-mask", &pj(d, "sky.png"), "--deflicker", "off", "--quiet", "-o", &clean], cfg.path());
+    assert!(ok, "{t}");
+    assert_eq!(walk(d).iter().filter(|p| p.contains("clean_")).count(), 6, "{t}");
+    let (ok, t) = panocli(&["timelapse", &pj(d, "frames"), "--sky-frames", "5", "--quiet", "-o", &pj(d, "auto.tif")], cfg.path());
+    assert!(ok && walk(d).iter().filter(|p| p.contains("auto_")).count() == 6, "{t}");
+    let (ok, t) = panocli(&["timelapse", &pj(d, "frames"), "--sky-mask", &pj(d, "none.png")], cfg.path());
+    assert!(!ok && t.contains("sky mask"), "{t}");
+    let (ok, t) = panocli(&["timelapse", &pj(d, "frames/f000.png")], cfg.path());
+    assert!(!ok && t.contains("two or more"), "{t}");
+    let (ok, t) = panocli(&["timelapse", &pj(d, "frames"), "--aspect", "5:4"], cfg.path());
+    assert!(!ok && t.contains("unknown aspect"), "{t}");
+}
+
+fn walk(d: &Path) -> Vec<String> {
+    let mut v = Vec::new();
+    for e in std::fs::read_dir(d).unwrap().flatten() {
+        let p = e.path();
+        if p.is_dir() {
+            v.extend(walk(&p));
+        } else {
+            v.push(p.to_string_lossy().to_string());
+        }
+    }
+    v.sort();
+    v
+}

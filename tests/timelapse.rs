@@ -171,6 +171,7 @@ fn project_round_trip() {
     s.local.mask = mask.clone();
     s.local.sky.saturation = 1.4;
     s.local.feather = 0.12;
+    s.temporal = tl::temporal::Temporal { hot_pixels: true, trails: true, sky_frames: 5, ground_frames: 7 };
     let x = tl::ProjectExtras { use_finish: true, fisheye: Some((0.5, 0.33, 0.3)), sky_radius: 90.0 };
     let p = tl::save_project(&night.join("a").to_string_lossy(), &s, &x).unwrap();
     assert!(p.ends_with("a.tlproj"));
@@ -182,6 +183,7 @@ fn project_round_trip() {
     assert_eq!((r.look.exposure, r.local.sky.saturation, r.local.feather), (0.3, 1.4, 0.12));
     assert_eq!(r.local.mask, mask);
     assert_eq!(r.out, s.out);
+    assert_eq!(r.temporal, s.temporal);
 
     // The folder moved: frames are found next to the project; a deleted one is reported.
     let moved = dir.path().join("moved");
@@ -197,4 +199,195 @@ fn project_round_trip() {
     let bad = dir.path().join("x.tlproj");
     std::fs::write(&bad, "format = \"PanoStitch stacking project\"\n").unwrap();
     assert!(tl::open_project(&bad.to_string_lossy()).unwrap_err().contains("not a timelapse project"));
+}
+
+// --------------------------------------------------------------------------
+// Clean-up with the neighbouring frames
+// --------------------------------------------------------------------------
+
+/// Noise of mean 0 and spread about 1, the same for the same (frame, x, y).
+fn noise_at(i: usize, x: usize, y: usize) -> f32 {
+    let mut h = (i as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15) ^ (x as u64).wrapping_mul(0xC2B2_AE3D_27D4_EB4F) ^ (y as u64).wrapping_mul(0x1656_67B1_9E37_79F9);
+    let mut s = 0.0;
+    for _ in 0..4 {
+        h ^= h >> 31;
+        h = h.wrapping_mul(0xD6E8_FEB8_6659_FD93);
+        h ^= h >> 32;
+        s += (h & 0xFFFF) as f32 / 65535.0;
+    }
+    (s - 2.0) * 1.732
+}
+
+const W: usize = 320;
+const H: usize = 200;
+const HORIZON: usize = 120;
+
+/// The stars of frame `i`: positions (0-based) turning about a pole above the
+/// frame by 0.25° per frame, brightness flickering ±30 % from frame to frame.
+fn stars_at(i: usize) -> Vec<(f64, f64, f32)> {
+    let (px, py, a) = (160.0, -400.0, (0.25 * i as f64).to_radians());
+    (0..90)
+        .map(|k| {
+            // random places (a regular pattern would match itself shifted)
+            let u = |s: usize| (noise_at(5000 + s, k, 3) / 3.5 + 0.5).clamp(0.0, 1.0) as f64;
+            let x0 = 12.0 + 296.0 * u(0);
+            let y0 = 10.0 + 95.0 * u(1);
+            let (x, y) = (px + (x0 - px) * a.cos() - (y0 - py) * a.sin(), py + (x0 - px) * a.sin() + (y0 - py) * a.cos());
+            let amp = 0.25 + 0.5 * ((k * 31) % 10) as f32 / 10.0;
+            let flicker = 1.0 + 0.3 * noise_at(i + 1000, k, 7).clamp(-1.0, 1.0);
+            (x, y, amp * flicker)
+        })
+        .collect()
+}
+
+/// The ground without noise: a still texture.
+fn ground(x: usize, y: usize) -> f32 {
+    0.3 + 0.1 * ((x / 9 + y / 7) % 3) as f32
+}
+
+/// A night sequence: sky with stars above the horizon, a textured foreground
+/// below; noise; two hot pixels; a satellite trail across frame 5.
+fn night_frames(dir: &std::path::Path, n: usize) -> Vec<String> {
+    (0..n)
+        .map(|i| {
+            let stars = stars_at(i);
+            let img: Img = Image::from_fn(H, W, |y, x| {
+                let mut v = if y < HORIZON {
+                    let mut s = 0.08;
+                    for &(sx, sy, a) in &stars {
+                        let d2 = (x as f64 - sx).powi(2) + (y as f64 - sy).powi(2);
+                        if d2 < 25.0 {
+                            s += a * (-d2 / (2.0 * 1.2 * 1.2)).exp() as f32;
+                        }
+                    }
+                    s
+                } else {
+                    ground(x, y)
+                };
+                v += 0.012 * noise_at(i, x, y);
+                if (x, y) == (150, 60) || (x, y) == (40, 160) {
+                    v = 0.9;
+                }
+                if i == 5 && y < HORIZON {
+                    // the line from (20, 20) to (300, 90), 1.5 px wide
+                    let d = ((x as f64 - 20.0) * 70.0 - (y as f64 - 20.0) * 280.0).abs() / (280.0f64.hypot(70.0));
+                    if d < 1.5 && (20..=300).contains(&x) {
+                        v += 0.5;
+                    }
+                }
+                [v.clamp(0.0, 1.0); 3]
+            });
+            let p = dir.join(format!("n{i:03}.tif")).to_string_lossy().to_string();
+            io::save_image(&p, &img, 95).unwrap();
+            p
+        })
+        .collect()
+}
+
+/// The sequence made into numbered images with the clean-up `t`; the frames read back.
+fn cleaned(frames: &[String], dir: &std::path::Path, name: &str, t: tl::temporal::Temporal) -> Vec<Img> {
+    let mut mask = panostitch::image::Bits::new(H / 4, W / 4);
+    for y in 0..HORIZON / 4 {
+        for x in 0..W / 4 {
+            mask.set(y, x, true);
+        }
+    }
+    let s = Settings {
+        frames: frames.to_vec(),
+        format: Format::Sequence,
+        resolution: Resolution::Frames,
+        aspect: Aspect::Frame,
+        deflicker: Deflicker::Off,
+        temporal: t,
+        local: panostitch::finish::Local { mask, feather: 0.0, ..Default::default() },
+        out: dir.join(format!("{name}.tif")).to_string_lossy().to_string(),
+        ..Settings::default()
+    };
+    let d = tl::make(&s, &no_progress).unwrap();
+    assert_eq!((d.w, d.h, d.files), (W, H, frames.len()));
+    (1..=frames.len()).map(|k| io::load_any(&dir.join(format!("{name}_{k:04}.tif")).to_string_lossy(), &Default::default()).unwrap()).collect()
+}
+
+#[test]
+fn clean_up_with_neighbouring_frames() {
+    use tl::temporal::Temporal;
+    let dir = tempfile::tempdir().unwrap();
+    let n = 11;
+    let frames = night_frames(dir.path(), n);
+    let off = cleaned(&frames, dir.path(), "off", Temporal::default());
+    let on = cleaned(&frames, dir.path(), "on", Temporal { hot_pixels: true, trails: true, sky_frames: 5, ground_frames: 5 });
+
+    // Hot pixels: gone, in the sky and in the foreground.
+    for f in &on {
+        assert!(f.at(60, 150)[0] < 0.3, "hot pixel in the sky: {:?}", f.at(60, 150));
+        assert!((f.at(160, 40)[0] - ground(40, 160)).abs() < 0.08, "hot pixel in the foreground: {:?}", f.at(160, 40));
+    }
+    assert!(off[3].at(60, 150)[0] > 0.8, "kept without the clean-up");
+
+    // The trail across frame 5: gone (where no star is).
+    let on_trail = |f: &Img| (40..280).step_by(10).map(|x| {
+        let y = (20.0 + (x as f64 - 20.0) * 0.25).round() as usize;
+        f.at(y, x)[0]
+    }).fold(0.0f32, f32::max);
+    assert!(on_trail(&off[5]) > 0.5, "the trail is there: {}", on_trail(&off[5]));
+    assert!(on_trail(&on[5]) < 0.4, "the trail is left: {}", on_trail(&on[5]));
+
+    // Foreground noise: at least 1.7 times lower (5 frames: up to √5).
+    let gnoise = |f: &Img| {
+        let d: Vec<f32> = (HORIZON + 5..H - 3).flat_map(|y| (3..W - 3).map(move |x| (y, x))).map(|(y, x)| f.at(y, x)[0] - ground(x, y)).collect();
+        (d.iter().map(|v| v * v).sum::<f32>() / d.len() as f32).sqrt()
+    };
+    let (g0, g1) = (gnoise(&off[5]), gnoise(&on[5]));
+    assert!(g0 / g1 > 1.7, "foreground noise {g0:.4} → {g1:.4}");
+    // The foreground texture stays sharp (still pixels averaged without moving).
+    assert!((on[5].at(150, 18)[0] - ground(18, 150)).abs() < 0.03);
+
+    // Star flicker: a star's light varies less from frame to frame; none is lost.
+    let flux = |f: &Img, i: usize, k: usize| {
+        let (sx, sy, _) = stars_at(i)[k];
+        let (cx, cy) = (sx.round() as i64, sy.round() as i64);
+        let mut s = 0.0;
+        for y in cy - 3..=cy + 3 {
+            for x in cx - 3..=cx + 3 {
+                s += f.at(y as usize, x as usize)[0] - 0.08;
+            }
+        }
+        s
+    };
+    let (mut cv0, mut cv1, mut m0, mut m1, mut count) = (0.0, 0.0, 0.0, 0.0, 0.0);
+    for k in 0..90 {
+        let (sx, sy, _) = stars_at(0)[k];
+        let (ex, ey, _) = stars_at(n - 1)[k];
+        if sx.min(ex) < 8.0 || sx.max(ex) > (W - 8) as f64 || sy.min(ey) < 8.0 || sy.max(ey) > (HORIZON - 8) as f64 {
+            continue;
+        }
+        let a: Vec<f32> = (2..n - 2).map(|i| flux(&off[i], i, k)).collect();
+        let b: Vec<f32> = (2..n - 2).map(|i| flux(&on[i], i, k)).collect();
+        let stat = |v: &[f32]| {
+            let m = v.iter().sum::<f32>() / v.len() as f32;
+            (m, (v.iter().map(|x| (x - m).powi(2)).sum::<f32>() / v.len() as f32).sqrt() / m)
+        };
+        let ((ma, ca), (mb, cb)) = (stat(&a), stat(&b));
+        cv0 += ca;
+        cv1 += cb;
+        m0 += ma;
+        m1 += mb;
+        count += 1.0;
+    }
+    assert!(count >= 20.0, "{count} stars measured");
+    let (cv0, cv1) = (cv0 / count, cv1 / count);
+    assert!(cv1 < 0.6 * cv0, "star flicker {cv0:.3} → {cv1:.3}");
+    assert!((m1 / m0 - 1.0).abs() < 0.12, "star light {m0:.2} → {m1:.2}");
+
+    // The sky's noise drops too.
+    let snoise = |f: &Img| {
+        let d: Vec<f32> = (100..115).flat_map(|y| (150..170).map(move |x| (y, x))).map(|(y, x)| f.at(y, x)[0]).collect();
+        let m = d.iter().sum::<f32>() / d.len() as f32;
+        (d.iter().map(|v| (v - m).powi(2)).sum::<f32>() / d.len() as f32).sqrt()
+    };
+    assert!(snoise(&off[5]) / snoise(&on[5]) > 1.5, "sky noise {} → {}", snoise(&off[5]), snoise(&on[5]));
+
+    // Without the trail option, the trail (a meteor, perhaps) stays.
+    let keep = cleaned(&frames, dir.path(), "keep", Temporal { sky_frames: 5, ..Temporal::default() });
+    assert!(on_trail(&keep[5]) > 0.45, "the trail was removed: {}", on_trail(&keep[5]));
 }

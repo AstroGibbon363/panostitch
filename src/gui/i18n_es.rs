@@ -757,6 +757,8 @@ pub const T: &[(&str, &str)] = &[
     ("light", "luz"),
     ("little_planet", "pequeño planeta"),
     ("macro / microscope", "macro / microscopio"),
+    ("handheld / phone / indoors", "a mano / móvil / interiores"),
+    ("Photos taken by hand (a phone, a camera without a tripod), also indoors or of things nearby: looser matching that allows for the hand's small shifts.", "Fotos a mano (móvil, cámara sin trípode), también en interiores o de cosas cercanas: un emparejamiento más flexible que admite los pequeños desplazamientos de la mano."),
     ("matching / pairs", "emparejado / pares"),
     ("mercator", "Mercator"),
     ("mollweide", "Mollweide"),
@@ -1353,4 +1355,8 @@ pub const T: &[(&str, &str)] = &[
     ("an image's vignetting", "el viñeteo de una imagen"),
     ("No samples to show yet: run Quick preview or Start.", "Aún no hay muestras que mostrar: ejecute la vista previa rápida o Iniciar."),
     ("The samples of the reference filter (Hα, else L); each filter gets its own.", "Las muestras del filtro de referencia (Hα, si no L); cada filtro tiene las suyas."),
+    ("Gradients per photo", "Degradados por foto"),
+    ("gradients per photo", "degradados por foto"),
+    (" Gradients per photo up to {} EV from the middle to a corner.", " Degradados por foto de hasta {} EV del centro a una esquina."),
+    ("Also take out a gradient of each photo's own, measured with ◌ Vignetting: for seams where the sky got brighter on one side while the panorama was shot (a town, the dawn, the moon), a flare, or a lens darker on one side. Only what makes the photos disagree is taken out; the sky's own gradient stays (Post-processing can remove it).", "Quita también un degradado propio de cada foto, medido con ◌ Viñeteo: para las costuras donde el cielo se aclaró por un lado mientras se tomaba el panorama (una ciudad, el amanecer, la luna), un destello o un objetivo más oscuro por un lado. Solo se quita lo que hace que las fotos no coincidan; el degradado propio del cielo se queda (el Posprocesado puede quitarlo)."),
 ];

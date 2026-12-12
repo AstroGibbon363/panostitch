@@ -22,7 +22,6 @@ pub mod run;
 use crate::image::{bilinear, blur, luminance, median, median_f64, median_mad, median_of, Bits, Gray, Img, Rgb};
 use crate::io::{RawDecoder, WhiteBalance};
 use crate::stitcher::{self as st, apply_h, fit_model, inv, reproj_err, Model, Pt, M3};
-use half::f16;
 use rayon::prelude::*;
 use std::collections::HashMap;
 
@@ -697,17 +696,17 @@ impl FrameStore {
     /// Value of channel `c` of pixel (x, y) (0-based) of frame `k`.
     #[inline]
     pub fn get(&self, k: usize, x: usize, y: usize, c: usize) -> f32 {
-        f16::from_bits(self.slice()[((k * self.h + y) * self.w + x) * self.ch + c.min(self.ch - 1)]).to_f32()
+        crate::image::h2f(self.slice()[((k * self.h + y) * self.w + x) * self.ch + c.min(self.ch - 1)])
     }
     #[inline]
     pub fn pixel(&self, k: usize, x: usize, y: usize) -> Rgb {
         let i = ((k * self.h + y) * self.w + x) * self.ch;
         let s = self.slice();
         if self.ch == 1 {
-            let v = f16::from_bits(s[i]).to_f32();
+            let v = crate::image::h2f(s[i]);
             return [v, v, v];
         }
-        [f16::from_bits(s[i]).to_f32(), f16::from_bits(s[i + 1]).to_f32(), f16::from_bits(s[i + 2]).to_f32()]
+        [crate::image::h2f(s[i]), crate::image::h2f(s[i + 1]), crate::image::h2f(s[i + 2])]
     }
     /// Store `img` as frame `k`.
     pub fn store(&mut self, k: usize, img: &Img) {
@@ -727,14 +726,14 @@ impl FrameStore {
         let dst = unsafe { std::slice::from_raw_parts_mut(self.ptr.add(off), h * w * ch) };
         if ch == 1 {
             for (q, p) in dst.iter_mut().zip(img.px.iter()) {
-                *q = f16::from_f32(p[0]).to_bits();
+                *q = crate::image::f2h(p[0]);
             }
             return;
         }
         for (q, p) in dst.chunks_exact_mut(3).zip(img.px.iter()) {
-            q[0] = f16::from_f32(p[0]).to_bits();
-            q[1] = f16::from_f32(p[1]).to_bits();
-            q[2] = f16::from_f32(p[2]).to_bits();
+            q[0] = crate::image::f2h(p[0]);
+            q[1] = crate::image::f2h(p[1]);
+            q[2] = crate::image::f2h(p[2]);
         }
     }
     /// Bilinear sample of frame k at 1-based pixel position (x, y); None outside the frame.
@@ -744,8 +743,9 @@ impl FrameStore {
         if !(0.5 <= x && x <= w as f64 + 0.5 && 0.5 <= y && y <= h as f64 + 0.5) {
             return None;
         }
-        let x0 = (x.floor() as i64).clamp(1, (w as i64 - 1).max(1)) as usize;
-        let y0 = (y.floor() as i64).clamp(1, (h as i64 - 1).max(1)) as usize;
+        // x, y ≥ 0.5: truncation is the floor (no library call).
+        let x0 = (x as i64).clamp(1, (w as i64 - 1).max(1)) as usize;
+        let y0 = (y as i64).clamp(1, (h as i64 - 1).max(1)) as usize;
         let x1 = (x0 + 1).min(w);
         let y1 = (y0 + 1).min(h);
         let fx = ((x - x0 as f64) as f32).clamp(0.0, 1.0);
@@ -767,42 +767,24 @@ impl FrameStore {
         if !(0.5 <= x && x <= w as f64 + 0.5 && 0.5 <= y && y <= h as f64 + 0.5) {
             return None;
         }
-        let (x0, y0) = (x.floor() as i64, y.floor() as i64);
+        // x, y ≥ 0.5: truncation is the floor (`floor` is a library call on
+        // processors without SSE 4.1, the baseline the program is built for).
+        let (x0, y0) = (x as i64, y as i64);
         if !(3 <= x0 && x0 <= w - 3 && 3 <= y0 && y0 <= h - 3) {
             return self.sample(k, x, y);
         }
         let (fx, fy) = ((x - x0 as f64) as f32, (y - y0 as f64) as f32);
-        let mut wx = [0f32; 6];
-        let mut wy = [0f32; 6];
-        for i in 0..6 {
-            wx[i] = lanczos(fx - (i as f32 - 2.0));
-            wy[i] = lanczos(fy - (i as f32 - 2.0));
-        }
-        let (sx, sy) = (wx.iter().sum::<f32>(), wy.iter().sum::<f32>());
-        let s = self.slice();
-        let base = k as usize * self.h * self.w;
-        let ch = self.ch;
-        let mut out = [0f32; 3];
-        for c in 0..ch {
-            let mut acc = 0f32;
-            for j in 0..6 {
-                let yy = (y0 + j as i64 - 2 - 1) as usize;
-                let mut row = 0f32;
-                let roff = (base + yy * self.w) * ch + c;
-                for i in 0..6 {
-                    let xx = (x0 + i as i64 - 2 - 1) as usize;
-                    row += wx[i] * f16::from_bits(s[roff + ch * xx]).to_f32();
-                }
-                acc += wy[j] * row;
-            }
-            acc /= sx * sy;
-            let g = |xx: i64, yy: i64| f16::from_bits(s[(base + (yy - 1) as usize * self.w + (xx - 1) as usize) * ch + c]).to_f32();
-            let (a, b, d, e) = (g(x0, y0), g(x0 + 1, y0), g(x0, y0 + 1), g(x0 + 1, y0 + 1));
-            out[c] = acc.clamp(a.min(b).min(d).min(e), a.max(b).max(d).max(e));
-        }
-        if ch == 1 {
-            out = [out[0]; 3];
-        }
+        let lw = lanczos_weights();
+        let (wx, wy) = (&lw[(fx * LZ_STEPS as f32 + 0.5) as usize], &lw[(fy * LZ_STEPS as f32 + 0.5) as usize]);
+        // Top-left of the 6×6 neighbourhood, 0-based: pixel x0 (1-based) is index x0-1.
+        let first = k as usize * self.h * self.w + (y0 - 3) as usize * self.w + (x0 - 3) as usize;
+        let out = if self.ch == 1 {
+            let v = lanczos_6x6::<1>(self.slice(), first, self.w, wx, wy, 0);
+            [v; 3]
+        } else {
+            let s = self.slice();
+            [0, 1, 2].map(|c| lanczos_6x6::<3>(s, first, self.w, wx, wy, c))
+        };
         Some(out)
     }
     /// Combine frames `ks` pixel by pixel with `f(values)` per channel.
@@ -876,38 +858,114 @@ pub fn available_memory() -> f64 {
     use sysinfo::{MemoryRefreshKind, RefreshKind, System};
     let s = System::new_with_specifics(RefreshKind::nothing().with_memory(MemoryRefreshKind::everything()));
     // macOS counts the file cache as used, so its "available" memory is misleadingly small.
-    if cfg!(target_os = "macos") {
-        0.4 * s.total_memory() as f64
-    } else {
-        s.available_memory() as f64
-    }
+    let free = if cfg!(target_os = "macos") { 0.4 * s.total_memory() as f64 } else { s.available_memory() as f64 };
+    let (_, limit_free) = memory_limit();
+    free.min(limit_free)
 }
 
-// Lanczos-3 kernel, tabulated.
-fn lanczos_table() -> &'static [f32; 1024] {
+/// A limit on the memory below the machine's: (total, free under it), or
+/// infinite. From a container's or a systemd slice's limit (Linux cgroups v2,
+/// the process's own group and the groups above it), and from
+/// PANOSTITCH_MAX_MEMORY (GB; any system), so a server, a shared PC or a test
+/// can keep the program to less than the machine has.
+pub fn memory_limit() -> (f64, f64) {
+    let (mut total, mut free) = (f64::INFINITY, f64::INFINITY);
+    if let Some(gb) = std::env::var("PANOSTITCH_MAX_MEMORY").ok().and_then(|v| v.trim().trim_end_matches(['G', 'g']).parse::<f64>().ok()).filter(|g| *g > 0.0) {
+        total = gb * 1e9;
+        free = (total - own_memory()).max(0.0);
+    }
+    #[cfg(target_os = "linux")]
+    if let Some(path) = std::fs::read_to_string("/proc/self/cgroup").ok().and_then(|t| t.lines().find_map(|l| l.strip_prefix("0::").map(|p| p.trim().to_string()))) {
+        let read = |f: &std::path::Path| std::fs::read_to_string(f).ok();
+        let mut dir = std::path::PathBuf::from(format!("/sys/fs/cgroup{path}"));
+        loop {
+            if let Some(max) = read(&dir.join("memory.max")).and_then(|v| v.trim().parse::<f64>().ok()) {
+                // Memory in use that cannot be dropped: anonymous memory, plus the
+                // swap-backed shared memory (the file cache can be).
+                let stat = read(&dir.join("memory.stat")).unwrap_or_default();
+                let key = |k: &str| stat.lines().find_map(|l| l.strip_prefix(k).and_then(|v| v.trim().parse::<f64>().ok())).unwrap_or(0.0);
+                let used = key("anon ") + key("shmem ");
+                total = total.min(max);
+                free = free.min((max - used).max(0.0));
+            }
+            if !dir.pop() || dir.as_os_str().len() <= "/sys/fs/cgroup".len() {
+                break;
+            }
+        }
+    }
+    (total, free)
+}
+
+/// Memory this program holds (resident, bytes).
+fn own_memory() -> f64 {
+    #[cfg(target_os = "linux")]
+    if let Some(pages) = std::fs::read_to_string("/proc/self/statm").ok().and_then(|t| t.split_whitespace().nth(1).and_then(|v| v.parse::<f64>().ok())) {
+        return pages * 4096.0;
+    }
+    use sysinfo::{ProcessRefreshKind, ProcessesToUpdate, RefreshKind, System};
+    let Ok(pid) = sysinfo::get_current_pid() else { return 0.0 };
+    let mut s = System::new_with_specifics(RefreshKind::nothing());
+    s.refresh_processes_specifics(ProcessesToUpdate::Some(&[pid]), false, ProcessRefreshKind::nothing().with_memory());
+    s.process(pid).map(|p| p.memory() as f64).unwrap_or(0.0)
+}
+
+/// Steps of the fractional position in `lanczos_weights`.
+/// One channel of a Lanczos-3 sample over the 6×6 neighbourhood starting at
+/// pixel `first` (row stride `w`), clamped to the four nearest pixels.
+#[inline(always)]
+fn lanczos_6x6<const CH: usize>(s: &[u16], first: usize, w: usize, wx: &[f32; 6], wy: &[f32; 6], c: usize) -> f32 {
+    use crate::image::h2f;
+    let (mut acc, mut lo, mut hi) = (0f32, f32::MAX, f32::MIN);
+    for j in 0..6 {
+        let start = (first + j * w) * CH + c;
+        let r = &s[start..start + 5 * CH + 1];
+        let v: [f32; 6] = std::array::from_fn(|i| h2f(r[i * CH]));
+        let row = wx[0] * v[0] + wx[1] * v[1] + wx[2] * v[2] + wx[3] * v[3] + wx[4] * v[4] + wx[5] * v[5];
+        acc += wy[j] * row;
+        if j == 2 || j == 3 {
+            // plain comparisons: f32::min/max also handle NaN, which costs here
+            let (a, b) = if v[2] < v[3] { (v[2], v[3]) } else { (v[3], v[2]) };
+            lo = if a < lo { a } else { lo };
+            hi = if b > hi { b } else { hi };
+        }
+    }
+    if acc < lo {
+        lo
+    } else if acc > hi {
+        hi
+    } else {
+        acc
+    }
+}
+const LZ_STEPS: usize = 1024;
+
+/// Lanczos-3 weights of the 6 pixels around a position whose fraction is
+/// i / LZ_STEPS (pixels at offsets −2 … 3), normalised to a sum of 1: one
+/// lookup per axis and no division per sample.
+fn lanczos_weights() -> &'static [[f32; 6]; LZ_STEPS + 1] {
     use std::sync::OnceLock;
-    static T: OnceLock<[f32; 1024]> = OnceLock::new();
+    static T: OnceLock<Box<[[f32; 6]; LZ_STEPS + 1]>> = OnceLock::new();
     T.get_or_init(|| {
-        let mut t = [0f32; 1024];
-        for (i, v) in t.iter_mut().enumerate() {
-            let x = 3.0 * i as f64 / 1023.0;
-            *v = if x == 0.0 {
+        let l = |x: f64| {
+            if x == 0.0 {
                 1.0
+            } else if x.abs() >= 3.0 {
+                0.0
             } else {
-                (3.0 * (std::f64::consts::PI * x).sin() * (std::f64::consts::PI * x / 3.0).sin() / (std::f64::consts::PI.powi(2) * x * x)) as f32
-            };
+                3.0 * (std::f64::consts::PI * x).sin() * (std::f64::consts::PI * x / 3.0).sin() / (std::f64::consts::PI.powi(2) * x * x)
+            }
+        };
+        let mut t = Box::new([[0f32; 6]; LZ_STEPS + 1]);
+        for (i, w) in t.iter_mut().enumerate() {
+            let f = i as f64 / LZ_STEPS as f64;
+            let v: Vec<f64> = (0..6).map(|j| l(f - (j as f64 - 2.0))).collect();
+            let sum: f64 = v.iter().sum();
+            for j in 0..6 {
+                w[j] = (v[j] / sum) as f32;
+            }
         }
         t
     })
-}
-#[inline]
-fn lanczos(t: f32) -> f32 {
-    let a = t.abs();
-    if a >= 3.0 {
-        0.0
-    } else {
-        lanczos_table()[(a * 341.0).round() as usize]
-    }
 }
 
 // --------------------------------------------------------------------------
@@ -1418,9 +1476,26 @@ pub fn background_grid(l: &Gray, tile: usize) -> (Gray, Gray) {
     (b, n)
 }
 
-#[inline]
-fn grid_at(g: &Gray, tile: usize, y: usize, x: usize) -> f32 {
-    bilinear(g, (y as f64 + 0.5) / tile as f64 + 0.5, (x as f64 + 0.5) / tile as f64 + 0.5)
+/// Row `y` of the tile grid `g` interpolated bilinearly to full width `w`
+/// (as `bilinear` at the tile centres would give, per pixel, but without its
+/// per-pixel rounding calls: star detection reads this for every pixel).
+fn grid_row(g: &Gray, tile: usize, y: usize, w: usize) -> Vec<f32> {
+    let (gh, gw) = (g.h, g.w);
+    let pos = |i: usize, n: usize| {
+        // 1-based grid position of pixel i, its left/top cell and the fraction
+        let f = (i as f64 + 0.5) / tile as f64 + 0.5;
+        let i0 = (f as usize).clamp(1, (n - 1).max(1));
+        let i1 = (i0 + 1).min(n);
+        (i0 - 1, i1 - 1, ((f - i0 as f64) as f32).clamp(0.0, 1.0))
+    };
+    let (y0, y1, dy) = pos(y, gh);
+    let col: Vec<f32> = (0..gw).map(|x| g.at(y0, x) * (1.0 - dy) + g.at(y1, x) * dy).collect();
+    (0..w)
+        .map(|x| {
+            let (x0, x1, dx) = pos(x, gw);
+            col[x0] * (1.0 - dx) + col[x1] * dx
+        })
+        .collect()
 }
 
 /// Stars in the sky region (weight ≈ 1): local maxima of the smoothed luminance
@@ -1439,11 +1514,12 @@ pub fn detect_stars(img: &Img, wt: &Gray) -> Vec<Star> {
     let mut stars: Vec<Star> = (margin..h - margin)
         .into_par_iter()
         .flat_map_iter(|y| {
-            let (l, s, b, n, wt) = (&l, &s, &b, &n, wt);
+            let (l, s, wt) = (&l, &s, wt);
+            let (brow, nrow) = (grid_row(&b, tile, y, w), grid_row(&n, tile, y, w));
             (margin..w - margin).filter_map(move |x| {
                 let v = s.at(y, x);
-                let bg = grid_at(b, tile, y, x);
-                let sigma = grid_at(n, tile, y, x).max(1e-6);
+                let bg = brow[x];
+                let sigma = nrow[x].max(1e-6);
                 if !(v > bg + DETECT_SIGMA * sigma && wt.at(y, x) >= 0.99) {
                     return None;
                 }
@@ -1992,4 +2068,75 @@ pub fn resample(d: &FrameStore, k: usize, wp: &Warp, lanczos_: bool) -> Img {
 #[allow(dead_code)]
 fn _lum(c: Rgb) -> f32 {
     luminance(c)
+}
+
+/// The stacking presets (the Star stacking tab's Preset menu, `panocli stack --preset`).
+pub const STACK_PRESETS: [&str; 4] = ["Milky Way landscape", "Star trails", "Deep sky (telescope)", "Narrowband / mono (telescope)"]; // tr
+
+/// Starting points for typical subjects (`STACK_PRESETS`); every setting can
+/// still be changed. `fs`: the light frames' filters. Returns what it set (English).
+pub fn apply_preset(c: &mut StackConfig, name: &str, fs: &[channels::Filter]) -> &'static str {
+    // Common: sigma clipping, automatic frame rejection, auto brightness, no extras.
+    c.composition = Composition::AlignStars;
+    c.align_mode = AlignMode::Best;
+    c.selective = false;
+    c.trails = (Fade::Off, false);
+    c.reject.auto = true;
+    c.auto_brightness = true;
+    c.hdr = false;
+    c.bg_extraction.0 = false;
+    c.color_calibration = false;
+    c.enhance_stars.0 = false;
+    c.light_pollution.filter = Pollution::Off;
+    c.tone = Tone::SrgbCurve;
+    c.stretch.auto = true;
+    c.save_linear = None;
+    c.timelapse.0 = false;
+    c.model = Model::Homography;
+    c.distortion = Distortion::Off;
+    match name {
+        "Milky Way landscape" => {
+            c.align_mode = AlignMode::Freeze;
+            if matches!(c.sky.mode, SkyMode::None | SkyMode::All) {
+                c.sky.mode = SkyMode::Automatic;
+            }
+            c.distortion = Distortion::Auto;
+            c.light_pollution.filter = Pollution::Uneven;
+            c.light_pollution.strength = 50.0;
+            "the sky is aligned, the foreground stays sharp; sky region detected automatically (or draw it), wide-angle distortion corrected, uneven light pollution reduced." // tr
+        }
+        "Star trails" => {
+            c.composition = Composition::StarTrails;
+            c.trails = (Fade::Off, true);
+            c.reject.auto = false;
+            if matches!(c.sky.mode, SkyMode::None | SkyMode::All) {
+                c.sky.mode = SkyMode::Automatic;
+            }
+            "no alignment, the brightest value per pixel, the gaps between frames filled; sky region detected automatically (or draw it). Try Trail fade for a comet look." // tr
+        }
+        "Narrowband / mono (telescope)" => {
+            c.sky.mode = SkyMode::All;
+            c.model = Model::Similarity;
+            c.bg_extraction = (true, 2);
+            c.bg_model = BgModel::Rbf;
+            c.color_noise.0 = false;
+            c.normalize = Normalize::AdditiveScaling;
+            c.auto_brightness = false;
+            c.tone = Tone::Stretch;
+            if let Some(cc) = c.combine.for_filters(fs) {
+                c.combine = cc;
+            }
+            "the whole frame is sky; frames only shift and turn and are normalised to each other; RBF background extraction, no colour calibration, automatic stretch. Filters are stacked one by one and combined with a palette that fits them (Combine on the right)." // tr
+        }
+        _ => {
+            // Deep sky (telescope)
+            c.sky.mode = SkyMode::All;
+            c.model = Model::Similarity;
+            c.bg_extraction = (true, 2);
+            c.color_calibration = true;
+            c.normalize = Normalize::AdditiveScaling;
+            c.tone = Tone::Stretch;
+            "the whole frame is sky; frames only shift and turn; gradients removed, colours calibrated, automatic stretch. Save as .fits for further processing." // tr
+        }
+    }
 }

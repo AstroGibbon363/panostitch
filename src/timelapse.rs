@@ -7,6 +7,8 @@
 //! Numbered images and animated GIF are written here; MP4 and WebM go through
 //! ffmpeg (found on the PATH, next to the program, or in PANOSTITCH_FFMPEG).
 
+pub mod temporal;
+
 use crate::finish::{self, FinishParams, Local, Measured};
 use crate::image::{crop_resize, luminance, resize, Gray, Img};
 use crate::io::{self, basename};
@@ -171,6 +173,8 @@ pub struct Settings {
     pub look: FinishParams,
     /// Sky and foreground looks with their mask (on the whole frame).
     pub local: Local,
+    /// Clean-up with the neighbouring frames: hot pixels, trails, sky and foreground noise, star flicker.
+    pub temporal: temporal::Temporal,
     /// Slow zoom in over the whole video, in percent.
     pub zoom: f64,
     /// Slider move: the view is this many percent smaller than the frame and
@@ -204,6 +208,7 @@ impl Default for Settings {
             base: None,
             look: FinishParams::default(),
             local: Local::default(),
+            temporal: temporal::Temporal::default(),
             zoom: 0.0,
             pan: 0.0,
             pan_dir: Pan::LeftToRight,
@@ -358,9 +363,6 @@ fn render(frame: &Img, s: &Settings, lk: &Look, size: (usize, usize), t: f64, ga
 // --------------------------------------------------------------------------
 // Deflicker
 // --------------------------------------------------------------------------
-
-/// A frame's deflicker levels (per region and colour) and its grid (columns, rows).
-type FrameLevels = (Vec<[f64; 3]>, (usize, usize));
 
 /// Regions across the frame for deflicker "by region".
 const REGIONS: usize = 6;
@@ -694,55 +696,96 @@ pub fn make(s: &Settings, progress: &(dyn Fn(&str, f64, f64) -> Result<(), Strin
     let opt = io::LoadOptions { decoder: s.decoder, half: s.resolution.limit().is_some_and(|(lw, _)| lw <= 1920), ..Default::default() };
     let load = |i: usize| io::load_any(&s.frames[i], &opt).map_err(|e| format!("Frame {} ({}): {e}", i + 1, basename(&s.frames[i])));
     let lk = Look::new(s);
+    let tp = s.temporal;
     let measuring = s.deflicker != Deflicker::Off && n > 2;
-    let total = if measuring { 2 * n } else { n } as f64;
+    // Hot pixels: looked for in up to 12 frames spread over the sequence.
+    let hot_samples: Vec<usize> = if tp.hot_pixels && n >= 3 {
+        let k = n.min(12);
+        (0..k).map(|j| j * (n - 1) / (k - 1).max(1)).collect()
+    } else {
+        Vec::new()
+    };
+    let pass1 = if measuring { n } else { hot_samples.len() };
+    let total = (pass1 + n) as f64;
     let mut done = 0.0;
     progress(&format!("Reading frame 1 of {n}"), done, total)?;
     let first = load(0)?;
+    let (fw, fh) = (first.w, first.h);
+    let px = (fw * fh) as f64;
     // Frames at a time: as many as the free memory allows (a frame as loaded,
-    // decoding and look working copies: about 36 bytes per pixel), at most PAR.
-    let par = crate::sys::jobs_for_memory(36.0 * (first.w * first.h) as f64, 0.0).min(PAR);
+    // decoding and look working copies: about 36 bytes per pixel; the clean-up
+    // keeps the neighbours of the frames being made, 16 bytes per pixel each), at most PAR.
+    let r = tp.radius();
+    let par = crate::sys::jobs_for_memory(36.0 * px + 32.0 * r as f64 * px, 0.0).min(PAR);
+    let same_size = |i: usize, f: &Img| if (f.w, f.h) == (fw, fh) { Ok(()) } else { Err(format!("Frame {} ({}) has a different size from the first frame.", i + 1, basename(&s.frames[i]))) };
 
-    // Pass 1: the brightness and colour of every frame, region by region (deflicker).
-    let gains: Option<Vec<Img>> = if measuring {
-        let mut lv: Vec<Vec<[f64; 3]>> = vec![Vec::new(); n];
-        let mut g = (1, 1);
-        let idx: Vec<usize> = (0..n).collect();
+    // Pass 1: the brightness and colour of every frame, region by region
+    // (deflicker), and the pixels that stick out (hot pixels).
+    let mut lv: Vec<Vec<[f64; 3]>> = vec![Vec::new(); n];
+    let mut hot_cands: Vec<Vec<u32>> = Vec::new();
+    if pass1 > 0 {
+        let (gx, gy) = grid(fw, fh, s.deflicker_regions);
+        let idx: Vec<usize> = if measuring { (0..n).collect() } else { hot_samples.clone() };
         for chunk in idx.chunks(par) {
-            progress(&format!("Measuring brightness and colour: frame {} of {n}", chunk[0] + 1), done, total)?;
-            let r: Vec<Result<FrameLevels, String>> = chunk.par_iter().map(|&i| {
-                load(i).map(|f| {
-                    let (gx, gy) = grid(f.w, f.h, s.deflicker_regions);
-                    (levels(&f, lk.encoded, gx, gy, s.deflicker_colour), (gx, gy))
+            let what = if measuring { "Measuring brightness and colour" } else { "Looking for hot pixels" };
+            progress(&format!("{what}: frame {} of {n}", chunk[0] + 1), done, total)?;
+            let r: Vec<Result<(Vec<[f64; 3]>, Option<Vec<u32>>), String>> = chunk
+                .par_iter()
+                .map(|&i| {
+                    let f = if i == 0 { first.clone() } else { load(i)? };
+                    same_size(i, &f)?;
+                    let l = if measuring { levels(&f, lk.encoded, gx, gy, s.deflicker_colour) } else { Vec::new() };
+                    Ok((l, hot_samples.contains(&i).then(|| temporal::hot_candidates(&f))))
                 })
-            }).collect();
+                .collect();
             for (&i, v) in chunk.iter().zip(r) {
-                let (l, gg) = v?;
-                if i == 0 {
-                    g = gg;
-                }
-                if gg != g {
-                    return Err(format!("Frame {} ({}) has a different shape from the first frame.", i + 1, basename(&s.frames[i])));
-                }
+                let (l, h) = v?;
                 lv[i] = l;
+                hot_cands.extend(h);
             }
             done += chunk.len() as f64;
         }
-        Some(deflicker(&lv, g.0, g.1, s.deflicker_window, s.deflicker))
+    }
+    let gains: Option<Vec<Img>> = measuring.then(|| {
+        let (gx, gy) = grid(fw, fh, s.deflicker_regions);
+        deflicker(&lv, gx, gy, s.deflicker_window, s.deflicker)
+    });
+    drop(lv);
+    let hot = temporal::hot_map(&hot_cands);
+    drop(hot_cands);
+    // The clean-up compares neighbouring frames, so they are evened out (deflicker) first, as whole frames.
+    let early_gains = tp.uses_neighbours();
+    let gain = |i: usize| gains.as_ref().filter(|_| !early_gains).map(|g| &g[i]);
+    // Sky and foreground for the clean-up: the painted mask, else the sky found in the first frame.
+    let sky: Gray = if tp.uses_neighbours() {
+        let soft = if s.local.mask.any() {
+            finish::soft_mask(&s.local.mask, s.local.feather)
+        } else {
+            let (m, _) = crate::stacker::detect_sky(&first, 96, None, 0.01);
+            finish::soft_mask(&m, 0.02)
+        };
+        finish::sky_weight(&soft, fw, fh, &FinishParams::default(), fw, fh)
     } else {
-        None
+        Gray::new(0, 0)
     };
-    let gain = |i: usize| gains.as_ref().map(|g| &g[i]);
+    let prepare = |i: usize, f: Img| -> Result<temporal::Prepared, String> {
+        same_size(i, &f)?;
+        let mut f = f;
+        temporal::fix_hot(&mut f, &hot);
+        if let (true, Some(g)) = (early_gains, gains.as_ref()) {
+            f = apply_gains(f, &g[i], [0.0; 4], lk.encoded);
+        }
+        Ok(temporal::Prepared::new(f, &tp, &sky))
+    };
 
-    // Pass 2: every frame, in order.
-    progress(&format!("Frame 1 of {n}"), done, total)?;
+    // Pass 2: every frame, in order, with its neighbours at hand.
     let t_of = |i: usize| if n > 1 { i as f64 / (n - 1) as f64 } else { 0.0 };
-    let size = video_size(first.w, first.h, s);
+    let size = video_size(fw, fh, s);
+    let mut cache: std::collections::BTreeMap<usize, std::sync::Arc<temporal::Prepared>> = Default::default();
+    cache.insert(0, std::sync::Arc::new(prepare(0, first)?));
     // Values measured on the first frame (automatic stretch) serve all, so the video does not flicker.
     let mut m = Measured::default();
-    let f0 = render(&first, s, &lk, size, 0.0, gain(0), &mut m);
-    drop(first);
-    let mut sink = Sink::open(s, ffmpeg.as_deref(), size.0, size.1)?;
+    let mut sink: Option<Sink> = None;
     let mut written = 0usize;
     let r = (|| -> Result<(), String> {
         let dir = Path::new(out).parent().filter(|d| !d.as_os_str().is_empty()).map(|d| d.to_path_buf()).unwrap_or_else(|| PathBuf::from("."));
@@ -757,20 +800,40 @@ pub fn make(s: &Settings, progress: &(dyn Fn(&str, f64, f64) -> Result<(), Strin
             last = Some(img);
             Ok(())
         };
-        emit(f0, &mut sink, &mut written)?;
-        done += 1.0;
-        let idx: Vec<usize> = (1..n).collect();
-        for chunk in idx.chunks(par) {
+        // The first frame alone (it measures the automatic stretch), then several at a time.
+        let mut chunks: Vec<Vec<usize>> = vec![vec![0]];
+        chunks.extend((1..n).collect::<Vec<_>>().chunks(par).map(|c| c.to_vec()));
+        for chunk in chunks {
             progress(&format!("Frame {} of {n}", chunk[0] + 1), done, total)?;
-            let r: Vec<Result<Img, String>> = chunk.par_iter().map(|&i| {
-                let mut mm = m;
-                load(i).map(|f| render(&f, s, &lk, size, t_of(i), gain(i), &mut mm))
-            }).collect();
-            for img in r {
-                emit(img?, &mut sink, &mut written)?;
+            let (lo, hi) = (chunk[0].saturating_sub(r), (chunk[chunk.len() - 1] + r).min(n - 1));
+            cache.retain(|&k, _| k >= lo);
+            let missing: Vec<usize> = (lo..=hi).filter(|k| !cache.contains_key(k)).collect();
+            let loaded: Vec<Result<temporal::Prepared, String>> = missing.par_iter().map(|&i| prepare(i, load(i)?)).collect();
+            for (i, p) in missing.into_iter().zip(loaded) {
+                cache.insert(i, std::sync::Arc::new(p?));
+            }
+            let get = |j: usize| cache.get(&j).map(|a| &**a);
+            let m0 = m;
+            let made: Vec<(Img, Measured)> = chunk
+                .par_iter()
+                .map(|&i| {
+                    let f = temporal::clean(i, n, &get, &tp, &sky).expect("frame at hand");
+                    let mut mm = m0;
+                    let img = render(&f, s, &lk, size, t_of(i), gain(i), &mut mm);
+                    (img, mm)
+                })
+                .collect();
+            for (img, mm) in made {
+                if sink.is_none() {
+                    m = mm;
+                    sink = Some(Sink::open(s, ffmpeg.as_deref(), size.0, size.1)?);
+                }
+                emit(img, sink.as_mut().unwrap(), &mut written)?;
             }
             done += chunk.len() as f64;
         }
+        drop(cache);
+        let sink = sink.as_mut().expect("the first frame opened the output");
         // The last frame held, then the way back.
         if let Some(last) = &last {
             for _ in 0..(s.hold_last.max(0.0) * s.fps as f64).round() as usize {
@@ -794,13 +857,14 @@ pub fn make(s: &Settings, progress: &(dyn Fn(&str, f64, f64) -> Result<(), Strin
         progress("Finishing the file", done, total)?;
         Ok(())
     })();
-    match r {
-        Ok(()) => {
+    match (r, sink) {
+        (Ok(()), Some(sink)) => {
             let files = sink.finish()?;
             Ok(Done { frames: n, video_frames: written, w: size.0, h: size.1, out: out.to_string(), files })
         }
-        Err(e) => {
-            let why = sink.abort();
+        (Ok(()), None) => Err("No frame was made.".into()),
+        (Err(e), sink) => {
+            let why = sink.map(|s| s.abort()).unwrap_or_default();
             Err(if why.is_empty() || e != "ffmpeg stopped" { e } else { format!("ffmpeg stopped: {why}") })
         }
     }
@@ -866,6 +930,10 @@ struct ProjectFile {
     deflicker_window: u32,
     deflicker_colour: bool,
     deflicker_regions: bool,
+    hot_pixels: bool,
+    remove_trails: bool,
+    sky_frames: u32,
+    foreground_frames: u32,
     use_post_processing_look: bool,
     zoom: f64,
     slider_move: f64,
@@ -907,6 +975,10 @@ impl Default for ProjectFile {
             deflicker_window: s.deflicker_window,
             deflicker_colour: s.deflicker_colour,
             deflicker_regions: s.deflicker_regions,
+            hot_pixels: s.temporal.hot_pixels,
+            remove_trails: s.temporal.trails,
+            sky_frames: s.temporal.sky_frames,
+            foreground_frames: s.temporal.ground_frames,
             use_post_processing_look: x.use_finish,
             zoom: s.zoom,
             slider_move: s.pan,
@@ -946,6 +1018,10 @@ pub fn project_text(s: &Settings, x: &ProjectExtras, dir: &Path) -> Result<Strin
         deflicker_window: s.deflicker_window,
         deflicker_colour: s.deflicker_colour,
         deflicker_regions: s.deflicker_regions,
+        hot_pixels: s.temporal.hot_pixels,
+        remove_trails: s.temporal.trails,
+        sky_frames: s.temporal.sky_frames,
+        foreground_frames: s.temporal.ground_frames,
         use_post_processing_look: x.use_finish,
         zoom: s.zoom,
         slider_move: s.pan,
@@ -1038,6 +1114,12 @@ pub fn open_project(path: &str) -> Result<Opened, String> {
         base: None,
         look: f.look,
         local: Local { mask, feather: f.soft_edge.clamp(0.0, 0.25), sky: f.sky, ground: f.ground },
+        temporal: temporal::Temporal {
+            hot_pixels: f.hot_pixels,
+            trails: f.remove_trails,
+            sky_frames: f.sky_frames.clamp(1, temporal::MAX_FRAMES),
+            ground_frames: f.foreground_frames.clamp(1, temporal::MAX_FRAMES),
+        },
         zoom: f.zoom.clamp(0.0, 30.0),
         pan: f.slider_move.clamp(0.0, 20.0),
         pan_dir: f.direction,

@@ -26,7 +26,7 @@ pub const PROJECT_EXT: &str = ".stackproj";
 const GROUP_KEYS: [&str; 7] = ["stars", "base", "darks", "bias", "flats", "flatdarks", "foreground"];
 const DEM: [(u32, &str); 7] = [(3, "AHD"), (11, "DHT"), (12, "AAHD"), (4, "DCB"), (2, "PPG"), (1, "VNG"), (0, "Bilinear")];
 const WB: [(io::WhiteBalance, &str); 3] = [(io::WhiteBalance::Camera, "Camera"), (io::WhiteBalance::Auto, "Average of image"), (io::WhiteBalance::Daylight, "Daylight")]; // tr
-const STACK_PRESETS: [&str; 4] = ["Milky Way landscape", "Star trails", "Deep sky (telescope)", "Narrowband / mono (telescope)"]; // tr
+use crate::stacker::STACK_PRESETS;
 
 /// Sequator's names for the input groups (simple mode; also the keys of the explanations).
 const GROUPS: [&str; 8] = ["Star images", "Base image", "Noise images", "Bias images", "Vignetting images", "Flat-dark images", "Foreground image", "Output"]; // tr
@@ -517,70 +517,7 @@ fn stack_report(r: &StackResult, secs: f64, calib: &str, nlights: usize) -> supe
 /// Starting points for typical subjects; every setting can still be changed.
     fn apply_preset(&mut self, name: &str) -> &'static str {
         let fs = self.light_filters().0;
-        let c = &mut self.cfg;
-        // Common: sigma clipping, automatic frame rejection, auto brightness, no extras.
-        c.composition = Composition::AlignStars;
-        c.align_mode = AlignMode::Best;
-        c.selective = false;
-        c.trails = (Fade::Off, false);
-        c.reject.auto = true;
-        c.auto_brightness = true;
-        c.hdr = false;
-        c.bg_extraction.0 = false;
-        c.color_calibration = false;
-        c.enhance_stars.0 = false;
-        c.light_pollution.filter = Pollution::Off;
-        c.tone = Tone::SrgbCurve;
-        c.stretch.auto = true;
-        c.save_linear = None;
-        c.timelapse.0 = false;
-        c.model = Model::Homography;
-        c.distortion = Distortion::Off;
-        match name {
-            "Milky Way landscape" => {
-                c.align_mode = AlignMode::Freeze;
-                if matches!(c.sky.mode, SkyMode::None | SkyMode::All) {
-                    c.sky.mode = SkyMode::Automatic;
-                }
-                c.distortion = Distortion::Auto;
-                c.light_pollution.filter = Pollution::Uneven;
-                c.light_pollution.strength = 50.0;
-                tr("the sky is aligned, the foreground stays sharp; sky region detected automatically (or draw it), wide-angle distortion corrected, uneven light pollution reduced.")
-            }
-            "Star trails" => {
-                c.composition = Composition::StarTrails;
-                c.trails = (Fade::Off, true);
-                c.reject.auto = false;
-                if matches!(c.sky.mode, SkyMode::None | SkyMode::All) {
-                    c.sky.mode = SkyMode::Automatic;
-                }
-                tr("no alignment, the brightest value per pixel, the gaps between frames filled; sky region detected automatically (or draw it). Try Trail fade for a comet look.")
-            }
-            "Narrowband / mono (telescope)" => {
-                c.sky.mode = SkyMode::All;
-                c.model = Model::Similarity;
-                c.bg_extraction = (true, 2);
-                c.bg_model = BgModel::Rbf;
-                c.color_noise.0 = false;
-                c.normalize = Normalize::AdditiveScaling;
-                c.auto_brightness = false;
-                c.tone = Tone::Stretch;
-                if let Some(cc) = c.combine.for_filters(&fs) {
-                    c.combine = cc;
-                }
-                tr("the whole frame is sky; frames only shift and turn and are normalised to each other; RBF background extraction, no colour calibration, automatic stretch. Filters are stacked one by one and combined with a palette that fits them (Combine on the right).")
-            }
-            _ => {
-                // Deep sky (telescope)
-                c.sky.mode = SkyMode::All;
-                c.model = Model::Similarity;
-                c.bg_extraction = (true, 2);
-                c.color_calibration = true;
-                c.normalize = Normalize::AdditiveScaling;
-                c.tone = Tone::Stretch;
-                tr("the whole frame is sky; frames only shift and turn; gradients removed, colours calibrated, automatic stretch. Save as .fits for further processing.")
-            }
-        }
+        tr(crate::stacker::apply_preset(&mut self.cfg, name, &fs))
     }
 
     fn post_fingerprint(&self) -> u64 {
@@ -589,7 +526,8 @@ fn stack_report(r: &StackResult, secs: f64, calib: &str, nlights: usize) -> supe
             ^ hash_str(&format!("{:?}{}{}{}", c.combine, c.plain, self.chan_small.is_some(), c.bg_strength))
     }
 
-    fn poll(&mut self) {
+    /// Take in what the background jobs sent (also while the tab is not on show).
+    pub(crate) fn poll(&mut self) {
         while let Ok(m) = self.rx.try_recv() {
             match m {
                 Msg::Preview(p, img, hw) => {

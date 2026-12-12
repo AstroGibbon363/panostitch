@@ -350,7 +350,8 @@ impl TimelapseTab {
         }
     }
 
-    fn poll(&mut self, ctx: &egui::Context) {
+    /// Take in what the background jobs sent (also while the tab is not on show).
+    pub(crate) fn poll(&mut self, ctx: &egui::Context) {
         if let Some((rx, kind)) = &self.dialog {
             if let Ok(r) = rx.try_recv() {
                 let kind = *kind;
@@ -977,6 +978,10 @@ impl TimelapseTab {
     }
     pub fn t_make(&mut self) {
         self.start();
+    }
+    /// The sky / foreground mask and looks.
+    pub fn t_set_local(&mut self, l: Local) {
+        self.mask.set_local(l);
     }
     pub fn t_running(&self) -> bool {
         self.running.is_some()

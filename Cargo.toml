@@ -18,6 +18,10 @@ path = "src/bin/panostitch.rs"
 name = "panostack"
 path = "src/bin/panostack.rs"
 
+[[bin]]
+name = "panocli"
+path = "src/bin/panocli.rs"
+
 [dependencies]
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "tiff", "bmp", "gif"] }
 rayon = "1.10"

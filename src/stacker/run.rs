@@ -139,9 +139,14 @@ fn stack_one(cfg: &StackConfig, preview: bool, progress: Progress, loader: Optio
         cand = newcand;
     }
     let base_i = cand[bi];
-    let mode = mode_of(&cfg);
+    let mut mode = mode_of(&cfg);
+    // Too few frames to tell an outlier from the rest (a filter with 2 or 3
+    // frames in a narrowband set): a plain average ("Combined: average" in the log).
+    if mode == Mode::Best && cand.len() < 4 {
+        mode = Mode::Accumulation;
+    }
     let aligned = mode != Mode::Trails;
-    if matches!(mode, Mode::Best | Mode::Freeze) && cand.len() < 4 {
+    if mode == Mode::Freeze && cand.len() < 4 {
         return Err("Select best pixels and Freeze ground need at least 4 light frames.".into());
     }
     if mode == Mode::Freeze && cfg.sky.mode == SkyMode::None {
