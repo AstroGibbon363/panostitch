@@ -34,6 +34,12 @@ pub fn is_xisf(path: &str) -> bool {
     XISF_EXTS.contains(&ext_of(path).as_str())
 }
 /// FITS or XISF: astronomy formats, saved as linear 32-bit float.
+/// Whether a file of this extension can hold linear data (JPEG and PNG are
+/// always saved as shown, stretched: they have too few levels).
+pub fn holds_linear(ext: &str) -> bool {
+    !matches!(ext.trim_start_matches('.').to_lowercase().as_str(), "jpg" | "jpeg" | "png")
+}
+
 pub fn is_astro(path: &str) -> bool {
     is_fits(path) || is_xisf(path)
 }

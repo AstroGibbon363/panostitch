@@ -90,6 +90,8 @@ pub struct TimelapseTab {
     status: String,
     use_finish: bool,
     target: usize,
+    /// How many of masks 3 … 5 were added with ✚ Mask (used ones are shown anyway).
+    extra_masks: usize,
     mask: MaskEditor,
     show_look: bool,
     // The selected frame and its look.
@@ -128,6 +130,7 @@ impl Default for TimelapseTab {
             status: tr("Add the frames (left), set the look, then make the video (right).").into(),
             use_finish: false,
             target: 0,
+            extra_masks: 0,
             mask: MaskEditor::new(true),
             show_look: true,
             shown: None,
@@ -221,7 +224,7 @@ impl TimelapseTab {
         if self.running.is_some() {
             self.status = tr("Wait until the video is made.").into();
         } else if self.dialog.is_none() {
-            self.dialog = Some((dialogs::pick_open(tr("Open project"), tr("Timelapse projects"), tl::PROJECT_EXT), Dlg::OpenProject));
+            self.dialog = Some((dialogs::pick_open(tr("Open project"), tr("Timelapse projects"), &[tl::PROJECT_EXT]), Dlg::OpenProject));
         }
     }
 
@@ -612,13 +615,20 @@ impl TimelapseTab {
         section(ui, tr("Look"), true, |ui| {
             ui.horizontal_wrapped(|ui| {
                 ui.label(tr("Adjust:"));
-                for (k, t) in TARGETS.iter().enumerate() {
+                // Masks 3 … 5 only once added (or in use: painted, or with a look).
+                let used = (0..3).rev().find(|&j| self.mask.mask_of(j + 1).any() || finish::look_used(self.look(j + 3))).map_or(0, |j| j + 1);
+                let n = self.extra_masks.max(used).max(self.target.saturating_sub(2));
+                for (k, t) in TARGETS.iter().enumerate().take(3 + n) {
                     let t = tr(t);
                     let edited = finish::look_used(self.look(k));
                     let text = if edited { format!("{t} •") } else { t.to_string() };
                     if ui.selectable_label(self.target == k, super::mask::target_text(text, k.saturating_sub(2))).clicked() {
                         self.target = k;
                     }
+                }
+                if n < 3 && ui.small_button(tr("✚ Mask")).on_hover_text(tr("Add a mask with a look of its own: paint where it applies")).clicked() {
+                    self.extra_masks = n + 1;
+                    self.target = n + 3;
                 }
             });
             self.mask.set_layer(self.target.saturating_sub(2));

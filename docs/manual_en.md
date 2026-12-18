@@ -88,7 +88,7 @@ You can also list photos or a project file to open straight away:
 
 ```
 panostitch ~/Pictures/pano/*.NEF
-panostitch my_pano.panoproj
+panostitch my_pano.ppr
 panostitch night.stackproj          # opens in the Star stacking tab
 panostitch night.tlproj             # opens in the Timelapse tab
 ```
@@ -258,6 +258,7 @@ Portrait photos are turned upright by their orientation tag (JPEG, TIFF and PNG 
 | **Reference** | The image the others are placed around; it stays undistorted. **auto (centre)** picks the image in the middle of the group, which usually gives the most even result. |
 | **RAW via** | Which RAW converter to use; see [RAW files](#11-raw-files). Applies to images added afterwards. |
 | **half size** | Decodes RAW files and colour-camera FITS files at half resolution: about 4× faster and ¼ of the memory. Applies to images added afterwards. RAW files are read again at full size when you save at an **Output size** above 50 %. |
+| **Ignore EXIF orientation** | Loads the photos as the camera's sensor recorded them, not turned upright by their orientation tag: for photos whose tags are wrong or mixed (e.g. shot pointing straight up or down). Applies to images added afterwards; a project keeps the choice. |
 
 The list marks each entry:
 
@@ -285,8 +286,7 @@ all photos, or to groups of photos with settings of their own.
 | **Delete group** | Its photos go back to the others. |
 | **Exposure (EV)** | Brighter or darker, in stops (on linear light). |
 | **Temperature**, **Tint** | White balance, as in Post-processing (in kelvin with the **K** box). |
-| **Noise reduction**, **Colour noise** | The photo's brightness and colour noise reduced. |
-| **take out the sky's gradient** | (Night mode) Light pollution or moonlight across the sky of each photo is evened out. The sky is found by itself; photos without sky stay as they are. |
+| **Take out hot pixels** | (Night mode) Takes out the sensor's hot pixels: pixels that stick out at the same place in at least half of the photos. The stars move between the photos of a panorama, so they are not taken for hot pixels. For all photos; needs three photos or more of the same size and orientation. |
 | **Apply to N photos** | Reads the photos whose pre-edit changed again and pre-edits them. Their features are found again at the next matching; the matches stay. |
 
 While the section is open, the selected photo shows the pre-edit before you
@@ -295,10 +295,27 @@ read again at full size for saving get their pre-edits too, and a project keeps
 the groups. Where a pre-edit changes a photo's exposure or white balance, its
 brightness correction starts afresh: click **◌ Vignetting** again if you used it.
 
+**Satellite and aircraft trails** (Night mode, a section under Pre-edit photos)
+paints over the trails of satellites, aircraft and meteors with the sky beside
+them, keeping the noise and leaving out the stars. Where another photo shows
+the same place, the panorama takes it from that photo, with the real stars.
+
+| Control | What it does |
+|---|---|
+| **Find trails** | Looks in every photo for straight lines brighter than the sky (a few tenths of a second per photo). It sums the sky along every line, so faint trails are found too; the landscape, trees and the horizon are left out. Found trails are switched on. |
+| The list | Each trail: its photo and length. The check box switches it on or off; a click on the name shows the photo; **✖** deletes it. **All on**, **All off** for all. |
+| **✎ Draw a trail** | For a trail the search missed: drag along it on the selected photo in the Image view. **Width (px)** sets how wide a band it paints over. |
+
+The Image view shows the trails of the photo while the section is open (green:
+on, grey: off). A project keeps the trails; saving at full size paints them
+over in the full-size photos too.
+
 ### 4.2 Step 1: Features
 
 Features (keypoints) are distinctive spots, such as corners, edges and stars,
 that can be recognised in two overlapping images.
+
+The sliders are under **Advanced** (rarely needed: the presets set them).
 
 | Slider | Default | Meaning |
 |---|---|---|
@@ -534,22 +551,22 @@ tunnel, fisheye, stereographic or the transverse projections.
 
 | Control | Meaning |
 |---|---|
-| **Blend** | **smart** (default): multi-band blending with deghosting. Fine detail comes from one image per spot, so there are no double images of people, lights or close objects. Brightness differences are blended over a wide zone, so there are no hard joins. Wherever overlapping images disagree (something moved), that whole area is taken from one image. **feather**: plain smooth mixing; shows ghosts where things moved. **seam**: each pixel from the most central image; no ghosts, but hard joins. **average**: plain mean; mainly for checking alignment. |
-| **Preview size (px)** | Size of the preview image (longest side). Larger is sharper but slower. Zooming in renders detail anyway (see [Navigating the view](#5-navigating-the-view)). |
+| **Blend** | *Advanced.* **smart** (default): multi-band blending with deghosting. Fine detail comes from one image per spot, so there are no double images of people, lights or close objects. Brightness differences are blended over a wide zone, so there are no hard joins. Wherever overlapping images disagree (something moved), that whole area is taken from one image. **feather**: plain smooth mixing; shows ghosts where things moved. **seam**: each pixel from the most central image; no ghosts, but hard joins. **average**: plain mean; mainly for checking alignment. |
+| **Preview size (px)** | *Advanced.* Size of the preview image (longest side). Larger is sharper but slower. Zooming in renders detail anyway (see [Navigating the view](#5-navigating-the-view)). |
 | **Exposure (EV)** | Brightens or darkens the whole panorama, from −3 to +8 EV (+1 EV = twice as bright). Dark astro panoramas often need +1.5 to +4. |
-| **Brightness (sel.)** | Brightness factor of the **selected** images. |
-| **show unlinked images** | Also shows images that could not be linked, in a row below the panorama, for placing by hand. |
+| **Brightness (sel.)** | *Advanced → Fix one photo.* Brightness factor of the **selected** images. |
+| **show unlinked images** | *Advanced.* Also shows images that could not be linked, in a row below the panorama, for placing by hand. |
 | **Auto exposure** | Sets **Exposure** from the current preview: typical brightness to middle grey, without clipping more than the brightest 0.5 % (stars, lamps). |
 | **Even out** | Computes per-image brightness factors that make the overlaps match. |
-| **◌ Vignetting** | Measures the photos' darker corners (vignetting) where they overlap, together with each photo's brightness, and takes both out: no bands in a clear blue or night sky where the photos meet. One fall-off for all photos (one lens). Click again to switch it off; it is saved in the project. **Vignetting: corners darker (EV)** below sets the amount by hand, also without measuring (a plain fall-off then); **Vignetting ±** in *Correct selected image* changes one photo's share (−1 none, +1 twice). **Gradients per photo** (on by default) also measures each photo's own gradient, one side brighter than the other, and takes it out: for seams where the sky got brighter on one side while you shot the panorama (a town, the dawn, the moon), a flare, or a lens darker on one side. Only what makes the photos disagree is taken out; the sky's own gradient stays (for background extraction later). The status line says the largest gradient found. |
+| **◌ Vignetting** | Measures the photos' darker corners (vignetting) where they overlap, together with each photo's brightness, and takes both out: no bands in a clear blue or night sky where the photos meet. One fall-off for all photos (one lens). Click again to switch it off; it is saved in the project. **Vignetting: corners darker (EV)** (Advanced) below sets the amount by hand, also without measuring (a plain fall-off then); **Vignetting ±** in *Correct selected image* changes one photo's share (−1 none, +1 twice). **Gradients per photo** (on by default) also measures each photo's own gradient, one side brighter than the other, and takes it out: for seams where the sky got brighter on one side while you shot the panorama (a town, the dawn, the moon), a flare, or a lens darker on one side. Only what makes the photos disagree is taken out; the sky's own gradient stays (for background extraction later). The status line says the largest gradient found. |
 | **Reset moves** | Undoes all manual moves. |
 | **Auto crop** | Cuts the panorama to the largest rectangle that is completely covered by images, so the black, ragged edges disappear. The preview then shows the cropped result, and **Save panorama…** saves it. The status line says how much of the panorama is kept. Straighten the horizon (Pitch, Roll) first; a bent panorama leaves only a thin rectangle. |
 | **Uncrop** | Removes the crop. The crop is also removed automatically when you change anything that moves the images (projection, focal, yaw, pitch, roll, moves, matching). |
 | **✂ Crop** (above the view) | Draw the part to keep on the panorama: drag a frame, drag its edges or corners to adjust it, drag inside it to move it, and click **✂ Crop: done** (Esc cancels). Only that part is rendered and saved, so a big panorama needs less memory and you don't need the Post-processing tab just to crop. **Uncrop** removes it; like Auto crop, it is removed when the geometry changes. |
 | **⬇ Save & post-process…** (above the view) | Saves the panorama and then opens it in the Post-processing tab. |
 | **◧ Fill empty areas** (above the view) | Fills the empty corners and edges with made-up sky and ground (auto-complete), see below. |
-| **Nudge ← ↑ ↓ →** | Moves the current image by one preview pixel (see below). |
-| **Correct selected image** | Turn the selected image about its own centre and add to its lens distortion (k1, k2) by hand, see below. |
+| **Nudge ← ↑ ↓ →** | *Advanced → Fix one photo.* Moves the current image by one preview pixel (see below). |
+| **Correct selected image** | *Advanced → Fix one photo.* Turn the selected image about its own centre and add to its lens distortion (k1, k2) by hand, see below. |
 
 In the **Panorama** view, every image's outline is drawn and numbered:
 
@@ -602,7 +619,7 @@ copied in. The preview shows it and saving does it at full size (the message
 says what share was made up). It suits a sky a little short at the top or a
 ragged edge; a large empty area becomes a plausible but invented sky. It is
 made up: check it before you publish, and say so where it matters
-(competitions, science).
+(competitions, science). While it is on, an orange line above the view says so, and a FITS or XISF file gets no sky coordinates (the made-up stars are not real).
 
 ### 4.6 Step 5: Stretch
 
@@ -653,9 +670,10 @@ Post-processing tab have the same control.
   view is shown, overlays), *RAW via* and *half size*, and saving files.
 
 **Projects:** **Save project…** (top of the left column) writes a project file
-with the extension **`.panoproj`**. **Open project…** loads one again. You can
-also type the path of a `.panoproj` file into the path box and press Enter,
-or start the program with it: `panostitch my_pano.panoproj`.
+with the extension **`.ppr`**. **Open project…** loads one again. You can
+also type the path of a `.ppr` file into the path box and press Enter,
+or start the program with it: `panostitch my_pano.ppr`. Projects saved by older versions
+(`.panoproj`) still open, and saving one keeps its name.
 
 A project stores:
 
@@ -887,7 +905,7 @@ with more free space. Masters (dark, bias, flat) are not saved either.
 | Setting | What it does |
 |---|---|
 | **Composition** | **Align stars**: the frames are aligned on the stars and combined. **Accumulation** averages them; **Select best pixels** (default) drops outliers (planes, satellites); **Freeze ground** aligns only the sky, so sky and foreground both stay sharp (needs a sky region); **Align only** just writes the aligned frames. **Star trails**: no alignment, the sky keeps the brightest value of every pixel. **Trail fade**: **Fade in** (the trails start faint, Sequator's motion effect), **Fade out**, or **Both ends** (a comet-like taper). **Fill gaps between frames**: the short breaks of the camera's interval are filled along the measured star motion, so the trails are continuous lines instead of dashes. |
-| **Sky region** | Where the sky is. **All sky**: the whole frame is sky (no foreground, e.g. telescope or deep-sky shots). **Boundary line**: drag a line along the horizon. **Gradient**: the line plus a soft transition. **Irregular mask**: paint the sky with the left mouse button, erase with the right one; **Brush size** (slider or mouse wheel). **Detect sky** paints a first mask from the brightness and the stars – approximate, so check it and correct it with the brush. **Mask feather** softens the mask's edge, inside the sky only, so the foreground gets none of the sky (no halos along the horizon). **Show detected stars** circles the stars the last run found in the shown frame. |
+| **Sky region** | Where the sky is. **All sky**: the whole frame is sky (no foreground, e.g. telescope or deep-sky shots). **Boundary line**: drag a line along the horizon. **Gradient**: the line plus a soft transition. **Irregular mask**: paint the sky with the left mouse button, erase with the right one; **Brush size** (slider or mouse wheel). **Detect sky** paints a first mask from the brightness and the stars – approximate, so check it and correct it with the brush. The mask's edge is softened a little, inside the sky only, so the foreground gets none of the sky (no halos along the horizon). **Show detected stars** circles the stars the last run found in the shown frame. |
 | **Sigma clipping** | How strictly outliers are removed (low / high × σ). 2–3 is usual; lower removes more but leaves more noise. Needs at least 4 frames, works best with 10+. |
 | **Frame rejection** | Leaves out frames clearly worse than the typical one: clouds or dew (dimmer stars), few stars, blurred or elongated stars (focus, wind, a bumped tripod). |
 | **RAW conversion** | White balance (camera, image average, daylight), demosaicing (AHD by default; DHT or AAHD often give less colour noise at high ISO) and **half size** (4× fewer pixels, much faster). **Ignore EXIF orientation** stacks the frames as the sensor recorded them instead of turning them upright by the base frame's tag: only for a set whose tags are wrong or mixed (e.g. the camera pointed straight up), and before drawing a sky region. |
@@ -1066,11 +1084,11 @@ The steps always run in this order, top to bottom on the left:
 | **Fisheye** | For a circular fisheye. **◯ Find the circle** finds the lit image circle (dark corners around it); **✎ Draw the circle**: press at its centre and drag out to its edge. A yellow outline shows it. Outside the circle no mask or look applies, and background extraction, colour calibration and the automatic stretch measure inside it only, so the black corners don't spoil them. **Black outside the circle** makes the rest black (noise, glow, the lens's rim). **Off** applies everything to the whole image again. |
 | **Stretch** (linear data) | **Background extraction** and **Colour calibration** first (both optional, on the linear data), then the stretch method (below). Background extraction has two models: **Polynomial**, a smooth surface for landscapes, and **RBF**, a flexible surface through samples across the image that follows uneven light pollution, for images that are all sky (deep sky, or a fisheye in fisheye mode). |
 | **White balance** | On linear light, before the stretch. **◎ Sample grey**, then drag a rectangle over something that should be neutral (sky background, a cloud): the colour multipliers are set from it. **Neutral background** makes the darker half grey. **Temperature** and **Tint** (−100 … 100) fix casts from slight to severe: the temperature follows the colours of light from 2,000 K (sodium street lights, at −100) to 25,000 K (at 100). Tick **K** to set it in kelvin instead: the colour of the light the picture is corrected for, e.g. 3200 K makes tungsten light neutral and 6500 K changes nothing (the choice is kept for every tab). Finished images are taken out of their sRGB curve for this and put back, so the balance is right at every brightness. |
-| **Light** | **Exposure** (EV), **Contrast**, **Highlights** (around 75 %), **Midtones** (50 %), **Shadows** (25 %), **Whites** and **Blacks** (the end points), as in photo editors. **Texture** brings out fine structure (rock, grass, the Milky Way's grain) or smooths it; **Clarity** sets the contrast of larger shapes in the midtones (dust lanes, clouds); **Dehaze** takes out haze and the glow of light pollution, or adds haze when lowered. Strong Dehaze darkens a thin haze a lot, so check the sky's colour after. |
+| **Light** | **Exposure** (EV), **Contrast**, **Highlights** (around 75 %), **Midtones** (50 %), **Shadows** (25 %), **Whites** and **Blacks** (the end points), as in photo editors. **Texture** brings out fine structure (rock, grass, the Milky Way's grain) or smooths it; **Clarity** sets the contrast of larger shapes in the midtones (dust lanes, clouds); **Dehaze** takes out haze and the glow of light pollution, or adds haze when lowered. Strong Dehaze darkens a thin haze a lot, so check the sky's colour after. **Texture**, **Clarity** and **Dehaze** are folded under *Texture, clarity, dehaze* (• when in use). |
 | **Curves** | One curve for all colours (**RGB**) and one each for **Red**, **Green**, **Blue**. Click to add a point, drag to move it, right-click to remove it. The histogram behind the curve is of what goes into it. A • marks the curves you changed. |
 | **Colour** | **Saturation** (0 = black and white) and **Vibrance** (dull colours more than strong ones). |
 | **Detail** | **Noise reduction** (smooths flat areas, keeps edges and stars), **Colour noise**, **Star reduction** (smaller stars), **Sharpen** (0–5) and its radius (0.5–10 px). Radii are in pixels of the full image, so the preview matches the saved result. |
-| **Sky and foreground** | Looks of their own for the sky and the foreground, on top of everything above, through a mask (see below). **Mask 3**, **4** and **5** add looks of their own where you paint them. |
+| **Sky and foreground** | Looks of their own for the sky and the foreground, on top of everything above, through a mask (see below). **Mask 3**, **4** and **5** add looks of their own where you paint them. **✚ Mask** adds them one at a time (one in use is always shown). |
 
 **Stretch methods:**
 
@@ -1136,7 +1154,7 @@ mask** tints the sky blue and the foreground orange, the greys in between
 stays in place when you turn or crop. The saved file gets the same looks; a
 • after the section's name shows that they are in use.
 
-**Masks 3, 4 and 5** (in the same section, next to Sky and Foreground) are empty at first and cover nothing until you paint them. Each has a look of its own, applied on top of the whole-frame, sky and foreground looks, only where it is painted: e.g. to fix a bad gradient at the horizon or brighten one tree. Choose the mask under **Adjust:**, paint it with the same brush (left button = where its look applies, right button = erase) and set its look; **Fill** covers the whole image, **Clear** empties it. **Show mask** tints mask 3 magenta, mask 4 green and mask 5 red. In fisheye mode no mask applies outside the circle.
+**Masks 3, 4 and 5** (in the same section, next to Sky and Foreground) are empty at first and cover nothing until you paint them. **✚ Mask** adds them one at a time (one in use is always shown). Each has a look of its own, applied on top of the whole-frame, sky and foreground looks, only where it is painted: e.g. to fix a bad gradient at the horizon or brighten one tree. Choose the mask under **Adjust:**, paint it with the same brush (left button = where its look applies, right button = erase) and set its look; **Fill** covers the whole image, **Clear** empties it. **Show mask** tints mask 3 magenta, mask 4 green and mask 5 red. In fisheye mode no mask applies outside the circle.
 
 **↶ Undo** and **↷ Redo** (Ctrl+Z, Ctrl+Y or Ctrl+Shift+Z) step back and
 forward through the changes; a slider drag or a brush stroke counts as one
@@ -1208,7 +1226,7 @@ saturation, vibrance), set separately for the **Whole frame**, the **Sky**
 and the **Foreground**. Sky and foreground come on top of the whole-frame
 look, only inside their part of the mask; • marks the parts you changed. The
 selected frame shows the look (**Show the look**; off shows the frame as it
-is). Deflicker and the camera move show only in the video. **Mask 3**, **4** and **5** add looks of their own where you paint them (empty at first), e.g. to fix a gradient at the horizon; **Show mask** tints them magenta, green and red.
+is). Deflicker and the camera move show only in the video. **Mask 3**, **4** and **5** add looks of their own where you paint them (empty at first), e.g. to fix a gradient at the horizon; **Show mask** tints them magenta, green and red. **✚ Mask** adds them one at a time (one in use is always shown).
 
 **Mask:** as in Post-processing (chapter 9): **✎ Paint**, **◎ Detect sky**,
 **All sky**, **Invert**, **Clear**, the brush's size, softness and strength,
@@ -1345,10 +1363,16 @@ the chosen one.
 
 **Output size** (above the Save button) sets how big the saved panorama is, in
 % of the photos' full camera resolution; the line below it shows the size in
-pixels (after a preview). The buttons ¼, ½, full and 2× are quick choices.
+pixels (after a preview). The buttons ¼, ½ and full are quick choices (**2× output size** is under **Advanced** in step 4).
 100 % keeps all the detail; RAW files loaded with **half size** are read again
 at full size while saving, so this needs more time and memory. 50 % or 25 %
 give a smaller file quickly, above 100 % enlarges (no new detail). Below 100 %, each pixel of the panorama is the average of the photo pixels it covers, so a smaller panorama is also less noisy, not only smaller. A Mercator or cylindrical view enlarges the sky towards the top, though: high up the photos are shown at their own size or larger even at 25–50 %, so the sky there gets no smoother.
+
+When parts of the panorama would be enlarged over the camera's pixels (by more
+than 1.25×, in more than 2 % of it), an orange ⚠ line under the size says how
+much: softer and noisier there, and a larger file for no more detail. A
+smaller size helps; for a panorama up to the zenith, Stereographic or Fisheye
+enlarges the top of the sky much less than Mercator, cylindrical or spherical.
 
 Below the size, an estimate shows how much memory saving needs and how big
 the file can get, next to what is free. It turns orange (⚠) when it does not
@@ -1382,7 +1406,7 @@ saves the panorama without the stretch (exposure and brightness factors
 applied), for astronomy software, and **Stretched (for viewing)** saves it as
 shown. Until you choose, FITS and XISF are linear and TIFF, PNG and JPEG
 stretched. Linear data needs many levels: use FITS, XISF or TIFF for it, not
-JPEG or PNG.
+JPEG or PNG. For JPEG and PNG the choice is not shown: they are always saved as shown.
 
 **Colour profile and camera data.** TIFF, PNG and JPEG files carry a colour
 profile (ICC), so editors and viewers such as darktable, GIMP or Lightroom show
@@ -1450,12 +1474,12 @@ otherwise.
 
 | Command | Does what |
 |---|---|
-| `panocli pano IMAGES…` | A panorama, as the Panorama tab (images, a folder, or a `.panoproj`). |
+| `panocli pano IMAGES…` | A panorama, as the Panorama tab (images, a folder, or a `.ppr`). |
 | `panocli stack LIGHTS…` | Star stacking, as the Star stacking tab (also `panostack`). |
 | `panocli combine STACKS…` | Mono stacks of several filters combined into colour (Post-processing, Combine channels). |
 | `panocli finish IMAGE` | Post-processing: a saved preset, stretch, light, colour, size. |
 | `panocli timelapse FRAMES…` | A timelapse video (MP4, WebM, GIF) or numbered images. |
-| `panocli run PROJECT` | A saved project made as in the window (`.panoproj`, `.stackproj`, `.tlproj`). |
+| `panocli run PROJECT` | A saved project made as in the window (`.ppr`, `.stackproj`, `.tlproj`). |
 
 **Panoramas:**
 
@@ -1463,8 +1487,8 @@ otherwise.
 panocli pano shots/ -o pano.tif                          # all images of a folder
 panocli pano *.NEF --preset astro --projection spherical --auto-horizon \
         --vignetting --crop -o milky_way.tif
-panocli pano shots/ --size 50 --save-project pano.panoproj -o small.jpg
-panocli run pano.panoproj -o pano.tif                     # a project set up in the window
+panocli pano shots/ --size 50 --save-project pano.ppr -o small.jpg
+panocli run pano.ppr -o pano.tif                     # a project set up in the window
 ```
 
 `--preset` day, handheld, astro, deep-sky, macro or scan; `--projection` any of the
@@ -1475,9 +1499,8 @@ degrees; `--auto-horizon`; `--vignetting` (with gradients per photo,
 `--fill` (fill empty areas); `--size PCT`; `--no-solve` (no plate solving). `--pairs` prints each pair of images: its matched points, inliers, and whether it was accepted or why not.
 A project keeps its matches and settings (an option given changes only that setting); `--rematch` matches again. The photos' camera data (EXIF) goes into the panorama: `--no-exif` leaves it out, `--gps` keeps the GPS position too (`finish` takes the same two options; the window's check boxes do not count here).
 
-`--pre-ev EV`, `--pre-temperature X` (−100…100, or kelvin: `5500K`), `--pre-tint X`,
-`--pre-noise N`, `--pre-color-noise N` (0…1) and `--pre-gradient` pre-edit every
-photo before stitching (see [Pre-edit photos](#41-images)); a project's groups keep their own.
+`--pre-ev EV`, `--pre-temperature X` (−100…100, or kelvin: `5500K`) and `--pre-tint X` pre-edit every
+photo before stitching (see [Pre-edit photos](#41-images)); a project's groups keep their own. `--ignore-orientation`: as **Ignore EXIF orientation** (a project keeps its own choice). `--pre-hot-pixels` takes out the hot pixels, `--remove-trails` finds satellite and aircraft trails and paints them over; the output size is noted when it enlarges parts of the panorama.
 
 **Star stacking:**
 
@@ -1585,7 +1608,7 @@ Star stacking from code: fill a `stacker::StackConfig` (start from
 | `panostitch` (`panostitch.exe`, `PanoStitch.app`) | The program (the window). |
 | `panocli` (`panocli.exe`) | Everything from the command line, without a window (`panocli --help`). |
 | `panostack` (`panostack.exe`) | Star stacking from the command line (`panostack --help`, the same as `panocli stack`). |
-| `*.panoproj`, `*.stackproj`, `*.tlproj` | Your project files (wherever you save them). |
+| `*.ppr`, `*.stackproj`, `*.tlproj` | Your project files (wherever you save them). |
 | `ui.toml` in the settings folder | The appearance switches (see [Starting the program](#12-starting-the-program)). |
 | `remembered/`, `recent_projects.txt`, `last_folder.txt` in the settings folder | The settings kept for the next session, the recent projects, the folder file dialogs start in. Delete them to start afresh. |
 | `docs/manual_en.md` | This manual (English). |

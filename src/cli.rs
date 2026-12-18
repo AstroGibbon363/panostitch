@@ -25,12 +25,12 @@ pub const HELP: &str = "PanoStitch on the command line: what the window's tabs d
   panocli combine   STACK[=FILTER]… [options]   combine filter stacks into colour
   panocli finish    IMAGE [options]             post-processing (presets, stretch, light, colour)
   panocli timelapse FRAMES|FOLDER… [options]    timelapse video
-  panocli run       PROJECT [-o OUT]            a saved project (.panoproj, .stackproj, .tlproj)
+  panocli run       PROJECT [-o OUT]            a saved project (.ppr, .stackproj, .tlproj)
 
   panocli COMMAND --help   lists the options of a command.
 ";
 
-const PANO_HELP: &str = "panocli pano IMAGES|FOLDER… [options]   (or a .panoproj instead of the images)
+const PANO_HELP: &str = "panocli pano IMAGES|FOLDER… [options]   (or a .ppr project instead of the images)
 
   -o FILE              output: .tif (16-bit), .jpg, .png, .fits / .xisf (32-bit, linear);
                        default panorama.tif next to the first image
@@ -50,11 +50,13 @@ const PANO_HELP: &str = "panocli pano IMAGES|FOLDER… [options]   (or a .panopr
   --fill               fill the empty areas (auto-complete; made-up content)
   --size PCT           output size in % of the photos' resolution (default 100)
   --pre-ev EV          pre-edit every photo before stitching: exposure (EV) …
-  --pre-temperature X, --pre-tint X   … white balance (−100…100, or kelvin: 3200K) …
-  --pre-noise N, --pre-color-noise N  … noise reduction (0…1) …
-  --pre-gradient       … and its own sky gradient taken out
+  --pre-temperature X, --pre-tint X   … and white balance (−100…100, or kelvin: 3200K)
+  --pre-hot-pixels     take out the sensor's hot pixels (found from all the photos)
+  --remove-trails      find satellite and aircraft trails and paint them over
+  --ignore-orientation load the photos as recorded, not turned upright by their EXIF tag
+                       (a project keeps its own choice)
                        (a project's groups keep their own pre-edits)
-  --save-project FILE  also save the project (.panoproj)
+  --save-project FILE  also save the project (.ppr)
   --pairs              print each pair of images: matched points, accepted or why not
   --no-exif            save without the photos' camera data (EXIF)
   --gps                keep the GPS position in the camera data (left out by default)
@@ -466,12 +468,17 @@ fn pano(args: &[String]) -> Result<(), String> {
     // Camera data kept, its GPS position left out, unless asked.
     let mut camera = (true, false);
     let (mut angles, mut corners, mut size): ([Option<f64>; 3], Option<f64>, Option<f64>) = ([None; 3], None, None);
-    // Pre-edit settings given: (ev, temperature, tint, noise, colour noise, gradient).
-    let mut pre: (Option<f64>, Option<f64>, Option<f64>, Option<f64>, Option<f64>, bool) = (None, None, None, None, None, false);
+    // Pre-edit settings given: (ev, temperature, tint).
+    let mut pre: (Option<f64>, Option<f64>, Option<f64>) = (None, None, None);
+    let mut ignore_orient = false;
+    let (mut hot, mut remove_trails) = (None, false);
     while let Some(o) = a.next() {
         match o {
             "-o" => out = Some(abs(a.value(o)?)),
             "--pre-ev" => pre.0 = Some(a.num(o)?.clamp(-5.0, 5.0)),
+            "--ignore-orientation" => ignore_orient = true,
+            "--pre-hot-pixels" => hot = Some(true),
+            "--remove-trails" => remove_trails = true,
             "--pre-temperature" => {
                 let v = a.value(o)?;
                 pre.1 = Some(match v.trim().strip_suffix(['K', 'k']) {
@@ -480,9 +487,11 @@ fn pano(args: &[String]) -> Result<(), String> {
                 });
             }
             "--pre-tint" => pre.2 = Some(crate::finish::tint_from_slider(a.num(o)?)),
-            "--pre-noise" => pre.3 = Some(a.num(o)?.clamp(0.0, 1.0)),
-            "--pre-color-noise" => pre.4 = Some(a.num(o)?.clamp(0.0, 1.0)),
-            "--pre-gradient" => pre.5 = true,
+            // Removed in v0.5 (noise reduction belongs to the whole panorama): old scripts still run.
+            "--pre-noise" | "--pre-color-noise" => {
+                a.num(o)?;
+                eprintln!("Note: {o} is no longer supported and is ignored; reduce the noise of the panorama with panocli finish --noise / --color-noise.");
+            }
             "--preset" => preset = Some(a.value(o)?.to_string()),
             "--projection" => proj = Some(crate::stitcher::Projection::from_name(a.value(o)?).ok_or("unknown projection (see --help)")?),
             "--blend" => blend = Some(crate::stitcher::Blend::from_name(a.value(o)?).ok_or("unknown blend (smart, feather, seam, average)")?),
@@ -510,9 +519,21 @@ fn pano(args: &[String]) -> Result<(), String> {
     if inputs.is_empty() {
         return Err("no images given".into());
     }
-    let project = inputs.len() == 1 && inputs[0].to_lowercase().ends_with(crate::gui::stitch::PROJECT_EXT);
+    let project = inputs.len() == 1 && crate::gui::stitch::is_project(&inputs[0]);
     let first = inputs[0].clone();
-    let mut s = Session::open(inputs, quiet);
+    let mut s = if ignore_orient {
+        // The choice must be made before the photos are read.
+        let mut s = Session::open(vec![], quiet);
+        s.app.stitch.cli_params().ignore_orient = true;
+        if project {
+            s.app.stitch.open_project(&inputs[0]);
+        } else {
+            s.app.stitch.add_paths(inputs);
+        }
+        s
+    } else {
+        Session::open(inputs, quiet)
+    };
     crate::gui::set_camera_data(camera.0, camera.1);
     s.wait();
     let st = &mut s.app.stitch;
@@ -546,11 +567,13 @@ fn pano(args: &[String]) -> Result<(), String> {
         e.ev = pre.0.unwrap_or(e.ev);
         e.temperature = pre.1.unwrap_or(e.temperature);
         e.tint = pre.2.unwrap_or(e.tint);
-        e.noise = pre.3.unwrap_or(e.noise);
-        e.color_noise = pre.4.unwrap_or(e.color_noise);
-        e.gradient |= pre.5;
-    });
+    }, hot);
     if pre_changed {
+        s.started()?;
+        s.wait();
+    }
+    if remove_trails {
+        s.app.stitch.find_trails();
         s.started()?;
         s.wait();
     }
@@ -611,6 +634,9 @@ fn pano(args: &[String]) -> Result<(), String> {
     }
     let out = out.unwrap_or_else(|| next_to(&first, "panorama.tif"));
     s.wait();
+    if let Some((max, share)) = s.app.stitch.t_enlargement().filter(|e| e.1 > 0.02) {
+        s.say.line(&format!("Note: {:.0} % of the panorama is enlarged (up to {max:.1}× the camera's pixels): softer and noisier there. A smaller --size helps; up to the zenith, --projection stereographic or fisheye enlarges the top of the sky much less than mercator, cylindrical or spherical.", share * 100.0));
+    }
     s.app.stitch.t_save(&out);
     s.started()?;
     s.wait();
@@ -1288,7 +1314,7 @@ fn run(args: &[String]) -> Result<(), String> {
     }
     let project = project.ok_or("no project given")?;
     let low = project.to_lowercase();
-    if low.ends_with(crate::gui::stitch::PROJECT_EXT) {
+    if crate::gui::stitch::is_project(&low) {
         let mut v = vec![project];
         if let Some(o) = out {
             v.extend(["-o".to_string(), o]);
@@ -1330,6 +1356,6 @@ fn run(args: &[String]) -> Result<(), String> {
             _ => Err(format!("video not made: {}", s.app.timelapse.t_status())),
         }
     } else {
-        Err(format!("{project}: not a project (.panoproj, {}, {})", crate::gui::stack::PROJECT_EXT, crate::timelapse::PROJECT_EXT))
+        Err(format!("{project}: not a project (.ppr, {}, {})", crate::gui::stack::PROJECT_EXT, crate::timelapse::PROJECT_EXT))
     }
 }

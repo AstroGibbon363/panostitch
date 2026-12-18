@@ -501,6 +501,9 @@ pub struct ComposeParams {
     pub vignette_k: Vec<f64>,
     /// Each rendered photo's own gradient, taken out (see `vignette::ln_tilt`; missing: none).
     pub tilts: Vec<[f64; 2]>,
+    /// Where each rendered photo gives way to the others (its removed trails,
+    /// see `trails::avoid_raster`, over its full size); missing: nowhere.
+    pub avoid: Vec<Option<std::sync::Arc<Gray>>>,
 }
 
 /// A dab of a source mask: a disc in the photo's own pixels (1-based), adding
@@ -602,6 +605,61 @@ pub fn source_map(g: &[M3], sizes: &[(usize, usize)], box_: (f64, f64, f64, f64)
     Some((wc, hc, fi, fm))
 }
 
+/// How much the saved panorama enlarges the photos: where each point of it
+/// comes from the photo it is nearest the centre of, output pixels per pixel
+/// of the camera (`native`: camera ÷ loaded size of each photo) in the
+/// direction stretched most. Returns the largest (but for 1 % of the
+/// points), and the share of the panorama enlarged over 1.25×. On a grid of about 96 × 64 points.
+pub fn enlargement(g: &[M3], sizes: &[(usize, usize)], native: &[f64], box_: (f64, f64, f64, f64), p: &ComposeParams) -> Option<(f64, f64)> {
+    let (umin, umax, vmin, vmax) = box_;
+    let wc = ((umax - umin + 1.0) * p.scale).max(1.0);
+    let hc = ((vmax - vmin + 1.0) * p.scale).max(1.0);
+    let k = kmat(p.f, p.c);
+    let ms: Vec<M3> = g.iter().map(|gi| inv(gi) * k).collect();
+    let src = |i: usize, x: f64, y: f64| -> Option<(f64, f64)> {
+        let (xx, yy, zz) = proj_inverse(p.projection, ((x - 0.5) / p.scale + umin - 0.5) / p.f, ((y - 0.5) / p.scale + vmin - 0.5) / p.f)?;
+        let m = &ms[i];
+        let sw = m[(2, 0)] * xx + m[(2, 1)] * yy + m[(2, 2)] * zz;
+        if sw <= 0.0 {
+            return None;
+        }
+        let (ix, iy) = ((m[(0, 0)] * xx + m[(0, 1)] * yy + m[(0, 2)] * zz) / sw, (m[(1, 0)] * xx + m[(1, 1)] * yy + m[(1, 2)] * zz) / sw);
+        let (h, w) = sizes[i];
+        Some(distort(ix, iy, [(w as f64 + 1.0) / 2.0, (h as f64 + 1.0) / 2.0], p.lens(i)))
+    };
+    let (nx, ny) = (96usize, 64usize);
+    let pts: Vec<f64> = (0..nx * ny)
+        .into_par_iter()
+        .filter_map(|q| {
+            let (x, y) = (1.0 + (q % nx) as f64 * (wc - 1.0) / (nx - 1) as f64, 1.0 + (q / nx) as f64 * (hc - 1.0) / (ny - 1) as f64);
+            // The photo this point is most central in.
+            let (i, (a, b)) = (0..ms.len().min(sizes.len()))
+                .filter_map(|i| {
+                    let (a, b) = src(i, x, y)?;
+                    let (h, w) = sizes[i];
+                    (1.0 <= a && a <= w as f64 && 1.0 <= b && b <= h as f64).then(|| (i, (a, b), ((a - (w as f64 + 1.0) / 2.0) / w as f64).abs().max(((b - (h as f64 + 1.0) / 2.0) / h as f64).abs())))
+                })
+                .min_by(|p, q| p.2.total_cmp(&q.2))
+                .map(|(i, ab, _)| (i, ab))?;
+            let (ax, bx) = src(i, x + 1.0, y)?;
+            let (ay, by) = src(i, x, y + 1.0)?;
+            let fx = (ax - a).hypot(bx - b);
+            let fy = (ay - a).hypot(by - b);
+            let n = native.get(i).copied().unwrap_or(1.0).max(1e-9);
+            let e = 1.0 / (fx.min(fy).max(1e-9) * n);
+            e.is_finite().then_some(e)
+        })
+        .collect();
+    if pts.is_empty() {
+        return None;
+    }
+    let share = pts.iter().filter(|&&e| e > 1.25).count() as f64 / pts.len() as f64;
+    // The most but for a few points (a projection's pole stretches without end).
+    let mut pts = pts;
+    pts.sort_by(f64::total_cmp);
+    Some((pts[(pts.len() * 99 / 100).min(pts.len() - 1)], share))
+}
+
 /// The sky turns while a panorama is shot, so the stars of frames taken
 /// minutes apart do not meet. For each photo (indexed like the images):
 /// `g`: its transform with the sky turned back to the common moment (None:
@@ -631,7 +689,7 @@ impl ComposeParams {
 
 impl Default for ComposeParams {
     fn default() -> Self {
-        Self { scale: 1.0, projection: Projection::Rectilinear, f: 1000.0, c: [0.0, 0.0], blend: Blend::Feather, lenses: Vec::new(), sharpness: 1.0, deghost: 0.12, levels: None, sky: None, force: None, vignette: [0.0; 3], vignette_k: Vec::new(), tilts: Vec::new() }
+        Self { scale: 1.0, projection: Projection::Rectilinear, f: 1000.0, c: [0.0, 0.0], blend: Blend::Feather, lenses: Vec::new(), sharpness: 1.0, deghost: 0.12, levels: None, sky: None, force: None, vignette: [0.0; 3], vignette_k: Vec::new(), tilts: Vec::new(), avoid: Vec::new() }
     }
 }
 
@@ -787,7 +845,12 @@ impl<S: Sample> Sampler<'_, S> {
         }
         // Feathering: weight grows with distance from the image border.
         let dist = ox.min(w as f64 - ox + 1.0).min(oy).min(h as f64 - oy + 1.0);
-        let wt = if p.blend == Blend::Average { 1.0f32 } else { (dist as f32 / 100.0).powf(p.sharpness as f32) };
+        let mut wt = if p.blend == Blend::Average { 1.0f32 } else { (dist as f32 / 100.0).powf(p.sharpness as f32) };
+        // On a removed trail: the other photos first (alone, it is still used: painted over).
+        if let Some(Some(av)) = p.avoid.get(i) {
+            let a = bilinear(av, (oy - 0.5) * av.h as f64 / h as f64 + 0.5, (ox - 0.5) * av.w as f64 / w as f64 + 0.5);
+            wt *= 1.0 - 0.999 * a.clamp(0.0, 1.0);
+        }
         let s = self.scales[i];
         let mut col = match &self.lod[i] {
             Some(gr) => self.imgs[i].sample_lod((oy - 0.5) * s + 0.5, (ox - 0.5) * s + 0.5, gr.at(x, y)),

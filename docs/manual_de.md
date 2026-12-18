@@ -98,7 +98,7 @@ Bilder oder eine Projektdatei lassen sich auch direkt beim Start öffnen:
 
 ```
 panostitch ~/Pictures/pano/*.NEF
-panostitch mein_pano.panoproj
+panostitch mein_pano.ppr
 panostitch nacht.stackproj          # öffnet sich im Tab Sterne stacken
 panostitch nacht.tlproj             # öffnet sich im Tab Timelapse
 ```
@@ -278,6 +278,7 @@ Hochformatfotos werden nach ihrer Ausrichtungsmarke aufgerichtet (JPEG, TIFF und
 | **Referenz** | Das Bild, um das herum die anderen platziert werden; es bleibt unverzerrt. **auto (Mitte)** wählt das Bild in der Mitte der Gruppe, was meist das gleichmäßigste Ergebnis gibt. |
 | **RAW über** | Welcher RAW-Konverter verwendet wird, siehe [RAW-Dateien](#11-raw-dateien). Gilt für danach hinzugefügte Bilder. |
 | **halbe Größe** | Lädt RAW-Dateien und FITS-Dateien von Farbkameras in halber Auflösung: etwa 4× schneller, ¼ des Speichers. Gilt für danach hinzugefügte Bilder. Beim Speichern mit einer **Ausgabegröße** über 50 % werden RAW-Dateien erneut in voller Größe gelesen. |
+| **EXIF-Ausrichtung ignorieren** | Lädt die Fotos so, wie der Kamerasensor sie aufgenommen hat, nicht nach ihrem Ausrichtungs-Tag aufgerichtet: für Fotos mit falschen oder gemischten Tags (z. B. senkrecht nach oben oder unten aufgenommen). Gilt für danach hinzugefügte Bilder; ein Projekt behält die Wahl. |
 
 Markierungen in der Liste:
 
@@ -306,8 +307,7 @@ Gruppen von Fotos mit eigenen Einstellungen.
 | **Gruppe löschen** | Ihre Fotos kommen zurück zu den anderen. |
 | **Belichtung (EV)** | Heller oder dunkler, in Blendenstufen (auf linearem Licht). |
 | **Temperatur**, **Tönung** | Weißabgleich wie in der Nachbearbeitung (in Kelvin mit dem Kästchen **K**). |
-| **Rauschminderung**, **Farbrauschen** | Helligkeits- und Farbrauschen des Fotos vermindert. |
-| **Himmelsverlauf entfernen** | (Nacht-Modus) Lichtverschmutzung oder Mondlicht über den Himmel jedes Fotos wird ausgeglichen. Der Himmel wird selbst erkannt; Fotos ohne Himmel bleiben, wie sie sind. |
+| **Hotpixel entfernen** | (Nachtmodus) Entfernt die Hotpixel des Sensors: Pixel, die an derselben Stelle in mindestens der Hälfte der Fotos herausstechen. Die Sterne wandern zwischen den Fotos eines Panoramas, daher werden sie nicht für Hotpixel gehalten. Für alle Fotos; braucht drei oder mehr Fotos gleicher Größe und Ausrichtung. |
 | **Auf N Foto(s) anwenden** | Liest die Fotos, deren Vorbearbeitung sich geändert hat, neu ein und bearbeitet sie vor. Ihre Merkmale werden beim nächsten Zuordnen neu gesucht; die Zuordnungen bleiben. |
 
 Solange der Abschnitt offen ist, zeigt das ausgewählte Foto die Vorbearbeitung
@@ -317,10 +317,27 @@ werden, bekommen ihre Vorbearbeitung ebenfalls; ein Projekt behält die Gruppen.
 Wo eine Vorbearbeitung Belichtung oder Weißabgleich eines Fotos ändert, beginnt
 seine Helligkeitskorrektur neu: **◌ Vignettierung** erneut klicken, falls verwendet.
 
+**Satelliten- und Flugzeugspuren** (Nachtmodus, ein Abschnitt unter Fotos
+vorbearbeiten) übermalt die Spuren von Satelliten, Flugzeugen und Meteoren mit
+dem Himmel daneben, mit seinem Rauschen und ohne Sterne. Wo ein anderes Foto
+dieselbe Stelle zeigt, nimmt das Panorama sie von dort, mit den echten Sternen.
+
+| Element | Funktion |
+|---|---|
+| **Spuren finden** | Sucht in jedem Foto gerade Linien, die heller als der Himmel sind (einige Zehntelsekunden pro Foto). Es summiert den Himmel entlang jeder Linie, findet also auch schwache Spuren; Landschaft, Bäume und Horizont bleiben außen vor. Gefundene Spuren sind eingeschaltet. |
+| Die Liste | Jede Spur: ihr Foto und ihre Länge. Das Kästchen schaltet sie ein oder aus; ein Klick auf den Namen zeigt das Foto; **✖** löscht sie. **Alle an**, **Alle aus** für alle. |
+| **✎ Spur zeichnen** | Für eine Spur, die die Suche übersehen hat: entlang ziehen, auf dem gewählten Foto in der Bildansicht. **Breite (px)** legt fest, wie breit der übermalte Streifen ist. |
+
+Die Bildansicht zeigt die Spuren des Fotos, solange der Abschnitt offen ist
+(grün: an, grau: aus). Ein Projekt behält die Spuren; beim Speichern in voller
+Größe werden sie auch in den Fotos voller Größe übermalt.
+
 ### 4.2 Schritt 1: Merkmale (Features)
 
 Merkmalspunkte sind markante Stellen wie Ecken, Kanten und Sterne, die sich in
 zwei überlappenden Bildern wiedererkennen lassen.
+
+Die Regler stehen unter **Erweitert** (selten nötig: die Voreinstellungen setzen sie).
 
 | Regler | Standard | Bedeutung |
 |---|---|---|
@@ -575,22 +592,22 @@ Planet, Tunnel, Fischauge, stereografisch oder die transversalen Projektionen.
 
 | Element | Bedeutung |
 |---|---|
-| **Überblendung** | **intelligent** (Standard): Mehrband-Überblendung mit Geisterbild-Entfernung. Feine Details stammen an jeder Stelle aus einem einzigen Bild, sodass keine Doppelbilder von Menschen, Lichtern oder nahen Objekten entstehen. Helligkeitsunterschiede werden über eine breite Zone überblendet, sodass keine harten Übergänge entstehen. Wo sich überlappende Bilder widersprechen (etwas hat sich bewegt), wird der ganze Bereich aus einem Bild übernommen. **weiche Überblendung**: einfaches weiches Mischen; zeigt Geisterbilder, wo sich etwas bewegt hat. **Naht**: jedes Pixel aus dem zentralsten Bild; keine Geisterbilder, aber harte Übergänge. **Mittelwert**: einfacher Mittelwert; hauptsächlich zum Prüfen der Ausrichtung. |
-| **Vorschaugröße (px)** | Größe der Vorschau (längere Seite). Größer ist schärfer, aber langsamer. Beim Hineinzoomen werden Details ohnehin nachberechnet (siehe [In der Ansicht navigieren](#5-in-der-ansicht-navigieren)). |
+| **Überblendung** | *Erweitert.* **intelligent** (Standard): Mehrband-Überblendung mit Geisterbild-Entfernung. Feine Details stammen an jeder Stelle aus einem einzigen Bild, sodass keine Doppelbilder von Menschen, Lichtern oder nahen Objekten entstehen. Helligkeitsunterschiede werden über eine breite Zone überblendet, sodass keine harten Übergänge entstehen. Wo sich überlappende Bilder widersprechen (etwas hat sich bewegt), wird der ganze Bereich aus einem Bild übernommen. **weiche Überblendung**: einfaches weiches Mischen; zeigt Geisterbilder, wo sich etwas bewegt hat. **Naht**: jedes Pixel aus dem zentralsten Bild; keine Geisterbilder, aber harte Übergänge. **Mittelwert**: einfacher Mittelwert; hauptsächlich zum Prüfen der Ausrichtung. |
+| **Vorschaugröße (px)** | *Erweitert.* Größe der Vorschau (längere Seite). Größer ist schärfer, aber langsamer. Beim Hineinzoomen werden Details ohnehin nachberechnet (siehe [In der Ansicht navigieren](#5-in-der-ansicht-navigieren)). |
 | **Belichtung (EV)** | Hellt das ganze Panorama auf oder dunkelt es ab, von −3 bis +8 EV (+1 EV = doppelt so hell). Dunkle Astro-Panoramen brauchen oft +1,5 bis +4. |
-| **Helligkeit (Ausw.)** | Helligkeitsfaktor der **ausgewählten** Bilder. |
-| **nicht verbundene Bilder zeigen** | Zeigt auch nicht verbundene Bilder in einer Reihe unter dem Panorama, zum Platzieren von Hand. |
+| **Helligkeit (Ausw.)** | *Erweitert → Ein Foto korrigieren.* Helligkeitsfaktor der **ausgewählten** Bilder. |
+| **nicht verbundene Bilder zeigen** | *Erweitert.* Zeigt auch nicht verbundene Bilder in einer Reihe unter dem Panorama, zum Platzieren von Hand. |
 | **Automatische Belichtung** | Setzt **Belichtung** anhand der aktuellen Vorschau: typische Helligkeit auf Mittelgrau, ohne mehr als die hellsten 0,5 % (Sterne, Lampen) zu beschneiden. |
 | **Angleichen** | Berechnet Helligkeitsfaktoren je Bild, damit die Überlappungen zusammenpassen. |
-| **◌ Vignettierung** | Misst die dunkleren Ecken der Fotos (Vignettierung) in den Überlappungen, zusammen mit der Helligkeit jedes Fotos, und entfernt beides: keine Streifen in klarem blauem oder nächtlichem Himmel, wo sich die Fotos treffen. Ein Verlauf für alle Fotos (ein Objektiv). Erneut klicken schaltet es ab; es wird im Projekt gespeichert. **Vignettierung: Ecken dunkler (EV)** darunter setzt die Stärke von Hand, auch ohne Messung (dann ein einfacher Abfall); **Vignettierung ±** unter *Ausgewähltes Bild korrigieren* ändert den Anteil eines Fotos (−1 keine, +1 doppelt). **Verläufe je Foto** (eingeschaltet) misst auch den eigenen Verlauf jedes Fotos, eine Seite heller als die andere, und nimmt ihn heraus: für Nähte, wo der Himmel während der Aufnahme auf einer Seite heller wurde (eine Stadt, die Dämmerung, der Mond), für einen Reflex oder ein Objektiv, das auf einer Seite dunkler ist. Nur was die Fotos unterscheidet, wird herausgenommen; der eigene Verlauf des Himmels bleibt (für die spätere Hintergrundextraktion). Die Statuszeile nennt den größten gefundenen Verlauf. |
+| **◌ Vignettierung** | Misst die dunkleren Ecken der Fotos (Vignettierung) in den Überlappungen, zusammen mit der Helligkeit jedes Fotos, und entfernt beides: keine Streifen in klarem blauem oder nächtlichem Himmel, wo sich die Fotos treffen. Ein Verlauf für alle Fotos (ein Objektiv). Erneut klicken schaltet es ab; es wird im Projekt gespeichert. **Vignettierung: Ecken dunkler (EV)** (Erweitert) darunter setzt die Stärke von Hand, auch ohne Messung (dann ein einfacher Abfall); **Vignettierung ±** unter *Ausgewähltes Bild korrigieren* ändert den Anteil eines Fotos (−1 keine, +1 doppelt). **Verläufe je Foto** (eingeschaltet) misst auch den eigenen Verlauf jedes Fotos, eine Seite heller als die andere, und nimmt ihn heraus: für Nähte, wo der Himmel während der Aufnahme auf einer Seite heller wurde (eine Stadt, die Dämmerung, der Mond), für einen Reflex oder ein Objektiv, das auf einer Seite dunkler ist. Nur was die Fotos unterscheidet, wird herausgenommen; der eigene Verlauf des Himmels bleibt (für die spätere Hintergrundextraktion). Die Statuszeile nennt den größten gefundenen Verlauf. |
 | **Verschiebungen zurücksetzen** | Macht alle manuellen Verschiebungen rückgängig. |
 | **Automatisch beschneiden** | Beschneidet das Panorama auf das größte Rechteck, das vollständig von Bildern bedeckt ist, sodass die schwarzen, ausgefransten Ränder verschwinden. Die Vorschau zeigt dann das beschnittene Ergebnis, und **Panorama speichern…** speichert es. Die Statuszeile nennt, wie viel vom Panorama erhalten bleibt. Richten Sie zuerst den Horizont aus (Pitch, Roll); von einem gebogenen Panorama bleibt nur ein schmaler Streifen. |
 | **Zuschnitt aufheben** | Hebt den Beschnitt auf. Der Beschnitt wird auch automatisch aufgehoben, wenn Sie etwas ändern, das die Bilder verschiebt (Projektion, Brennweite, Yaw, Pitch, Roll, Verschiebungen, Zuordnung). |
 | **✂ Zuschnitt** (über der Ansicht) | Den Teil des Panoramas markieren, der bleibt: einen Rahmen aufziehen, an Kanten oder Ecken anpassen, innen ziehen zum Verschieben, dann **✂ Zuschnitt: fertig** (Esc bricht ab). Nur dieser Teil wird berechnet und gespeichert: ein großes Panorama braucht weniger Speicher, und zum bloßen Zuschneiden ist der Tab Nachbearbeitung nicht nötig. Aufheben wie beim automatischen Zuschnitt; er entfällt, wenn sich die Geometrie ändert. |
 | **⬇ Speichern und nachbearbeiten…** (über der Ansicht) | Speichert das Panorama und öffnet es dann im Tab Nachbearbeitung. |
 | **◧ Leere Bereiche füllen** (über der Ansicht) | Füllt leere Ecken und Ränder mit erfundenem Himmel und Boden (automatisch ergänzen), siehe unten. |
-| **Nudge ← ↑ ↓ →** | Verschiebt das aktuelle Bild um ein Vorschau-Pixel (siehe unten). |
-| **Ausgewähltes Bild korrigieren** | Dreht das ausgewählte Bild von Hand um seine eigene Mitte und ergänzt seine Objektivverzeichnung (k1, k2), siehe unten. |
+| **Nudge ← ↑ ↓ →** | *Erweitert → Ein Foto korrigieren.* Verschiebt das aktuelle Bild um ein Vorschau-Pixel (siehe unten). |
+| **Ausgewähltes Bild korrigieren** | *Erweitert → Ein Foto korrigieren.* Dreht das ausgewählte Bild von Hand um seine eigene Mitte und ergänzt seine Objektivverzeichnung (k1, k2), siehe unten. |
 
 In der Ansicht **Panorama** wird der Umriss jedes Bildes gezeichnet und
 nummeriert:
@@ -651,7 +668,7 @@ es in voller Größe (die Meldung sagt, welcher Anteil ergänzt wurde). Es passt
 für einen Himmel, der oben etwas knapp ist, oder einen ausgefransten Rand; ein
 großer leerer Bereich wird ein plausibler, aber erfundener Himmel. Es ist
 erfunden: vor dem Veröffentlichen prüfen und, wo es darauf ankommt
-(Wettbewerbe, Wissenschaft), angeben.
+(Wettbewerbe, Wissenschaft), angeben. Solange es an ist, sagt es eine orange Zeile über der Ansicht, und eine FITS- oder XISF-Datei erhält keine Himmelskoordinaten (die erfundenen Sterne sind nicht echt).
 
 ### 4.6 Schritt 5: Histogramm-Streckung (Stretch)
 
@@ -706,10 +723,11 @@ nennt, was rückgängig gemacht wurde, z. B. *„Undone: Pitch (°) 0 → 10“*
   *half size* sowie das Speichern von Dateien.
 
 **Projekte:** **Projekt speichern…** (oben in der linken Spalte) schreibt eine
-Projektdatei mit der Endung **`.panoproj`**. **Projekt öffnen…** lädt sie wieder.
-Sie können den Pfad einer `.panoproj`-Datei auch in das Pfadfeld tippen und
+Projektdatei mit der Endung **`.ppr`**. **Projekt öffnen…** lädt sie wieder.
+Sie können den Pfad einer `.ppr`-Datei auch in das Pfadfeld tippen und
 Enter drücken oder das Programm damit starten:
-`panostitch mein_pano.panoproj`.
+`panostitch mein_pano.ppr`. Projekte älterer Versionen
+(`.panoproj`) öffnen sich weiterhin, und beim Speichern behalten sie ihren Namen.
 
 Ein Projekt speichert:
 
@@ -960,7 +978,7 @@ Platz speichern. Auch Master (Dark, Bias, Flat) werden nicht gespeichert.
 | Einstellung | Wirkung |
 |---|---|
 | **Komposition** | **Sterne ausrichten**: Die Aufnahmen werden an den Sternen ausgerichtet und vereint. **Akkumulation** mittelt sie; **Beste Pixel wählen** (Vorgabe) lässt Ausreißer weg (Flugzeuge, Satelliten); **Boden einfrieren** richtet nur den Himmel aus, sodass Himmel und Vordergrund scharf bleiben (braucht eine Himmelsregion); **Nur ausrichten** schreibt nur die ausgerichteten Aufnahmen. **Strichspuren**: keine Ausrichtung, der Himmel behält den hellsten Wert jedes Pixels. **Spuren ausblenden**: **Einblenden** (die Spuren beginnen schwach, Sequators Bewegungseffekt), **Ausblenden** oder **Beide Enden** (kometenartig an beiden Enden). **Lücken zwischen den Bildern füllen**: Die kurzen Pausen des Kamera-Intervalls werden entlang der gemessenen Sternbewegung gefüllt, sodass die Spuren durchgehende Linien statt Striche sind. |
-| **Himmelsregion** | Wo der Himmel ist. **Ganzer Himmel**: das ganze Bild ist Himmel (kein Vordergrund, z. B. Teleskopaufnahmen). **Grenzlinie**: eine Linie entlang des Horizonts ziehen. **Verlauf**: die Linie mit weichem Übergang. **Unregelmäßige Maske**: den Himmel mit der linken Maustaste malen, mit der rechten radieren; **Pinselgröße** (Schieberegler oder Mausrad). **Himmel erkennen** malt eine erste Maske aus Helligkeit und Sternen – ungefähr, also prüfen und mit dem Pinsel korrigieren. **Maske weichzeichnen** macht den Rand der Maske weich, nur zum Himmel hin, sodass der Vordergrund nichts vom Himmel abbekommt (keine Säume am Horizont). **Gefundene Sterne zeigen** kreist die Sterne ein, die der letzte Lauf in der gezeigten Aufnahme gefunden hat. |
+| **Himmelsregion** | Wo der Himmel ist. **Ganzer Himmel**: das ganze Bild ist Himmel (kein Vordergrund, z. B. Teleskopaufnahmen). **Grenzlinie**: eine Linie entlang des Horizonts ziehen. **Verlauf**: die Linie mit weichem Übergang. **Unregelmäßige Maske**: den Himmel mit der linken Maustaste malen, mit der rechten radieren; **Pinselgröße** (Schieberegler oder Mausrad). **Himmel erkennen** malt eine erste Maske aus Helligkeit und Sternen – ungefähr, also prüfen und mit dem Pinsel korrigieren. Der Rand der Maske ist leicht weich, nur zum Himmel hin, sodass der Vordergrund nichts vom Himmel abbekommt (keine Säume am Horizont). **Gefundene Sterne zeigen** kreist die Sterne ein, die der letzte Lauf in der gezeigten Aufnahme gefunden hat. |
 | **Sigma-Clipping** | Wie streng Ausreißer entfernt werden (unten / oben × σ). Üblich sind 2–3; kleinere Werte entfernen mehr, lassen aber mehr Rauschen. Braucht mindestens 4 Aufnahmen, am besten 10 und mehr. |
 | **Aussortieren** | Lässt Aufnahmen weg, die deutlich schlechter als die typische sind: Wolken oder Tau (schwächere Sterne), wenige Sterne, unscharfe oder längliche Sterne (Fokus, Wind, angestoßenes Stativ). |
 | **RAW-Konvertierung** | Weißabgleich (Kamera, Bilddurchschnitt, Tageslicht), Demosaicing (Vorgabe AHD; DHT oder AAHD haben bei hoher ISO oft weniger Farbrauschen) und **halbe Größe** (4× weniger Pixel, viel schneller). **EXIF-Ausrichtung ignorieren** stackt die Bilder so, wie der Sensor sie aufgenommen hat, statt sie nach der Marke des Basisbilds aufzurichten: nur für einen Satz mit falschen oder gemischten Marken (z. B. Kamera senkrecht nach oben) und vor dem Zeichnen einer Himmelsregion. |
@@ -1152,11 +1170,11 @@ Die Schritte laufen immer in dieser Reihenfolge, links von oben nach unten:
 | **Fisheye** | Für ein Zirkular-Fisheye. **◯ Kreis finden** findet den hellen Bildkreis (dunkle Ecken darum); **✎ Kreis zeichnen**: in der Kreismitte drücken und bis zum Rand ziehen. Ein gelber Umriss zeigt ihn. Außerhalb des Kreises gilt keine Maske und kein Look, und Hintergrundextraktion, Farbkalibrierung und automatische Streckung messen nur darin, damit die schwarzen Ecken sie nicht verderben. **Schwarz außerhalb des Kreises** macht den Rest schwarz (Rauschen, Schein, der Rand des Objektivs). **Aus** wendet wieder alles auf das ganze Bild an. |
 | **Strecken** (lineare Daten) | Zuerst **Hintergrundextraktion** und **Farbkalibrierung** (beide optional, auf den linearen Daten), dann die Streckmethode (siehe unten). Die Hintergrundextraktion hat zwei Modelle: **Polynom**, eine glatte Fläche für Landschaften, und **RBF**, eine flexible Fläche durch Stichproben über das ganze Bild, die ungleichmäßiger Lichtverschmutzung folgt, für Bilder, die ganz Himmel sind (Deep Sky oder ein Fisheye im Fisheye-Modus). |
 | **Weißabgleich** | Auf linearem Licht, vor der Streckung. **◎ Grau messen**, dann ein Rechteck über etwas ziehen, das neutral sein soll (Himmelshintergrund, eine Wolke): Danach werden die Farbfaktoren gesetzt. **Neutraler Hintergrund** macht die dunklere Hälfte grau. **Temperatur** und **Tönung** (−100 … 100) beheben leichte bis schwere Farbstiche: Die Temperatur folgt den Lichtfarben von 2.000 K (Natriumdampflampen, bei −100) bis 25.000 K (bei 100). Mit **K** stellen Sie sie in Kelvin ein: die Farbe des Lichts, auf die das Bild korrigiert wird, z. B. macht 3200 K Glühlampenlicht neutral und 6500 K ändert nichts (die Wahl gilt für alle Reiter). Fertige Bilder werden dafür aus ihrer sRGB-Kurve genommen und zurückgesetzt, sodass der Abgleich bei jeder Helligkeit stimmt. |
-| **Licht** | **Belichtung** (EV), **Kontrast**, **Lichter** (um 75 %), **Mitteltöne** (50 %), **Tiefen** (25 %), **Weiß** und **Schwarz** (die Endpunkte), wie in Fotoprogrammen. **Struktur** holt feine Strukturen heraus (Fels, Gras, die Körnung der Milchstraße) oder glättet sie; **Klarheit** stellt den Kontrast größerer Formen in den Mitteltönen ein (Staubbänder, Wolken); **Dunst entfernen** nimmt Dunst und den Schein der Lichtverschmutzung heraus oder fügt Dunst hinzu, wenn gesenkt. Starke Werte machen dünnen Dunst sehr dunkel, danach also die Farbe des Himmels prüfen. |
+| **Licht** | **Belichtung** (EV), **Kontrast**, **Lichter** (um 75 %), **Mitteltöne** (50 %), **Tiefen** (25 %), **Weiß** und **Schwarz** (die Endpunkte), wie in Fotoprogrammen. **Struktur** holt feine Strukturen heraus (Fels, Gras, die Körnung der Milchstraße) oder glättet sie; **Klarheit** stellt den Kontrast größerer Formen in den Mitteltönen ein (Staubbänder, Wolken); **Dunst entfernen** nimmt Dunst und den Schein der Lichtverschmutzung heraus oder fügt Dunst hinzu, wenn gesenkt. Starke Werte machen dünnen Dunst sehr dunkel, danach also die Farbe des Himmels prüfen. **Struktur**, **Klarheit** und **Dunst entfernen** sind unter *Struktur, Klarheit, Dunst entfernen* eingeklappt (• wenn benutzt). |
 | **Kurven** | Eine Kurve für alle Farben (**RGB**) und je eine für **Rot**, **Grün**, **Blau**. Klicken fügt einen Punkt hinzu, Ziehen verschiebt ihn, Rechtsklick entfernt ihn. Das Histogramm hinter der Kurve zeigt, was in sie hineingeht. • markiert geänderte Kurven. |
 | **Farbe** | **Sättigung** (0 = schwarzweiß) und **Dynamik** (blasse Farben mehr als kräftige). |
 | **Details** | **Rauschminderung** (glättet flache Bereiche, erhält Kanten und Sterne), **Farbrauschen**, **Sternreduktion** (kleinere Sterne), **Schärfen** (0–5) und sein Radius (0,5–10 px). Radien sind in Pixeln des ganzen Bildes, daher entspricht die Vorschau dem gespeicherten Ergebnis. |
-| **Himmel und Vordergrund** | Eigene Looks für Himmel und Vordergrund, zusätzlich zu allem oben, über eine Maske (siehe unten). **Maske 3**, **4** und **5** fügen eigene Looks hinzu, wo man sie malt. |
+| **Himmel und Vordergrund** | Eigene Looks für Himmel und Vordergrund, zusätzlich zu allem oben, über eine Maske (siehe unten). **Maske 3**, **4** und **5** fügen eigene Looks hinzu, wo man sie malt. **✚ Maske** fügt sie einzeln hinzu (eine benutzte wird immer gezeigt). |
 
 **Streckmethoden:**
 
@@ -1225,7 +1243,7 @@ selbst und bleibt daher beim Drehen oder Zuschneiden an ihrem Platz. Die
 gespeicherte Datei bekommt dieselben Looks; ein • hinter dem Namen des
 Abschnitts zeigt, dass sie verwendet werden.
 
-**Masken 3, 4 und 5** (im selben Abschnitt, neben Himmel und Vordergrund) sind anfangs leer und decken nichts ab, bis man sie malt. Jede hat einen eigenen Look, der zusätzlich zu den Looks für das ganze Bild, den Himmel und den Vordergrund gilt, nur wo sie gemalt ist: z. B. um einen schlechten Verlauf am Horizont zu beheben oder einen Baum aufzuhellen. Die Maske bei **Bearbeiten:** wählen, mit demselben Pinsel malen (linke Taste = wo ihr Look gilt, rechte Taste = radieren) und ihren Look einstellen; **Füllen** deckt das ganze Bild ab, **Leeren** leert sie. **Maske zeigen** tönt Maske 3 magenta, Maske 4 grün und Maske 5 rot. Im Fisheye-Modus gilt außerhalb des Kreises keine Maske.
+**Masken 3, 4 und 5** (im selben Abschnitt, neben Himmel und Vordergrund) sind anfangs leer und decken nichts ab, bis man sie malt. **✚ Maske** fügt sie einzeln hinzu (eine benutzte wird immer gezeigt). Jede hat einen eigenen Look, der zusätzlich zu den Looks für das ganze Bild, den Himmel und den Vordergrund gilt, nur wo sie gemalt ist: z. B. um einen schlechten Verlauf am Horizont zu beheben oder einen Baum aufzuhellen. Die Maske bei **Bearbeiten:** wählen, mit demselben Pinsel malen (linke Taste = wo ihr Look gilt, rechte Taste = radieren) und ihren Look einstellen; **Füllen** deckt das ganze Bild ab, **Leeren** leert sie. **Maske zeigen** tönt Maske 3 magenta, Maske 4 grün und Maske 5 rot. Im Fisheye-Modus gilt außerhalb des Kreises keine Maske.
 
 **↶ Rückgängig** und **↷ Wiederholen** (Strg+Z, Strg+Y oder Strg+Umschalt+Z) gehen durch
 die Änderungen zurück und vor; ein Reglerzug oder ein Pinselstrich zählt als
@@ -1301,7 +1319,7 @@ Sättigung, Dynamik), getrennt für **Ganzes Bild** (das ganze Bild), **Himmel**
 (Himmel) und **Vordergrund**. Himmel und Vordergrund kommen zum
 Look des ganzen Bildes hinzu, nur in ihrem Teil der Maske; • markiert
 geänderte Teile. Das gewählte Bild zeigt den Look (**Look zeigen**; aus =
-das Bild, wie es ist). Entflackern und Kamerabewegung sieht man nur im Video. **Maske 3**, **4** und **5** fügen eigene Looks hinzu, wo man sie malt (anfangs leer), z. B. um einen Verlauf am Horizont zu beheben; **Maske zeigen** tönt sie magenta, grün und rot.
+das Bild, wie es ist). Entflackern und Kamerabewegung sieht man nur im Video. **Maske 3**, **4** und **5** fügen eigene Looks hinzu, wo man sie malt (anfangs leer), z. B. um einen Verlauf am Horizont zu beheben; **Maske zeigen** tönt sie magenta, grün und rot. **✚ Maske** fügt sie einzeln hinzu (eine benutzte wird immer gezeigt).
 
 **Maske:** wie in der Nachbearbeitung (Kapitel 9): **✎ Malen**,
 **◎ Himmel erkennen**, **Ganzer Himmel**, **Umkehren**, **Leeren**, Größe,
@@ -1442,11 +1460,18 @@ ohne Typ eingetippter Name bekommt den gewählten.
 
 **Ausgabegröße** (über der Speichern-Schaltfläche) legt die Größe des
 gespeicherten Panoramas fest, in % der vollen Kameraauflösung; die Zeile
-darunter zeigt die Größe in Pixeln (nach einer Vorschau). ¼, ½, full und 2×
-sind Schnellwahlen. 100 % behält alle Details; mit **halbe Größe** geladene
+darunter zeigt die Größe in Pixeln (nach einer Vorschau). ¼, ½ und full
+sind Schnellwahlen (**2× Ausgabegröße** steht in Schritt 4 unter **Erweitert**). 100 % behält alle Details; mit **halbe Größe** geladene
 RAW-Dateien werden beim Speichern erneut in voller Größe gelesen, das braucht
 mehr Zeit und Speicher. 50 % oder 25 % ergeben schnell eine kleinere Datei,
 über 100 % wird vergrößert (ohne neue Details). Unter 100 % ist jedes Pixel des Panoramas der Mittelwert der Fotopixel, die es abdeckt: ein kleineres Panorama rauscht also auch weniger, statt nur kleiner zu sein. Eine Mercator- oder Zylinderansicht vergrößert den Himmel aber nach oben hin: weit oben werden die Fotos auch bei 25–50 % in ihrer eigenen Größe oder größer gezeigt, dort wird der Himmel also nicht glatter.
+
+Würden Teile des Panoramas über die Pixel der Kamera hinaus vergrößert (um mehr
+als 1,25×, auf mehr als 2 % der Fläche), sagt eine orange Zeile ⚠ unter der
+Größe, wie stark: dort weicher und verrauschter, und eine größere Datei ohne
+mehr Details. Eine kleinere Größe hilft; bei einem Panorama bis zum Zenit
+vergrößert die Projektion stereographisch oder Fisheye den oberen Himmel viel
+weniger als Mercator, zylindrisch oder sphärisch.
 
 Darunter zeigt eine Schätzung, wie viel Speicher das Speichern braucht und wie
 groß die Datei werden kann, neben dem freien Platz. Passt es nicht, wird sie
@@ -1481,7 +1506,7 @@ Fehler, falls das Speichern scheiterte. × schließt ihn.
 Helligkeitsfaktoren), für Astronomie-Software, und **Gestreckt (zum Ansehen)**
 so, wie es gezeigt wird. Solange Sie nicht wählen, sind FITS und XISF linear
 und TIFF, PNG und JPEG gestreckt. Lineare Daten brauchen viele Stufen:
-speichern Sie sie als FITS, XISF oder TIFF, nicht als JPEG oder PNG.
+speichern Sie sie als FITS, XISF oder TIFF, nicht als JPEG oder PNG. Bei JPEG und PNG wird die Wahl nicht gezeigt: sie werden immer so gespeichert, wie sie zu sehen sind.
 
 **Farbprofil und Kameradaten.** TIFF-, PNG- und JPEG-Dateien enthalten ein
 Farbprofil (ICC), sodass Editoren und Betrachter wie darktable, GIMP oder
@@ -1550,12 +1575,12 @@ Datei geschrieben wurde, sonst 1 mit einer Fehlermeldung.
 
 | Befehl | Was er tut |
 |---|---|
-| `panocli pano BILDER…` | Ein Panorama, wie der Tab Panorama (Bilder, ein Ordner oder eine `.panoproj`). |
+| `panocli pano BILDER…` | Ein Panorama, wie der Tab Panorama (Bilder, ein Ordner oder eine `.ppr`). |
 | `panocli stack LIGHTS…` | Sterne stacken, wie der Tab Sterne stacken (auch `panostack`). |
 | `panocli combine STACKS…` | Mono-Stacks mehrerer Filter zu Farbe kombiniert (Nachbearbeitung, Kanäle kombinieren). |
 | `panocli finish BILD` | Nachbearbeitung: eine gespeicherte Vorgabe, Streckung, Licht, Farbe, Größe. |
 | `panocli timelapse FRAMES…` | Ein Zeitraffervideo (MP4, WebM, GIF) oder nummerierte Bilder. |
-| `panocli run PROJEKT` | Ein gespeichertes Projekt, erstellt wie im Fenster (`.panoproj`, `.stackproj`, `.tlproj`). |
+| `panocli run PROJEKT` | Ein gespeichertes Projekt, erstellt wie im Fenster (`.ppr`, `.stackproj`, `.tlproj`). |
 
 **Panoramen:**
 
@@ -1563,8 +1588,8 @@ Datei geschrieben wurde, sonst 1 mit einer Fehlermeldung.
 panocli pano fotos/ -o pano.tif                           # alle Bilder eines Ordners
 panocli pano *.NEF --preset astro --projection spherical --auto-horizon \
         --vignetting --crop -o milchstrasse.tif
-panocli pano fotos/ --size 50 --save-project pano.panoproj -o klein.jpg
-panocli run pano.panoproj -o pano.tif                     # ein im Fenster eingerichtetes Projekt
+panocli pano fotos/ --size 50 --save-project pano.ppr -o klein.jpg
+panocli run pano.ppr -o pano.tif                     # ein im Fenster eingerichtetes Projekt
 ```
 
 `--preset` day, handheld, astro, deep-sky, macro oder scan; `--projection` jede der
@@ -1576,9 +1601,8 @@ je Foto, `--no-gradients` ohne), oder `--corners EV` von Hand; `--crop`
 `--no-solve` (keine Astrometrie). `--pairs` gibt jedes Bildpaar aus: zugeordnete Punkte, Inlier und ob es angenommen wurde oder warum nicht. Ein Projekt behält seine Zuordnungen;
 Einstellungen, die eine angegebene Option nicht ändert, bleiben wie im Projekt; `--rematch` ordnet neu zu. Die Kameradaten (EXIF) der Fotos kommen ins Panorama: `--no-exif` lässt sie weg, `--gps` behält auch die GPS-Position (`finish` kennt dieselben beiden Optionen; die Kästchen des Fensters gelten hier nicht).
 
-`--pre-ev EV`, `--pre-temperature X` (−100…100 oder Kelvin: `5500K`), `--pre-tint X`,
-`--pre-noise N`, `--pre-color-noise N` (0…1) und `--pre-gradient` bearbeiten jedes
-Foto vor dem Zusammenfügen vor (siehe [Fotos vorbearbeiten](#41-bilder-images)); die Gruppen eines Projekts behalten ihre eigene.
+`--pre-ev EV`, `--pre-temperature X` (−100…100 oder Kelvin: `5500K`) und `--pre-tint X` bearbeiten jedes
+Foto vor dem Zusammenfügen vor (siehe [Fotos vorbearbeiten](#41-bilder-images)); die Gruppen eines Projekts behalten ihre eigene. `--ignore-orientation`: wie **EXIF-Ausrichtung ignorieren** (ein Projekt behält seine Wahl). `--pre-hot-pixels` entfernt die Hotpixel, `--remove-trails` findet Satelliten- und Flugzeugspuren und übermalt sie; die Ausgabegröße wird gemeldet, wenn sie Teile des Panoramas vergrößert.
 
 **Sterne stacken:**
 
@@ -1688,7 +1712,7 @@ Sterne stacken im Code: einen `stacker::StackConfig` füllen (ausgehend von
 | `panostitch` (`panostitch.exe`, `PanoStitch.app`) | Das Programm (das Fenster). |
 | `panocli` (`panocli.exe`) | Alles von der Kommandozeile, ohne Fenster (`panocli --help`). |
 | `panostack` (`panostack.exe`) | Sterne stacken von der Kommandozeile (`panostack --help`, dasselbe wie `panocli stack`). |
-| `*.panoproj`, `*.stackproj`, `*.tlproj` | Ihre Projektdateien (wo immer Sie sie speichern). |
+| `*.ppr`, `*.stackproj`, `*.tlproj` | Ihre Projektdateien (wo immer Sie sie speichern). |
 | `ui.toml` im Einstellungsordner | Die Schalter für das Aussehen (siehe [Programm starten](#12-programm-starten)). |
 | `remembered/`, `recent_projects.txt`, `last_folder.txt` im Einstellungsordner | Die für den nächsten Start gemerkten Einstellungen, die letzten Projekte, der Ordner, in dem Dateidialoge beginnen. Löschen, um frisch anzufangen. |
 | `docs/manual_de.md` | Dieses Handbuch (Deutsch). |

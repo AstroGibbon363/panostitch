@@ -317,11 +317,12 @@ pub fn expand_paths(s: &str) -> Vec<String> {
 }
 
 /// One project file to open, on a worker thread.
-pub fn pick_open(title: &str, what: &str, ext: &str) -> Receiver<Picked> {
+pub fn pick_open(title: &str, what: &str, exts: &[&str]) -> Receiver<Picked> {
     let (tx, rx) = channel();
-    let (t, w, e) = (title.to_string(), what.to_string(), ext.to_string());
+    let (t, w) = (title.to_string(), what.to_string());
+    let e: Vec<String> = exts.iter().map(|e| e.to_string()).collect();
     std::thread::spawn(move || {
-        let r = open_files(&t, false, Some((&w, vec![e])));
+        let r = open_files(&t, false, Some((&w, e)));
         let _ = tx.send(r.map(Picked::Files).unwrap_or(Picked::NoTool));
     });
     rx

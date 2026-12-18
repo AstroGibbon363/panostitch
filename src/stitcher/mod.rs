@@ -14,6 +14,7 @@ pub mod vignette;
 pub mod wcs;
 pub mod stars;
 pub mod pre;
+pub mod trails;
 
 use crate::image::{blur, luminance, median_f64, quantiles, resize, to_full, Gray, Img};
 use nalgebra::{DMatrix, DVector, Matrix3, Vector3};

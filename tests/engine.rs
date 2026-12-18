@@ -813,7 +813,7 @@ fn manual_colour_calibration_and_stretches() {
     cfg.save_linear = Some(false);
     assert!(!cfg.saves_linear("a.fits"));
     cfg.save_linear = Some(true);
-    assert!(cfg.saves_linear("a.jpg"));
+    assert!(cfg.saves_linear("a.tif") && !cfg.saves_linear("a.jpg"), "JPEG is always saved as shown");
 }
 
 #[test]
@@ -1988,36 +1988,11 @@ fn pre_edits_of_photos() {
     let p = warm.at(5, 5);
     assert!(p[0] > p[1] && p[1] > p[2], "{p:?}");
     assert!(((0.2126 * p[0] + 0.7152 * p[1] + 0.0722 * p[2]) / 0.4 - 1.0).abs() < 0.1, "{p:?}");
-    // Noise reduction lowers the noise.
-    let mut rng = ChaCha8Rng::seed_from_u64(3);
-    let noisy = Img::from_vec(80, 120, (0..80 * 120).map(|_| { let v = 0.3 + 0.03 * randn(&mut rng) as f32; [v, v, v] }).collect());
-    let sd = |im: &Img| { let m = im.px.iter().map(|p| p[1] as f64).sum::<f64>() / im.px.len() as f64; (im.px.iter().map(|p| (p[1] as f64 - m).powi(2)).sum::<f64>() / im.px.len() as f64).sqrt() };
-    let quiet = PreEdit { noise: 0.6, ..Default::default() }.apply(&noisy, false);
-    eprintln!("pre-edit noise: {:.4} -> {:.4}", sd(&noisy), sd(&quiet));
-    assert!(sd(&quiet) < 0.7 * sd(&noisy));
-    // The photo's own sky gradient goes, the foreground stays.
-    let sc = scene(300, 1);
-    let img = frame(&sc, 0, 0.004, 0.0, 100, 1.0, 1.1);
-    let truth = true_mask(H, W);
-    let mut grad = img.clone();
-    for y in 0..H {
-        for x in 0..W {
-            if truth.at(y, x) {
-                let g = 0.03 * x as f32 / W as f32;
-                let q = grad.at(y, x);
-                grad.set(y, x, [q[0] + g, q[1] + g, q[2] + g]);
-            }
-        }
-    }
-    let fixed = PreEdit { gradient: true, ..Default::default() }.apply(&grad, true);
-    let side = |im: &Img, x0: usize| { let v: Vec<f32> = (H / 10..H / 4).flat_map(|y| (x0..x0 + W / 10).map(move |x| (y, x))).filter(|&(y, x)| truth.at(y, x)).map(|(y, x)| im.at(y, x)[1]).collect(); median_of(v) as f64 };
-    let tilt = |im: &Img| side(im, W - W / 10 - 1) - side(im, 0);
-    eprintln!("pre-edit gradient: tilt {:.4} -> {:.4} (photo {:.4})", tilt(&grad), tilt(&fixed), tilt(&img));
-    assert!(tilt(&fixed).abs() < 0.3 * tilt(&grad).abs());
-    let ground = |im: &Img| { let v: Vec<f32> = (H - H / 10..H).flat_map(|y| (0..W).map(move |x| (y, x))).map(|(y, x)| im.at(y, x)[1]).collect(); median_of(v) as f64 };
-    assert!((ground(&fixed) - ground(&grad)).abs() < 0.01);
+    // The noise reduction of projects saved before (removed in v0.5) is ignored; the rest is read.
+    let old: PreEdit = toml::from_str("ev = 0.5\ntint = 0.1\nnoise = 0.6\ncolor_noise = 0.3\nname = \"Row 1\"").unwrap();
+    assert_eq!(old, PreEdit { ev: 0.5, tint: 0.1, ..Default::default() });
     // Groups: a photo's own group, else "all".
-    let mut pe = PreEdits { all: PreEdit { ev: 0.5, ..Default::default() }, groups: vec![] };
+    let mut pe = PreEdits { all: PreEdit { ev: 0.5, ..Default::default() }, groups: vec![], hot: false };
     pe.groups.push(st::pre::PreGroup { name: "Row 1".into(), edit: PreEdit { ev: 1.0, ..Default::default() }, paths: vec![] });
     pe.assign(&["a.nef".into(), "b.nef".into()], Some(0));
     assert_eq!(pe.of("a.nef").ev, 1.0);
@@ -2027,4 +2002,163 @@ fn pre_edits_of_photos() {
     // Rows from the elevations: 3 rows, top first; unplaced photos in none.
     let rows = rows_by_elevation(&[0.0, 30.0, 2.0, 61.0, f64::NAN, 29.0, 1.0], 8.0);
     assert_eq!(rows, vec![vec![3], vec![1, 5], vec![2, 6, 0]]);
+}
+
+/// Noise that neighbouring pixels share (a demosaiced photo, or one read at
+/// half size) is taken out at every scale, not only the finest: before, the
+/// fine grain went and blotches of 2–8 px stayed.
+#[test]
+fn noise_reduction_of_correlated_noise() {
+    let mut rng = ChaCha8Rng::seed_from_u64(11);
+    let white = Gray::from_vec(300, 400, (0..300 * 400).map(|_| randn(&mut rng) as f32).collect());
+    let corr = blur(&white, 1.2);
+    let k = 0.02 / (corr.px.iter().map(|v| (v * v) as f64).sum::<f64>() / corr.px.len() as f64).sqrt() as f32;
+    let img = Img::from_fn(300, 400, |y, x| { let v = 0.25 + k * corr.at(y, x); [v, v, v] });
+    // The blotches: what a blur over 3 px leaves of the noise.
+    let blotch = |im: &Img| { let g = blur(&im.luminance(), 3.0); let m = g.px.iter().map(|&v| v as f64).sum::<f64>() / g.px.len() as f64; (g.px.iter().map(|&v| (v as f64 - m).powi(2)).sum::<f64>() / g.px.len() as f64).sqrt() };
+    let out = panostitch::denoise::reduce_noise(&img, 0.5);
+    eprintln!("blotches {:.5} -> {:.5}", blotch(&img), blotch(&out));
+    assert!(blotch(&out) < 0.6 * blotch(&img));
+}
+
+/// A faint satellite trail in a starry sky is found and painted over; a dark
+/// tree trunk against the sky and the horizon are not trails; and where
+/// another photo shows the same place, the panorama takes that one.
+#[test]
+fn satellite_trails_found_and_removed() {
+    use panostitch::stitcher::trails;
+    let (h, w) = (1000usize, 1500usize);
+    let mut rng = ChaCha8Rng::seed_from_u64(5);
+    let white = Gray::from_vec(h, w, (0..h * w).map(|_| randn(&mut rng) as f32).collect());
+    let corr = blur(&white, 0.8);
+    let k = 0.01 / (corr.px.iter().map(|v| (v * v) as f64).sum::<f64>() / corr.px.len() as f64).sqrt() as f32;
+    let horizon = 750.0;
+    let stars: Vec<(f64, f64, f32)> = (0..400).map(|_| (rng.gen_range(0.0..w as f64), rng.gen_range(0.0..horizon), rng.gen_range(0.03..0.4))).collect();
+    // The trail: (200, 150) → (1300, 500), 1.2 × the noise, about 3 px wide.
+    let (a, b) = ([200.0, 150.0], [1300.0, 500.0]);
+    let len = ((b[0] - a[0]) as f64).hypot(b[1] - a[1]);
+    let (u, n) = ([(b[0] - a[0]) / len, (b[1] - a[1]) / len], [-(b[1] - a[1]) / len, (b[0] - a[0]) / len]);
+    let trail_at = |y: f64, x: f64| -> f32 {
+        let (dx, dy) = (x - a[0], y - a[1]);
+        let (t, d) = (dx * u[0] + dy * u[1], dx * n[0] + dy * n[1]);
+        if (0.0..=len).contains(&t) { 0.012 * (-(d * d) / 2.0).exp() as f32 } else { 0.0 }
+    };
+    let mut img = Img::from_fn(h, w, |y, x| {
+        let (yf, xf) = (y as f64 + 0.5, x as f64 + 0.5);
+        let mut v = if yf < horizon { 0.1 + k * corr.at(y, x) + trail_at(yf, xf) } else { 0.02 + 0.3 * k * corr.at(y, x) };
+        // A dark trunk rising 150 px into the sky.
+        if yf < horizon && yf > horizon - 150.0 && (xf - 700.0).abs() < 2.0 {
+            v = 0.02;
+        }
+        [v, v, v]
+    });
+    for &(sx, sy, amp) in &stars {
+        for y in (sy as i64 - 4).max(0)..(sy as i64 + 5).min(h as i64) {
+            for x in (sx as i64 - 4).max(0)..(sx as i64 + 5).min(w as i64) {
+                let d2 = (x as f64 + 0.5 - sx).powi(2) + (y as f64 + 0.5 - sy).powi(2);
+                let c = img.at(y as usize, x as usize);
+                let v = c[0] + amp * (-d2 / 2.9).exp() as f32;
+                img.set(y as usize, x as usize, [v, v, v]);
+            }
+        }
+    }
+    let found = trails::find(&img);
+    eprintln!("{found:?}");
+    assert_eq!(found.len(), 1, "one trail: {found:?}");
+    let t = found[0];
+    // On the line, covering most of it (the faintest ends fade into the
+    // noise), and not much past it.
+    let on_line = |p: [f64; 2]| ((p[0] - a[0]) * n[0] + (p[1] - a[1]) * n[1]).abs() < 2.0;
+    assert!(on_line(t.a) && on_line(t.b), "{t:?}");
+    let pos = |p: [f64; 2]| (p[0] - a[0]) * u[0] + (p[1] - a[1]) * u[1];
+    let (t0, t1) = (pos(t.a).min(pos(t.b)), pos(t.a).max(pos(t.b)));
+    eprintln!("found {t0:.0} … {t1:.0} of 0 … {len:.0}");
+    assert!(t1.min(len) - t0.max(0.0) > 0.85 * len && t0 > -80.0 && t1 < len + 80.0, "{t:?}");
+    assert!(t.width >= 4.0 && t.width <= 16.0, "width {}", t.width);
+    // Painted over: along the trail, the sky is as beside it.
+    let mut fixed = img.clone();
+    let patch = trails::inpaint(&mut fixed, &t, 1.0);
+    let along = |im: &Img, off: f64| -> f64 {
+        let v: Vec<f32> = (50..(len as i64 - 50)).map(|s| { let (x, y) = (a[0] + s as f64 * u[0] + off * n[0], a[1] + s as f64 * u[1] + off * n[1]); im.at(y as usize, x as usize)[0] }).collect();
+        median_of(v) as f64
+    };
+    let (before, after, beside) = (along(&img, 0.0), along(&fixed, 0.0), along(&img, 15.0));
+    eprintln!("trail {before:.4}, painted over {after:.4}, beside {beside:.4}");
+    assert!(before - beside > 0.008);
+    assert!((after - beside).abs() < 0.002);
+    // The noise stays (not a smooth band).
+    let sd = |im: &Img| { let v: Vec<f64> = (100..400).map(|s| { let (x, y) = (a[0] + s as f64 * u[0], a[1] + s as f64 * u[1]); im.at(y as usize, x as usize)[0] as f64 }).collect(); let m = v.iter().sum::<f64>() / v.len() as f64; (v.iter().map(|q| (q - m).powi(2)).sum::<f64>() / v.len() as f64).sqrt() };
+    assert!(sd(&fixed) > 0.4 * sd(&img), "noise kept: {} vs {}", sd(&fixed), sd(&img));
+    // And put back exactly.
+    trails::restore(&mut fixed, &patch);
+    assert!(fixed.px == img.px);
+    // The avoid raster covers the trail, not the rest.
+    let av = trails::avoid_raster(&found, h, w).unwrap();
+    let at = |y: f64, x: f64| av.at((y / h as f64 * av.h as f64) as usize, (x / w as f64 * av.w as f64) as usize);
+    let mid = [(a[0] + b[0]) / 2.0, (a[1] + b[1]) / 2.0];
+    assert!(at(mid[1], mid[0]) > 0.9);
+    assert!(at(mid[1] + 100.0, mid[0]) < 0.05);
+}
+
+/// Hot pixels of a panorama: the same sensor pixels stick out of every frame,
+/// the stars move between them. Those are taken out, stars kept; also from a
+/// frame read at twice the size (saving at full size).
+#[test]
+fn hot_pixels_of_a_panorama() {
+    use panostitch::stitcher::pre;
+    use std::sync::Arc;
+    let (h, w) = (200usize, 300usize);
+    let mut rng = ChaCha8Rng::seed_from_u64(9);
+    let hot: Vec<(usize, usize)> = (0..25).map(|_| (rng.gen_range(5..h - 5), rng.gen_range(5..w - 5))).collect();
+    let frames: Vec<(Img, Vec<(usize, usize)>)> = (0..6)
+        .map(|_| {
+            let stars: Vec<(usize, usize)> = (0..40).map(|_| (rng.gen_range(5..h - 5), rng.gen_range(5..w - 5))).collect();
+            let noise: Vec<f32> = (0..h * w).map(|_| 0.004 * randn(&mut rng) as f32).collect();
+            let img = Img::from_fn(h, w, |y, x| {
+                let mut v = 0.05 + noise[y * w + x];
+                for &(sy, sx) in &stars {
+                    let d2 = (y as f64 - sy as f64).powi(2) + (x as f64 - sx as f64).powi(2);
+                    v += 0.3 * (-d2 / 2.0).exp() as f32;
+                }
+                if hot.contains(&(y, x)) {
+                    v += 0.6;
+                }
+                [v, v, v]
+            });
+            (img, stars)
+        })
+        .collect();
+    let key = (h, w, 1u16);
+    let cands: Vec<(pre::SensorKey, Arc<Vec<pre::HotCand>>)> = frames.iter().map(|(f, _)| (key, Arc::new(panostitch::timelapse::temporal::hot_candidates(f)))).collect();
+    let maps = pre::hot_maps(&cands);
+    let map = maps.get(&key).unwrap();
+    let found = hot.iter().filter(|&&(y, x)| map.contains(&((y * w + x) as u32))).count();
+    eprintln!("hot pixels: {} of {} found, {} in the map", found, hot.len(), map.len());
+    assert!(found >= hot.len() - 2);
+    assert!(map.len() <= hot.len() + 3, "stars are not hot pixels");
+    let e = st::pre::PreEdit { hot: true, ..Default::default() };
+    let (f0, stars) = &frames[0];
+    let out = pre::develop(f0.clone(), &e, map, w, 1.0, true);
+    for &(y, x) in &hot {
+        assert!(out.at(y, x)[0] < 0.1 || stars.iter().any(|&(sy, sx)| sy.abs_diff(y) < 3 && sx.abs_diff(x) < 3), "hot pixel left at {y},{x}: {}", out.at(y, x)[0]);
+    }
+    let kept = stars.iter().filter(|&&(sy, sx)| out.at(sy, sx)[0] > 0.25).count();
+    assert!(kept >= stars.len() - 2, "stars kept: {kept} of {}", stars.len());
+    // Twice the size: each hot pixel is a 2 × 2 block.
+    let big = Img::from_fn(2 * h, 2 * w, |y, x| f0.at(y / 2, x / 2));
+    let out2 = pre::develop(big, &e, map, w, 2.0, true);
+    let left = hot.iter().filter(|&&(y, x)| !stars.iter().any(|&(sy, sx)| sy.abs_diff(y) < 3 && sx.abs_diff(x) < 3)).filter(|&&(y, x)| (0..2).any(|dy| (0..2).any(|dx| out2.at(2 * y + dy, 2 * x + dx)[0] > 0.1))).count();
+    assert_eq!(left, 0, "hot pixels left at twice the size");
+}
+
+#[test]
+fn jpeg_and_png_never_get_linear_data() {
+    // The Linear choice applies to FITS, XISF and TIFF only; JPEG and PNG are saved as shown.
+    let mut cfg = sk::StackConfig::default();
+    cfg.save_linear = Some(true);
+    assert!(cfg.saves_linear("a.fits") && cfg.saves_linear("a.tif") && cfg.saves_linear("a.xisf"));
+    assert!(!cfg.saves_linear("a.jpg") && !cfg.saves_linear("a.PNG") && !cfg.saves_linear("a.jpeg"));
+    // By default: linear for FITS / XISF, stretched for TIFF.
+    cfg.save_linear = None;
+    assert!(cfg.saves_linear("a.fit") && !cfg.saves_linear("a.tiff"));
 }

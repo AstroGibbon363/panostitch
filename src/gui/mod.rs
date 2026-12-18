@@ -200,6 +200,11 @@ pub fn save_kind_tip(linear: bool) -> &'static str {
 /// The choice between saving the linear data and the stretched image, with
 /// its explanation. Returns the new choice when it was changed.
 pub fn save_kind_ui(ui: &mut egui::Ui, linear: bool, ext: &str) -> Option<bool> {
+    if !crate::io::holds_linear(ext) {
+        // The choice does not apply: say so instead of offering it.
+        ui.label(egui::RichText::new(tr("JPEG and PNG are always saved as shown (stretched). To save the linear data, choose FITS, XISF or TIFF.")).weak().size(12.0));
+        return None;
+    }
     let mut pick = None;
     ui.horizontal_wrapped(|ui| {
         ui.label(tr("Save"));
@@ -212,8 +217,8 @@ pub fn save_kind_ui(ui: &mut egui::Ui, linear: bool, ext: &str) -> Option<bool> 
         }
     });
     ui.label(egui::RichText::new(save_kind_tip(linear)).weak().size(12.0));
-    if linear && matches!(ext, "jpg" | "jpeg" | "png") {
-        ui.colored_label(Color32::from_rgb(230, 150, 30), tr("JPEG and PNG have too few levels for linear data: the faint detail is lost. Save linear data as FITS, XISF or TIFF."));
+    if matches!(ext, "tif" | "tiff") {
+        ui.label(egui::RichText::new(tr("TIFF: stretched unless you choose Linear. A linear TIFF looks almost black in ordinary viewers; Siril, PixInsight and the Post-processing tab read it.")).weak().size(12.0));
     }
     pick
 }
@@ -542,7 +547,7 @@ impl App {
         // Project files open in their tab; images go to the stitcher.
         let (stackp, rest): (Vec<String>, Vec<String>) = paths.into_iter().partition(|p| p.to_lowercase().ends_with(stack::PROJECT_EXT));
         let (tlp, rest): (Vec<String>, Vec<String>) = rest.into_iter().partition(|p| p.to_lowercase().ends_with(crate::timelapse::PROJECT_EXT));
-        let (panop, imgs): (Vec<String>, Vec<String>) = rest.into_iter().partition(|p| p.to_lowercase().ends_with(stitch::PROJECT_EXT));
+        let (panop, imgs): (Vec<String>, Vec<String>) = rest.into_iter().partition(|p| stitch::is_project(p));
         if let Some(p) = panop.first() {
             app.stitch.open_project(p);
             app.tab = Tab::Stitch;
@@ -634,7 +639,7 @@ fn project_tab(path: &str) -> Option<Tab> {
     let l = path.to_lowercase();
     if l.ends_with(stack::PROJECT_EXT) {
         Some(Tab::Stack)
-    } else if l.ends_with(stitch::PROJECT_EXT) {
+    } else if stitch::is_project(&l) {
         Some(Tab::Stitch)
     } else if l.ends_with(crate::timelapse::PROJECT_EXT) {
         Some(Tab::Timelapse)

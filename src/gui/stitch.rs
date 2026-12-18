@@ -13,7 +13,8 @@ use super::{combo, image_view, slider, texture, View};
 use crate::image::{luminance, quantiles, resize, Bits, HalfImg, Img, Source};
 use crate::io::{self, basename, LoadOptions, RawDecoder, ShotInfo};
 use crate::stitcher::*;
-use crate::stitcher::pre::{PreEdit, PreEdits, PreGroup};
+use crate::stitcher::pre::{HotCand, PreEdit, PreEdits, PreGroup, SensorKey};
+use crate::stitcher::trails::{self, Trail};
 use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
 use egui::{Color32, Pos2, Stroke};
 use rayon::prelude::*;
@@ -60,6 +61,53 @@ pub struct Item {
     pub corr: Correction,
     /// The pre-edit `img` and `disp` were made with (see `stitcher::pre`).
     pub pre: PreEdit,
+    /// How it was read (at half size; turned upright by its orientation tag):
+    /// reading it again must give the same picture.
+    pub half: bool,
+    pub upright: bool,
+    /// Pixels that stuck out of it as loaded (hot pixels among them), and its
+    /// sensor position (photos with the same one share hot pixels).
+    pub hot_cands: Arc<Vec<HotCand>>,
+    pub sensor: SensorKey,
+    /// The hot pixels taken out of `img` (with `pre.hot`).
+    pub hot: Arc<Vec<u32>>,
+    /// Satellite and aircraft trails found or drawn on it; those switched on
+    /// are painted over in `img`, and `trail_px` holds what was there.
+    pub trails: Arc<Vec<Trail>>,
+    pub trail_px: Arc<Vec<trails::Patch>>,
+}
+
+impl Item {
+    /// How to read its file again, at the size it was loaded (or at `full` size).
+    fn load_options(&self, decoder: RawDecoder, full: bool) -> LoadOptions {
+        LoadOptions { decoder, half: self.half && !full, orient: self.upright, ..Default::default() }
+    }
+}
+
+/// Two trails along the same line, overlapping.
+fn same_trail(a: &Trail, b: &Trail) -> bool {
+    let (la, lb) = (a.length().max(1e-9), b.length().max(1e-9));
+    let u = [(a.b[0] - a.a[0]) / la, (a.b[1] - a.a[1]) / la];
+    let v = [(b.b[0] - b.a[0]) / lb, (b.b[1] - b.a[1]) / lb];
+    if (u[0] * v[0] + u[1] * v[1]).abs() < 3f64.to_radians().cos() {
+        return false;
+    }
+    let across = |p: Pt| (-(p[0] - a.a[0]) * u[1] + (p[1] - a.a[1]) * u[0]).abs();
+    let along = |p: Pt| (p[0] - a.a[0]) * u[0] + (p[1] - a.a[1]) * u[1];
+    let tol = (a.width + b.width) / 2.0;
+    let (t0, t1) = (along(b.a).min(along(b.b)), along(b.a).max(along(b.b)));
+    across(b.a) < tol && across(b.b) < tol && t1 > 0.0 && t0 < la
+}
+
+/// A photo to read again at full size for saving: its place among those
+/// shown, path, full ÷ loaded size, pre-edit, how to read it, hot pixels, trails.
+type Reread = (usize, String, f64, PreEdit, LoadOptions, Arc<Vec<u32>>, Arc<Vec<Trail>>);
+
+/// The copy of a photo for the screen, and its scale; a photo not much larger
+/// serves as it (a half-size RAW: 120 photos of 10 MP keep 2.4 GB less).
+fn disp_of(img: &Arc<Img>) -> (Arc<Img>, f64) {
+    let f = (DISP_MAX as f64 / img.w.max(img.h) as f64).min(1.0);
+    if f < 0.6 { (Arc::new(resize(img, f)), f) } else { (img.clone(), 1.0) }
 }
 
 /// Corrections of one photo set by hand, on top of what the refinement found.
@@ -231,6 +279,8 @@ pub struct Params {
     pub white: f64,
     pub decoder: RawDecoder,
     pub half: bool,
+    /// Load photos as stored, not turned upright by their orientation tag.
+    pub ignore_orient: bool,
     pub unlinked: bool,
     /// Find the photos of the sky on the star catalogue (plate solving) and link them by their stars.
     pub solve: bool,
@@ -249,7 +299,7 @@ impl Default for Params {
         Self {
             det_px: 2000, nkp: 5000, thr: 0.001, denoise: 1.5, layout: Layout::All, cols: 5, snake: false, ratio: 0.8, maxd: 0.35,
             tol: 5.0, mininl: 20, model: Model::Homography, refine: true, lens_fit: LensFit::Radial, lens_own: false, proj: Projection::Cylindrical, blend: Blend::Smart, focal: 1.0,
-            yaw: 0.0, pitch: 0.0, roll: 0.0, prev_px: 1800, ev: 0.0, black: 0.0, mid: 0.5, white: 1.0, decoder: RawDecoder::Auto, half: true,
+            yaw: 0.0, pitch: 0.0, roll: 0.0, prev_px: 1800, ev: 0.0, black: 0.0, mid: 0.5, white: 1.0, decoder: RawDecoder::Auto, half: true, ignore_orient: false,
             unlinked: false, solve: true, autofill: false, out_pct: 100.0, vignette: [0.0; 3], tilts: true,
         }
     }
@@ -310,9 +360,11 @@ enum Msg {
     /// The vignetting found, for these photos (indices) in order.
     Vignetting(Vec<usize>, crate::stitcher::vignette::Vignetting),
     /// A photo pre-edited again: index, path, image, screen copy, its scale, pre-edit.
-    PreApplied(usize, String, Arc<Img>, Arc<Img>, f64, PreEdit),
+    PreApplied(usize, String, Arc<Img>, Arc<Img>, f64, PreEdit, Arc<Vec<u32>>, Arc<Vec<trails::Patch>>),
     /// Pre-editing done: photos pre-edited, those that could not be read.
     PreDone(usize, Vec<String>),
+    /// Trails found: per photo (path) the new ones, and the photos searched.
+    TrailsFound(Vec<(String, Vec<Trail>)>, usize),
     /// The selected photo as loaded (screen size), and pre-edited for the view.
     PreOrig(String, Arc<Img>),
     PreShown(String, u64, Arc<Img>),
@@ -556,6 +608,15 @@ pub struct StitchTab {
     /// Photos being read for `pre_view` (one at a time: clicking through the
     /// list must not decode many RAW files at once).
     pre_loads: Arc<AtomicUsize>,
+    /// The trails section is open (the Image view shows the trails), a trail
+    /// is being drawn there (its width, and where the drag began).
+    trails_open: bool,
+    trail_draw: bool,
+    trail_width: f64,
+    trail_drag: Option<Pt>,
+    /// How much the saved panorama enlarges the photos (see
+    /// `render::enlargement`), for the settings it was measured with.
+    enl: Option<(u64, Option<(f64, f64)>)>,
 }
 
 /// The selected photo shown with the pre-edit being set (before Apply).
@@ -599,13 +660,22 @@ struct ProjData {
     offsets: Vec<([f64; 2], f64, [f64; 2])>,
     corrs: Vec<Correction>,
     masks: Vec<Vec<MaskDab>>,
+    trails: Vec<Vec<Trail>>,
     missing: Vec<String>,
     pairs: Vec<PairRes>,
     reference: Option<usize>,
     crop: Option<(f64, f64, f64, f64)>,
 }
 
-pub const PROJECT_EXT: &str = ".panoproj";
+pub const PROJECT_EXT: &str = ".ppr";
+/// The extension of projects saved before v0.5; they still open, and re-saving one keeps its name.
+pub const OLD_PROJECT_EXT: &str = ".panoproj";
+
+/// Whether a path names a panorama project (new or old extension).
+pub fn is_project(path: &str) -> bool {
+    let l = path.to_lowercase();
+    l.ends_with(PROJECT_EXT) || l.ends_with(OLD_PROJECT_EXT)
+}
 
 /// The numeric settings by the names used in project files and undo labels.
 fn sliders(p: &mut Params) -> Vec<(&'static str, f64, Box<dyn FnMut(&mut Params, f64)>)> {
@@ -720,7 +790,7 @@ impl Default for StitchTab {
             dialog: None, tex_cache: HashMap::new(), drag: None, show: Default::default(), want_night: false,  save_format: None, selected: Default::default(), note_after: None, undo: vec![], redo: vec![], committed: None, pending: None, saved_fp: None, to_finish: vec![], disp_view: Default::default(), disp_processed: true, save_linear: None, post_after: false, crop_edit: None, cp: None, mask_edit: None, mask_tex: None, saving_to: None, last_pano: None, job_t0: None, job_is_save: false, work_secs: 0.0, save_meta: (0, 0, false), report: None,
             project: None, pending_project: None, pano_version: 0, detail: None, detail_req: None, detail_busy: false,
             rendering_view: (Projection::Cylindrical, 1.0, [0.0; 3]), horizon: None, horizon_edit: None, centre_pick: false, shown_at: None, view_grid: false, sky_grid: false,
-            pre: PreEdits::default(), pre_sel: None, pre_open: false, pre_view: None, pre_loads: Arc::new(AtomicUsize::new(0)),
+            pre: PreEdits::default(), pre_sel: None, pre_open: false, pre_view: None, pre_loads: Arc::new(AtomicUsize::new(0)), trails_open: false, trail_draw: false, trail_width: 8.0, trail_drag: None, enl: None,
         }
     }
 }
@@ -1039,6 +1109,10 @@ impl StitchTab {
 
     pub fn add_paths(&mut self, ps: Vec<String>) {
         let ps: Vec<String> = ps.into_iter().filter(|p| !p.is_empty()).collect();
+        // Folders alone are opened (their images); folders among files (a whole
+        // folder's contents selected, with its sub-folders) are left out.
+        let is_dir = |p: &String| std::path::Path::new(p).is_dir();
+        let ps: Vec<String> = if ps.iter().all(is_dir) { ps.iter().flat_map(|p| dialogs::expand_paths(p)).collect() } else { ps.into_iter().filter(|p| !is_dir(p)).collect() };
         if !ps.is_empty() {
             self.add_paths_keep(ps);
         }
@@ -1046,9 +1120,10 @@ impl StitchTab {
 
     /// Load images in the background; the result keeps one entry per path ("" = skip).
     fn add_paths_keep(&mut self, ps: Vec<String>) {
-        let opt = LoadOptions { decoder: self.p.decoder, half: self.p.half, ..Default::default() };
+        let opt = LoadOptions { decoder: self.p.decoder, half: self.p.half, orient: !self.p.ignore_orient, ..Default::default() };
         let n = ps.len();
         let pres = self.pre.clone();
+        let known: Vec<(SensorKey, Arc<Vec<HotCand>>)> = self.items.iter().map(|it| (it.sensor, it.hot_cands.clone())).collect();
         self.spawn(&crate::trf!("Loading {} image(s)…", n), move |tx| {
             let done = std::sync::atomic::AtomicUsize::new(0);
             // Stop before the memory runs out: past that point the system swaps
@@ -1077,14 +1152,15 @@ impl StitchTab {
                         let per_px = if io::is_raw(p) { 48.0 } else { 20.0 };
                         *need.lock().unwrap_or_else(|e| e.into_inner()) = per_px * (img.w * img.h) as f64 * native * native;
                     }
+                    let hot_cands = Arc::new(crate::timelapse::temporal::hot_candidates(&img));
+                    let sensor = (img.h, img.w, if opt.orient { io::orientation_code(p) } else { 0 });
                     let pre = pres.of(p);
-                    let img = if pre.is_none() { img } else { pre.apply(&img, io::is_astro(p)) };
-                    // The copy for the screen; a photo not much larger serves as it
-                    // (a half-size RAW: 120 photos of 10 MP keep 2.4 GB less).
+                    // With hot pixels to take out, the pre-edit waits for all
+                    // photos (which pixels are hot is found from all of them).
+                    let img = if pre.is_none() || pre.hot { img } else { pre.apply(&img, io::is_astro(p)) };
                     let img = Arc::new(img);
-                    let f = (DISP_MAX as f64 / img.w.max(img.h) as f64).min(1.0);
-                    let (disp, f) = if f < 0.6 { (Arc::new(resize(&img, f)), f) } else { (img.clone(), 1.0) };
-                    Item { path: p.clone(), img, disp, f, feats: None, featkey: None, gain: 1.0, tilt: [0.0; 2], offset: [0.0; 2], native, shot: io::shot_info(p), stars: None, sky_map: None, mask: Arc::new(vec![]), solved: None, corr: Correction::default(), pre }
+                    let (disp, f) = disp_of(&img);
+                    Item { path: p.clone(), img, disp, f, feats: None, featkey: None, gain: 1.0, tilt: [0.0; 2], offset: [0.0; 2], native, shot: io::shot_info(p), stars: None, sky_map: None, mask: Arc::new(vec![]), solved: None, corr: Correction::default(), pre, half: opt.half, upright: opt.orient, hot_cands, sensor, hot: Arc::new(vec![]), trails: Arc::new(vec![]), trail_px: Arc::new(vec![]) }
                 });
                 if available_memory() < reserve {
                     full.store(true, std::sync::atomic::Ordering::Relaxed);
@@ -1107,6 +1183,19 @@ impl StitchTab {
                 let est = *nd;
                 drop(nd);
                 res.extend(crate::sys::map_in_memory(&ps[first + 1..], |_| est, one));
+            }
+            if pres.hot {
+                let _ = tx.send(Msg::Status(tr("Taking out hot pixels…").into()));
+                let mut all: Vec<(SensorKey, Arc<Vec<HotCand>>)> = known;
+                all.extend(res.iter().flatten().map(|it| (it.sensor, it.hot_cands.clone())));
+                let maps = crate::stitcher::pre::hot_maps(&all);
+                res.par_iter_mut().flatten().for_each(|it| {
+                    let hot = maps.get(&it.sensor).cloned().unwrap_or_default();
+                    let img = crate::stitcher::pre::develop(it.img.as_ref().clone(), &it.pre, &hot, it.img.w, 1.0, io::is_astro(&it.path));
+                    it.img = Arc::new(img);
+                    (it.disp, it.f) = disp_of(&it.img);
+                    it.hot = hot;
+                });
             }
             let mut items = Vec::new();
             let mut failed = Vec::new();
@@ -1519,11 +1608,12 @@ impl StitchTab {
         let (imgs, scales, sizes, gains, gv) = self.compose_inputs(&vis, &g, scale);
         let sky = self.sky_job(&vis, &g);
         let force = self.force_job(&vis);
+        let avoid = self.avoid_job(&vis);
         let uncropped = crop.is_none();
         self.spawn(tr("Rendering preview…"), move |tx| {
             let sky = sky.map(|j| j.finish(tx));
             let refs: Vec<&Img> = imgs.iter().map(|a| a.as_ref()).collect();
-            let cp = ComposeParams { scale, projection: p.proj, f, c, blend: p.blend, lenses, sharpness: 3.0, deghost: 0.12, levels: None, sky, force, vignette: p.vignette, vignette_k: vig_k.clone(), tilts: tilts.clone() };
+            let cp = ComposeParams { scale, projection: p.proj, f, c, blend: p.blend, lenses, sharpness: 3.0, deghost: 0.12, levels: None, sky, force, vignette: p.vignette, vignette_k: vig_k.clone(), tilts: tilts.clone(), avoid: avoid.clone() };
             let (mut img, cov) = compose(&refs, &gv, box_, &cp, &gains, &scales, &sizes, uncropped || p.autofill);
             if p.autofill {
                 if let Some(c) = &cov {
@@ -1574,6 +1664,7 @@ impl StitchTab {
         let (imgs, scales, sizes, gains, gv) = self.compose_inputs(&vis, &g, scale);
         let sky = self.sky_job(&vis, &g);
         let force = self.force_job(&vis);
+        let avoid = self.avoid_job(&vis);
         let lenses: Vec<Lens> = vis.iter().map(|&i| lens[i]).collect();
         let vig_k: Vec<f64> = vis.iter().map(|&i| (1.0 + self.items[i].corr.vig).max(0.0)).collect();
         let tilts = self.tilts_of(&vis);
@@ -1583,7 +1674,7 @@ impl StitchTab {
             let r = std::panic::catch_unwind(|| {
                 let sky = sky.map(|j| j.finish(&tx));
                 let refs: Vec<&Img> = imgs.iter().map(|a| a.as_ref()).collect();
-                let cp = ComposeParams { scale, projection: proj, f, c, blend, lenses, sharpness: 3.0, deghost: 0.12, levels: None, sky, force, vignette, vignette_k: vig_k.clone(), tilts: tilts.clone() };
+                let cp = ComposeParams { scale, projection: proj, f, c, blend, lenses, sharpness: 3.0, deghost: 0.12, levels: None, sky, force, vignette, vignette_k: vig_k.clone(), tilts: tilts.clone(), avoid: avoid.clone() };
                 compose(&refs, &gv, box_, &cp, &gains, &scales, &sizes, false).0
             });
             let _ = tx.send(match r {
@@ -1601,7 +1692,8 @@ impl StitchTab {
         let items: Vec<(&str, [f64; 2], f64, [f64; 2], usize, f64, Correction)> = self.items.iter().map(|i| (i.path.as_str(), i.offset, i.gain, i.tilt, i.mask.len(), i.mask.iter().map(|d| d.x + d.y + d.r).sum::<f64>(), i.corr)).collect();
         let pairs: Vec<(usize, usize, bool, usize)> = self.pairs.iter().map(|q| (q.i, q.j, q.ok, q.inl.len())).collect();
         let pre: Vec<u64> = self.items.iter().map(|i| i.pre.key()).collect();
-        hash_of(&format!("{items:?}{pairs:?}{:?}{:?}{:?}{}{pre:?}{:?}", self.ref_choice, self.crop, self.p, self.layout.is_some(), self.pre))
+        let trails: Vec<&Vec<Trail>> = self.items.iter().map(|i| i.trails.as_ref()).collect();
+        hash_of(&format!("{items:?}{pairs:?}{:?}{:?}{:?}{}{pre:?}{:?}{trails:?}", self.ref_choice, self.crop, self.p, self.layout.is_some(), self.pre))
     }
 
     /// Record the state when it has changed and then stayed the same for a moment (a slider drag counts once).
@@ -1695,7 +1787,7 @@ impl StitchTab {
     pub fn save_project(&mut self, path: &str) -> Result<String, String> {
         use toml::{Table, Value};
         let mut path = path.to_string();
-        if !path.to_lowercase().ends_with(PROJECT_EXT) {
+        if !is_project(&path) {
             path += PROJECT_EXT;
         }
         let abs = std::path::absolute(&path).map_err(|e| e.to_string())?;
@@ -1730,6 +1822,10 @@ impl StitchTab {
                     // Source mask: dabs [x, y, radius, erase (0/1)] in the image's pixels.
                     t.insert("mask".into(), Value::Array(it.mask.iter().map(|d| Value::Array([d.x, d.y, d.r, if d.erase { 1.0 } else { 0.0 }].into_iter().map(Value::from).collect())).collect()));
                 }
+                if !it.trails.is_empty() {
+                    // Trails: [x0, y0, x1, y1, width, on (0/1), drawn by hand (0/1)] in the image's pixels as loaded.
+                    t.insert("trails".into(), Value::Array(it.trails.iter().map(|tr_| Value::Array([tr_.a[0], tr_.a[1], tr_.b[0], tr_.b[1], tr_.width, if tr_.on { 1.0 } else { 0.0 }, if tr_.manual { 1.0 } else { 0.0 }].into_iter().map(Value::from).collect())).collect()));
+                }
                 Value::Table(t)
             })
             .collect();
@@ -1737,6 +1833,9 @@ impl StitchTab {
         let mut l = Table::new();
         l.insert("raw_decoder".into(), self.p.decoder.name().into());
         l.insert("half_size".into(), self.p.half.into());
+        if self.p.ignore_orient {
+            l.insert("ignore_orientation".into(), true.into());
+        }
         d.insert("loading".into(), Value::Table(l));
         let mut q = self.p.clone();
         d.insert("sliders".into(), Value::Table(sliders(&mut q).into_iter().map(|(n, v, _)| (n.to_string(), Value::from(v))).collect()));
@@ -1792,9 +1891,12 @@ impl StitchTab {
         if let Some(c) = self.crop {
             d.insert("crop".into(), arr(vec![c.0, c.1, c.2, c.3]));
         }
-        if !self.pre.all.is_none() || !self.pre.groups.is_empty() {
+        if !self.pre.is_none() || !self.pre.groups.is_empty() {
             // Pre-edits: of all photos, and of groups (their photos by number, from 1).
             let mut t = Table::new();
+            if self.pre.hot {
+                t.insert("hot_pixels".into(), true.into());
+            }
             if let Ok(Value::Table(a)) = Value::try_from(self.pre.all) {
                 t.insert("all".into(), Value::Table(a));
             }
@@ -1853,6 +1955,7 @@ impl StitchTab {
         if let Some(h) = l.get("half_size").and_then(|v| v.as_bool()) {
             self.p.half = h;
         }
+        self.p.ignore_orient = l.get("ignore_orientation").and_then(|v| v.as_bool()).unwrap_or(false);
         let sl = tbl("sliders");
         let mut q = self.p.clone();
         for (n, _, mut set) in sliders(&mut q) {
@@ -1898,6 +2001,7 @@ impl StitchTab {
         let mut offsets = Vec::new();
         let mut corrs = Vec::new();
         let mut masks = Vec::new();
+        let mut trails: Vec<Vec<Trail>> = Vec::new();
         let mut missing = Vec::new();
         for r in &recs {
             let ap = r.get("path").and_then(|v| v.as_str()).unwrap_or("");
@@ -1908,6 +2012,21 @@ impl StitchTab {
             offsets.push((off, r.get("gain").and_then(num).unwrap_or(1.0), tilt));
             let rn = |k: &str| r.get(k).and_then(num).filter(|v| v.is_finite()).unwrap_or(0.0);
             corrs.push(Correction { roll: rn("turn"), k1: rn("lens_k1"), k2: rn("lens_k2"), vig: rn("vignetting") });
+            trails.push(
+                r.get("trails")
+                    .and_then(|v| v.as_array())
+                    .map(|a| {
+                        a.iter()
+                            .filter_map(|d| d.as_array())
+                            .filter(|d| d.len() == 7)
+                            .filter_map(|d| {
+                                let v: Vec<f64> = d.iter().filter_map(num).filter(|v| v.is_finite()).collect();
+                                (v.len() == 7 && v[4] > 0.0).then(|| Trail { a: [v[0], v[1]], b: [v[2], v[3]], width: v[4], on: v[5] > 0.5, manual: v[6] > 0.5 })
+                            })
+                            .collect()
+                    })
+                    .unwrap_or_default(),
+            );
             masks.push(
                 r.get("mask")
                     .and_then(|v| v.as_array())
@@ -1956,6 +2075,7 @@ impl StitchTab {
         let pt = tbl("pre_edit");
         let edit = |v: Option<&Value>| v.and_then(|v| v.clone().try_into::<PreEdit>().ok()).unwrap_or_default();
         self.pre = PreEdits {
+            hot: pt.get("hot_pixels").and_then(|v| v.as_bool()).unwrap_or(false),
             all: edit(pt.get("all")),
             groups: pt
                 .get("groups")
@@ -1974,7 +2094,7 @@ impl StitchTab {
         (self.pre_sel, self.pre_view) = (None, None);
         let reference = d.get("reference").and_then(|v| v.as_integer()).filter(|&r| r > 0).map(|r| r as usize - 1);
         let crop = d.get("crop").map(|v| fv(Some(v))).filter(|c| c.len() == 4).map(|c| (c[0], c[1], c[2], c[3]));
-        Ok((paths, ProjData { path: path.to_string(), offsets, corrs, masks, missing, pairs, reference, crop }))
+        Ok((paths, ProjData { path: path.to_string(), offsets, corrs, masks, trails, missing, pairs, reference, crop }))
     }
 
     /// Images of an opened project, placed as saved. `items[k]` belongs to record k.
@@ -1988,6 +2108,10 @@ impl StitchTab {
                 it.mask = Arc::new(pd.masks.get(k).cloned().unwrap_or_default());
                 newidx[k] = Some(self.items.len());
                 self.items.push(it);
+                if let Some(t) = pd.trails.get(k).filter(|t| !t.is_empty()) {
+                    let i = self.items.len() - 1;
+                    self.set_trails(i, t.clone());
+                }
             }
         }
         self.pairs = pd
@@ -2044,6 +2168,29 @@ impl StitchTab {
         SaveNeeds { w, h, w0, h0, nat, reread, per_px, mem: reread + w * h * per_px, file: w * h * bpp + 50e6 }
     }
 
+    /// How much saving at the current size enlarges the photos: the most, and
+    /// the share of the panorama enlarged over 1.25× (None: no preview yet).
+    fn enlargement(&mut self) -> Option<(f64, f64)> {
+        let pv = self.pano.as_ref()?;
+        let key = hash_of(&format!("{:?}{}{:?}{}{:?}", pv.box_, self.out_scale(), self.p.proj, self.pano_version, self.p.focal));
+        if let Some((k, v)) = self.enl {
+            if k == key {
+                return v;
+            }
+        }
+        let box_ = pv.box_;
+        let v = (|| {
+            let (f, c, g, vis, lens) = self.geometry()?;
+            let gv: Vec<M3> = vis.iter().map(|&i| g[i]).collect();
+            let sizes: Vec<(usize, usize)> = vis.iter().map(|&i| (self.items[i].img.h, self.items[i].img.w)).collect();
+            let native: Vec<f64> = vis.iter().map(|&i| self.items[i].native).collect();
+            let cp = ComposeParams { scale: self.out_scale(), projection: self.p.proj, f, c, lenses: vis.iter().map(|&i| lens[i]).collect(), ..Default::default() };
+            render::enlargement(&gv, &sizes, &native, box_, &cp)
+        })();
+        self.enl = Some((key, v));
+        v
+    }
+
     /// Render scale of the saved panorama (output px per loaded px of the reference photo).
     fn out_scale(&self) -> f64 {
         let nat = self.layout.as_ref().and_then(|l| self.items.get(l.ref_)).map(|it| it.native).unwrap_or(1.0);
@@ -2097,7 +2244,8 @@ impl StitchTab {
         let (imgs, mut scales, sizes, gains, gv) = self.compose_inputs(&vis, &g, scale);
         let sky = self.sky_job(&vis, &g);
         let force = self.force_job(&vis);
-        let linear = self.save_linear.unwrap_or_else(|| io::is_astro(&out));
+        let avoid = self.avoid_job(&vis);
+        let linear = io::holds_linear(&io::ext_of(&out)) && self.save_linear.unwrap_or_else(|| io::is_astro(&out));
         let profile = self.out_profile(&vis, linear, p.stretched());
         // The camera data of the reference photo (else of the first one shown).
         let camera = super::CameraData::now();
@@ -2106,7 +2254,10 @@ impl StitchTab {
         // size. (Not for parts a projection enlarges below 100 %, e.g. the top of
         // a Mercator: at night the stars are wider than two pixels, so the
         // half-size photo loses nothing there and full size only adds noise.)
-        let reread: Vec<(usize, String, f64, PreEdit)> = vis.iter().enumerate().filter(|(_, &i)| self.items[i].native > 1.0 && scale > 1.0).map(|(k, &i)| (k, self.items[i].path.clone(), self.items[i].native, self.items[i].pre)).collect();
+        let reread: Vec<Reread> = vis.iter().enumerate().filter(|(_, &i)| self.items[i].native > 1.0 && scale > 1.0).map(|(k, &i)| {
+            let it = &self.items[i];
+            (k, it.path.clone(), it.native, it.pre, it.load_options(p.decoder, true), it.hot.clone(), it.trails.clone())
+        }).collect();
         if let Err(e) = crate::sys::check_writable(&out) {
             self.status = e;
             return;
@@ -2119,10 +2270,10 @@ impl StitchTab {
             self.status = e;
             return;
         }
-        let opt = LoadOptions { decoder: p.decoder, half: false, ..Default::default() };
-        // Sky coordinates (WCS) for FITS / XISF, when photos were found on the star catalogue.
+        // Sky coordinates (WCS) for FITS / XISF, when photos were found on the star
+        // catalogue; not for a panorama with made-up parts (Fill empty areas).
         let wcs: Vec<crate::io::fits::Card> = match self.sky_mapping() {
-            Some((r, spread, n)) if io::is_astro(&out) => {
+            Some((r, spread, n)) if io::is_astro(&out) && !p.autofill => {
                 let fr = crate::stitcher::wcs::Frame { f, scale, umin: box_.0, vmin: box_.2, h: h as usize };
                 crate::stitcher::wcs::panorama_cards(p.proj, &r, fr, &format!("From {n} plate-solved photos; stars off by {spread:.2} deg (rms)."))
             }
@@ -2138,21 +2289,26 @@ impl StitchTab {
             let done = std::sync::atomic::AtomicUsize::new(0);
             // Several at a time, as many as the free memory allows (decoding a RAW
             // takes about 48 bytes per pixel for a moment).
-            let need = |(k, _, nat, _): &(usize, String, f64, PreEdit)| 48.0 * (sizes[*k].0 * sizes[*k].1) as f64 * nat * nat;
-            let full = crate::sys::map_in_memory(&reread, need, |(k, path, _, pre)| {
-                let r = io::load_any(path, &opt).ok().and_then(|full| {
-                    // With its pre-edit, as the photo loaded for stitching.
-                    let full = if pre.is_none() { full } else { pre.apply(&full, io::is_astro(path)) };
+            let need = |(k, _, nat, ..): &Reread| 48.0 * (sizes[*k].0 * sizes[*k].1) as f64 * nat * nat;
+            let full = crate::sys::map_in_memory(&reread, need, |(k, path, _, pre, opt, hot, tr_)| {
+                let r = io::load_any(path, opt).ok().and_then(|full| {
                     let (h0, w0) = sizes[*k];
                     let (rx, ry) = (full.w as f64 / w0 as f64, full.h as f64 / h0 as f64);
                     // Only if it is the same picture, just larger (same orientation and aspect).
-                    (rx > 1.0 && (rx - ry).abs() < 0.02 * rx).then(|| (HalfImg::from_img(&full), rx))
+                    (rx > 1.0 && (rx - ry).abs() < 0.02 * rx).then(|| {
+                        // With its pre-edit and trails, as the photo loaded for stitching.
+                        let mut full = crate::stitcher::pre::develop(full, pre, hot, w0, rx, io::is_astro(path));
+                        for t in tr_.iter().filter(|t| t.on) {
+                            trails::inpaint(&mut full, t, rx);
+                        }
+                        (HalfImg::from_img(&full), rx)
+                    })
                 });
                 let n = done.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1;
                 let _ = tx.send(Msg::Status(crate::trf!("Reading {}/{} at full size: {}", n, nre, basename(path))));
                 r
             });
-            for ((k, _, _, _), r) in reread.iter().zip(full) {
+            for ((k, ..), r) in reread.iter().zip(full) {
                 if let Some((img, rx)) = r {
                     srcs[*k] = Source::Half(img);
                     scales[*k] = rx;
@@ -2160,7 +2316,7 @@ impl StitchTab {
             }
             let refs: Vec<&Source> = srcs.iter().collect();
             let sky = sky.map(|j| j.finish(tx));
-            let cp = ComposeParams { scale, projection: p.proj, f, c, blend: p.blend, lenses, sharpness: 3.0, deghost: 0.12, levels: None, sky, force, vignette: p.vignette, vignette_k: vig_k.clone(), tilts: tilts.clone() };
+            let cp = ComposeParams { scale, projection: p.proj, f, c, blend: p.blend, lenses, sharpness: 3.0, deghost: 0.12, levels: None, sky, force, vignette: p.vignette, vignette_k: vig_k.clone(), tilts: tilts.clone(), avoid: avoid.clone() };
             let (wu, hu) = (w as usize, h as usize);
             let astro = io::is_astro(&out);
             // The panorama in the file's own format, filled band by band.
@@ -2319,13 +2475,34 @@ impl StitchTab {
                     self.note_after = Some(self.status.clone());
                     self.request_preview();
                 }
-                Msg::PreApplied(i, path, img, disp, f, pre) => self.pre_replace(i, &path, img, disp, f, pre),
+                Msg::PreApplied(i, path, img, disp, f, pre, hot, px) => self.pre_replace(i, &path, img, disp, f, pre, hot, px),
                 Msg::PreDone(n, failed) => {
                     self.busy = false;
                     self.status = crate::trf!("Pre-edited {} photo(s). Their features are found again at the next matching.", n);
                     if !failed.is_empty() {
                         self.status += &format!("\n{}", crate::trf!("Could not read: {}", failed.join("; ")));
                     }
+                    if self.pano.is_some() {
+                        self.note_after = Some(self.status.clone());
+                        self.request_preview();
+                    }
+                }
+                Msg::TrailsFound(found, n) => {
+                    self.busy = false;
+                    let mut added = 0;
+                    for (path, new) in found {
+                        let Some(i) = self.items.iter().position(|it| it.path == path) else { continue };
+                        let mut all = self.items[i].trails.as_ref().clone();
+                        for t in new {
+                            if !all.iter().any(|o| same_trail(o, &t)) {
+                                all.push(t);
+                                added += 1;
+                            }
+                        }
+                        self.set_trails(i, all);
+                    }
+                    let total: usize = self.items.iter().map(|it| it.trails.len()).sum();
+                    self.status = crate::trf!("Searched {} photo(s): {} new trail(s), {} in all. Switch off any that is not a trail.", n, added, total);
                     if self.pano.is_some() {
                         self.note_after = Some(self.status.clone());
                         self.request_preview();
@@ -2621,7 +2798,7 @@ impl StitchTab {
         if r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) && !self.pathbox.trim().is_empty() {
             let t = self.pathbox.trim().to_string();
             self.pathbox.clear();
-            if t.to_lowercase().ends_with(PROJECT_EXT) {
+            if is_project(&t) {
                 self.open_project(&dialogs::expand_paths(&t)[0]);
             } else {
                 self.add_paths(dialogs::expand_paths(&t));
@@ -2717,9 +2894,17 @@ impl StitchTab {
                 ui.label("");
                 ui.checkbox(&mut self.p.half, tr("RAW at half size"));
                 ui.end_row();
+                ui.label("");
+                ui.checkbox(&mut self.p.ignore_orient, tr("Ignore EXIF orientation")).on_hover_text(tr("Load the photos as the camera's sensor recorded them, not turned upright by their orientation tag: for photos whose tags are wrong or mixed (e.g. shot pointing straight up or down). Applies to images added afterwards."));
+                ui.end_row();
             });
         });
         self.pre_section(ui);
+        if self.show.night {
+            self.trails_section(ui);
+        } else {
+            (self.trails_open, self.trail_draw) = (false, false);
+        }
         ui.separator();
         if self.show.simple {
             if ui.add(egui::Button::new(egui::RichText::new(tr("▶ Run all steps")).strong())).on_hover_text(tr("Ctrl+Enter")).clicked() {
@@ -2728,11 +2913,13 @@ impl StitchTab {
             return;
         }
         ui.heading(tr("1 · Features"));
-        egui::Grid::new("feat").num_columns(2).show(ui, |ui| {
-            slider(ui, tr("Detection size (px)"), &mut self.p.det_px, 500..=6000, 100.0, Params::default().det_px);
-            slider(ui, tr("Max keypoints"), &mut self.p.nkp, 500..=15000, 500.0, Params::default().nkp);
-            slider(ui, tr("Corner threshold"), &mut self.p.thr, 0.0..=0.02, 0.0001, Params::default().thr);
-            slider(ui, tr("Denoise (σ px)"), &mut self.p.denoise, 0.0..=4.0, 0.05, Params::default().denoise);
+        super::advanced(ui, show, "feat_adv", |ui| {
+            egui::Grid::new("feat").num_columns(2).show(ui, |ui| {
+                slider(ui, tr("Detection size (px)"), &mut self.p.det_px, 500..=6000, 100.0, Params::default().det_px);
+                slider(ui, tr("Max keypoints"), &mut self.p.nkp, 500..=15000, 500.0, Params::default().nkp);
+                slider(ui, tr("Corner threshold"), &mut self.p.thr, 0.0..=0.02, 0.0001, Params::default().thr);
+                slider(ui, tr("Denoise (σ px)"), &mut self.p.denoise, 0.0..=4.0, 0.05, Params::default().denoise);
+            });
         });
         ui.horizontal_wrapped(|ui| {
             if ui.button(tr("Detect features")).clicked() {
@@ -2867,28 +3054,10 @@ impl StitchTab {
         ui.heading(tr("4 · Compose"));
         let simple = self.show.simple;
         egui::Grid::new("comp").num_columns(2).show(ui, |ui| {
-            if !simple {
-                redo |= combo(ui, tr("Blend"), &mut self.p.blend, &Blend::ALL, |b| b.name());
-                slider(ui, tr("Preview size (px)"), &mut self.p.prev_px, 500..=4000, 100.0, Params::default().prev_px);
-            }
             redo |= slider(ui, tr("Exposure (EV)"), &mut self.p.ev, -3.0..=8.0, 0.05, Params::default().ev);
-            if !simple && self.sel < self.items.len() {
-                // Brightness applies to all selected images.
-                let mut g = self.items[self.sel].gain;
-                if slider(ui, tr("Brightness (sel.)"), &mut g, 0.3..=3.0, 0.005, 1.0) {
-                    for i in self.targets() {
-                        self.items[i].gain = g;
-                    }
-                    redo = true;
-                }
-            }
         });
-        if !simple && ui.checkbox(&mut self.p.unlinked, tr("show unlinked images")).changed() {
-            self.crop = None;
-            redo = true;
-        }
         ui.horizontal_wrapped(|ui| {
-            if ui.button(tr("Auto exposure")).clicked() {
+            if ui.button(tr("Auto exposure")).on_hover_text(tr("Sets Exposure so that the panorama as a whole is neither too dark nor too bright (middle grey, without burning out the brightest spots). It changes all photos alike; differences between the photos stay.")).clicked() {
                 // Middle grey for the typical brightness, without clipping more than the brightest 0.5 %.
                 match &self.pano {
                     Some(p) => {
@@ -2904,7 +3073,7 @@ impl StitchTab {
                     None => self.status = tr("Preview the panorama first.").into(),
                 }
             }
-            if ui.button(tr("Even out")).clicked() {
+            if ui.button(tr("Even out")).on_hover_text(tr("Makes the photos equally bright where they overlap: one brightness factor per photo (for photos shot at different exposures, or a changing light). Darker corners within a photo are what ◌ Vignetting takes out.")).clicked() {
                 match &self.layout {
                     Some(l) if self.pairs.iter().any(|q| q.ok) => {
                         let mut pts = HashMap::new();
@@ -2929,7 +3098,7 @@ impl StitchTab {
             let on = self.p.vignette != [0.0; 3] || self.items.iter().any(|it| it.tilt != [0.0; 2]);
             if ui
                 .selectable_label(on, tr("◌ Vignetting"))
-                .on_hover_text(tr("Take out the darker corners of the photos (vignetting), measured where they overlap, and even out their brightness: no bands in a clear sky where the photos meet. Click again to switch it off."))
+                .on_hover_text(tr("Takes out the darker corners within each photo (vignetting), measured where the photos overlap, and evens out their brightness too: no bands in a clear sky where the photos meet. The best of the three for a night sky. Click again to switch it off."))
                 .clicked()
             {
                 if on {
@@ -2951,11 +3120,14 @@ impl StitchTab {
         {
             let mut ev = crate::stitcher::vignette::corner_ev(&self.p.vignette);
             let before = ev;
-            egui::Grid::new("vig_grid").num_columns(2).show(ui, |ui| {
-                // Continuous (no step): showing a measured 0.01 EV must not round it away.
-                if slider(ui, tr("Vignetting: corners darker (EV)"), &mut ev, 0.0..=3.0, 0.0, 0.0) && (ev - before).abs() > 1e-9 {
-                    self.p.vignette = crate::stitcher::vignette::with_corner_ev(&self.p.vignette, ev);
-                }
+            let vig = &mut self.p.vignette;
+            super::advanced(ui, self.show, "vig_adv", |ui| {
+                egui::Grid::new("vig_grid").num_columns(2).show(ui, |ui| {
+                    // Continuous (no step): showing a measured 0.01 EV must not round it away.
+                    if slider(ui, tr("Vignetting: corners darker (EV)"), &mut ev, 0.0..=3.0, 0.0, 0.0) && (ev - before).abs() > 1e-9 {
+                        *vig = crate::stitcher::vignette::with_corner_ev(vig, ev);
+                    }
+                });
             });
             if (ev - before).abs() > 1e-9 {
                 redo = true;
@@ -2987,15 +3159,43 @@ impl StitchTab {
             }
         });
         if !simple {
-        ui.horizontal_wrapped(|ui| {
-            ui.label(tr("Nudge selected:"));
-            for (l, d) in [("←", (-1.0, 0.0)), ("↑", (0.0, -1.0)), ("↓", (0.0, 1.0)), ("→", (1.0, 0.0))] {
-                if ui.button(l).clicked() {
-                    self.nudge(d.0, d.1);
+            super::advanced(ui, self.show, "comp_adv", |ui| {
+                egui::Grid::new("comp_adv_grid").num_columns(2).show(ui, |ui| {
+                    redo |= combo(ui, tr("Blend"), &mut self.p.blend, &Blend::ALL, |b| b.name());
+                    slider(ui, tr("Preview size (px)"), &mut self.p.prev_px, 500..=4000, 100.0, Params::default().prev_px);
+                });
+                if ui.checkbox(&mut self.p.unlinked, tr("show unlinked images")).on_hover_text(tr("Also show the photos that could not be linked to the others, where they would be without a match (usually wrong)")).changed() {
+                    self.crop = None;
+                    redo = true;
                 }
-            }
-        });
-        egui::CollapsingHeader::new(tr("Correct selected image")).id_salt("corr").show(ui, |ui| redo |= self.correction_ui(ui));
+                if ui.selectable_label(self.p.out_pct == 200.0, tr("2× output size")).on_hover_text(tr("Save at twice the photos' resolution: larger, but no more detail")).clicked() {
+                    self.p.out_pct = if self.p.out_pct == 200.0 { 100.0 } else { 200.0 };
+                }
+                // Hand fixes of one photo: rarely needed.
+                egui::CollapsingHeader::new(tr("Fix one photo")).id_salt("fix1").show(ui, |ui| {
+                    if self.sel < self.items.len() {
+                        egui::Grid::new("fix1_grid").num_columns(2).show(ui, |ui| {
+                            // Brightness applies to all selected images.
+                            let mut g = self.items[self.sel].gain;
+                            if slider(ui, tr("Brightness (sel.)"), &mut g, 0.3..=3.0, 0.005, 1.0) {
+                                for i in self.targets() {
+                                    self.items[i].gain = g;
+                                }
+                                redo = true;
+                            }
+                        });
+                    }
+                    ui.horizontal_wrapped(|ui| {
+                        ui.label(tr("Nudge selected:"));
+                        for (l, d) in [("←", (-1.0, 0.0)), ("↑", (0.0, -1.0)), ("↓", (0.0, 1.0)), ("→", (1.0, 0.0))] {
+                            if ui.button(l).clicked() {
+                                self.nudge(d.0, d.1);
+                            }
+                        }
+                    });
+                    egui::CollapsingHeader::new(tr("Correct selected image")).id_salt("corr").show(ui, |ui| redo |= self.correction_ui(ui));
+                });
+            });
         }
         // Stretching linear data: for the night sky (daylight photos: Auto exposure).
         if self.show.night {
@@ -3059,6 +3259,14 @@ impl StitchTab {
             };
             ui.end_row();
         });
+        if let Some((max, share)) = self.enlargement() {
+            if share > 0.02 {
+                let all_sky = matches!(self.p.proj, Projection::Mercator | Projection::Cylindrical | Projection::Spherical);
+                let text = crate::trf!("⚠ Parts of the panorama ({}) are enlarged up to {}× over the camera's pixels: softer and noisier there, and a larger file for no more detail.", format!("{:.0} %", share * 100.0), format!("{max:.1}"));
+                let hint = if all_sky { tr("A smaller output size helps; for a panorama up to the zenith, Stereographic or Fisheye enlarges the top of the sky much less than this projection.") } else { tr("A smaller output size helps.") };
+                ui.add(egui::Label::new(egui::RichText::new(format!("{text} {hint}")).color(Color32::from_rgb(220, 120, 0)).size(12.5)).wrap());
+            }
+        }
         // Live estimate of what saving needs, against what is free (wrapped:
         // a long line would widen the panel over the preview).
         {
@@ -3075,7 +3283,7 @@ impl StitchTab {
             }
         }
         ui.horizontal_wrapped(|ui| {
-            for (t, pct) in [("¼", 25.0), ("½", 50.0), (tr("full"), 100.0), ("2×", 200.0)] {
+            for (t, pct) in [("¼", 25.0), ("½", 50.0), (tr("full"), 100.0)] {
                 if ui.selectable_label(self.p.out_pct == pct, t).clicked() {
                     self.p.out_pct = pct;
                 }
@@ -3112,7 +3320,7 @@ impl StitchTab {
 
     fn ask_open_project(&mut self) {
         if self.dialog.is_none() {
-            self.dialog = Some((dialogs::pick_open(tr("Open project"), tr("PanoStitch projects"), PROJECT_EXT), "openproj"));
+            self.dialog = Some((dialogs::pick_open(tr("Open project"), tr("PanoStitch projects"), &[PROJECT_EXT, OLD_PROJECT_EXT]), "openproj"));
         }
     }
 
@@ -3444,6 +3652,12 @@ impl StitchTab {
     }
 
     /// The source masks of the images `vis` as soft rasters for rendering (None when there are none).
+    /// Where each of `vis` gives way to the others: its removed trails.
+    fn avoid_job(&self, vis: &[usize]) -> Vec<Option<Arc<crate::image::Gray>>> {
+        let v: Vec<Option<Arc<crate::image::Gray>>> = vis.iter().map(|&i| trails::avoid_raster(&self.items[i].trails, self.items[i].img.h, self.items[i].img.w).map(Arc::new)).collect();
+        if v.iter().any(|a| a.is_some()) { v } else { Vec::new() }
+    }
+
     fn force_job(&self, vis: &[usize]) -> Option<Arc<Vec<Option<Arc<crate::image::Gray>>>>> {
         let v: Vec<Option<Arc<crate::image::Gray>>> = vis.iter().map(|&i| mask_raster(&self.items[i].mask, self.items[i].img.h, self.items[i].img.w).map(Arc::new)).collect();
         v.iter().any(|m| m.is_some()).then(|| Arc::new(v))
@@ -3949,9 +4163,10 @@ impl StitchTab {
         let mfp = hash_of(&format!("{:?}{}{box_:?}{scale}", self.items.iter().map(|it| (it.mask.len(), it.mask.iter().map(|d| d.x + d.y + d.r).sum::<f64>())).collect::<Vec<_>>(), self.pano_version));
         if self.mask_tex.as_ref().map(|m| m.0) != Some(mfp) {
             let force = self.force_job(&vis);
+            let avoid = self.avoid_job(&vis);
             let gv: Vec<M3> = vis.iter().map(|&i| g[i]).collect();
             let sizes: Vec<(usize, usize)> = vis.iter().map(|&i| (self.items[i].img.h, self.items[i].img.w)).collect();
-            let cp = ComposeParams { scale, projection: self.p.proj, f, c, lenses: vis.iter().map(|&i| lens[i]).collect(), force, ..Default::default() };
+            let cp = ComposeParams { scale, projection: self.p.proj, f, c, lenses: vis.iter().map(|&i| lens[i]).collect(), force, avoid, ..Default::default() };
             let mut labels = Vec::new();
             let tex = source_map(&gv, &sizes, box_, &cp).filter(|m| m.0 == pw && m.1 == ph).map(|(w, h, fi, fm)| {
                 let mut rgba = vec![0u8; w * h * 4];
@@ -4243,7 +4458,7 @@ impl StitchTab {
             if ui.selectable_label(self.mask_edit.is_some(), tr("✐ Source masks")).on_hover_text(tr("Paint where a chosen image must be used, e.g. the one frame where a moving tree, person or car is sharp, or where the blend left a ghost. Each image has its own mask; paint as many as needed")).clicked() {
                 self.toggle_masks();
             }
-            if ui.selectable_label(self.p.autofill, tr("◧ Fill empty areas")).on_hover_text(tr("Auto-complete, as in Microsoft ICE: the parts of the frame no photo covers (the empty corners and edges, inside the crop frame if there is one) are filled with made-up sky and ground that continue what is around them, with stars and grain copied from the photos. In the preview and when saving. Made up: check it before you publish, and say so where it matters.")).clicked() {
+            if ui.selectable_label(self.p.autofill, tr("◧ Fill empty areas")).on_hover_text(tr("Auto-complete, as in Microsoft ICE: the parts of the frame no photo covers (the empty corners and edges, inside the crop frame if there is one) are filled with made-up sky and ground that continue what is around them, with stars and grain copied from the photos. In the preview and when saving. Made up: check it before you publish, and say so where it matters. A FITS or XISF file then gets no sky coordinates.")).clicked() {
                 self.p.autofill = !self.p.autofill;
                 self.status = if self.p.autofill { tr("The empty areas are filled (in the preview and when saving).") } else { tr("The empty areas are left empty.") }.into();
                 self.request_preview();
@@ -4260,6 +4475,15 @@ impl StitchTab {
                 self.step(true);
             }
         });
+        if self.p.autofill {
+            // Made-up content: say so plainly, most of all for the night sky.
+            let text = if self.show.night {
+                tr("⚠ Fill empty areas is on: the filled parts (sky, stars, ground) are made up, not photographed. Do not show them as real sky. The saved file gets no sky coordinates (plate solving).")
+            } else {
+                tr("⚠ Fill empty areas is on: the filled parts are made up, not photographed. Check them before you publish, and say so where it matters.")
+            };
+            ui.add(egui::Label::new(egui::RichText::new(text).color(Color32::from_rgb(220, 120, 0)).size(12.5)).wrap());
+        }
         if self.horizon_edit.is_some() {
             self.horizon_tools(ui);
         }
@@ -4365,7 +4589,42 @@ impl StitchTab {
             }
             _ => {}
         }
-        let s = image_view(ui, &mut self.vstate, (w, h), &[(&tex, [0.5, w + 0.5, 0.5, h + 0.5])], true);
+        let drawing = self.trail_draw;
+        let s = image_view(ui, &mut self.vstate, (w, h), &[(&tex, [0.5, w + 0.5, 0.5, h + 0.5])], !drawing);
+        if self.trails_open || drawing {
+            // Trails: continuous pixel positions (the view's are 0.5 more).
+            let p = ui.painter().with_clip_rect(s.rect);
+            let at = |q: Pt| s.to_screen(q[0] + 0.5, q[1] + 0.5);
+            for t in it.trails.iter() {
+                let col = if t.on { Color32::from_rgba_unmultiplied(60, 255, 120, 150) } else { Color32::from_rgba_unmultiplied(200, 200, 200, 110) };
+                p.line_segment([at(t.a), at(t.b)], Stroke::new((t.width as f32 * s.zoom).max(1.5), col));
+            }
+            if drawing {
+                let img_at = |pos: Pos2| { let (x, y) = s.to_image(pos); [x - 0.5, y - 0.5] };
+                if s.resp.drag_started_by(egui::PointerButton::Primary) {
+                    self.trail_drag = s.resp.interact_pointer_pos().map(img_at);
+                }
+                if let (Some(a), Some(pos)) = (self.trail_drag, s.resp.interact_pointer_pos().or(s.resp.hover_pos())) {
+                    let b = img_at(pos);
+                    p.line_segment([at(a), at(b)], Stroke::new((self.trail_width as f32 * s.zoom).max(1.5), Color32::from_rgba_unmultiplied(255, 200, 60, 140)));
+                    if s.resp.drag_stopped() {
+                        self.trail_drag = None;
+                        if (b[0] - a[0]).hypot(b[1] - a[1]) > 3.0 && !self.busy {
+                            let mut all = it.trails.as_ref().clone();
+                            all.push(Trail { a, b, width: self.trail_width, on: true, manual: true });
+                            self.set_trails(i, all);
+                            if self.pano.is_some() {
+                                self.request_preview();
+                            }
+                        }
+                    }
+                }
+                if s.resp.hovered() {
+                    ctx.set_cursor_icon(egui::CursorIcon::Crosshair);
+                }
+            }
+        }
+        let it = &self.items[i];
         if self.overlays {
             if let Some(f) = &it.feats {
                 let p = ui.painter().with_clip_rect(s.rect);
@@ -4714,13 +4973,33 @@ impl StitchTab {
     }
     /// panocli: change the pre-edit of all photos (a project's groups keep
     /// theirs) and pre-edit the photos it changes; false: none changed.
-    pub fn cli_pre(&mut self, f: impl FnOnce(&mut PreEdit)) -> bool {
+    pub fn cli_pre(&mut self, f: impl FnOnce(&mut PreEdit), hot: Option<bool>) -> bool {
         f(&mut self.pre.all);
+        if let Some(h) = hot {
+            self.pre.hot = h;
+        }
         if self.pre_pending().is_empty() {
             return false;
         }
         self.pre_apply();
         true
+    }
+    /// The trails of each photo.
+    pub fn t_trails(&self) -> Vec<Vec<Trail>> {
+        self.items.iter().map(|it| it.trails.as_ref().clone()).collect()
+    }
+    pub fn t_set_trails(&mut self, i: usize, t: Vec<Trail>) {
+        self.set_trails(i, t);
+    }
+    pub fn t_item_img(&self, i: usize) -> Arc<Img> {
+        self.items[i].img.clone()
+    }
+    pub fn t_hot(&self, i: usize) -> usize {
+        self.items[i].hot.len()
+    }
+    /// How much saving enlarges the photos (see `render::enlargement`).
+    pub fn t_enlargement(&mut self) -> Option<(f64, f64)> {
+        self.enlargement()
     }
     pub fn t_pre(&mut self) -> &mut PreEdits {
         &mut self.pre
@@ -4743,6 +5022,10 @@ impl StitchTab {
     /// The selected photo is shown with the pre-edit being set.
     pub fn t_pre_previewed(&self) -> bool {
         self.pre_view.as_ref().is_some_and(|v| v.tex.is_some())
+    }
+    /// (height, width) of image i as loaded.
+    pub fn t_item_size(&self, i: usize) -> (usize, usize) {
+        (self.items[i].img.h, self.items[i].img.w)
     }
     pub fn t_pre_pending(&self) -> usize {
         self.pre_pending().len()
@@ -5022,6 +5305,41 @@ impl StitchTab {
         (0..self.items.len()).filter(|&i| self.items[i].pre != self.pre.of(&self.items[i].path)).collect()
     }
 
+    /// Hot pixels of each sensor position, from all photos.
+    fn hot_maps(&self) -> HashMap<SensorKey, Arc<Vec<u32>>> {
+        let all: Vec<(SensorKey, Arc<Vec<HotCand>>)> = self.items.iter().map(|it| (it.sensor, it.hot_cands.clone())).collect();
+        crate::stitcher::pre::hot_maps(&all)
+    }
+
+    /// Switch trails of photo `i` on or off, add or delete them: the photo is
+    /// painted over again (also in the undo steps, which share it).
+    pub fn set_trails(&mut self, i: usize, new: Vec<Trail>) {
+        let Some(it) = self.items.get(i) else { return };
+        if *it.trails == new {
+            return;
+        }
+        let mut img = it.img.as_ref().clone();
+        for p in it.trail_px.iter().rev() {
+            trails::restore(&mut img, p);
+        }
+        let px: Vec<trails::Patch> = new.iter().filter(|t| t.on).map(|t| trails::inpaint(&mut img, t, 1.0)).collect();
+        let img = Arc::new(img);
+        let (disp, f) = disp_of(&img);
+        let (path, new, px) = (it.path.clone(), Arc::new(new), Arc::new(px));
+        // What was measured on it stays: a thin line changes the features,
+        // stars and sky of a photo too little to match it again.
+        let fix = |it: &mut Item| {
+            if it.path == path {
+                (it.img, it.disp, it.f, it.trails, it.trail_px) = (img.clone(), disp.clone(), f, new.clone(), px.clone());
+            }
+        };
+        fix(&mut self.items[i]);
+        for s in self.undo.iter_mut().chain(self.redo.iter_mut()).map(|u| &mut u.0).chain(self.committed.as_mut().map(|c| &mut c.1)) {
+            s.items.iter_mut().for_each(fix);
+        }
+        self.committed = None;
+    }
+
     /// The photos of the group being edited (all photos: those in no group).
     fn pre_members(&self) -> Vec<usize> {
         (0..self.items.len()).filter(|&i| self.pre.group_of(&self.items[i].path) == self.pre_sel).collect()
@@ -5029,31 +5347,34 @@ impl StitchTab {
 
     /// Read the photos whose pre-edit changed again, and pre-edit them.
     fn pre_apply(&mut self) {
-        let todo: Vec<(usize, String, PreEdit, f64)> = self
+        let maps = if self.pre.hot { self.hot_maps() } else { HashMap::new() };
+        let todo: Vec<(usize, String, PreEdit, f64, LoadOptions, Arc<Vec<u32>>, Arc<Vec<Trail>>)> = self
             .pre_pending()
             .into_iter()
             .map(|i| {
                 let it = &self.items[i];
                 // Memory to decode it (as when loading).
                 let per_px = if io::is_raw(&it.path) { 48.0 } else { 20.0 };
-                (i, it.path.clone(), self.pre.of(&it.path), per_px * (it.img.w * it.img.h) as f64 * it.native * it.native)
+                let hot = maps.get(&it.sensor).cloned().unwrap_or_default();
+                (i, it.path.clone(), self.pre.of(&it.path), per_px * (it.img.w * it.img.h) as f64 * it.native * it.native, it.load_options(self.p.decoder, false), hot, it.trails.clone())
             })
             .collect();
         if todo.is_empty() {
             self.status = tr("The photos already have these pre-edits.").into();
             return;
         }
-        let opt = LoadOptions { decoder: self.p.decoder, half: self.p.half, ..Default::default() };
         let n = todo.len();
         self.spawn(&crate::trf!("Pre-editing {} photo(s)…", n), move |tx| {
             let done = AtomicUsize::new(0);
             // Each is sent as soon as it is done: its old version is freed at once.
-            let res = crate::sys::map_in_memory(&todo, |t| t.3, |(i, p, pre, _)| {
-                let r = io::load_any(p, &opt).map(|img| {
-                    let img = Arc::new(pre.apply(&img, io::is_astro(p)));
-                    let f = (DISP_MAX as f64 / img.w.max(img.h) as f64).min(1.0);
-                    let (disp, f) = if f < 0.6 { (Arc::new(resize(&img, f)), f) } else { (img.clone(), 1.0) };
-                    let _ = tx.send(Msg::PreApplied(*i, p.clone(), img, disp, f, *pre));
+            let res = crate::sys::map_in_memory(&todo, |t| t.3, |(i, p, pre, _, opt, hot, tr_)| {
+                let r = io::load_any(p, opt).map(|img| {
+                    let w = img.w;
+                    let mut img = crate::stitcher::pre::develop(img, pre, hot, w, 1.0, io::is_astro(p));
+                    let px: Vec<trails::Patch> = tr_.iter().filter(|t| t.on).map(|t| trails::inpaint(&mut img, t, 1.0)).collect();
+                    let img = Arc::new(img);
+                    let (disp, f) = disp_of(&img);
+                    let _ = tx.send(Msg::PreApplied(*i, p.clone(), img, disp, f, *pre, hot.clone(), Arc::new(px)));
                 });
                 let k = done.fetch_add(1, Relaxed) + 1;
                 let _ = tx.send(Msg::Status(crate::trf!("Pre-editing {}/{}: {}", k, n, basename(p))));
@@ -5068,19 +5389,17 @@ impl StitchTab {
     /// the undo steps, so that the old one is freed). What was measured on it
     /// is found again; its brightness and gradient corrections start afresh
     /// where the pre-edit changes them.
-    fn pre_replace(&mut self, i: usize, path: &str, img: Arc<Img>, disp: Arc<Img>, f: f64, pre: PreEdit) {
+    #[allow(clippy::too_many_arguments)]
+    fn pre_replace(&mut self, i: usize, path: &str, img: Arc<Img>, disp: Arc<Img>, f: f64, pre: PreEdit, hot: Arc<Vec<u32>>, px: Arc<Vec<trails::Patch>>) {
         let fix = |it: &mut Item| {
             if it.path != path {
                 return;
             }
             let old = it.pre;
-            (it.img, it.disp, it.f, it.pre) = (img.clone(), disp.clone(), f, pre);
+            (it.img, it.disp, it.f, it.pre, it.hot, it.trail_px) = (img.clone(), disp.clone(), f, pre, hot.clone(), px.clone());
             (it.feats, it.featkey, it.stars, it.sky_map) = (None, None, None, None);
             if (old.ev, old.temperature, old.tint) != (pre.ev, pre.temperature, pre.tint) {
                 it.gain = 1.0;
-            }
-            if old.gradient != pre.gradient {
-                it.tilt = [0.0; 2];
             }
         };
         if let Some(it) = self.items.get_mut(i) {
@@ -5195,7 +5514,6 @@ impl StitchTab {
                     }
                 }
             });
-            let night = self.show.night;
             let e = self.pre_edit_mut();
             egui::Grid::new("pre_light").num_columns(2).show(ui, |ui| {
                 slider(ui, tr("Exposure (EV)"), &mut e.ev, -3.0..=3.0, 0.05, 0.0);
@@ -5203,12 +5521,14 @@ impl StitchTab {
             let mut fp = crate::finish::FinishParams { temperature: e.temperature, tint: e.tint, ..Default::default() };
             super::finish::temperature_controls(ui, &mut fp, "pre_temp");
             (e.temperature, e.tint) = (fp.temperature, fp.tint);
-            egui::Grid::new("pre_noise").num_columns(2).show(ui, |ui| {
-                slider(ui, tr("Noise reduction"), &mut e.noise, 0.0..=1.0, 0.01, 0.0);
-                slider(ui, tr("Colour noise"), &mut e.color_noise, 0.0..=1.0, 0.01, 0.0);
-            });
-            if night || e.gradient {
-                ui.checkbox(&mut e.gradient, tr("take out the sky's gradient")).on_hover_text(tr("Light pollution or moonlight across the sky of each photo is evened out (the sky is found by itself; photos without sky stay as they are)"));
+            if self.show.night || self.pre.hot {
+                ui.horizontal_wrapped(|ui| {
+                    ui.checkbox(&mut self.pre.hot, tr("Take out hot pixels")).on_hover_text(tr("Pixels of the sensor that are always bright (long exposures): found where the same pixel sticks out in at least half of the photos, which the stars do not (the camera turns between them). For all photos."));
+                    let n = self.items.iter().filter(|it| it.pre.hot).map(|it| it.hot.len()).max().unwrap_or(0);
+                    if n > 0 {
+                        ui.weak(crate::trf!("{} found", n));
+                    }
+                });
             }
             let pending = self.pre_pending().len();
             ui.horizontal_wrapped(|ui| {
@@ -5227,6 +5547,113 @@ impl StitchTab {
         self.pre_open = r.body_returned.is_some();
         if !self.pre_open {
             self.pre_view = None;
+        }
+    }
+
+    /// Look for trails in all photos, in the background.
+    pub fn find_trails(&mut self) {
+        let imgs: Vec<(String, Arc<Img>)> = self.items.iter().map(|it| (it.path.clone(), it.img.clone())).collect();
+        let n = imgs.len();
+        if n == 0 {
+            return;
+        }
+        self.spawn(&crate::trf!("Looking for trails in {} photo(s)…", n), move |tx| {
+            let done = AtomicUsize::new(0);
+            let found: Vec<(String, Vec<Trail>)> = imgs
+                .par_iter()
+                .map(|(p, img)| {
+                    let t = trails::find(img);
+                    let k = done.fetch_add(1, Relaxed) + 1;
+                    let _ = tx.send(Msg::Status(crate::trf!("Looking for trails {}/{}: {}", k, n, basename(p))));
+                    (p.clone(), t)
+                })
+                .filter(|(_, t)| !t.is_empty())
+                .collect();
+            Ok(Msg::TrailsFound(found, n))
+        });
+    }
+
+    /// The "Satellite and aircraft trails" section (Night mode).
+    fn trails_section(&mut self, ui: &mut egui::Ui) {
+        let r = egui::CollapsingHeader::new(egui::RichText::new(tr("Satellite and aircraft trails")).strong()).id_salt("trails").default_open(false).show(ui, |ui| {
+            ui.label(egui::RichText::new(tr("Trails are painted over with the sky beside them; where another photo shows the same place, the panorama takes it from there. Switch off what is not a trail.")).weak().size(12.5));
+            if self.busy {
+                // The photos may be replaced meanwhile (pre-edits).
+                ui.disable();
+            }
+            ui.horizontal_wrapped(|ui| {
+                if ui.button(tr("Find trails")).on_hover_text(tr("Looks for straight lines brighter than the sky in every photo (a few tenths of a second each)")).clicked() {
+                    self.find_trails();
+                }
+                let b = ui.selectable_label(self.trail_draw, tr("✎ Draw a trail"));
+                if b.on_hover_text(tr("Drag along a trail the search missed, on the selected photo in the Image view")).clicked() {
+                    self.trail_draw = !self.trail_draw;
+                    if self.trail_draw {
+                        self.view = ViewKind::Image;
+                    }
+                }
+            });
+            if self.trail_draw {
+                egui::Grid::new("trail_w").num_columns(2).show(ui, |ui| {
+                    slider(ui, tr("Width (px)"), &mut self.trail_width, 2.0..=60.0, 0.5, 8.0);
+                });
+            }
+            let total: usize = self.items.iter().map(|it| it.trails.len()).sum();
+            if total == 0 {
+                ui.weak(tr("No trails yet."));
+                return;
+            }
+            ui.horizontal(|ui| {
+                for (label, on) in [(tr("All on"), true), (tr("All off"), false)] {
+                    if ui.button(label).clicked() {
+                        for i in 0..self.items.len() {
+                            let mut v = self.items[i].trails.as_ref().clone();
+                            v.iter_mut().for_each(|t| t.on = on);
+                            self.set_trails(i, v);
+                        }
+                        if self.pano.is_some() {
+                            self.request_preview();
+                        }
+                    }
+                }
+            });
+            let mut change: Option<(usize, Vec<Trail>)> = None;
+            egui::ScrollArea::vertical().id_salt("trail_list").max_height(220.0).show(ui, |ui| {
+                for (i, it) in self.items.iter().enumerate() {
+                    for (k, t) in it.trails.iter().enumerate() {
+                        ui.horizontal(|ui| {
+                            let mut on = t.on;
+                            if ui.checkbox(&mut on, "").changed() {
+                                let mut v = it.trails.as_ref().clone();
+                                v[k].on = on;
+                                change = Some((i, v));
+                            }
+                            let what = if t.manual { tr("drawn") } else { tr("found") };
+                            let text = format!("{} · {} · {} px, {}", i + 1, basename(&it.path), t.length().round(), what);
+                            if ui.selectable_label(self.sel == i, text).on_hover_text(tr("Show this photo")).clicked() {
+                                self.sel = i;
+                                self.selected = [i].into_iter().collect();
+                                self.view = ViewKind::Image;
+                            }
+                            if ui.small_button("✖").on_hover_text(tr("Delete this trail")).clicked() {
+                                let mut v = it.trails.as_ref().clone();
+                                v.remove(k);
+                                change = Some((i, v));
+                            }
+                        });
+                    }
+                }
+            });
+            if let Some((i, v)) = change {
+                self.set_trails(i, v);
+                if self.pano.is_some() {
+                    self.request_preview();
+                }
+            }
+        });
+        self.trails_open = r.body_returned.is_some();
+        if !self.trails_open {
+            self.trail_draw = false;
         }
     }
 
@@ -5252,7 +5679,7 @@ impl StitchTab {
             if let Some(v) = self.pre_view.as_mut() {
                 v.requested = true;
             }
-            let opt = LoadOptions { decoder: self.p.decoder, half: self.p.half, ..Default::default() };
+            let opt = self.items[i].load_options(self.p.decoder, false);
             let tx = self.tx.clone();
             let p = path.clone();
             loads.fetch_add(1, Relaxed);

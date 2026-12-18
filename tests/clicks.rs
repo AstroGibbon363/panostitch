@@ -137,6 +137,16 @@ impl W {
             self.click(r.expect("section shown").center());
         }
     }
+    /// Open every closed section of this name (a tab has several "Advanced").
+    fn open_all(&mut self, label: &str) {
+        for _ in 0..12 {
+            let n = self.nodes.iter().find(|(_, n)| n.role() == Role::DisclosureTriangle && n.label() == Some(label) && n.is_expanded() != Some(true)).and_then(|(_, n)| rect_of(n));
+            match n {
+                Some(r) => self.click(r.center()),
+                None => return,
+            }
+        }
+    }
     /// Drop files on the window, as from a file manager.
     fn drop_files(&mut self, paths: &[String]) {
         let dropped_files = paths.iter().map(|p| std::sync::Arc::new(Dropped(p.into())) as egui::DroppedFileHandle).collect();
@@ -282,7 +292,9 @@ fn horizon_and_centre_by_clicks() {
     assert!(w.app.stitch.t_autofill(), "{}", w.app.stitch.t_status());
     assert!(w.app.stitch.t_pano_size().is_some() && !w.app.stitch.t_status().starts_with("Error"), "{}", w.app.stitch.t_status());
 
-    // Every slider shown with the panorama (projection, vignetting, exposure …).
+    // Every slider shown with the panorama (projection, vignetting, exposure …), the advanced ones too.
+    w.open_all("Advanced");
+    w.section("Fix one photo");
     let n = w.double_click_sliders("stitch tab with a panorama", false);
     assert!(n > 10, "{n} sliders");
 }
@@ -638,6 +650,11 @@ fn stacking_and_post_processing_by_clicks() {
 
     // Mask 3, chosen by a click, gets the strokes; the sky / foreground mask stays as it was.
     let before = w.app.finish.t_local().mask.clone();
+    // Masks 3 … 5 are hidden until ✚ Mask adds one.
+    assert!(w.find_button("Mask 3").is_none(), "mask 3 shown before ✚ Mask");
+    w.button("✚ Mask");
+    w.frames(2);
+    assert!(w.find_button("Mask 4").is_none(), "✚ Mask added more than one");
     w.button("Mask 3");
     w.app.finish.t_brush(5.0, 0.0, 100.0);
     w.frames(2);
@@ -883,4 +900,118 @@ fn pre_edits_by_clicks() {
     assert_eq!(w2.app.stitch.t_pre_applied()[2].ev, set);
     assert!((w2.app.stitch.t_item_mean(2)[1] - after[2][1]).abs() < 1e-4);
     assert_eq!(w2.app.stitch.t_pre_pending(), 0);
+}
+
+/// Ignore EXIF orientation in the Panorama tab, by its check box: a photo
+/// tagged "turn 90°" loads as stored; folders among the dropped files are
+/// left out without an error.
+#[test]
+fn panorama_ignores_exif_orientation_by_click() {
+    let dir = tempfile::tempdir().unwrap();
+    let plain = dir.path().join("plain.jpg").to_string_lossy().to_string();
+    panostitch::io::save_image(&plain, &Img::from_fn(40, 60, |_, x| if x < 10 { [1.0; 3] } else { [0.1; 3] }), 95).unwrap();
+    let mut bytes = std::fs::read(&plain).unwrap();
+    // APP1 Exif segment, big-endian TIFF with one entry: Orientation (0x0112) = 6.
+    let mut seg = b"Exif\x00\x00MM\x00\x2a\x00\x00\x00\x08".to_vec();
+    seg.extend([0, 1, 0x01, 0x12, 0, 3, 0, 0, 0, 1, 0, 6, 0, 0, 0, 0, 0, 0]);
+    let len = (seg.len() + 2) as u16;
+    let mut app1 = vec![0xFF, 0xE1, (len >> 8) as u8, len as u8];
+    app1.extend(seg);
+    bytes.splice(2..2, app1);
+    let tagged = dir.path().join("phone.jpg").to_string_lossy().to_string();
+    std::fs::write(&tagged, &bytes).unwrap();
+    std::fs::create_dir(dir.path().join("bad")).unwrap();
+    let bad = dir.path().join("bad").to_string_lossy().to_string();
+
+    let mut w = W::new(vec![]);
+    w.drop_files(&[tagged.clone(), bad.clone()]);
+    w.idle("loading");
+    assert_eq!(w.app.stitch.t_item_size(0), (60, 40), "turned upright by its tag");
+    assert!(!w.app.stitch.t_status().contains("Skipped"), "{}", w.app.stitch.t_status());
+    w.open_all("Advanced");
+    assert!(w.checkbox("Ignore EXIF orientation"));
+    w.drop_files(&[tagged]);
+    w.idle("loading");
+    assert_eq!(w.app.stitch.t_items(), 2);
+    assert_eq!(w.app.stitch.t_item_size(1), (40, 60), "loaded as stored");
+}
+
+/// Satellite trails by clicks: Find trails lists the trail of the photo that
+/// has one and paints it over; its check box brings it back; a trail drawn
+/// with the mouse on the Image view is added and painted over too.
+#[test]
+fn satellite_trails_by_clicks() {
+    let dir = tempfile::tempdir().unwrap();
+    let (h, w) = (400usize, 600usize);
+    let sky = |seed: u64, trail: bool| {
+        let mut rng = ChaCha8Rng::seed_from_u64(seed);
+        let noise: Vec<f32> = (0..h * w).map(|_| rng.gen_range(-0.02f32..0.02)).collect();
+        Img::from_fn(h, w, |y, x| {
+            let (xf, yf) = (x as f64 + 0.5, y as f64 + 0.5);
+            // (50, 80) → (550, 300), 3 px wide.
+            let (dx, dy) = (500.0, 220.0);
+            let l = (dx * dx + dy * dy as f64).sqrt();
+            let t = ((xf - 50.0) * dx + (yf - 80.0) * dy) / l;
+            let d = (-(xf - 50.0) * dy + (yf - 80.0) * dx) / l;
+            let tr = if trail && (0.0..=l).contains(&t) { 0.08 * (-(d * d) / 2.0).exp() as f32 } else { 0.0 };
+            let v = 0.1 + noise[y * w + x] + tr;
+            [v, v, v]
+        })
+    };
+    let paths: Vec<String> = (0..2).map(|k| dir.path().join(format!("sky{k}.tif")).to_string_lossy().to_string()).collect();
+    panostitch::io::save_image(&paths[0], &sky(1, false), 95).unwrap();
+    panostitch::io::save_image(&paths[1], &sky(2, true), 95).unwrap();
+    let mut w = W::new(vec![]);
+    w.drop_files(&paths);
+    w.idle("loading");
+    assert_eq!(w.app.stitch.t_items(), 2);
+    let on_trail = |w: &W| w.app.stitch.t_item_img(1).at(190, 300)[0];
+    assert!(on_trail(&w) > 0.15, "the trail is there: {}", on_trail(&w));
+    w.section("Satellite and aircraft trails");
+    w.button("Find trails");
+    w.idle("finding trails");
+    let t = w.app.stitch.t_trails();
+    assert!(t[0].is_empty(), "{:?}", t[0]);
+    assert_eq!(t[1].len(), 1, "{:?}", t[1]);
+    assert!(t[1][0].on);
+    assert!(on_trail(&w) < 0.13, "painted over: {}", on_trail(&w));
+    // Its check box (no label: the photo's name beside it selects the photo).
+    let boxes: Vec<egui::Rect> = w.nodes.iter().filter(|(_, n)| n.role() == Role::CheckBox && n.label().is_none_or(|l| l.is_empty())).filter_map(|(_, n)| rect_of(n)).collect();
+    assert_eq!(boxes.len(), 1, "{}", w.dump());
+    w.click(boxes[0].center());
+    assert!(!w.app.stitch.t_trails()[1][0].on);
+    assert!(on_trail(&w) > 0.15, "back: {}", on_trail(&w));
+    // Draw one more on that photo, shown in the Image view (a click on its row).
+    w.button_starting("2 · sky1");
+    w.button("✎ Draw a trail");
+    let (a, b) = (egui::pos2(1000.0, 520.0), egui::pos2(1300.0, 560.0));
+    w.frame(vec![egui::Event::PointerMoved(a)], 1.0);
+    w.press(a, egui::PointerButton::Primary, true, 0.05);
+    for k in 1..=10 {
+        let p = a + (b - a) * (k as f32 / 10.0);
+        w.frame(vec![egui::Event::PointerMoved(p)], 0.03);
+    }
+    w.press(b, egui::PointerButton::Primary, false, 0.05);
+    w.frames(3);
+    let t = w.app.stitch.t_trails();
+    assert!(t[0].is_empty(), "drawn on the selected photo only: {t:?}");
+    assert_eq!(t[1].len(), 2, "{t:?}");
+    assert!(t[1][1].manual && t[1][1].on && t[1][1].length() > 20.0, "{:?}", t[1][1]);
+    // Kept in the project, and painted over again when it is opened.
+    let proj = dir.path().join("sky.panoproj").to_string_lossy().to_string();
+    w.app.stitch.save_project(&proj).unwrap();
+    let mut w2 = W::new(vec![]);
+    w2.app.stitch.open_project(&proj);
+    w2.idle("opening");
+    let t2 = w2.app.stitch.t_trails();
+    assert_eq!(t2.len(), 2);
+    assert_eq!(t2[1].len(), 2);
+    for (a, b) in t[1].iter().zip(&t2[1]) {
+        assert!((a.a[0] - b.a[0]).abs() < 1e-6 && a.on == b.on && a.manual == b.manual && (a.width - b.width).abs() < 1e-9, "{a:?} {b:?}");
+    }
+    assert!(on_trail(&w2) > 0.15, "the switched-off trail stays: {}", on_trail(&w2));
+    let p = t2[1][1].a;
+    let q = t2[1][1].b;
+    let mid = (((p[1] + q[1]) / 2.0) as usize, ((p[0] + q[0]) / 2.0) as usize);
+    assert!((w2.app.stitch.t_item_img(1).at(mid.0, mid.1)[0] - w.app.stitch.t_item_img(1).at(mid.0, mid.1)[0]).abs() < 1e-6, "the drawn one painted over again");
 }

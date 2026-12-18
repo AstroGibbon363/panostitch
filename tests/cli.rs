@@ -107,7 +107,7 @@ fn pano_from_the_command_line() {
         panostitch::io::save_panorama(&pj(d, &format!("shots/frame{k}.png")), &sc.crop(0, 500, k * 400, k * 400 + 500)).unwrap();
     }
     let out = pj(d, "pano.tif");
-    let proj = pj(d, "pano.panoproj");
+    let proj = pj(d, "pano.ppr");
     let (ok, t) = panocli(&["pano", &pj(d, "shots"), "--projection", "cylindrical", "--vignetting", "--crop", "--size", "50", "--save-project", &proj, "-o", &out], cfg.path());
     assert!(ok, "{t}");
     let (w, h) = size_of(&out);
@@ -147,7 +147,9 @@ fn pano_from_the_command_line() {
     assert!(ok, "{t}");
     assert!(mean(&bright) > 1.15 * mean(&plain), "{} vs {}", mean(&bright), mean(&plain));
     assert!(std::fs::read_to_string(&pre_proj).unwrap().contains("[pre_edit.all]"));
-    let (ok, t) = panocli(&["pano", &pj(d, "shots"), "--pre-noise", "x"], cfg.path());
+    // --pre-noise was removed: old scripts still run, with a note.
+    assert!(t.contains("--pre-noise is no longer supported"), "{t}");
+    let (ok, t) = panocli(&["pano", &pj(d, "shots"), "--pre-ev", "x"], cfg.path());
     assert!(!ok, "{t}");
 
     // One image is not a panorama.
@@ -398,7 +400,8 @@ fn options_win_and_failures_are_reported() {
     for k in 0..3 {
         panostitch::io::save_panorama(&pj(d, &format!("shots/frame{k}.png")), &sc.crop(0, 500, k * 400, k * 400 + 500)).unwrap();
     }
-    let (p1, p2) = (pj(d, "one.panoproj"), pj(d, "two.panoproj"));
+    // The old extension still opens (projects saved before v0.5).
+    let (p1, p2) = (pj(d, "one.panoproj"), pj(d, "two.ppr"));
     let (ok, t) = panocli(&["pano", &pj(d, "shots"), "--no-gradients", "--size", "30", "--save-project", &p1, "-o", &pj(d, "one.jpg")], cfg.path());
     assert!(ok, "{t}");
     let (ok, t) = panocli(&["pano", &p1, "--save-project", &p2, "-o", &pj(d, "two.jpg")], cfg.path());

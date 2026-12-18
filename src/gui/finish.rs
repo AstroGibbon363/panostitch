@@ -122,6 +122,8 @@ pub struct FinishTab {
     mask: MaskEditor,
     /// Which of them the sliders show: 0 sky, 1 foreground.
     local_k: usize,
+    /// How many of masks 3 … 5 were added with ✚ Mask (used ones are shown anyway).
+    extra_masks: usize,
     // Undo / redo: the last recorded state, a change waiting to settle, the steps.
     committed: Option<Snap>,
     pending: Option<(Snap, std::time::Instant)>,
@@ -199,6 +201,7 @@ impl Default for FinishTab {
             curve_ch: 0,
             mask: MaskEditor::new(false),
             local_k: 0,
+            extra_masks: 0,
             committed: None,
             pending: None,
             undo: Vec::new(),
@@ -790,7 +793,7 @@ impl FinishTab {
         self.status = crate::trf!("Saving {} …", basename(&out));
         let (p, scale, tx) = (self.p.clone(), self.scale, self.tx.clone());
         // Linear only makes sense for linear input (a stretch is chosen).
-        let linear = self.save_linear && p.stretch != StretchMode::Off;
+        let linear = self.save_linear && p.stretch != StretchMode::Off && io::holds_linear(&io::ext_of(&out));
         let (source, camera) = (self.path.clone(), super::CameraData::now());
         // The file keeps the opened one's colour space; a stretch gives linear data the tone
         // curve (FITS / XISF data saved as shown is sRGB, as before).
@@ -1065,7 +1068,7 @@ impl FinishTab {
 
     /// The mask and the sky / foreground looks.
     fn local_ui(&mut self, ui: &mut egui::Ui) {
-        ui.label(egui::RichText::new(tr("Adjust the sky and the foreground separately, on top of everything above: e.g. less noise and smaller stars in the sky, a brighter, warmer foreground. Paint or detect the mask, then set the looks. Masks 3, 4 and 5 are empty at first: paint one where a look of its own should apply, e.g. to fix a gradient at the horizon.")).weak().size(12.0));
+        ui.label(egui::RichText::new(tr("Adjust the sky and the foreground separately, on top of everything above: e.g. less noise and smaller stars in the sky, a brighter, warmer foreground. Paint or detect the mask, then set the looks. ✚ Mask adds a mask of its own (up to three more), e.g. to fix a gradient at the horizon.")).weak().size(12.0));
         if self.mask.painting {
             self.sampling = false;
         }
@@ -1073,12 +1076,19 @@ impl FinishTab {
         ui.horizontal_wrapped(|ui| {
             ui.label(tr("Adjust:"));
             let names = [tr("Sky"), tr("Foreground"), tr("Mask 3"), tr("Mask 4"), tr("Mask 5")];
-            for (k, t) in names.iter().enumerate() {
+            // Masks 3 … 5 only once added (or in use: painted, or with a look).
+            let used = (0..3).rev().find(|&j| self.mask.mask_of(j + 1).any() || finish::look_used(self.local_look(j + 2))).map_or(0, |j| j + 1);
+            let n = self.extra_masks.max(used).max(self.local_k.saturating_sub(1));
+            for (k, t) in names.iter().enumerate().take(2 + n) {
                 let edited = finish::look_used(self.local_look(k));
                 let text = if edited { format!("{t} •") } else { t.to_string() };
                 if ui.selectable_label(self.local_k == k, super::mask::target_text(text, k.saturating_sub(1))).clicked() {
                     self.local_k = k;
                 }
+            }
+            if n < 3 && ui.small_button(tr("✚ Mask")).on_hover_text(tr("Add a mask with a look of its own: paint where it applies")).clicked() {
+                self.extra_masks = n + 1;
+                self.local_k = n + 2;
             }
         });
         let k = self.local_k;
@@ -1203,6 +1213,11 @@ impl FinishTab {
                     ui.selectable_value(&mut self.p.bg_rbf, false, tr("Polynomial")).on_hover_text(tr("A smooth surface: for landscapes (the ground and the sky's edge would bend a flexible one)"));
                     ui.selectable_value(&mut self.p.bg_rbf, true, "RBF").on_hover_text(tr("A flexible surface through samples across the image: follows uneven light pollution; for images that are all sky (deep sky, or a fisheye in fisheye mode)"));
                 });
+                ui.label(egui::RichText::new(if self.p.bg_rbf {
+                    tr("RBF: follows uneven light pollution (a town on one side, patches). Only for pictures that are all sky: with a landscape it bends into the ground and the horizon. If a nebula or the Milky Way gets darker, lower Strength.")
+                } else {
+                    tr("Polynomial: one smooth, gentle gradient over the whole picture. The safe choice with a landscape. Use RBF for an all-sky picture with uneven light pollution.")
+                }).weak().size(12.0));
                 if self.p.fisheye.is_some() {
                     ui.weak(tr("Fisheye mode: measured inside the circle only."));
                 }
@@ -1706,9 +1721,16 @@ pub(crate) fn light_controls(ui: &mut egui::Ui, p: &mut FinishParams, id: &str) 
         slider(ui, tr("Shadows"), &mut p.shadows, FinishParams::default().shadows, -1.0..=1.0, tr("Dark areas (around 25 %): raise to see into the foreground"));
         slider(ui, tr("Whites"), &mut p.whites, FinishParams::default().whites, -1.0..=1.0, tr("White point: raise to make the brightest parts white, lower to keep them from clipping"));
         slider(ui, tr("Blacks"), &mut p.blacks, FinishParams::default().blacks, -1.0..=1.0, tr("Black point: lower for deeper blacks, raise to lift them"));
-        slider(ui, tr("Texture"), &mut p.texture, FinishParams::default().texture, -1.0..=1.0, tr("Fine structure (rock, grass, the Milky Way's grain): raise to bring it out, lower to smooth it. Leaves larger shapes and smooth areas alone"));
-        slider(ui, tr("Clarity"), &mut p.clarity, FinishParams::default().clarity, -1.0..=1.0, tr("Contrast of larger structure in the midtones (dust lanes, clouds, the foreground's shapes): raise for punch, lower for a softer look"));
-        slider(ui, tr("Dehaze"), &mut p.dehaze, FinishParams::default().dehaze, -1.0..=1.0, tr("Takes out haze and the glow of light pollution (raise) or adds haze (lower). Strong values darken thin haze a lot: check the sky's colour after"));
+    });
+    // Texture, Clarity and Dehaze: folded away (they overlap for most pictures).
+    let used = (p.texture, p.clarity, p.dehaze) != (0.0, 0.0, 0.0);
+    let title = if used { format!("{} •", tr("Texture, clarity, dehaze")) } else { tr("Texture, clarity, dehaze").to_string() };
+    egui::CollapsingHeader::new(title).id_salt(format!("{id}_tcd")).default_open(false).show(ui, |ui| {
+        egui::Grid::new(format!("{id}_tcd_grid")).num_columns(2).show(ui, |ui| {
+            slider(ui, tr("Texture"), &mut p.texture, FinishParams::default().texture, -1.0..=1.0, tr("Fine structure (rock, grass, the Milky Way's grain): raise to bring it out, lower to smooth it. Leaves larger shapes and smooth areas alone"));
+            slider(ui, tr("Clarity"), &mut p.clarity, FinishParams::default().clarity, -1.0..=1.0, tr("Contrast of larger structure in the midtones (dust lanes, clouds, the foreground's shapes): raise for punch, lower for a softer look"));
+            slider(ui, tr("Dehaze"), &mut p.dehaze, FinishParams::default().dehaze, -1.0..=1.0, tr("Takes out haze and the glow of light pollution (raise) or adds haze (lower). Strong values darken thin haze a lot: check the sky's colour after"));
+        });
     });
     if ui.small_button(tr("Reset light")).clicked() {
         (p.exposure, p.contrast, p.highlights, p.midtones, p.shadows, p.whites, p.blacks) = (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0);

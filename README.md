@@ -69,12 +69,12 @@ with `--help`; the exit code is 0 when the file was written.
 
 | Command | Does what |
 |---|---|
-| `panocli pano IMAGES…` | Panorama (images, a folder, or a `.panoproj`) |
+| `panocli pano IMAGES…` | Panorama (images, a folder, or a `.ppr`) |
 | `panocli stack LIGHTS…` | Star stacking, calibration, filters and narrowband (also `panostack`) |
 | `panocli combine STACKS…` | Mono stacks of several filters into one colour image |
 | `panocli finish IMAGE` | Post-processing: a saved preset, stretch, light, colour, size |
 | `panocli timelapse FRAMES…` | Timelapse video (MP4, WebM, GIF) or numbered images |
-| `panocli run PROJECT` | A project saved in the window (`.panoproj`, `.stackproj`, `.tlproj`) |
+| `panocli run PROJECT` | A project saved in the window (`.ppr`, `.stackproj`, `.tlproj`) |
 
 ```
 # Panoramas
@@ -82,7 +82,7 @@ panocli pano shots/ -o pano.tif
 panocli pano phone/*.jpg --preset handheld --pairs -o cafe.jpg
 panocli pano *.NEF --preset astro --projection spherical --auto-horizon \
         --vignetting --crop -o milky_way.tif
-panocli run pano.panoproj -o pano.tif
+panocli run pano.ppr -o pano.tif
 
 # Star stacking
 panocli stack --preset milky-way --darks darks/ -o night.tif lights/

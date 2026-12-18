@@ -193,11 +193,16 @@ fn spread(img: &Img, y: usize, x: usize) -> f32 {
 /// lamp, a lit window), which must stay. The lens draws such a light like a
 /// star, as wide as the stars; a hot pixel is far sharper. Fewer than 3 frames: none.
 pub fn hot_map(cands: &[Vec<HotCand>]) -> Vec<u32> {
+    hot_map_frac(cands, 0.6)
+}
+
+/// As `hot_map`, found in at least `frac` of the frames (and 3).
+pub fn hot_map_frac(cands: &[Vec<HotCand>], frac: f64) -> Vec<u32> {
     let n = cands.len();
     if n < 3 {
         return Vec::new();
     }
-    let need = ((0.6 * n as f64).ceil() as usize).max(3);
+    let need = ((frac * n as f64).ceil() as usize).max(3);
     // Per pixel: how often, and the summed spread.
     let mut seen: HashMap<u32, (usize, f32)> = HashMap::new();
     for c in cands {

@@ -297,7 +297,7 @@ impl StackConfig {
 
     /// Whether the file `path` gets the linear data (else the stretched image).
     pub fn saves_linear(&self, path: &str) -> bool {
-        self.save_linear.unwrap_or_else(|| crate::io::is_astro(path))
+        crate::io::holds_linear(&crate::io::ext_of(path)) && self.save_linear.unwrap_or_else(|| crate::io::is_astro(path))
     }
 
     /// The colour space of the file saved to `path` (see `saves_linear`): the

@@ -669,7 +669,6 @@ fn stack_report(r: &StackResult, secs: f64, calib: &str, nlights: usize) -> supe
         let c = &mut self.cfg;
         let sl: Vec<(&'static str, f64, Box<dyn FnMut(&mut StackConfig, f64)>)> = vec![
             ("gradient", c.sky.gradient * 100.0, Box::new(|c, v| c.sky.gradient = v / 100.0)),
-            ("feather", c.sky.feather * 100.0, Box::new(|c, v| c.sky.feather = v / 100.0)),
             ("sigma low", c.sigma.low, Box::new(|c, v| c.sigma.low = v)),
             ("sigma high", c.sigma.high, Box::new(|c, v| c.sigma.high = v)),
             ("sigma iterations", c.sigma.iters as f64, Box::new(|c, v| c.sigma.iters = v as usize)),
@@ -1080,7 +1079,7 @@ fn stack_report(r: &StackResult, secs: f64, calib: &str, nlights: usize) -> supe
 
     fn ask_open_project(&mut self) {
         if self.dialog.is_none() {
-            self.dialog = Some((dialogs::pick_open(tr("Open project"), tr("Stacking projects"), PROJECT_EXT), "openproj"));
+            self.dialog = Some((dialogs::pick_open(tr("Open project"), tr("Stacking projects"), &[PROJECT_EXT]), "openproj"));
         }
     }
 
@@ -1772,10 +1771,6 @@ fn stack_report(r: &StackResult, secs: f64, calib: &str, nlights: usize) -> supe
                         self.cfg.sky.gradient = g / 100.0;
                     }
                     slider(ui, tr("Brush size (% width)"), &mut self.brush, 0.5..=30.0, 0.5, 5.0);
-                    let mut f = self.cfg.sky.feather * 100.0;
-                    if slider(ui, tr("Mask feather (% width)"), &mut f, 0.0..=10.0, 0.5, StackConfig::default().sky.feather * 100.0) {
-                        self.cfg.sky.feather = f / 100.0;
-                    }
                 });
                 if ui.checkbox(&mut self.aux, tr("Auxiliary highlight")).changed() {
                     self.disp_tex = None;

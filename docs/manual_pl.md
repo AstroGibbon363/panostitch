@@ -93,7 +93,7 @@ Możesz też od razu podać zdjęcia lub plik projektu do otwarcia:
 
 ```
 panostitch ~/Obrazy/pano/*.NEF
-panostitch moja_pano.panoproj
+panostitch moja_pano.ppr
 panostitch noc.stackproj            # otwiera się w karcie Stackowanie gwiazd
 panostitch noc.tlproj               # otwiera się w karcie Timelapse
 ```
@@ -268,6 +268,7 @@ Zdjęcia pionowe są obracane według znacznika orientacji (JPEG, TIFF i PNG z t
 | **Odniesienie** | Zdjęcie, wokół którego rozmieszczane są pozostałe; pozostaje niezniekształcone. **auto (środek)** wybiera zdjęcie ze środka grupy, co zwykle daje najrówniejszy wynik. |
 | **RAW przez** | Którego konwertera RAW użyć; zob. [Pliki RAW](#11-pliki-raw). Dotyczy zdjęć dodanych później. |
 | **RAW w połowie rozmiaru** | Dekoduje pliki RAW i pliki FITS z kolorowych kamer w połowie rozdzielczości: około 4× szybciej i ¼ pamięci. Dotyczy zdjęć dodanych później. Pliki RAW są odczytywane ponownie w pełnym rozmiarze, gdy zapisujesz z **Rozmiarem wyniku** powyżej 50 %. |
+| **Ignoruj orientację EXIF** | Wczytuje zdjęcia tak, jak zapisała je matryca aparatu, bez obracania według znacznika orientacji: dla zdjęć z błędnymi lub mieszanymi znacznikami (np. robionych prosto w górę lub w dół). Dotyczy obrazów dodanych później; projekt pamięta ten wybór. |
 
 Lista oznacza każdy wpis:
 
@@ -295,8 +296,7 @@ Korekty dotyczą wszystkich zdjęć albo grup zdjęć z własnymi ustawieniami.
 | **Usuń grupę** | Jej zdjęcia wracają do pozostałych. |
 | **Ekspozycja (EV)** | Jaśniej lub ciemniej, w EV (na świetle liniowym). |
 | **Temperatura**, **Odcień** | Balans bieli jak w Obróbce (w kelwinach z polem **K**). |
-| **Redukcja szumu**, **Szum kolorowy** | Zmniejsza szum jasności i koloru zdjęcia. |
-| **usuń gradient nieba** | (Tryb Noc) Zanieczyszczenie światłem lub poświata Księżyca na niebie każdego zdjęcia zostaje wyrównana. Niebo jest wykrywane samo; zdjęcia bez nieba pozostają bez zmian. |
+| **Usuń gorące piksele** | (Tryb nocny) Usuwa gorące piksele matrycy: piksele, które wyróżniają się w tym samym miejscu na co najmniej połowie zdjęć. Gwiazdy przesuwają się między zdjęciami panoramy, więc nie są brane za gorące piksele. Dla wszystkich zdjęć; potrzeba co najmniej trzech zdjęć o tym samym rozmiarze i orientacji. |
 | **Zastosuj do N zdjęć** | Wczytuje ponownie zdjęcia, których wstępna edycja się zmieniła, i wstępnie je edytuje. Ich punkty zostaną znalezione ponownie przy następnym dopasowaniu; dopasowania zostają. |
 
 Dopóki sekcja jest otwarta, zaznaczone zdjęcie pokazuje wstępną edycję jeszcze
@@ -306,10 +306,27 @@ do zapisu; projekt pamięta grupy. Gdy wstępna edycja zmienia ekspozycję lub
 balans bieli zdjęcia, jego korekta jasności zaczyna się od nowa: kliknij ponownie
 **◌ Winietowanie**, jeśli go używałeś.
 
+**Ślady satelitów i samolotów** (tryb nocny, sekcja pod Wstępną edycją zdjęć)
+zamalowuje ślady satelitów, samolotów i meteorów niebem obok nich, z
+zachowaniem szumu i bez gwiazd. Tam, gdzie inne zdjęcie pokazuje to samo
+miejsce, panorama bierze je z niego, z prawdziwymi gwiazdami.
+
+| Element | Działanie |
+|---|---|
+| **Znajdź ślady** | Szuka na każdym zdjęciu prostych linii jaśniejszych od nieba (kilka dziesiątych sekundy na zdjęcie). Sumuje niebo wzdłuż każdej linii, więc znajduje też słabe ślady; krajobraz, drzewa i horyzont są pomijane. Znalezione ślady są włączone. |
+| Lista | Każdy ślad: jego zdjęcie i długość. Pole wyboru go włącza lub wyłącza; kliknięcie nazwy pokazuje zdjęcie; **✖** go usuwa. **Włącz wszystkie**, **Wyłącz wszystkie** dla wszystkich. |
+| **✎ Narysuj ślad** | Dla śladu pominiętego przez wyszukiwanie: przeciągnij wzdłuż niego na wybranym zdjęciu w widoku Obraz. **Szerokość (px)** ustawia, jak szeroki pas jest zamalowywany. |
+
+Widok Obraz pokazuje ślady zdjęcia, dopóki sekcja jest otwarta (zielone:
+włączone, szare: wyłączone). Projekt zachowuje ślady; zapis w pełnym rozmiarze
+zamalowuje je też na zdjęciach w pełnym rozmiarze.
+
 ### 4.2 Krok 1: punkty
 
 Punkty charakterystyczne to wyraźne miejsca, takie jak narożniki, krawędzie i
 gwiazdy, które da się rozpoznać na dwóch zachodzących zdjęciach.
+
+Suwaki są w **Zaawansowane** (rzadko potrzebne: ustawiają je presety).
 
 | Suwak | Domyślnie | Znaczenie |
 |---|---|---|
@@ -553,22 +570,22 @@ poprzecznych.
 
 | Element | Znaczenie |
 |---|---|
-| **Mieszanie** | **inteligentne** (domyślnie): mieszanie wielopasmowe z usuwaniem duchów. Drobne szczegóły pochodzą z jednego zdjęcia w każdym miejscu, więc nie ma podwójnych obrazów ludzi, świateł ani bliskich obiektów. Różnice jasności są mieszane w szerokiej strefie, więc nie ma twardych łączeń. Tam, gdzie zachodzące zdjęcia się nie zgadzają (coś się poruszyło), cały ten obszar pochodzi z jednego zdjęcia. **przenikanie**: zwykłe łagodne mieszanie; pokazuje duchy, gdzie coś się poruszyło. **szew**: każdy piksel z najbardziej centralnego zdjęcia; bez duchów, ale z twardymi łączeniami. **średnia**: zwykła średnia; głównie do sprawdzenia wyrównania. |
-| **Rozmiar podglądu (px)** | Rozmiar podglądu (dłuższy bok). Większy jest ostrzejszy, ale wolniejszy. Przy powiększaniu szczegóły i tak są renderowane (zob. [Poruszanie się w widoku](#5-poruszanie-się-w-widoku)). |
+| **Mieszanie** | *Zaawansowane.* **inteligentne** (domyślnie): mieszanie wielopasmowe z usuwaniem duchów. Drobne szczegóły pochodzą z jednego zdjęcia w każdym miejscu, więc nie ma podwójnych obrazów ludzi, świateł ani bliskich obiektów. Różnice jasności są mieszane w szerokiej strefie, więc nie ma twardych łączeń. Tam, gdzie zachodzące zdjęcia się nie zgadzają (coś się poruszyło), cały ten obszar pochodzi z jednego zdjęcia. **przenikanie**: zwykłe łagodne mieszanie; pokazuje duchy, gdzie coś się poruszyło. **szew**: każdy piksel z najbardziej centralnego zdjęcia; bez duchów, ale z twardymi łączeniami. **średnia**: zwykła średnia; głównie do sprawdzenia wyrównania. |
+| **Rozmiar podglądu (px)** | *Zaawansowane.* Rozmiar podglądu (dłuższy bok). Większy jest ostrzejszy, ale wolniejszy. Przy powiększaniu szczegóły i tak są renderowane (zob. [Poruszanie się w widoku](#5-poruszanie-się-w-widoku)). |
 | **Ekspozycja (EV)** | Rozjaśnia lub przyciemnia całą panoramę, od −3 do +8 EV (+1 EV = dwa razy jaśniej). Ciemne panoramy astro często potrzebują +1,5 do +4. |
-| **Jasność (zazn.)** | Współczynnik jasności **zaznaczonych** zdjęć. |
-| **pokaż niepołączone zdjęcia** | Pokazuje też zdjęcia, których nie udało się połączyć, w rzędzie pod panoramą, do ręcznego rozmieszczenia. |
+| **Jasność (zazn.)** | *Zaawansowane → Popraw jedno zdjęcie.* Współczynnik jasności **zaznaczonych** zdjęć. |
+| **pokaż niepołączone zdjęcia** | *Zaawansowane.* Pokazuje też zdjęcia, których nie udało się połączyć, w rzędzie pod panoramą, do ręcznego rozmieszczenia. |
 | **Automatyczna ekspozycja** | Ustawia **Ekspozycję** z bieżącego podglądu: typowa jasność na średnią szarość, bez przepalania więcej niż najjaśniejszych 0,5 % (gwiazdy, lampy). |
 | **Wyrównaj** | Oblicza współczynniki jasności dla każdego zdjęcia, by zakładki do siebie pasowały. |
-| **◌ Winietowanie** | Mierzy w nakładkach ciemniejsze rogi zdjęć (winietowanie) razem z jasnością każdego zdjęcia i usuwa jedno i drugie: bez pasów na czystym niebieskim lub nocnym niebie tam, gdzie zdjęcia się stykają. Jeden spadek dla wszystkich zdjęć (jeden obiektyw). Ponowne kliknięcie wyłącza; zapisuje się w projekcie. **Winietowanie: rogi ciemniejsze (EV)** poniżej ustawia wielkość ręcznie, także bez pomiaru (wtedy prosty spadek); **Winietowanie ±** w *Popraw wybrane zdjęcie* zmienia udział jednego zdjęcia (−1 brak, +1 podwójnie). **Gradienty w każdym zdjęciu** (włączone) mierzą też własny gradient każdego zdjęcia, jedną stronę jaśniejszą od drugiej, i go usuwają: dla szwów tam, gdzie niebo pojaśniało z jednej strony podczas robienia panoramy (miasto, świt, Księżyc), dla odblasku albo obiektywu ciemniejszego z jednej strony. Usuwane jest tylko to, czym zdjęcia się różnią; własny gradient nieba zostaje (dla późniejszej ekstrakcji tła). Linia stanu podaje największy znaleziony gradient. |
+| **◌ Winietowanie** | Mierzy w nakładkach ciemniejsze rogi zdjęć (winietowanie) razem z jasnością każdego zdjęcia i usuwa jedno i drugie: bez pasów na czystym niebieskim lub nocnym niebie tam, gdzie zdjęcia się stykają. Jeden spadek dla wszystkich zdjęć (jeden obiektyw). Ponowne kliknięcie wyłącza; zapisuje się w projekcie. **Winietowanie: rogi ciemniejsze (EV)** (Zaawansowane) poniżej ustawia wielkość ręcznie, także bez pomiaru (wtedy prosty spadek); **Winietowanie ±** w *Popraw wybrane zdjęcie* zmienia udział jednego zdjęcia (−1 brak, +1 podwójnie). **Gradienty w każdym zdjęciu** (włączone) mierzą też własny gradient każdego zdjęcia, jedną stronę jaśniejszą od drugiej, i go usuwają: dla szwów tam, gdzie niebo pojaśniało z jednej strony podczas robienia panoramy (miasto, świt, Księżyc), dla odblasku albo obiektywu ciemniejszego z jednej strony. Usuwane jest tylko to, czym zdjęcia się różnią; własny gradient nieba zostaje (dla późniejszej ekstrakcji tła). Linia stanu podaje największy znaleziony gradient. |
 | **Resetuj przesunięcia** | Cofa wszystkie ręczne przesunięcia. |
 | **Automatyczne kadrowanie** | Przycina panoramę do największego prostokąta całkowicie pokrytego zdjęciami, więc znikają czarne, postrzępione brzegi. Podgląd pokazuje wtedy przycięty wynik, a **⬇ Zapisz panoramę…** go zapisuje. Pasek stanu podaje, ile panoramy zostaje. Najpierw wyprostuj horyzont (pochylenie, przechył); wygięta panorama zostawia tylko wąski prostokąt. |
 | **Usuń kadrowanie** | Usuwa kadrowanie. Kadrowanie znika też samo, gdy zmienisz coś, co przesuwa zdjęcia (projekcja, ogniskowa, odchylenie, pochylenie, przechył, przesunięcia, dopasowanie). |
 | **✂ Kadruj** (nad widokiem) | Zaznacz część panoramy, która zostaje: przeciągnij ramkę, dopasuj ją krawędziami lub rogami, przeciągnij wewnątrz, by ją przesunąć, i kliknij **✂ Kadrowanie: gotowe** (Esc anuluje). Liczona i zapisywana jest tylko ta część: duża panorama potrzebuje mniej pamięci, a do samego kadrowania nie trzeba karty Obróbka. Usuwa się je jak automatyczne kadrowanie; znika przy zmianie geometrii. |
 | **⬇ Zapisz i obrób…** (nad widokiem) | Zapisuje panoramę, a potem otwiera ją w karcie Obróbka. |
 | **◧ Wypełnij puste miejsca** (nad widokiem) | Wypełnia puste rogi i krawędzie wymyślonym niebem i ziemią (autouzupełnianie), zob. niżej. |
-| **Przesuń zaznaczone ← ↑ ↓ →** | Przesuwa bieżące zdjęcie o jeden piksel podglądu (zob. niżej). |
-| **Popraw wybrane zdjęcie** | Ręcznie obraca wybrane zdjęcie wokół jego środka i dodaje do jego dystorsji obiektywu (k1, k2), zob. niżej. |
+| **Przesuń zaznaczone ← ↑ ↓ →** | *Zaawansowane → Popraw jedno zdjęcie.* Przesuwa bieżące zdjęcie o jeden piksel podglądu (zob. niżej). |
+| **Popraw wybrane zdjęcie** | *Zaawansowane → Popraw jedno zdjęcie.* Ręcznie obraca wybrane zdjęcie wokół jego środka i dodaje do jego dystorsji obiektywu (k1, k2), zob. niżej. |
 
 W widoku **Panorama** rysowany i numerowany jest obrys każdego zdjęcia:
 
@@ -624,7 +641,7 @@ a zapis robi to w pełnej rozdzielczości (komunikat podaje, jaka część zosta
 dorobiona). Nadaje się do nieba, którego u góry jest trochę za mało, lub do
 postrzępionej krawędzi; duże puste miejsce staje się wiarygodnym, ale
 wymyślonym niebem. To jest wymyślone: sprawdź przed publikacją i zaznacz to tam,
-gdzie ma to znaczenie (konkursy, nauka).
+gdzie ma to znaczenie (konkursy, nauka). Dopóki jest włączone, mówi o tym pomarańczowa linia nad widokiem, a plik FITS lub XISF nie dostaje współrzędnych nieba (wymyślone gwiazdy nie są prawdziwe).
 
 ### 4.6 Krok 5: rozciąganie
 
@@ -678,9 +695,10 @@ np. *„Cofnięto: Pochylenie (°) 0 → 10”*.
   przez** i **RAW w połowie rozmiaru** oraz zapisu plików.
 
 **Projekty:** **⬇ Zapisz projekt…** (na górze lewej kolumny) zapisuje plik
-projektu z rozszerzeniem **`.panoproj`**. **⇪ Otwórz projekt…** wczytuje go z
-powrotem. Można też wpisać ścieżkę pliku `.panoproj` w pole ścieżki i nacisnąć
-Enter albo uruchomić z nim program: `panostitch moja_pano.panoproj`.
+projektu z rozszerzeniem **`.ppr`**. **⇪ Otwórz projekt…** wczytuje go z
+powrotem. Można też wpisać ścieżkę pliku `.ppr` w pole ścieżki i nacisnąć
+Enter albo uruchomić z nim program: `panostitch moja_pano.ppr`. Projekty zapisane starszymi wersjami
+(`.panoproj`) nadal się otwierają, a przy zapisie zachowują swoją nazwę.
 
 Projekt przechowuje:
 
@@ -920,7 +938,7 @@ zapisywane.
 | Ustawienie | Co robi |
 |---|---|
 | **Kompozycja** | **Wyrównaj gwiazdy**: klatki są wyrównywane do gwiazd i łączone. **Akumulacja** je uśrednia; **Wybierz najlepsze piksele** (domyślnie) odrzuca wartości odstające (samoloty, satelity); **Zamroź ziemię** wyrównuje tylko niebo, więc niebo i pierwszy plan zostają ostre (wymaga obszaru nieba); **Tylko wyrównaj** tylko zapisuje wyrównane klatki. **Ślady gwiazd**: bez wyrównania, niebo zachowuje najjaśniejszą wartość każdego piksela. **Zanikanie śladów**: **Pojawianie** (ślady zaczynają się słabo, efekt ruchu z Sequatora), **Zanikanie** lub **Oba końce** (zwężenie jak u komety). **Wypełnij przerwy między klatkami**: krótkie przerwy interwału aparatu są wypełniane wzdłuż zmierzonego ruchu gwiazd, więc ślady są ciągłymi liniami zamiast kresek. |
-| **Obszar nieba** | Gdzie jest niebo. **Całe niebo**: cała klatka to niebo (bez pierwszego planu, np. ujęcia przez teleskop lub deep sky). **Linia graniczna**: przeciągnij linię wzdłuż horyzontu. **Gradient**: linia plus łagodne przejście. **Nieregularna maska**: maluj niebo lewym przyciskiem myszy, wymazuj prawym; **Rozmiar pędzla** (suwak lub kółko myszy). **◎ Wykryj niebo** maluje pierwszą maskę na podstawie jasności i gwiazd – w przybliżeniu, więc ją sprawdź i popraw pędzlem. **Rozmycie maski** zmiękcza krawędź maski, tylko wewnątrz nieba, więc pierwszy plan nic z nieba nie dostaje (bez poświat wzdłuż horyzontu). **Pokaż wykryte gwiazdy** zakreśla gwiazdy, które ostatni przebieg znalazł w pokazanej klatce. |
+| **Obszar nieba** | Gdzie jest niebo. **Całe niebo**: cała klatka to niebo (bez pierwszego planu, np. ujęcia przez teleskop lub deep sky). **Linia graniczna**: przeciągnij linię wzdłuż horyzontu. **Gradient**: linia plus łagodne przejście. **Nieregularna maska**: maluj niebo lewym przyciskiem myszy, wymazuj prawym; **Rozmiar pędzla** (suwak lub kółko myszy). **◎ Wykryj niebo** maluje pierwszą maskę na podstawie jasności i gwiazd – w przybliżeniu, więc ją sprawdź i popraw pędzlem. Krawędź maski jest lekko zmiękczona, tylko wewnątrz nieba, więc pierwszy plan nic z nieba nie dostaje (bez poświat wzdłuż horyzontu). **Pokaż wykryte gwiazdy** zakreśla gwiazdy, które ostatni przebieg znalazł w pokazanej klatce. |
 | **Sigma clipping** | Jak surowo usuwane są wartości odstające (dolny / górny × σ). Zwykle 2–3; niżej usuwa więcej, ale zostawia więcej szumu. Wymaga co najmniej 4 klatek, najlepiej 10+. |
 | **Odrzucanie klatek** | Pomija klatki wyraźnie gorsze od typowej: chmury lub rosa (słabsze gwiazdy), mało gwiazd, rozmyte lub wydłużone gwiazdy (ostrość, wiatr, potrącony statyw). |
 | **Konwersja RAW** | Balans bieli (z aparatu, średnia obrazu, światło dzienne), demozaikowanie (domyślnie AHD; DHT lub AAHD często dają mniej szumu kolorowego przy wysokim ISO) i **Połowa rozmiaru** (4× mniej pikseli, dużo szybciej). **Ignoruj orientację EXIF** składa klatki tak, jak zapisała je matryca, zamiast obracać je według znacznika klatki bazowej: tylko dla zestawu ze złymi lub mieszanymi znacznikami (np. aparat skierowany prosto w górę), i przed narysowaniem obszaru nieba. |
@@ -1101,11 +1119,11 @@ Kroki zawsze wykonywane są w tej kolejności, od góry do dołu po lewej:
 | **Rybie oko** | Dla okrągłego rybiego oka. **◯ Znajdź koło** znajduje oświetlone koło obrazu (ciemne rogi wokół); **✎ Narysuj koło**: naciśnij w środku koła i przeciągnij do jego krawędzi. Pokazuje je żółty obrys. Poza kołem nie działa żadna maska ani wygląd, a ekstrakcja tła, kalibracja kolorów i automatyczne rozciąganie mierzą tylko wewnątrz, więc czarne rogi ich nie psują. **Czarne poza kołem** zaczernia resztę (szum, poświatę, krawędź obiektywu). **Wył.** znów stosuje wszystko do całego obrazu. |
 | **Rozciąganie** (dane liniowe) | Najpierw **Ekstrakcja tła** i **Kalibracja kolorów** (obie opcjonalne, na danych liniowych), potem metoda rozciągania (niżej). Ekstrakcja tła ma dwa modele: **Wielomian**, gładką powierzchnię dla krajobrazów, i **RBF**, elastyczną powierzchnię przez próbki z całego obrazu, która podąża za nierównym zanieczyszczeniem światłem; dla obrazów, które są w całości niebem (deep sky lub rybie oko w trybie rybiego oka). |
 | **Balans bieli** | Na liniowym świetle, przed rozciąganiem. **◎ Próbka szarości**, potem przeciągnij prostokąt na czymś, co powinno być neutralne (tło nieba, chmura): z tego ustawiane są mnożniki kolorów. **Neutralne tło** czyni ciemniejszą połowę szarą. **Temperatura** i **Odcień** (−100 … 100) usuwają zafarby od lekkich po silne: temperatura podąża za barwami światła od 2000 K (lampy sodowe, przy −100) do 25 000 K (przy 100). Zaznacz **K**, by ustawiać ją w kelwinach: barwa światła, do której obraz jest korygowany, np. 3200 K neutralizuje światło żarówek, a 6500 K niczego nie zmienia (wybór obowiązuje we wszystkich kartach). Gotowe obrazy są do tego wyjmowane z krzywej sRGB i potem do niej wracają, więc balans jest właściwy przy każdej jasności. |
-| **Światło** | **Ekspozycja (EV)**, **Kontrast**, **Światła** (około 75 %), **Półtony** (50 %), **Cienie** (25 %), **Biele** i **Czernie** (punkty końcowe), jak w edytorach zdjęć. **Tekstura** wydobywa drobne struktury (skała, trawa, ziarno Drogi Mlecznej) lub je wygładza; **Przejrzystość** ustawia kontrast większych kształtów w półtonach (pasma pyłu, chmury); **Usuń zamglenie** usuwa zamglenie i poświatę zanieczyszczenia światłem, a po zmniejszeniu dodaje zamglenie. Silne wartości mocno przyciemniają lekkie zamglenie, więc potem sprawdź kolor nieba. |
+| **Światło** | **Ekspozycja (EV)**, **Kontrast**, **Światła** (około 75 %), **Półtony** (50 %), **Cienie** (25 %), **Biele** i **Czernie** (punkty końcowe), jak w edytorach zdjęć. **Tekstura** wydobywa drobne struktury (skała, trawa, ziarno Drogi Mlecznej) lub je wygładza; **Przejrzystość** ustawia kontrast większych kształtów w półtonach (pasma pyłu, chmury); **Usuń zamglenie** usuwa zamglenie i poświatę zanieczyszczenia światłem, a po zmniejszeniu dodaje zamglenie. Silne wartości mocno przyciemniają lekkie zamglenie, więc potem sprawdź kolor nieba. **Tekstura**, **Przejrzystość** i **Usuń zamglenie** są zwinięte pod *Tekstura, przejrzystość, usuń zamglenie* (• gdy używane). |
 | **Krzywe** | Jedna krzywa dla wszystkich kolorów (**RGB**) i po jednej dla **Czerwony**, **Zielony**, **Niebieski**. Kliknij, by dodać punkt, przeciągnij, by go przesunąć, prawy przycisk, by usunąć. Histogram za krzywą dotyczy tego, co do niej wchodzi. • oznacza zmienione krzywe. |
 | **Kolor** | **Nasycenie** (0 = czarno-białe) i **Jaskrawość** (matowe kolory bardziej niż mocne). |
 | **Szczegóły** | **Redukcja szumu** (wygładza płaskie obszary, zachowuje krawędzie i gwiazdy), **Szum kolorowy**, **Redukcja gwiazd** (mniejsze gwiazdy), **Wyostrz** (0–5) i jego promień (0,5–10 px). Promienie są w pikselach pełnego obrazu, więc podgląd odpowiada zapisanemu wynikowi. |
-| **Niebo i pierwszy plan** | Osobny wygląd nieba i pierwszego planu, na dodatek do wszystkiego powyżej, przez maskę (zob. niżej). **Maska 3**, **4** i **5** dodają własne wyglądy tam, gdzie je namalujesz. |
+| **Niebo i pierwszy plan** | Osobny wygląd nieba i pierwszego planu, na dodatek do wszystkiego powyżej, przez maskę (zob. niżej). **Maska 3**, **4** i **5** dodają własne wyglądy tam, gdzie je namalujesz. **✚ Maska** dodaje je po jednej (używana jest zawsze widoczna). |
 
 **Metody rozciągania:**
 
@@ -1173,7 +1191,7 @@ widoczne przy malowaniu). Maska leży na samym obrazie, więc zostaje na miejscu
 obrocie lub kadrowaniu. Zapisany plik dostaje ten sam wygląd; • za nazwą
 sekcji pokazuje, że jest w użyciu.
 
-**Maski 3, 4 i 5** (w tej samej sekcji, obok Nieba i Pierwszego planu) są na początku puste i nic nie pokrywają, dopóki ich nie namalujesz. Każda ma własny wygląd, działający na dodatek do wyglądów całej klatki, nieba i pierwszego planu, tylko tam, gdzie jest namalowana: np. by poprawić zły gradient przy horyzoncie albo rozjaśnić jedno drzewo. Wybierz maskę przy **Ustaw:**, namaluj ją tym samym pędzlem (lewy przycisk = gdzie działa jej wygląd, prawy = gumka) i ustaw jej wygląd; **Wypełnij** pokrywa cały obraz, **Wyczyść** ją opróżnia. **Pokaż maskę** barwi maskę 3 na purpurowo, maskę 4 na zielono i maskę 5 na czerwono. W trybie rybiego oka poza kołem nie działa żadna maska.
+**Maski 3, 4 i 5** (w tej samej sekcji, obok Nieba i Pierwszego planu) są na początku puste i nic nie pokrywają, dopóki ich nie namalujesz. **✚ Maska** dodaje je po jednej (używana jest zawsze widoczna). Każda ma własny wygląd, działający na dodatek do wyglądów całej klatki, nieba i pierwszego planu, tylko tam, gdzie jest namalowana: np. by poprawić zły gradient przy horyzoncie albo rozjaśnić jedno drzewo. Wybierz maskę przy **Ustaw:**, namaluj ją tym samym pędzlem (lewy przycisk = gdzie działa jej wygląd, prawy = gumka) i ustaw jej wygląd; **Wypełnij** pokrywa cały obraz, **Wyczyść** ją opróżnia. **Pokaż maskę** barwi maskę 3 na purpurowo, maskę 4 na zielono i maskę 5 na czerwono. W trybie rybiego oka poza kołem nie działa żadna maska.
 
 **↶ Cofnij** i **↷ Ponów** (Ctrl+Z, Ctrl+Y lub Ctrl+Shift+Z) przechodzą wstecz
 i naprzód przez zmiany; przeciągnięcie suwaka lub pociągnięcie pędzlem to
@@ -1246,7 +1264,7 @@ nasycenie, jaskrawość), ustawiane osobno dla **Cała klatka**, **Niebo** i
 **Pierwszy plan**. Niebo i pierwszy plan działają na dodatek do wyglądu całej
 klatki, tylko w swojej części maski; • oznacza zmienione części. Wybrana
 klatka pokazuje wygląd (**Pokaż wygląd**; wyłączone pokazuje klatkę bez zmian).
-Deflicker i ruch kamery widać tylko w wideo. **Maska 3**, **4** i **5** dodają własne wyglądy tam, gdzie je namalujesz (na początku puste), np. by poprawić gradient przy horyzoncie; **Pokaż maskę** barwi je na purpurowo, zielono i czerwono.
+Deflicker i ruch kamery widać tylko w wideo. **Maska 3**, **4** i **5** dodają własne wyglądy tam, gdzie je namalujesz (na początku puste), np. by poprawić gradient przy horyzoncie; **Pokaż maskę** barwi je na purpurowo, zielono i czerwono. **✚ Maska** dodaje je po jednej (używana jest zawsze widoczna).
 
 **Maska:** jak w Obróbce (rozdział 9): **✎ Maluj**, **◎ Wykryj niebo**,
 **Całe niebo**, **Odwróć**, **Wyczyść**, rozmiar, miękkość i siła pędzla,
@@ -1385,11 +1403,18 @@ typ*); nazwa wpisana bez typu dostaje wybrany.
 
 **Rozmiar wyniku** (nad przyciskiem zapisu) ustala wielkość zapisanej panoramy,
 w % pełnej rozdzielczości aparatu; wiersz pod nim pokazuje rozmiar w pikselach
-(po podglądzie). Przyciski ¼, ½, pełny i 2× to szybkie wybory. 100 % zachowuje
+(po podglądzie). Przyciski ¼, ½ i pełny to szybkie wybory (**2× rozmiar wyjściowy** jest w kroku 4 w **Zaawansowane**). 100 % zachowuje
 wszystkie szczegóły; pliki RAW wczytane z **RAW w połowie rozmiaru** są przy
 zapisie odczytywane ponownie w pełnym rozmiarze, co wymaga więcej czasu i
 pamięci. 50 % lub 25 % szybko dają mniejszy plik; powyżej 100 % powiększa (bez
 nowych szczegółów). Poniżej 100 % każdy piksel panoramy jest średnią pikseli zdjęć, które pokrywa, więc mniejsza panorama ma też mniej szumu, a nie jest tylko mniejsza. Widok Mercatora lub walcowy powiększa jednak niebo ku górze: wysoko zdjęcia są pokazane w swoim rozmiarze lub większe nawet przy 25–50 %, więc niebo nie staje się tam gładsze.
+
+Gdy części panoramy byłyby powiększone ponad piksele aparatu (o więcej niż
+1,25×, na ponad 2 % powierzchni), pomarańczowa linia ⚠ pod rozmiarem mówi, o
+ile: tam bardziej miękkie i zaszumione, a plik większy bez dodatkowych
+szczegółów. Pomoże mniejszy rozmiar; dla panoramy aż do zenitu projekcja
+stereograficzna lub rybie oko powiększa górę nieba znacznie mniej niż
+Mercator, cylindryczna czy sferyczna.
 
 Pod rozmiarem szacunek pokazuje, ile pamięci potrzebuje zapis i jak duży może
 być plik, obok tego, co jest wolne. Zmienia się na pomarańczowo (⚠), gdy się
@@ -1422,7 +1447,7 @@ obróbki)** zapisuje panoramę bez rozciągnięcia (z ekspozycją i współczynn
 jasności), dla oprogramowania astronomicznego, a **Rozciągnięty (do
 oglądania)** tak, jak jest pokazana. Dopóki nie wybierzesz, FITS i XISF są
 liniowe, a TIFF, PNG i JPEG rozciągnięte. Dane liniowe potrzebują wielu
-poziomów: zapisuj je jako FITS, XISF lub TIFF, nie JPEG ani PNG.
+poziomów: zapisuj je jako FITS, XISF lub TIFF, nie JPEG ani PNG. Dla JPEG i PNG wybór się nie pokazuje: zapisują się zawsze tak, jak widać.
 
 **Profil kolorów i dane aparatu.** Pliki TIFF, PNG i JPEG zawierają profil
 kolorów (ICC), więc edytory i przeglądarki takie jak darktable, GIMP czy
@@ -1489,12 +1514,12 @@ został zapisany, w przeciwnym razie 1 z komunikatem o błędzie.
 
 | Polecenie | Co robi |
 |---|---|
-| `panocli pano ZDJĘCIA…` | Panorama, jak karta Panorama (zdjęcia, folder lub `.panoproj`). |
+| `panocli pano ZDJĘCIA…` | Panorama, jak karta Panorama (zdjęcia, folder lub `.ppr`). |
 | `panocli stack LIGHTY…` | Stackowanie gwiazd, jak karta Stackowanie gwiazd (także `panostack`). |
 | `panocli combine STOSY…` | Stosy mono kilku filtrów połączone w kolor (Obróbka, Połącz kanały). |
 | `panocli finish OBRAZ` | Obróbka: zapisany preset, rozciąganie, światło, kolor, rozmiar. |
 | `panocli timelapse KLATKI…` | Wideo timelapse (MP4, WebM, GIF) lub numerowane obrazy. |
-| `panocli run PROJEKT` | Zapisany projekt, wykonany jak w oknie (`.panoproj`, `.stackproj`, `.tlproj`). |
+| `panocli run PROJEKT` | Zapisany projekt, wykonany jak w oknie (`.ppr`, `.stackproj`, `.tlproj`). |
 
 **Panoramy:**
 
@@ -1502,8 +1527,8 @@ został zapisany, w przeciwnym razie 1 z komunikatem o błędzie.
 panocli pano zdjecia/ -o pano.tif                         # wszystkie zdjęcia z folderu
 panocli pano *.NEF --preset astro --projection spherical --auto-horizon \
         --vignetting --crop -o droga_mleczna.tif
-panocli pano zdjecia/ --size 50 --save-project pano.panoproj -o male.jpg
-panocli run pano.panoproj -o pano.tif                     # projekt przygotowany w oknie
+panocli pano zdjecia/ --size 50 --save-project pano.ppr -o male.jpg
+panocli run pano.ppr -o pano.tif                     # projekt przygotowany w oknie
 ```
 
 `--preset` day, handheld, astro, deep-sky, macro lub scan; `--projection` dowolna
@@ -1515,9 +1540,8 @@ zdjęciu, `--no-gradients` bez nich) albo `--corners EV` ręcznie; `--crop`
 `--size PROCENT`; `--no-solve` (bez astrometrii). `--pairs` wypisuje każdą parę zdjęć: dopasowane punkty, inliery i czy została przyjęta, a jeśli nie, to dlaczego. Projekt zachowuje swoje
 dopasowania i ustawienia (podana opcja zmienia tylko swoje); `--rematch` dopasowuje od nowa. Dane aparatu (EXIF) ze zdjęć trafiają do panoramy: `--no-exif` je pomija, `--gps` zachowuje też pozycję GPS (`finish` ma te same dwie opcje; pola wyboru okna tu nie obowiązują).
 
-`--pre-ev EV`, `--pre-temperature X` (−100…100 lub w kelwinach: `5500K`), `--pre-tint X`,
-`--pre-noise N`, `--pre-color-noise N` (0…1) i `--pre-gradient` wstępnie edytują każde
-zdjęcie przed sklejeniem (zob. [Wstępna edycja zdjęć](#41-zdjęcia)); grupy projektu zachowują własną.
+`--pre-ev EV`, `--pre-temperature X` (−100…100 lub w kelwinach: `5500K`) i `--pre-tint X` wstępnie edytują każde
+zdjęcie przed sklejeniem (zob. [Wstępna edycja zdjęć](#41-zdjęcia)); grupy projektu zachowują własną. `--ignore-orientation`: jak **Ignoruj orientację EXIF** (projekt zachowuje swój wybór). `--pre-hot-pixels` usuwa gorące piksele, `--remove-trails` znajduje ślady satelitów i samolotów i je zamalowuje; rozmiar wyjściowy jest zgłaszany, gdy powiększa części panoramy.
 
 **Stackowanie gwiazd:**
 
@@ -1628,7 +1652,7 @@ Stackowanie gwiazd z kodu: wypełnij `stacker::StackConfig` (zaczynając od
 | `panostitch` (`panostitch.exe`, `PanoStitch.app`) | Program (okno). |
 | `panocli` (`panocli.exe`) | Wszystko z wiersza poleceń, bez okna (`panocli --help`). |
 | `panostack` (`panostack.exe`) | Stackowanie gwiazd z wiersza poleceń (`panostack --help`, to samo co `panocli stack`). |
-| `*.panoproj`, `*.stackproj`, `*.tlproj` | Twoje pliki projektów (gdziekolwiek je zapiszesz). |
+| `*.ppr`, `*.stackproj`, `*.tlproj` | Twoje pliki projektów (gdziekolwiek je zapiszesz). |
 | `ui.toml` w folderze ustawień | Przełączniki wyglądu i język (zob. [Uruchamianie programu](#12-uruchamianie-programu)). |
 | `remembered/`, `recent_projects.txt`, `last_folder.txt` w folderze ustawień | Ustawienia zapamiętane na następną sesję, ostatnie projekty, folder, w którym zaczynają okna wyboru plików. Usuń je, by zacząć od nowa. |
 | `docs/manual_pl.md` | Ten podręcznik (polski). |

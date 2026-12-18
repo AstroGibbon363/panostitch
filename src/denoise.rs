@@ -98,6 +98,50 @@ fn local_noise(d: &Gray) -> Gray {
     Gray::from_fn(h, w, |y, x| crate::image::bilinear(&g, (y as f64 + 0.5) / t as f64 + 0.5, (x as f64 + 0.5) / t as f64 + 0.5))
 }
 
+/// The noise of each wavelet layer relative to the finest one. For white
+/// noise these are `LAYER_NOISE`; in a demosaiced photo (or one read at half
+/// size) neighbouring pixels share their noise, so the coarser layers hold
+/// several times more of it, and thresholds from the white-noise ratios took
+/// out the fine grain but left blotches of 2–8 px. Measured on tiles: the
+/// ratio of each layer's noise to the finest layer's, the lower quartile over
+/// the tiles (those are mostly noise; structure such as the Milky Way adds to
+/// a layer, never takes away), never below the white-noise ratio.
+fn layer_ratios(a: &Gray, layers: usize) -> Vec<f32> {
+    let mut r: Vec<f32> = LAYER_NOISE[..layers].to_vec();
+    let t = 48usize.min(a.h.max(a.w)).max(8);
+    let (ny, nx) = (a.h.div_ceil(t), a.w.div_ceil(t));
+    let mad = |d: &Gray| -> Vec<f32> {
+        (0..ny * nx)
+            .into_par_iter()
+            .map(|k| {
+                let (i, j) = (k / nx, k % nx);
+                let mut v: Vec<f32> = Vec::with_capacity(t * t);
+                for y in i * t..((i + 1) * t).min(d.h) {
+                    for x in j * t..((j + 1) * t).min(d.w) {
+                        v.push(d.px[y * d.w + x].abs());
+                    }
+                }
+                if v.is_empty() { 0.0 } else { crate::image::median(&mut v) }
+            })
+            .collect()
+    };
+    let mut c = smooth(a, 1);
+    let m0 = mad(&a.zip_map(&c, |x, y| x - y));
+    for (j, rj) in r.iter_mut().enumerate().skip(1) {
+        let next = smooth(&c, 1 << j);
+        let mj = mad(&c.zip_map(&next, |x, y| x - y));
+        c = next;
+        let mut q: Vec<f32> = m0.iter().zip(&mj).filter(|(a, _)| **a > 1e-7).map(|(a, b)| b / a).collect();
+        if q.len() < 4 {
+            continue;
+        }
+        let k = q.len() / 4;
+        let (_, &mut v, _) = q.select_nth_unstable_by(k, f32::total_cmp);
+        *rj = rj.max(v).min(1.0);
+    }
+    r
+}
+
 /// A plane with its noise shrunk. `strength` 0 … 1 (the threshold goes up to
 /// 3.5 × the noise of each layer), `layers`: how many layers of detail are
 /// treated (1 px, 2 px, 4 px …); coarser structure stays as it is.
@@ -107,6 +151,7 @@ pub fn denoise_plane(a: &Gray, strength: f64, layers: usize) -> Gray {
     }
     let k = (3.5 * strength.clamp(0.0, 1.0)) as f32;
     let layers = layers.clamp(1, LAYER_NOISE.len());
+    let ratios = layer_ratios(a, layers);
     let shrink = |d: &Gray, sigma: &Gray, r: f32| -> Vec<f32> {
         d.px.par_iter()
             .zip(sigma.px.par_iter())
@@ -122,9 +167,9 @@ pub fn denoise_plane(a: &Gray, strength: f64, layers: usize) -> Gray {
     let mut c = smooth(a, 1);
     let d0 = a.zip_map(&c, |x, y| x - y);
     let sigma = local_noise(&d0);
-    let mut out = Gray::from_vec(a.h, a.w, shrink(&d0, &sigma, LAYER_NOISE[0] * k));
+    let mut out = Gray::from_vec(a.h, a.w, shrink(&d0, &sigma, ratios[0] * k));
     drop(d0);
-    for (j, &ln) in LAYER_NOISE.iter().enumerate().take(layers).skip(1) {
+    for (j, &ln) in ratios.iter().enumerate().skip(1) {
         let next = smooth(&c, 1 << j);
         let d = c.zip_map(&next, |x, y| x - y);
         let s = shrink(&d, &sigma, ln * k);

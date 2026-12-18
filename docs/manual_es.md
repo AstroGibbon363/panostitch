@@ -93,7 +93,7 @@ También puede indicar fotos o un archivo de proyecto para abrirlos al momento:
 
 ```
 panostitch ~/Imágenes/pano/*.NEF
-panostitch mi_pano.panoproj
+panostitch mi_pano.ppr
 panostitch noche.stackproj          # se abre en la pestaña Apilado de estrellas
 panostitch noche.tlproj             # se abre en la pestaña Timelapse
 ```
@@ -271,6 +271,7 @@ Las fotos en vertical se enderezan según su etiqueta de orientación (JPEG, TIF
 | **Referencia** | La imagen alrededor de la cual se colocan las demás; queda sin deformar. **auto (centro)** elige la imagen del centro del grupo, que suele dar el resultado más uniforme. |
 | **RAW con** | Qué conversor RAW usar; ver [Archivos RAW](#11-archivos-raw). Se aplica a las imágenes que se añadan después. |
 | **RAW a medio tamaño** | Decodifica los RAW y los FITS de cámaras a color a media resolución: unas 4× más rápido y ¼ de la memoria. Se aplica a las imágenes que se añadan después. Los RAW se vuelven a leer a tamaño completo cuando guarda con un **Tamaño de salida** superior al 50 %. |
+| **Ignorar la orientación EXIF** | Carga las fotos tal como las grabó el sensor de la cámara, sin girarlas según su etiqueta de orientación: para fotos con etiquetas erróneas o mezcladas (p. ej. tomadas mirando recto arriba o abajo). Se aplica a las imágenes añadidas después; un proyecto guarda la elección. |
 
 La lista marca cada entrada:
 
@@ -298,8 +299,7 @@ correcciones se aplican a todas las fotos o a grupos de fotos con ajustes propio
 | **Eliminar grupo** | Sus fotos vuelven con las demás. |
 | **Exposición (EV)** | Más clara o más oscura, en pasos (sobre luz lineal). |
 | **Temperatura**, **Matiz** | Balance de blancos, como en Posprocesado (en kelvin con la casilla **K**). |
-| **Reducción de ruido**, **Ruido de color** | Reduce el ruido de luminancia y de color de la foto. |
-| **quitar el degradado del cielo** | (Modo Noche) La contaminación lumínica o la luz de la luna en el cielo de cada foto se iguala. El cielo se detecta solo; las fotos sin cielo quedan como están. |
+| **Quitar los píxeles calientes** | (Modo noche) Quita los píxeles calientes del sensor: los píxeles que destacan en el mismo sitio en al menos la mitad de las fotos. Las estrellas se mueven entre las fotos de un panorama, así que no se toman por píxeles calientes. Para todas las fotos; necesita tres o más fotos del mismo tamaño y orientación. |
 | **Aplicar a N foto(s)** | Vuelve a leer las fotos cuya preedición cambió y las preedita. Sus puntos se buscan de nuevo en el próximo emparejamiento; los emparejamientos se mantienen. |
 
 Mientras la sección está abierta, la foto seleccionada muestra la preedición
@@ -309,10 +309,27 @@ reciben también sus preediciones; un proyecto guarda los grupos. Donde una
 preedición cambia la exposición o el balance de blancos de una foto, su
 corrección de brillo empieza de nuevo: vuelva a pulsar **◌ Viñeteo** si lo usó.
 
+**Estelas de satélites y aviones** (modo noche, una sección bajo Preedición de
+fotos) cubre las estelas de satélites, aviones y meteoros con el cielo de al
+lado, conservando el ruido y sin las estrellas. Donde otra foto muestra el
+mismo lugar, el panorama lo toma de ella, con las estrellas reales.
+
+| Control | Qué hace |
+|---|---|
+| **Buscar estelas** | Busca en cada foto líneas rectas más claras que el cielo (unas décimas de segundo por foto). Suma el cielo a lo largo de cada línea, así que encuentra también estelas débiles; el paisaje, los árboles y el horizonte quedan fuera. Las estelas encontradas quedan activadas. |
+| La lista | Cada estela: su foto y su longitud. La casilla la activa o desactiva; un clic en el nombre muestra la foto; **✖** la elimina. **Activar todo**, **Desactivar todo** para todas. |
+| **✎ Dibujar una estela** | Para una estela que la búsqueda no encontró: arrastre a lo largo de ella en la foto seleccionada de la vista Imagen. **Ancho (px)** fija lo ancha que es la banda que cubre. |
+
+La vista Imagen muestra las estelas de la foto mientras la sección está abierta
+(verde: activada, gris: desactivada). Un proyecto guarda las estelas; al
+guardar a tamaño completo se cubren también en las fotos a tamaño completo.
+
 ### 4.2 Paso 1: puntos clave
 
 Los puntos clave son lugares característicos, como esquinas, bordes y
 estrellas, que se pueden reconocer en dos imágenes solapadas.
+
+Los deslizadores están en **Avanzado** (rara vez necesarios: los ajustes predefinidos los fijan).
 
 | Deslizador | Por defecto | Significado |
 |---|---|---|
@@ -564,22 +581,22 @@ transversas.
 
 | Control | Significado |
 |---|---|
-| **Fusión** | **inteligente** (por defecto): fusión multibanda con eliminación de fantasmas. El detalle fino viene de una sola imagen en cada sitio, así que no hay imágenes dobles de personas, luces u objetos cercanos. Las diferencias de brillo se funden en una zona amplia, así que no hay uniones duras. Donde las imágenes solapadas no concuerdan (algo se movió), toda esa zona se toma de una sola imagen. **difuminado**: mezcla suave simple; muestra fantasmas donde algo se movió. **costura**: cada píxel de la imagen más central; sin fantasmas, pero con uniones duras. **media**: media simple; sobre todo para comprobar la alineación. |
-| **Tamaño de vista previa (px)** | Tamaño de la vista previa (lado mayor). Más grande es más nítido pero más lento. Al hacer zoom se renderiza el detalle de todos modos (ver [Moverse por la vista](#5-moverse-por-la-vista)). |
+| **Fusión** | *Avanzado.* **inteligente** (por defecto): fusión multibanda con eliminación de fantasmas. El detalle fino viene de una sola imagen en cada sitio, así que no hay imágenes dobles de personas, luces u objetos cercanos. Las diferencias de brillo se funden en una zona amplia, así que no hay uniones duras. Donde las imágenes solapadas no concuerdan (algo se movió), toda esa zona se toma de una sola imagen. **difuminado**: mezcla suave simple; muestra fantasmas donde algo se movió. **costura**: cada píxel de la imagen más central; sin fantasmas, pero con uniones duras. **media**: media simple; sobre todo para comprobar la alineación. |
+| **Tamaño de vista previa (px)** | *Avanzado.* Tamaño de la vista previa (lado mayor). Más grande es más nítido pero más lento. Al hacer zoom se renderiza el detalle de todos modos (ver [Moverse por la vista](#5-moverse-por-la-vista)). |
 | **Exposición (EV)** | Aclara u oscurece toda la panorámica, de −3 a +8 EV (+1 EV = el doble de brillo). Las panorámicas astronómicas oscuras suelen necesitar de +1,5 a +4. |
-| **Brillo (sel.)** | Factor de brillo de las imágenes **seleccionadas**. |
-| **mostrar imágenes no enlazadas** | Muestra también las imágenes que no se pudieron enlazar, en una fila bajo la panorámica, para colocarlas a mano. |
+| **Brillo (sel.)** | *Avanzado → Corregir una foto.* Factor de brillo de las imágenes **seleccionadas**. |
+| **mostrar imágenes no enlazadas** | *Avanzado.* Muestra también las imágenes que no se pudieron enlazar, en una fila bajo la panorámica, para colocarlas a mano. |
 | **Exposición automática** | Fija la **Exposición** a partir de la vista previa actual: el brillo típico a gris medio, sin recortar más del 0,5 % más brillante (estrellas, farolas). |
 | **Igualar** | Calcula factores de brillo por imagen para que los solapes coincidan. |
-| **◌ Viñeteo** | Mide las esquinas más oscuras de las fotos (viñeteo) en los solapes, junto con el brillo de cada foto, y quita ambos: sin bandas en un cielo azul o nocturno despejado donde se unen las fotos. Una sola caída para todas las fotos (un objetivo). Otro clic lo desactiva; se guarda en el proyecto. **Viñeteo: esquinas más oscuras (EV)** debajo fija la cantidad a mano, también sin medir (entonces una caída simple); **Viñeteo ±** en *Corregir la imagen elegida* cambia la parte de una foto (−1 ninguna, +1 el doble). **Degradados por foto** (activado) mide también el degradado propio de cada foto, un lado más claro que el otro, y lo quita: para costuras donde el cielo se aclaró por un lado mientras se tomaba el panorama (una ciudad, el amanecer, la luna), un destello o un objetivo más oscuro por un lado. Solo se quita lo que hace que las fotos no coincidan; el degradado propio del cielo se queda (para la extracción de fondo después). La línea de estado indica el mayor degradado encontrado. |
+| **◌ Viñeteo** | Mide las esquinas más oscuras de las fotos (viñeteo) en los solapes, junto con el brillo de cada foto, y quita ambos: sin bandas en un cielo azul o nocturno despejado donde se unen las fotos. Una sola caída para todas las fotos (un objetivo). Otro clic lo desactiva; se guarda en el proyecto. **Viñeteo: esquinas más oscuras (EV)** (Avanzado) debajo fija la cantidad a mano, también sin medir (entonces una caída simple); **Viñeteo ±** en *Corregir la imagen elegida* cambia la parte de una foto (−1 ninguna, +1 el doble). **Degradados por foto** (activado) mide también el degradado propio de cada foto, un lado más claro que el otro, y lo quita: para costuras donde el cielo se aclaró por un lado mientras se tomaba el panorama (una ciudad, el amanecer, la luna), un destello o un objetivo más oscuro por un lado. Solo se quita lo que hace que las fotos no coincidan; el degradado propio del cielo se queda (para la extracción de fondo después). La línea de estado indica el mayor degradado encontrado. |
 | **Restablecer desplazamientos** | Deshace todos los desplazamientos manuales. |
 | **Recorte automático** | Recorta la panorámica al mayor rectángulo cubierto por completo por imágenes, así desaparecen los bordes negros e irregulares. La vista previa muestra entonces el resultado recortado, y **⬇ Guardar panorámica…** lo guarda. La línea de estado dice cuánto se conserva. Enderece antes el horizonte (cabeceo, alabeo); una panorámica curvada deja solo un rectángulo estrecho. |
 | **Quitar recorte** | Quita el recorte. El recorte también se quita solo cuando cambia algo que mueve las imágenes (proyección, focal, guiñada, cabeceo, alabeo, desplazamientos, emparejado). |
 | **✂ Recortar** (sobre la vista) | Marque la parte de la panorámica que se queda: arrastre un marco, ajústelo por sus bordes o esquinas, arrastre dentro para moverlo y pulse **✂ Recorte: hecho** (Esc cancela). Solo esa parte se calcula y se guarda: una panorámica grande necesita menos memoria y no hace falta la pestaña Posprocesado solo para recortar. Se quita como el recorte automático y desaparece al cambiar la geometría. |
 | **⬇ Guardar y posprocesar…** (sobre la vista) | Guarda la panorámica y la abre después en la pestaña Posprocesado. |
 | **◧ Rellenar zonas vacías** (sobre la vista) | Rellena las esquinas y bordes vacíos con cielo y suelo inventados (autocompletar), ver abajo. |
-| **Mover la seleccionada ← ↑ ↓ →** | Mueve la imagen actual un píxel de vista previa (ver abajo). |
-| **Corregir la imagen elegida** | Gira a mano la imagen elegida en torno a su propio centro y suma a su distorsión del objetivo (k1, k2), ver abajo. |
+| **Mover la seleccionada ← ↑ ↓ →** | *Avanzado → Corregir una foto.* Mueve la imagen actual un píxel de vista previa (ver abajo). |
+| **Corregir la imagen elegida** | *Avanzado → Corregir una foto.* Gira a mano la imagen elegida en torno a su propio centro y suma a su distorsión del objetivo (k1, k2), ver abajo. |
 
 En la vista **Panorámica** se dibuja y numera el contorno de cada imagen:
 
@@ -636,7 +653,7 @@ fotografiado. La vista previa lo muestra y al guardar se hace a tamaño completo
 (el mensaje dice qué parte se inventó). Sirve para un cielo un poco corto
 arriba o un borde irregular; una zona vacía grande se convierte en un cielo
 plausible pero inventado. Es inventado: revíselo antes de publicar y dígalo
-donde importe (concursos, ciencia).
+donde importe (concursos, ciencia). Mientras está activado, una línea naranja encima de la vista lo indica, y un archivo FITS o XISF no recibe coordenadas celestes (las estrellas inventadas no son reales).
 
 ### 4.6 Paso 5: estirado
 
@@ -692,10 +709,11 @@ estado dice qué se deshizo, p. ej. *«Deshecho: Cabeceo (°) 0 → 10»*.
   **RAW a medio tamaño**, y guardar archivos.
 
 **Proyectos:** **⬇ Guardar proyecto…** (arriba en la columna izquierda) escribe
-un archivo de proyecto con la extensión **`.panoproj`**. **⇪ Abrir proyecto…**
-lo vuelve a cargar. También puede escribir la ruta de un archivo `.panoproj` en
+un archivo de proyecto con la extensión **`.ppr`**. **⇪ Abrir proyecto…**
+lo vuelve a cargar. También puede escribir la ruta de un archivo `.ppr` en
 el campo de ruta y pulsar Intro, o iniciar el programa con él:
-`panostitch mi_pano.panoproj`.
+`panostitch mi_pano.ppr`. Los proyectos guardados con versiones
+anteriores (`.panoproj`) se siguen abriendo y conservan su nombre al guardarlos.
 
 Un proyecto guarda:
 
@@ -942,7 +960,7 @@ tampoco se guardan.
 | Ajuste | Qué hace |
 |---|---|
 | **Composición** | **Alinear estrellas**: las tomas se alinean con las estrellas y se combinan. **Acumulación** las promedia; **Seleccionar mejores píxeles** (por defecto) quita los valores atípicos (aviones, satélites); **Congelar suelo** alinea solo el cielo, así cielo y primer plano quedan nítidos (necesita una región del cielo); **Solo alinear** solo escribe las tomas alineadas. **Trazas estelares**: sin alinear, el cielo conserva el valor más brillante de cada píxel. **Desvanecer trazas**: **Aparición** (las trazas empiezan débiles, el efecto de movimiento de Sequator), **Desvanecimiento** o **Ambos extremos** (afinado como un cometa). **Rellenar huecos entre tomas**: las pausas cortas del intervalo de la cámara se rellenan siguiendo el movimiento medido de las estrellas, así las trazas son líneas continuas en vez de rayas. |
-| **Región del cielo** | Dónde está el cielo. **Todo cielo**: toda la toma es cielo (sin primer plano, p. ej. tomas con telescopio o de cielo profundo). **Línea límite**: arrastre una línea a lo largo del horizonte. **Degradado**: la línea más una transición suave. **Máscara irregular**: pinte el cielo con el botón izquierdo, borre con el derecho; **Tamaño del pincel** (deslizador o rueda). **◎ Detectar cielo** pinta una primera máscara a partir del brillo y las estrellas – aproximada, así que revísela y corríjala con el pincel. **Difuminado de máscara** suaviza el borde de la máscara, solo dentro del cielo, para que el primer plano no reciba nada del cielo (sin halos en el horizonte). **Mostrar estrellas detectadas** marca con círculos las estrellas que la última ejecución encontró en la toma mostrada. |
+| **Región del cielo** | Dónde está el cielo. **Todo cielo**: toda la toma es cielo (sin primer plano, p. ej. tomas con telescopio o de cielo profundo). **Línea límite**: arrastre una línea a lo largo del horizonte. **Degradado**: la línea más una transición suave. **Máscara irregular**: pinte el cielo con el botón izquierdo, borre con el derecho; **Tamaño del pincel** (deslizador o rueda). **◎ Detectar cielo** pinta una primera máscara a partir del brillo y las estrellas – aproximada, así que revísela y corríjala con el pincel. El borde de la máscara se suaviza un poco, solo dentro del cielo, para que el primer plano no reciba nada del cielo (sin halos en el horizonte). **Mostrar estrellas detectadas** marca con círculos las estrellas que la última ejecución encontró en la toma mostrada. |
 | **Sigma clipping** | Con qué rigor se quitan los valores atípicos (bajo / alto × σ). Lo habitual es 2–3; más bajo quita más pero deja más ruido. Necesita al menos 4 tomas, va mejor con 10+. |
 | **Descarte de tomas** | Deja fuera las tomas claramente peores que la típica: nubes o rocío (estrellas más débiles), pocas estrellas, estrellas borrosas o alargadas (enfoque, viento, trípode golpeado). |
 | **Conversión RAW** | Balance de blancos (cámara, media de la imagen, luz de día), interpolación cromática (AHD por defecto; DHT o AAHD suelen dar menos ruido de color a ISO alto) y **Medio tamaño** (4× menos píxeles, mucho más rápido). **Ignorar la orientación EXIF** apila los fotogramas tal como los registró el sensor en lugar de girarlos según la etiqueta del fotograma base: solo para un conjunto con etiquetas erróneas o mezcladas (p. ej. la cámara apuntando hacia arriba), y antes de dibujar una región de cielo. |
@@ -1127,11 +1145,11 @@ Los pasos siempre se ejecutan en este orden, de arriba abajo a la izquierda:
 | **Ojo de pez** | Para un ojo de pez circular. **◯ Buscar el círculo** encuentra el círculo de imagen iluminado (esquinas oscuras alrededor); **✎ Dibujar el círculo**: pulse en el centro del círculo y arrastre hasta su borde. Un contorno amarillo lo muestra. Fuera del círculo no se aplica ninguna máscara ni aspecto, y la extracción de fondo, la calibración de color y el estirado automático miden solo dentro, para que las esquinas negras no los estropeen. **Negro fuera del círculo** pone el resto en negro (ruido, resplandor, el borde del objetivo). **Desactivado** vuelve a aplicarlo todo a toda la imagen. |
 | **Estirado** (datos lineales) | Primero **Extracción de fondo** y **Calibración de color** (ambas opcionales, sobre los datos lineales), luego el método de estirado (abajo). La extracción de fondo tiene dos modelos: **Polinomio**, una superficie suave para paisajes, y **RBF**, una superficie flexible a través de muestras por toda la imagen que sigue la contaminación lumínica desigual, para imágenes que son todo cielo (cielo profundo, o un ojo de pez en modo ojo de pez). |
 | **Balance de blancos** | Sobre luz lineal, antes del estirado. **◎ Muestrear gris** y luego arrastre un rectángulo sobre algo que deba ser neutro (fondo del cielo, una nube): los multiplicadores de color se fijan a partir de ello. **Fondo neutro** vuelve gris la mitad más oscura. **Temperatura** y **Matiz** (−100 … 100) corrigen dominantes de leves a severas: la temperatura sigue los colores de la luz desde 2000 K (farolas de sodio, en −100) hasta 25 000 K (en 100). Marque **K** para ajustarla en kelvin: el color de la luz para la que se corrige la imagen, p. ej. 3200 K neutraliza la luz de bombillas incandescentes y 6500 K no cambia nada (la elección vale para todas las pestañas). A las imágenes terminadas se les quita su curva sRGB para esto y se les devuelve, así el balance es correcto en todos los brillos. |
-| **Luz** | **Exposición (EV)**, **Contraste**, **Luces** (en torno al 75 %), **Medios tonos** (50 %), **Sombras** (25 %), **Blancos** y **Negros** (los extremos), como en los editores de fotos. **Textura** resalta la estructura fina (roca, hierba, el grano de la Vía Láctea) o la suaviza; **Claridad** ajusta el contraste de las formas mayores en los medios tonos (bandas de polvo, nubes); **Eliminar neblina** quita la neblina y el resplandor de la contaminación lumínica, o añade neblina si se baja. Los valores fuertes oscurecen mucho la neblina fina: revise después el color del cielo. |
+| **Luz** | **Exposición (EV)**, **Contraste**, **Luces** (en torno al 75 %), **Medios tonos** (50 %), **Sombras** (25 %), **Blancos** y **Negros** (los extremos), como en los editores de fotos. **Textura** resalta la estructura fina (roca, hierba, el grano de la Vía Láctea) o la suaviza; **Claridad** ajusta el contraste de las formas mayores en los medios tonos (bandas de polvo, nubes); **Eliminar neblina** quita la neblina y el resplandor de la contaminación lumínica, o añade neblina si se baja. Los valores fuertes oscurecen mucho la neblina fina: revise después el color del cielo. **Textura**, **Claridad** y **Eliminar neblina** están plegados en *Textura, claridad, eliminar neblina* (• cuando se usan). |
 | **Curvas** | Una curva para todos los colores (**RGB**) y una para cada uno: **Rojo**, **Verde**, **Azul**. Clic para añadir un punto, arrastrar para moverlo, clic derecho para quitarlo. El histograma tras la curva es de lo que entra en ella. Un • marca las curvas que cambió. |
 | **Color** | **Saturación** (0 = blanco y negro) e **Intensidad** (los colores apagados más que los fuertes). |
 | **Detalle** | **Reducción de ruido** (suaviza zonas lisas, conserva bordes y estrellas), **Ruido de color**, **Reducción de estrellas** (estrellas más pequeñas), **Enfocar** (0–5) y su radio (0,5–10 px). Los radios están en píxeles de la imagen completa, así la vista previa coincide con el resultado guardado. |
-| **Cielo y primer plano** | Aspectos propios para el cielo y el primer plano, encima de todo lo anterior, mediante una máscara (ver abajo). Las **Máscaras 3**, **4** y **5** añaden aspectos propios donde las pinte. |
+| **Cielo y primer plano** | Aspectos propios para el cielo y el primer plano, encima de todo lo anterior, mediante una máscara (ver abajo). Las **Máscaras 3**, **4** y **5** añaden aspectos propios donde las pinte. **✚ Máscara** las añade de una en una (una en uso se muestra siempre). |
 
 **Métodos de estirado:**
 
@@ -1200,7 +1218,7 @@ mezclados (siempre visible al pintar). La máscara está sobre la propia imagen,
 así se queda en su sitio al girar o recortar. El archivo guardado recibe los
 mismos aspectos; un • tras el nombre de la sección indica que están en uso.
 
-Las **máscaras 3, 4 y 5** (en la misma sección, junto a Cielo y Primer plano) están vacías al principio y no cubren nada hasta que las pinte. Cada una tiene su propio aspecto, aplicado además de los aspectos de toda la toma, del cielo y del primer plano, solo donde está pintada: p. ej. para corregir un mal degradado en el horizonte o aclarar un árbol. Elija la máscara en **Ajustar:**, píntela con el mismo pincel (botón izquierdo = donde se aplica su aspecto, derecho = borrar) y ajuste su aspecto; **Rellenar** cubre toda la imagen, **Vaciar** la vacía. **Mostrar máscara** tiñe la máscara 3 de magenta, la 4 de verde y la 5 de rojo. En modo ojo de pez no se aplica ninguna máscara fuera del círculo.
+Las **máscaras 3, 4 y 5** (en la misma sección, junto a Cielo y Primer plano) están vacías al principio y no cubren nada hasta que las pinte. **✚ Máscara** las añade de una en una (una en uso se muestra siempre). Cada una tiene su propio aspecto, aplicado además de los aspectos de toda la toma, del cielo y del primer plano, solo donde está pintada: p. ej. para corregir un mal degradado en el horizonte o aclarar un árbol. Elija la máscara en **Ajustar:**, píntela con el mismo pincel (botón izquierdo = donde se aplica su aspecto, derecho = borrar) y ajuste su aspecto; **Rellenar** cubre toda la imagen, **Vaciar** la vacía. **Mostrar máscara** tiñe la máscara 3 de magenta, la 4 de verde y la 5 de rojo. En modo ojo de pez no se aplica ninguna máscara fuera del círculo.
 
 **↶ Deshacer** y **↷ Rehacer** (Ctrl+Z, Ctrl+Y o Ctrl+Mayús+Z) van hacia atrás
 y hacia delante por los cambios; arrastrar un deslizador o un trazo de pincel
@@ -1278,7 +1296,7 @@ temperatura, matiz, saturación, intensidad), ajustados por separado para
 encima del aspecto de toda la toma, solo dentro de su parte de la máscara; •
 marca las partes que cambió. La toma seleccionada muestra el aspecto
 (**Mostrar el aspecto**; desactivado muestra la toma tal cual). El deflicker y
-el movimiento de cámara solo se ven en el vídeo. Las **Máscaras 3**, **4** y **5** añaden aspectos propios donde las pinte (vacías al principio), p. ej. para corregir un degradado en el horizonte; **Mostrar máscara** las tiñe de magenta, verde y rojo.
+el movimiento de cámara solo se ven en el vídeo. Las **Máscaras 3**, **4** y **5** añaden aspectos propios donde las pinte (vacías al principio), p. ej. para corregir un degradado en el horizonte; **Mostrar máscara** las tiñe de magenta, verde y rojo. **✚ Máscara** las añade de una en una (una en uso se muestra siempre).
 
 **Máscara:** como en Posprocesado (capítulo 9): **✎ Pintar**, **◎ Detectar
 cielo**, **Todo cielo**, **Invertir**, **Vaciar**, el tamaño, la suavidad y la
@@ -1419,11 +1437,18 @@ tipo recibe el elegido.
 
 **Tamaño de salida** (sobre el botón de guardar) fija el tamaño de la
 panorámica guardada, en % de la resolución completa de la cámara; la línea de
-debajo muestra el tamaño en píxeles (tras una vista previa). Los botones ¼, ½,
-completo y 2× son atajos. El 100 % conserva todo el detalle; los RAW cargados
+debajo muestra el tamaño en píxeles (tras una vista previa). Los botones ¼, ½
+y completo son atajos (**Tamaño de salida 2×** está en el paso 4, en **Avanzado**). El 100 % conserva todo el detalle; los RAW cargados
 con **RAW a medio tamaño** se vuelven a leer a tamaño completo al guardar, lo
 que lleva más tiempo y memoria. El 50 % o el 25 % dan un archivo más pequeño
 rápidamente; por encima del 100 % se amplía (sin detalle nuevo). Por debajo del 100 %, cada píxel de la panorámica es la media de los píxeles de las fotos que cubre, así que una panorámica más pequeña también tiene menos ruido, no solo es más pequeña. Pero una vista Mercator o cilíndrica amplía el cielo hacia arriba: en lo alto las fotos se muestran a su tamaño o mayores incluso al 25–50 %, así que allí el cielo no queda más suave.
+
+Cuando partes del panorama quedarían ampliadas por encima de los píxeles de la
+cámara (más de 1,25×, en más del 2 % de la superficie), una línea naranja ⚠
+bajo el tamaño dice cuánto: más suaves y con más ruido allí, y un archivo más
+grande sin más detalle. Ayuda un tamaño menor; para un panorama hasta el cénit,
+la proyección estereográfica u ojo de pez amplía la parte alta del cielo mucho
+menos que Mercator, cilíndrica o esférica.
 
 Bajo el tamaño, una estimación muestra cuánta memoria necesita el guardado y
 cuánto puede ocupar el archivo, junto a lo que hay libre. Se vuelve naranja
@@ -1458,7 +1483,7 @@ procesar)** guarda la panorámica sin estirado (con exposición y factores de
 brillo), para software de astronomía, y **Estirada (para ver)** tal como se
 muestra. Mientras no elija, FITS y XISF son lineales y TIFF, PNG y JPEG
 estirados. Los datos lineales necesitan muchos niveles: guárdelos como FITS,
-XISF o TIFF, no como JPEG o PNG.
+XISF o TIFF, no como JPEG o PNG. Para JPEG y PNG no se muestra la elección: se guardan siempre como se ven.
 
 **Perfil de color y datos de la cámara.** Los archivos TIFF, PNG y JPEG
 llevan un perfil de color (ICC), así que editores y visores como darktable,
@@ -1527,12 +1552,12 @@ archivo y 1 con un mensaje de error en otro caso.
 
 | Orden | Qué hace |
 |---|---|
-| `panocli pano IMÁGENES…` | Un panorama, como la pestaña Panorama (imágenes, una carpeta o un `.panoproj`). |
+| `panocli pano IMÁGENES…` | Un panorama, como la pestaña Panorama (imágenes, una carpeta o un `.ppr`). |
 | `panocli stack LIGHTS…` | Apilado de estrellas, como la pestaña Apilado de estrellas (también `panostack`). |
 | `panocli combine APILADOS…` | Apilados mono de varios filtros combinados en color (Posprocesado, Combinar canales). |
 | `panocli finish IMAGEN` | Posprocesado: un preajuste guardado, estirado, luz, color, tamaño. |
 | `panocli timelapse FOTOGRAMAS…` | Un vídeo timelapse (MP4, WebM, GIF) o imágenes numeradas. |
-| `panocli run PROYECTO` | Un proyecto guardado, hecho como en la ventana (`.panoproj`, `.stackproj`, `.tlproj`). |
+| `panocli run PROYECTO` | Un proyecto guardado, hecho como en la ventana (`.ppr`, `.stackproj`, `.tlproj`). |
 
 **Panoramas:**
 
@@ -1540,8 +1565,8 @@ archivo y 1 con un mensaje de error en otro caso.
 panocli pano fotos/ -o pano.tif                           # todas las imágenes de una carpeta
 panocli pano *.NEF --preset astro --projection spherical --auto-horizon \
         --vignetting --crop -o via_lactea.tif
-panocli pano fotos/ --size 50 --save-project pano.panoproj -o pequeno.jpg
-panocli run pano.panoproj -o pano.tif                     # un proyecto preparado en la ventana
+panocli pano fotos/ --size 50 --save-project pano.ppr -o pequeno.jpg
+panocli run pano.ppr -o pano.tif                     # un proyecto preparado en la ventana
 ```
 
 `--preset` day, handheld, astro, deep-sky, macro o scan; `--projection` cualquiera de
@@ -1553,9 +1578,8 @@ degradados por foto, `--no-gradients` sin ellos), o `--corners EV` a mano;
 `--size PORCENTAJE`; `--no-solve` (sin resolución astrométrica). `--pairs` muestra cada pareja de imágenes: puntos emparejados, inliers y si se aceptó o por qué no. Un proyecto
 conserva sus emparejados y sus ajustes (una opción dada cambia solo el suyo); `--rematch` vuelve a emparejar. Los datos de la cámara (EXIF) de las fotos pasan al panorama: `--no-exif` los omite, `--gps` conserva también la posición GPS (`finish` admite las mismas dos opciones; las casillas de la ventana no cuentan aquí).
 
-`--pre-ev EV`, `--pre-temperature X` (−100…100, o en kelvin: `5500K`), `--pre-tint X`,
-`--pre-noise N`, `--pre-color-noise N` (0…1) y `--pre-gradient` preeditan cada foto
-antes de unirlas (véase [Preedición de fotos](#41-imágenes)); los grupos de un proyecto conservan la suya.
+`--pre-ev EV`, `--pre-temperature X` (−100…100, o en kelvin: `5500K`) y `--pre-tint X` preeditan cada foto
+antes de unirlas (véase [Preedición de fotos](#41-imágenes)); los grupos de un proyecto conservan la suya. `--ignore-orientation`: como **Ignorar la orientación EXIF** (un proyecto conserva su elección). `--pre-hot-pixels` quita los píxeles calientes, `--remove-trails` busca las estelas de satélites y aviones y las cubre; se avisa del tamaño de salida cuando amplía partes del panorama.
 
 **Apilado de estrellas:**
 
@@ -1667,7 +1691,7 @@ de `StackConfig::default()`) y llame a
 | `panostitch` (`panostitch.exe`, `PanoStitch.app`) | El programa (la ventana). |
 | `panocli` (`panocli.exe`) | Todo desde la línea de comandos, sin ventana (`panocli --help`). |
 | `panostack` (`panostack.exe`) | Apilado de estrellas desde la línea de comandos (`panostack --help`, lo mismo que `panocli stack`). |
-| `*.panoproj`, `*.stackproj`, `*.tlproj` | Sus archivos de proyecto (donde los guarde). |
+| `*.ppr`, `*.stackproj`, `*.tlproj` | Sus archivos de proyecto (donde los guarde). |
 | `ui.toml` en la carpeta de ajustes | Los interruptores de aspecto y el idioma (ver [Iniciar el programa](#12-iniciar-el-programa)). |
 | `remembered/`, `recent_projects.txt`, `last_folder.txt` en la carpeta de ajustes | Los ajustes guardados para la siguiente sesión, los proyectos recientes, la carpeta en la que empiezan los diálogos. Bórrelos para empezar de cero. |
 | `docs/manual_es.md` | Este manual (español). |

@@ -206,7 +206,7 @@ fn stitcher_tab_end_to_end() {
     // Save the project and open it in a new window: same images, pairs, moves, crop.
     let proj = w.app.stitch.save_project(&pj(&d, &format!("test"))).unwrap();
     assert!(w.app.close_reasons().is_empty(), "{:?}", w.app.close_reasons());
-    assert!(proj.ends_with(".panoproj"));
+    assert!(proj.ends_with(".ppr"));
     let mut w2 = Win::new(vec![proj]);
     w2.idle("open project");
     assert_eq!(w2.app.stitch.t_items(), 3, "{}", w2.app.stitch.t_status());
