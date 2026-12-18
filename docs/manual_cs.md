@@ -135,8 +135,8 @@ timelapse.
 
 | Ovládací prvek | Co dělá |
 |---|---|
-| **☀ Den / ★ Noc** | **Den** ukazuje jen to, co potřebují denní fotky (krajiny, města, interiéry, denní timelapse), a skryje nástroje pro noční oblohu: kartu Skládání hvězd, astrometrii (plate solving) a mřížku oblohy, režimy zobrazení, roztažení lineárních dat, neutrální pozadí, zmenšení hvězd, FITS / XISF a lineární ukládání. **Noc** ukazuje vše. Skrytím se žádné nastavení nemění: co je skryté, funguje dál, jak bylo nastaveno, a řádek pod ovládáním vypíše taková použitá nastavení (**★ Ukázat (Noc)** přepne). Snímky noční oblohy otevřené v režimu Den nabídnou přepnutí; otevření projektu skládání hvězd přepne na Noc. |
-| **Jednoduchý** | Vynechá pokročilé ovládání. Bez něj má každý krok sbalenou sekci **Pokročilé ▸** s málokdy potřebným nastavením: čtení RAW a parametry párování (Panorama), volby skládání hvězd kromě kompozice a oblasti oblohy, ořez v číslech a křivky (Dodatečné úpravy), pohyb kamery (Timelapse). Skryté hodnoty platí dál. |
+| **☀ Den / ★ Noc** | **Den** ukazuje jen to, co potřebují denní fotky (krajiny, města, interiéry, denní timelapse), a skryje nástroje pro noční oblohu: kartu Skládání hvězd, astrometrii (plate solving) a mřížku oblohy, režimy zobrazení, roztažení lineárních dat, neutrální pozadí, zmenšení hvězd, FITS / XISF a lineární ukládání. **Noc** ukazuje vše. Skrytím se žádné nastavení nemění: co je skryté, funguje dál, jak bylo nastaveno, a řádek pod ovládáním vypíše taková použitá nastavení (**★ Ukázat (Noc)** přepne). Snímky noční oblohy otevřené v režimu Den nabídnou přepnutí; otevření projektu skládání hvězd přepne na Noc. Skryje se i **Přechody v každé fotce** a fotky JPEG a z telefonu dostanou při prvním náhledu **Automatická expozice** (odškrtněte vedle **při prvním náhledu**, chcete-li je nechat, jak byly vyfoceny). |
+| **Jednoduchý** | Vynechá pokročilé ovládání. Bez něj má každý krok sbalenou sekci **Pokročilé ▸** s málokdy potřebným nastavením: čtení RAW a parametry párování (Panorama), volby skládání hvězd kromě kompozice a oblasti oblohy, ořez v číslech a křivky (Dodatečné úpravy), pohyb kamery (Timelapse). Skryté hodnoty platí dál. Na kartě Panorama vynechá také skupiny předúprav, **✐ Masky snímků**, **Vynulovat posuny**, **Přechody v každé fotce** a **Ohnisko (× auto)** (každé se ukáže, dokud se používá) a v Nočním režimu první náhled sám roztáhne. |
 | **Vzhled ▾** | **☾ Tmavý** vzhled a **◆ Moderní** vzhled (oblejší, vzdušnější ovládání). |
 | **Průvodce ▾** | Krátký průvodce zobrazenou kartou a uvítací okno. |
 | **Jazyk** | Angličtina, čeština, němčina, španělština, francouzština nebo polština; přepne hned. Protokol skládání hvězd zůstává anglicky. |
@@ -297,7 +297,7 @@ fotky, nebo pro skupiny fotek s vlastním nastavením.
 | **Expozice (EV)** | Světlejší nebo tmavší, v EV (na lineárním světle). |
 | **Teplota**, **Odstín** | Vyvážení bílé jako v Dodatečných úpravách (v kelvinech se zaškrtávátkem **K**). |
 | **Odstranit horké pixely** | (Noční režim) Odstraní horké pixely snímače: pixely, které vyčnívají na stejném místě alespoň v polovině fotek. Hvězdy se mezi fotkami panoramatu posouvají, takže se za horké pixely nepovažují. Pro všechny fotky; potřebuje aspoň tři fotky stejné velikosti a orientace. |
-| **Použít na N fotek** | Znovu načte fotky, jejichž předúprava se změnila, a předupraví je. Jejich body se při dalším párování najdou znovu; párování zůstanou. |
+| **Použít na N fotek** | Předupraví fotky, jejichž předúprava se změnila. Samotná změna expozice nebo vyvážení bílé se udělá na fotkách v paměti (rychle); zapnutí nebo vypnutí horkých pixelů fotky načte znovu. Body i párování zůstanou. |
 
 Dokud je oddíl otevřený, vybraná fotka ukazuje předúpravu ještě před použitím
 (ve velikosti obrazovky). Předúpravy dostanou i fotky přidané později, otevřený

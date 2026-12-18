@@ -2162,3 +2162,24 @@ fn jpeg_and_png_never_get_linear_data() {
     cfg.save_linear = None;
     assert!(cfg.saves_linear("a.fit") && !cfg.saves_linear("a.tiff"));
 }
+
+#[test]
+fn pre_edit_changed_in_memory_as_read_again() {
+    use st::pre::{reedit, PreEdit};
+    let mut rng = ChaCha8Rng::seed_from_u64(9);
+    let orig = Img::from_vec(60, 80, (0..60 * 80).map(|_| [rng.gen_range(0.0f32..0.8), rng.gen_range(0.0f32..0.8), rng.gen_range(0.0f32..0.8)]).collect());
+    let old = PreEdit { ev: 0.3, temperature: 0.2, ..Default::default() };
+    let new = PreEdit { ev: -0.4, tint: 0.1, ..Default::default() };
+    for linear in [false, true] {
+        let shown = old.apply(&orig, linear);
+        let again = new.apply(&orig, linear);
+        let fast = reedit(&shown, &old, &new, linear).expect("nothing clipped");
+        let worst = fast.px.iter().zip(&again.px).flat_map(|(a, b)| (0..3).map(move |k| (a[k] - b[k]).abs())).fold(0.0f32, f32::max);
+        assert!(worst < 1e-4, "linear {linear}: off by {worst}");
+    }
+    // Brightened until white clipped, then darkened: the clipped light is gone, so read again.
+    let bright = PreEdit { ev: 2.0, ..Default::default() };
+    assert!(reedit(&bright.apply(&orig, false), &bright, &PreEdit::default(), false).is_none());
+    // Hot pixels switched: read again.
+    assert!(reedit(&orig, &PreEdit::default(), &PreEdit { hot: true, ..Default::default() }, false).is_none());
+}

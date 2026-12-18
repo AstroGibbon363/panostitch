@@ -617,6 +617,10 @@ pub struct StitchTab {
     /// How much the saved panorama enlarges the photos (see
     /// `render::enlargement`), for the settings it was measured with.
     enl: Option<(u64, Option<(f64, f64)>)>,
+    /// Day mode: Auto exposure on the first preview of JPEG / phone photos (a choice).
+    auto_ev: bool,
+    /// The first preview's automatic exposure or stretch was done (for these photos).
+    auto_done: bool,
 }
 
 /// The selected photo shown with the pre-edit being set (before Apply).
@@ -790,7 +794,7 @@ impl Default for StitchTab {
             dialog: None, tex_cache: HashMap::new(), drag: None, show: Default::default(), want_night: false,  save_format: None, selected: Default::default(), note_after: None, undo: vec![], redo: vec![], committed: None, pending: None, saved_fp: None, to_finish: vec![], disp_view: Default::default(), disp_processed: true, save_linear: None, post_after: false, crop_edit: None, cp: None, mask_edit: None, mask_tex: None, saving_to: None, last_pano: None, job_t0: None, job_is_save: false, work_secs: 0.0, save_meta: (0, 0, false), report: None,
             project: None, pending_project: None, pano_version: 0, detail: None, detail_req: None, detail_busy: false,
             rendering_view: (Projection::Cylindrical, 1.0, [0.0; 3]), horizon: None, horizon_edit: None, centre_pick: false, shown_at: None, view_grid: false, sky_grid: false,
-            pre: PreEdits::default(), pre_sel: None, pre_open: false, pre_view: None, pre_loads: Arc::new(AtomicUsize::new(0)), trails_open: false, trail_draw: false, trail_width: 8.0, trail_drag: None, enl: None,
+            pre: PreEdits::default(), pre_sel: None, pre_open: false, pre_view: None, pre_loads: Arc::new(AtomicUsize::new(0)), trails_open: false, trail_draw: false, trail_width: 8.0, trail_drag: None, enl: None, auto_ev: true, auto_done: false,
         }
     }
 }
@@ -2100,6 +2104,7 @@ impl StitchTab {
     /// Images of an opened project, placed as saved. `items[k]` belongs to record k.
     fn apply_project(&mut self, items: Vec<Option<Item>>, failed: Vec<String>, pd: ProjData) {
         let mut newidx = vec![None; items.len()];
+        let mut painted = Vec::new();
         self.items.clear();
         for (k, it) in items.into_iter().enumerate() {
             if let Some(mut it) = it {
@@ -2109,11 +2114,11 @@ impl StitchTab {
                 newidx[k] = Some(self.items.len());
                 self.items.push(it);
                 if let Some(t) = pd.trails.get(k).filter(|t| !t.is_empty()) {
-                    let i = self.items.len() - 1;
-                    self.set_trails(i, t.clone());
+                    painted.push((self.items.len() - 1, t.clone()));
                 }
             }
         }
+        self.set_trails_many(painted);
         self.pairs = pd
             .pairs
             .into_iter()
@@ -2406,6 +2411,10 @@ impl StitchTab {
 
     /// Take in what the background jobs sent (also while the tab is not on show).
     pub(crate) fn poll(&mut self, ctx: &egui::Context) {
+        if self.items.is_empty() {
+            // New photos get their first-preview look again.
+            self.auto_done = false;
+        }
         self.poll_messages(ctx);
         // A job has ended: count its time (saving is reported on its own).
         if !self.busy {
@@ -2478,7 +2487,7 @@ impl StitchTab {
                 Msg::PreApplied(i, path, img, disp, f, pre, hot, px) => self.pre_replace(i, &path, img, disp, f, pre, hot, px),
                 Msg::PreDone(n, failed) => {
                     self.busy = false;
-                    self.status = crate::trf!("Pre-edited {} photo(s). Their features are found again at the next matching.", n);
+                    self.status = crate::trf!("Pre-edited {} photo(s).", n);
                     if !failed.is_empty() {
                         self.status += &format!("\n{}", crate::trf!("Could not read: {}", failed.join("; ")));
                     }
@@ -2490,6 +2499,7 @@ impl StitchTab {
                 Msg::TrailsFound(found, n) => {
                     self.busy = false;
                     let mut added = 0;
+                    let mut todo = Vec::new();
                     for (path, new) in found {
                         let Some(i) = self.items.iter().position(|it| it.path == path) else { continue };
                         let mut all = self.items[i].trails.as_ref().clone();
@@ -2499,8 +2509,9 @@ impl StitchTab {
                                 added += 1;
                             }
                         }
-                        self.set_trails(i, all);
+                        todo.push((i, all));
                     }
+                    self.set_trails_many(todo);
                     let total: usize = self.items.iter().map(|it| it.trails.len()).sum();
                     self.status = crate::trf!("Searched {} photo(s): {} new trail(s), {} in all. Switch off any that is not a trail.", n, added, total);
                     if self.pano.is_some() {
@@ -2619,6 +2630,9 @@ impl StitchTab {
                         self.vstate.fit = true;
                     }
                     self.status = self.note_after.take().unwrap_or_else(|| tr("Preview ready. Drag to pan, wheel to zoom (detail sharpens). Click an image to select it; Ctrl+drag or arrow keys move it.").into());
+                    if self.first_preview_look() {
+                        self.request_preview();
+                    }
                 }
             }
         }
@@ -3025,7 +3039,10 @@ impl StitchTab {
                 self.vstate.fit = true;
                 redo = true;
             }
-            redo |= slider(ui, tr("Focal (× auto)"), &mut self.p.focal, 0.3..=3.0, 0.005, Params::default().focal);
+            // Framing in Simple: yaw, pitch, roll and the horizon tools (the focal once changed).
+            if !self.show.simple || self.p.focal != Params::default().focal {
+                redo |= slider(ui, tr("Focal (× auto)"), &mut self.p.focal, 0.3..=3.0, 0.005, Params::default().focal);
+            }
             redo |= angle(ui, tr("Yaw (°)"), &mut self.p.yaw, 180.0, false);
             redo |= angle(ui, tr("Pitch (°)"), &mut self.p.pitch, 90.0, true);
             redo |= angle(ui, tr("Roll (°)"), &mut self.p.roll, 45.0, true);
@@ -3058,20 +3075,18 @@ impl StitchTab {
         });
         ui.horizontal_wrapped(|ui| {
             if ui.button(tr("Auto exposure")).on_hover_text(tr("Sets Exposure so that the panorama as a whole is neither too dark nor too bright (middle grey, without burning out the brightest spots). It changes all photos alike; differences between the photos stay.")).clicked() {
-                // Middle grey for the typical brightness, without clipping more than the brightest 0.5 %.
-                match &self.pano {
-                    Some(p) => {
-                        let mut lum: Vec<f32> = p.img.px.iter().map(|c| luminance(*c)).filter(|l| *l > 0.0).collect();
-                        if !lum.is_empty() {
-                            let q = quantiles(&mut lum, &[0.5, 0.995]);
-                            let d = ((0.18 / q[0] as f64).log2()).min((1.0 / q[1] as f64).log2()).clamp(-6.0, 10.0);
-                            self.p.ev = (self.p.ev + d).clamp(-3.0, 8.0);
-                            self.status = crate::trf!("Exposure set to {} EV.", format!("{:.1}", self.p.ev));
-                            redo = true;
-                        }
+                match (&self.pano, self.auto_exposure_step()) {
+                    (Some(_), Some(d)) => {
+                        self.p.ev = (self.p.ev + d).clamp(-3.0, 8.0);
+                        self.status = crate::trf!("Exposure set to {} EV.", format!("{:.1}", self.p.ev));
+                        redo = true;
                     }
-                    None => self.status = tr("Preview the panorama first.").into(),
+                    (Some(_), None) => {}
+                    (None, _) => self.status = tr("Preview the panorama first.").into(),
                 }
+            }
+            if !self.show.night {
+                ui.checkbox(&mut self.auto_ev, tr("on the first preview")).on_hover_text(tr("Auto exposure by itself on the first preview of JPEG and phone photos (not RAW: their exposure is usually right). Untick to keep the photos as shot."));
             }
             if ui.button(tr("Even out")).on_hover_text(tr("Makes the photos equally bright where they overlap: one brightness factor per photo (for photos shot at different exposures, or a changing light). Darker corners within a photo are what ◌ Vignetting takes out.")).clicked() {
                 match &self.layout {
@@ -3110,7 +3125,9 @@ impl StitchTab {
                     self.auto_vignetting();
                 }
             }
-            if ui.button(tr("Reset moves")).clicked() {
+            // Moving photos by hand is not for Simple (the button stays while some are moved).
+            let moved = self.items.iter().any(|it| it.offset != [0.0; 2]);
+            if (!simple || moved) && ui.button(tr("Reset moves")).clicked() {
                 self.items.iter_mut().for_each(|it| it.offset = [0.0; 2]);
                 redo = true;
             }
@@ -3134,7 +3151,9 @@ impl StitchTab {
             }
             // Each photo's own gradient (measured with the vignetting): seams where
             // the sky brightened towards a town or the dawn while the photos were taken.
-            if ui
+            // On by default and a fix for the night sky: shown in Night mode and not
+            // in Simple, or wherever it was switched off (to switch it on again).
+            if ((self.show.night && !simple) || !self.p.tilts) && ui
                 .checkbox(&mut self.p.tilts, tr("Gradients per photo"))
                 .on_hover_text(tr("Also take out a gradient of each photo's own, measured with ◌ Vignetting: for seams where the sky got brighter on one side while the panorama was shot (a town, the dawn, the moon), a flare, or a lens darker on one side. Only what makes the photos disagree is taken out; the sky's own gradient stays (Post-processing can remove it)."))
                 .changed()
@@ -3383,6 +3402,46 @@ impl StitchTab {
             let default = dir.join(format!("panorama.{ext}")).to_string_lossy().to_string();
             self.dialog = Some((dialogs::pick_save_typed(tr("Save panorama"), &default, dialogs::output_types(ext, self.show.night)), "save"));
         }
+    }
+
+    /// Exposure change (EV) that brings the preview's typical brightness to
+    /// middle grey, without clipping more than the brightest 0.5 %.
+    fn auto_exposure_step(&self) -> Option<f64> {
+        let p = self.pano.as_ref()?;
+        let mut lum: Vec<f32> = p.img.px.iter().map(|c| luminance(*c)).filter(|l| *l > 0.0).collect();
+        if lum.is_empty() {
+            return None;
+        }
+        let q = quantiles(&mut lum, &[0.5, 0.995]);
+        Some(((0.18 / q[0] as f64).log2()).min((1.0 / q[1] as f64).log2()).clamp(-6.0, 10.0))
+    }
+
+    /// The first preview of these photos, as a beginner expects it: in Night
+    /// + Simple stretched (else linear night data looks black), in Day mode
+    /// JPEG / phone photos at a good exposure (if chosen). Only while the
+    /// setting is untouched. Returns whether the preview must be made again.
+    fn first_preview_look(&mut self) -> bool {
+        if self.auto_done {
+            return false;
+        }
+        self.auto_done = true;
+        let d = Params::default();
+        if self.show.night && self.show.simple && (self.p.black, self.p.mid, self.p.white) == (d.black, d.mid, d.white) {
+            if let Some(src) = self.hist_source() {
+                (self.p.black, self.p.mid, self.p.white) = auto_stretch(&src, 0.25, 2.8);
+                self.status = tr("Stretched automatically (5 · Stretch). Adjust it there or press Reset stretch.").into();
+            }
+            return false;
+        }
+        let plain = !self.items.is_empty() && self.items.iter().all(|it| !io::is_raw(&it.path) && !io::is_astro(&it.path));
+        if !self.show.night && self.auto_ev && plain && self.p.ev == d.ev {
+            if let Some(step) = self.auto_exposure_step().filter(|s| s.abs() >= 0.1) {
+                self.p.ev = (self.p.ev + step).clamp(-3.0, 8.0);
+                self.note_after = Some(crate::trf!("Exposure set to {} EV automatically (untick “on the first preview” to keep it as shot).", format!("{:.1}", self.p.ev)));
+                return true;
+            }
+        }
+        false
     }
 
     fn hist_source(&self) -> Option<Img> {
@@ -4455,7 +4514,8 @@ impl StitchTab {
             if ui.selectable_label(editing, if editing { tr("✂ Crop: done") } else { tr("✂ Crop") }).on_hover_text(tr("Draw the part of the panorama to keep: drag a frame, drag its edges or corners to adjust it, drag inside it to move it. Click again when done (Esc cancels). Only that part is rendered and saved, so a big panorama needs less memory.")).clicked() {
                 self.toggle_crop();
             }
-            if ui.selectable_label(self.mask_edit.is_some(), tr("✐ Source masks")).on_hover_text(tr("Paint where a chosen image must be used, e.g. the one frame where a moving tree, person or car is sharp, or where the blend left a ghost. Each image has its own mask; paint as many as needed")).clicked() {
+            let masks_ui = !self.show.simple || self.mask_edit.is_some() || self.items.iter().any(|it| !it.mask.is_empty());
+            if masks_ui && ui.selectable_label(self.mask_edit.is_some(), tr("✐ Source masks")).on_hover_text(tr("Paint where a chosen image must be used, e.g. the one frame where a moving tree, person or car is sharp, or where the blend left a ghost. Each image has its own mask; paint as many as needed")).clicked() {
                 self.toggle_masks();
             }
             if ui.selectable_label(self.p.autofill, tr("◧ Fill empty areas")).on_hover_text(tr("Auto-complete, as in Microsoft ICE: the parts of the frame no photo covers (the empty corners and edges, inside the crop frame if there is one) are filled with made-up sky and ground that continue what is around them, with stars and grain copied from the photos. In the preview and when saving. Made up: check it before you publish, and say so where it matters. A FITS or XISF file then gets no sky coordinates.")).clicked() {
@@ -4609,7 +4669,9 @@ impl StitchTab {
                     p.line_segment([at(a), at(b)], Stroke::new((self.trail_width as f32 * s.zoom).max(1.5), Color32::from_rgba_unmultiplied(255, 200, 60, 140)));
                     if s.resp.drag_stopped() {
                         self.trail_drag = None;
-                        if (b[0] - a[0]).hypot(b[1] - a[1]) > 3.0 && !self.busy {
+                        if self.busy {
+                            self.status = tr("Wait until the work in progress is done, then draw the trail again.").into();
+                        } else if (b[0] - a[0]).hypot(b[1] - a[1]) > 3.0 {
                             let mut all = it.trails.as_ref().clone();
                             all.push(Trail { a, b, width: self.trail_width, on: true, manual: true });
                             self.set_trails(i, all);
@@ -5314,30 +5376,42 @@ impl StitchTab {
     /// Switch trails of photo `i` on or off, add or delete them: the photo is
     /// painted over again (also in the undo steps, which share it).
     pub fn set_trails(&mut self, i: usize, new: Vec<Trail>) {
-        let Some(it) = self.items.get(i) else { return };
-        if *it.trails == new {
-            return;
-        }
-        let mut img = it.img.as_ref().clone();
-        for p in it.trail_px.iter().rev() {
-            trails::restore(&mut img, p);
-        }
-        let px: Vec<trails::Patch> = new.iter().filter(|t| t.on).map(|t| trails::inpaint(&mut img, t, 1.0)).collect();
-        let img = Arc::new(img);
-        let (disp, f) = disp_of(&img);
-        let (path, new, px) = (it.path.clone(), Arc::new(new), Arc::new(px));
-        // What was measured on it stays: a thin line changes the features,
-        // stars and sky of a photo too little to match it again.
-        let fix = |it: &mut Item| {
-            if it.path == path {
-                (it.img, it.disp, it.f, it.trails, it.trail_px) = (img.clone(), disp.clone(), f, new.clone(), px.clone());
+        self.set_trails_many(vec![(i, new)]);
+    }
+
+    /// `set_trails` for several photos, painted at the same time (opening a
+    /// project, Find trails: one after the other held up the window).
+    fn set_trails_many(&mut self, todo: Vec<(usize, Vec<Trail>)>) {
+        let todo: Vec<(usize, Vec<Trail>)> = todo.into_iter().filter(|(i, new)| self.items.get(*i).is_some_and(|it| *it.trails != *new)).collect();
+        let items = &self.items;
+        let done: Vec<_> = todo
+            .into_par_iter()
+            .map(|(i, new)| {
+                let it = &items[i];
+                let mut img = it.img.as_ref().clone();
+                for p in it.trail_px.iter().rev() {
+                    trails::restore(&mut img, p);
+                }
+                let px: Vec<trails::Patch> = new.iter().filter(|t| t.on).map(|t| trails::inpaint(&mut img, t, 1.0)).collect();
+                let img = Arc::new(img);
+                let (disp, f) = disp_of(&img);
+                (it.path.clone(), img, disp, f, Arc::new(new), Arc::new(px))
+            })
+            .collect();
+        for (path, img, disp, f, new, px) in done {
+            // What was measured on it stays: a thin line changes the features,
+            // stars and sky of a photo too little to match it again.
+            let fix = |it: &mut Item| {
+                if it.path == path {
+                    (it.img, it.disp, it.f, it.trails, it.trail_px) = (img.clone(), disp.clone(), f, new.clone(), px.clone());
+                }
+            };
+            self.items.iter_mut().for_each(fix);
+            for s in self.undo.iter_mut().chain(self.redo.iter_mut()).map(|u| &mut u.0).chain(self.committed.as_mut().map(|c| &mut c.1)) {
+                s.items.iter_mut().for_each(fix);
             }
-        };
-        fix(&mut self.items[i]);
-        for s in self.undo.iter_mut().chain(self.redo.iter_mut()).map(|u| &mut u.0).chain(self.committed.as_mut().map(|c| &mut c.1)) {
-            s.items.iter_mut().for_each(fix);
+            self.committed = None;
         }
-        self.committed = None;
     }
 
     /// The photos of the group being edited (all photos: those in no group).
@@ -5348,15 +5422,20 @@ impl StitchTab {
     /// Read the photos whose pre-edit changed again, and pre-edit them.
     fn pre_apply(&mut self) {
         let maps = if self.pre.hot { self.hot_maps() } else { HashMap::new() };
-        let todo: Vec<(usize, String, PreEdit, f64, LoadOptions, Arc<Vec<u32>>, Arc<Vec<Trail>>)> = self
+        // The photo in memory with its pre-edit, its trails' patches: changed
+        // without reading the file again where that gives the same (see `pre::reedit`).
+        type InMem = Option<(Arc<Img>, PreEdit, Arc<Vec<trails::Patch>>)>;
+        let todo: Vec<(usize, String, PreEdit, f64, LoadOptions, Arc<Vec<u32>>, Arc<Vec<Trail>>, InMem)> = self
             .pre_pending()
             .into_iter()
             .map(|i| {
                 let it = &self.items[i];
-                // Memory to decode it (as when loading).
-                let per_px = if io::is_raw(&it.path) { 48.0 } else { 20.0 };
                 let hot = maps.get(&it.sensor).cloned().unwrap_or_default();
-                (i, it.path.clone(), self.pre.of(&it.path), per_px * (it.img.w * it.img.h) as f64 * it.native * it.native, it.load_options(self.p.decoder, false), hot, it.trails.clone())
+                let new = self.pre.of(&it.path);
+                let inmem = (it.pre.hot == new.hot && (!new.hot || *it.hot == *hot)).then(|| (it.img.clone(), it.pre, it.trail_px.clone()));
+                // Memory to decode it (as when loading); in memory: a copy.
+                let per_px = if inmem.is_some() { 24.0 / (it.native * it.native) } else if io::is_raw(&it.path) { 48.0 } else { 20.0 };
+                (i, it.path.clone(), new, per_px * (it.img.w * it.img.h) as f64 * it.native * it.native, it.load_options(self.p.decoder, false), hot, it.trails.clone(), inmem)
             })
             .collect();
         if todo.is_empty() {
@@ -5367,10 +5446,19 @@ impl StitchTab {
         self.spawn(&crate::trf!("Pre-editing {} photo(s)…", n), move |tx| {
             let done = AtomicUsize::new(0);
             // Each is sent as soon as it is done: its old version is freed at once.
-            let res = crate::sys::map_in_memory(&todo, |t| t.3, |(i, p, pre, _, opt, hot, tr_)| {
-                let r = io::load_any(p, opt).map(|img| {
+            let res = crate::sys::map_in_memory(&todo, |t| t.3, |(i, p, pre, _, opt, hot, tr_, inmem)| {
+                let again = inmem.as_ref().and_then(|(img, old, patches)| {
+                    let mut base = img.as_ref().clone();
+                    for q in patches.iter().rev() {
+                        trails::restore(&mut base, q);
+                    }
+                    crate::stitcher::pre::reedit(&base, old, pre, io::is_astro(p))
+                });
+                let r = again.map(Ok).unwrap_or_else(|| io::load_any(p, opt).map(|img| {
                     let w = img.w;
-                    let mut img = crate::stitcher::pre::develop(img, pre, hot, w, 1.0, io::is_astro(p));
+                    crate::stitcher::pre::develop(img, pre, hot, w, 1.0, io::is_astro(p))
+                })).map(|img| {
+                    let mut img = img;
                     let px: Vec<trails::Patch> = tr_.iter().filter(|t| t.on).map(|t| trails::inpaint(&mut img, t, 1.0)).collect();
                     let img = Arc::new(img);
                     let (disp, f) = disp_of(&img);
@@ -5396,8 +5484,14 @@ impl StitchTab {
                 return;
             }
             let old = it.pre;
+            // Exposure and white balance only: the features stay (they are found
+            // on the image stretched to its own range, so a brighter or warmer
+            // photo gives nearly the same), and so do its stars and sky.
+            let same_pixels = old.hot == pre.hot && *it.hot == *hot;
             (it.img, it.disp, it.f, it.pre, it.hot, it.trail_px) = (img.clone(), disp.clone(), f, pre, hot.clone(), px.clone());
-            (it.feats, it.featkey, it.stars, it.sky_map) = (None, None, None, None);
+            if !same_pixels {
+                (it.feats, it.featkey, it.stars, it.sky_map) = (None, None, None, None);
+            }
             if (old.ev, old.temperature, old.tint) != (pre.ev, pre.temperature, pre.tint) {
                 it.gain = 1.0;
             }
@@ -5466,6 +5560,9 @@ impl StitchTab {
     fn pre_section(&mut self, ui: &mut egui::Ui) {
         let r = egui::CollapsingHeader::new(egui::RichText::new(tr("Pre-edit photos")).strong()).id_salt("pre_edit").default_open(false).show(ui, |ui| {
             ui.label(egui::RichText::new(tr("Corrections of the photos before stitching, as in a raw converter: dim or uneven frames match and blend better. Set them for all photos or for a group (e.g. a row), then Apply.")).weak().size(12.5));
+            // Groups: not in Simple (unless the project has some: their edits must stay reachable).
+            let groups_ui = !self.show.simple || !self.pre.groups.is_empty();
+            if groups_ui {
             ui.horizontal_wrapped(|ui| {
                 ui.label(tr("Edit"));
                 let name = |s: &Self, g: Option<usize>| -> String {
@@ -5514,6 +5611,7 @@ impl StitchTab {
                     }
                 }
             });
+            }
             let e = self.pre_edit_mut();
             egui::Grid::new("pre_light").num_columns(2).show(ui, |ui| {
                 slider(ui, tr("Exposure (EV)"), &mut e.ev, -3.0..=3.0, 0.05, 0.0);
@@ -5533,7 +5631,7 @@ impl StitchTab {
             let pending = self.pre_pending().len();
             ui.horizontal_wrapped(|ui| {
                 let b = ui.add_enabled(pending > 0, egui::Button::new(egui::RichText::new(crate::trf!("Apply to {} photo(s)", pending)).strong()));
-                if b.on_hover_text(tr("Reads the photos again and pre-edits them. Their features are found again at the next matching. Where the exposure or white balance changes, their brightness correction starts afresh: click ◌ Vignetting again if you used it.")).clicked() {
+                if b.on_hover_text(tr("Pre-edits the photos (read again only where needed, e.g. for hot pixels). Where the exposure or white balance changes, their brightness correction starts afresh: click ◌ Vignetting again if you used it.")).clicked() {
                     self.pre_apply();
                 }
                 if ui.button(tr("Reset")).clicked() {

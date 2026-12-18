@@ -126,8 +126,8 @@ Post-processing look can be the start of every timelapse frame.
 
 | Control | What it does |
 |---|---|
-| **☀ Day / ★ Night** | **Day** shows only what daylight photos need (landscapes, cities, interiors, day timelapses) and hides the tools for the night sky: the Star stacking tab, plate solving and the sky grid, the display modes, stretching linear data, neutral background, star reduction, FITS / XISF and linear saving. **Night** shows everything. Hiding changes no setting: what is hidden keeps working as it was set, and a line under the controls lists such settings in use (**★ Show (Night)** switches over). Night-sky photos opened in Day mode bring a hint to switch; opening a stacking project switches to Night. |
-| **Simple** | Leaves out the advanced controls. Without it, every step has a collapsed **Advanced ▸** section with the rarely needed settings: RAW reading and the matching parameters (Panorama), the stacking options beyond composition and sky region, the crop in numbers and the curves (Post-processing), the camera move (Timelapse). Hidden values keep working. |
+| **☀ Day / ★ Night** | **Day** shows only what daylight photos need (landscapes, cities, interiors, day timelapses) and hides the tools for the night sky: the Star stacking tab, plate solving and the sky grid, the display modes, stretching linear data, neutral background, star reduction, FITS / XISF and linear saving. **Night** shows everything. Hiding changes no setting: what is hidden keeps working as it was set, and a line under the controls lists such settings in use (**★ Show (Night)** switches over). Night-sky photos opened in Day mode bring a hint to switch; opening a stacking project switches to Night. **Gradients per photo** is hidden too, and JPEG and phone photos get **Auto exposure** on their first preview (untick **on the first preview** next to it to keep them as shot). |
+| **Simple** | Leaves out the advanced controls. Without it, every step has a collapsed **Advanced ▸** section with the rarely needed settings: RAW reading and the matching parameters (Panorama), the stacking options beyond composition and sky region, the crop in numbers and the curves (Post-processing), the camera move (Timelapse). Hidden values keep working. In the Panorama tab it also leaves out the pre-edit groups, **✐ Source masks**, **Reset moves**, **Gradients per photo** and **Focal (× auto)** (each comes back while in use), and in Night mode it stretches the first preview by itself. |
 | **Appearance ▾** | **☾ Dark** colours and the **◆ Modern** look (rounder, roomier controls). |
 | **Tour ▾** | The short tour of the tab on show, and the welcome window. |
 | **Language** | English, Czech, German, Spanish, French or Polish; switches at once. The process log of star stacking stays in English. |
@@ -287,7 +287,7 @@ all photos, or to groups of photos with settings of their own.
 | **Exposure (EV)** | Brighter or darker, in stops (on linear light). |
 | **Temperature**, **Tint** | White balance, as in Post-processing (in kelvin with the **K** box). |
 | **Take out hot pixels** | (Night mode) Takes out the sensor's hot pixels: pixels that stick out at the same place in at least half of the photos. The stars move between the photos of a panorama, so they are not taken for hot pixels. For all photos; needs three photos or more of the same size and orientation. |
-| **Apply to N photos** | Reads the photos whose pre-edit changed again and pre-edits them. Their features are found again at the next matching; the matches stay. |
+| **Apply to N photos** | Pre-edits the photos whose pre-edit changed. A change of exposure or white balance alone is made on the photos in memory (fast); hot pixels switched on or off read the photos again. The features and matches stay. |
 
 While the section is open, the selected photo shows the pre-edit before you
 apply it (at screen size). Photos added later, an opened project and RAW files

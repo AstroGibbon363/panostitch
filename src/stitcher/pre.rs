@@ -67,6 +67,44 @@ impl PreEdit {
     }
 }
 
+/// `img` pre-edited with `old` (exposure and white balance; its hot pixels
+/// and trails as they are) changed to `new`, without reading the photo again:
+/// the light is scaled by the ratio of the two. None when that is not the
+/// same as pre-editing the photo again: the hot pixels differ, or `old`
+/// clipped bright parts that `new` would bring back.
+pub fn reedit(img: &Img, old: &PreEdit, new: &PreEdit, linear: bool) -> Option<Img> {
+    if old.hot != new.hot {
+        return None;
+    }
+    let mul = |e: &PreEdit| {
+        let g = crate::finish::wb_gains(e.temperature, e.tint);
+        let k = 2f32.powf(e.ev as f32);
+        [g[0] * k, g[1] * k, g[2] * k]
+    };
+    let (mo, mn) = (mul(old), mul(new));
+    if mo.iter().any(|&m| !(m > 0.0)) {
+        return None;
+    }
+    let ratio = [mn[0] / mo[0], mn[1] / mo[1], mn[2] / mo[2]];
+    if linear {
+        // No clipping on linear data (only below 0, which scaling keeps).
+        return Some(img.map(|c| [0, 1, 2].map(|k| (c[k] * ratio[k]).max(0.0))));
+    }
+    // Encoded data was clipped at white after `old`: where a channel was made
+    // brighter (×mo > 1) and is now darkened, the clipped light is lost.
+    let old_none = old.is_none() || (mo == [1.0; 3]);
+    let lost = |k: usize| !old_none && mo[k] > 1.0 && ratio[k] < 1.0;
+    if (0..3).any(lost) && img.px.iter().any(|c| (0..3).any(|k| lost(k) && c[k] >= 0.9999)) {
+        return None;
+    }
+    use rayon::prelude::*;
+    let px: Vec<[f32; 3]> = img.px.par_iter().map(|c| [0, 1, 2].map(|k| {
+        let lin = srgb_to_linear(c[k].clamp(0.0, 1.0)) * ratio[k];
+        linear_to_srgb(lin.clamp(0.0, 1.0)).max(0.0)
+    })).collect();
+    Some(Img::from_vec(img.h, img.w, px))
+}
+
 /// Groups of photos with a pre-edit of their own; photos in no group get `all`.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct PreEdits {
