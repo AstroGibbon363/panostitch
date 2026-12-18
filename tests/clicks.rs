@@ -594,6 +594,88 @@ fn stacking_and_post_processing_by_clicks() {
     w.button("↶ Undo");
     w.idle("undo");
     assert_eq!(w.app.finish.t_shown().map(|(a, b)| a > b), Some(lw > lh), "undo did not turn it back");
+
+    // The sky brush at half strength: one stroke that goes back over itself
+    // makes the mask half sky (it does not add up within a stroke); a second
+    // stroke goes half of the rest of the way.
+    w.section("Sky and foreground");
+    w.frames(2);
+    w.button("✎ Paint");
+    w.app.finish.t_brush(5.0, 0.0, 50.0);
+    w.frames(2);
+    let top = |w: &mut W| w.app.finish.t_local().mask.cells().iter().copied().max().unwrap_or(0);
+    assert_eq!(top(&mut w), 0, "the mask starts empty");
+    let view = w.app.finish.t_view_rect().expect("the image is shown");
+    let c = view.center();
+    let stroke = |w: &mut W| {
+        w.frame(vec![egui::Event::PointerMoved(c)], 0.5);
+        w.press(c, egui::PointerButton::Primary, true, 0.05);
+        for dx in [10.0, 20.0, 10.0, 0.0, 10.0] {
+            w.frame(vec![egui::Event::PointerMoved(c + egui::vec2(dx, 0.0))], 0.05);
+        }
+        w.press(c, egui::PointerButton::Primary, false, 0.05);
+        w.frames(2);
+    };
+    stroke(&mut w);
+    let one = top(&mut w);
+    assert!((126..=129).contains(&one), "one stroke at 50 %: {one} of 255");
+    stroke(&mut w);
+    let two = top(&mut w);
+    assert!((189..=193).contains(&two), "two strokes at 50 %: {two} of 255");
+    // A soft brush: grey between the painted middle and the untouched rest.
+    w.app.finish.t_brush(5.0, 100.0, 100.0);
+    w.button("Clear");
+    stroke(&mut w);
+    let m = &w.app.finish.t_local().mask;
+    let greys = m.cells().iter().filter(|&&v| v > 10 && v < 245).count();
+    assert!(greys > 20 && m.cells().iter().any(|&v| v > 245), "soft brush: {greys} grey cells");
+    // A look in use puts a • after the section's name: the section stays open (it folded up).
+    w.app.finish.t_local().sky.exposure = -0.5;
+    w.frames(3);
+    assert!(w.find_button("✎ Paint").is_some(), "the Sky and foreground section closed when its name changed");
+    w.app.finish.t_local().sky.exposure = 0.0;
+    w.frames(2);
+
+    // Mask 3, chosen by a click, gets the strokes; the sky / foreground mask stays as it was.
+    let before = w.app.finish.t_local().mask.clone();
+    w.button("Mask 3");
+    w.app.finish.t_brush(5.0, 0.0, 100.0);
+    w.frames(2);
+    stroke(&mut w);
+    assert_eq!(w.app.finish.t_local().mask, before, "the sky mask was painted, not mask 3");
+    assert!(w.app.finish.t_local().extra[0].mask.cells().iter().any(|&v| v > 250), "mask 3 not painted");
+    assert!(!w.app.finish.t_local().extra[1].mask.any());
+    w.button("✎ Paint"); // painting off
+
+    // Fisheye mode: the circle drawn by a drag from its centre outwards.
+    assert!(w.app.finish.cli_params().fisheye.is_none());
+    w.section("Fisheye");
+    w.frames(2);
+    w.button("✎ Draw the circle");
+    let view = w.app.finish.t_view_rect().expect("the image is shown");
+    let c = view.center();
+    w.frame(vec![egui::Event::PointerMoved(c)], 0.5);
+    w.press(c, egui::PointerButton::Primary, true, 0.05);
+    for dx in [10.0, 30.0, 60.0] {
+        w.frame(vec![egui::Event::PointerMoved(c + egui::vec2(dx, 0.0))], 0.05);
+    }
+    w.press(c + egui::vec2(60.0, 0.0), egui::PointerButton::Primary, false, 0.05);
+    w.frames(2);
+    let fe = w.app.finish.cli_params().fisheye.expect("no circle drawn");
+    assert!(fe[2] > 0.01, "radius {}", fe[2]);
+    w.idle("preview with the circle");
+    assert!(w.app.finish.t_shown_current());
+    // Back up the panel (the button scrolled out of sight), as a user would with the wheel.
+    let left = egui::pos2(150.0, 500.0);
+    for _ in 0..30 {
+        if w.find_button("Off").is_some() {
+            break;
+        }
+        w.frame(vec![egui::Event::PointerMoved(left), egui::Event::MouseWheel { unit: egui::MouseWheelUnit::Point, delta: egui::vec2(0.0, 120.0), phase: egui::TouchPhase::Move, source: egui::MouseWheelSource::Unknown, modifiers: Default::default() }], 0.05);
+        w.frames(2);
+    }
+    w.button("Off");
+    assert!(w.app.finish.cli_params().fisheye.is_none());
 }
 
 /// Timelapse by clicks: frames dropped on the window, Strong deflicker, play
@@ -749,4 +831,56 @@ fn orientation_switch_and_sky_region() {
         }
         assert!(!w.checkbox("Ignore EXIF orientation"));
     }
+}
+
+/// Pre-edits by clicks: a group made of the selected photo, its exposure raised
+/// with the slider, Apply; the photo is brighter, the others are not, and a
+/// saved project opens with the photo pre-edited.
+#[test]
+fn pre_edits_by_clicks() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut w = W::new(vec![]);
+    w.drop_files(&shots(dir.path()));
+    w.idle("loading");
+    assert_eq!(w.app.stitch.t_items(), 3, "{}", w.app.stitch.t_status());
+    w.button("▶ Run all steps");
+    w.idle("run all");
+    let before: Vec<[f64; 3]> = (0..3).map(|i| w.app.stitch.t_item_mean(i)).collect();
+    w.section("Pre-edit photos");
+    w.frames(2);
+    // The last photo loaded is the one selected.
+    w.button("✚ Group from selection");
+    assert!(w.combo_showing(&["Group 1 (1)"]).is_some(), "the new group is not the one edited:\n{}", w.dump());
+    let ev = w.nodes.iter().find(|(_, n)| n.role() == Role::Slider && n.min_numeric_value() == Some(-3.0) && n.max_numeric_value() == Some(3.0)).and_then(|(_, n)| rect_of(n));
+    let ev = ev.unwrap_or_else(|| panic!("no pre-edit exposure slider:\n{}", w.dump()));
+    w.drag_slider(ev, 0.5, 0.68);
+    let set = w.app.stitch.t_pre().groups[0].edit.ev;
+    assert!(set > 0.5, "the slider set {set} EV");
+    // The photo shows the pre-edit before it is applied.
+    let r = w.nodes.iter().find(|(_, n)| n.label() == Some("Image + keypoints")).and_then(|(_, n)| rect_of(n)).expect("no Image view switch");
+    w.click(r.center());
+    let t = Instant::now();
+    while !w.app.stitch.t_pre_previewed() {
+        assert!(t.elapsed() < Duration::from_secs(30), "the pre-edit is not shown on the photo");
+        std::thread::sleep(Duration::from_millis(20));
+        w.frame(vec![], 0.02);
+    }
+    w.button("Apply to 1 photo(s)");
+    w.idle("pre-edit");
+    let applied = w.app.stitch.t_pre_applied();
+    assert_eq!(applied[2].ev, set, "{}", w.app.stitch.t_status());
+    assert!(applied[0].is_none() && applied[1].is_none());
+    let after: Vec<[f64; 3]> = (0..3).map(|i| w.app.stitch.t_item_mean(i)).collect();
+    assert!(after[2][1] > 1.2 * before[2][1], "not brighter: {:?} → {:?}", before[2], after[2]);
+    assert_eq!(after[0], before[0]);
+    assert!(w.find_button("Apply to 0 photo(s)").is_some(), "Apply still offered:\n{}", w.dump());
+    assert!(w.app.stitch.t_pano_size().is_some(), "{}", w.app.stitch.t_status());
+    // A project keeps the groups; opened, the photo is pre-edited as it loads.
+    let proj = w.app.stitch.save_project(&dir.path().join("pre").to_string_lossy()).unwrap();
+    let mut w2 = W::new(vec![]);
+    w2.app.stitch.open_project(&proj);
+    w2.idle("open");
+    assert_eq!(w2.app.stitch.t_pre_applied()[2].ev, set);
+    assert!((w2.app.stitch.t_item_mean(2)[1] - after[2][1]).abs() < 1e-4);
+    assert_eq!(w2.app.stitch.t_pre_pending(), 0);
 }

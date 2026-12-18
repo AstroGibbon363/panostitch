@@ -758,6 +758,30 @@ fn rbf_background_follows_complex_gradients() {
     let on = rbf.at(150, (0.6 * 150.0 + 150.0) as usize)[1];
     let off = rbf.at(150, 60)[1];
     assert!(on - off > 0.025, "band lost: {on} vs {off}");
+
+    // A circular fisheye: with the option, the model comes from inside the
+    // image circle and the dark outside is left as it was; without it, the
+    // black corners bend the model and the outside changes.
+    let disc = Img::from_fn(h, w, |y, x| {
+        let d = ((x as f64 - w as f64 / 2.0).powi(2) + (y as f64 - h as f64 / 2.0).powi(2)).sqrt();
+        if d > 0.45 * h as f64 { [0.001; 3] } else { let v = sky(y, x) as f32; [v, v, v] }
+    });
+    for model in [sk::BgModel::Polynomial, sk::BgModel::Rbf] {
+        let mut c = cfg.clone();
+        c.bg_model = model;
+        c.bg_fisheye = true;
+        let with = sk::post::extract_background_cfg(&disc, &wt, &c);
+        assert_eq!(with.at(2, 2), disc.at(2, 2), "{model:?}: the outside changed");
+        let inside = |o: &Img| {
+            let mut v: Vec<f32> = (0..h).step_by(4).flat_map(|y| (0..w).step_by(4).map(move |x| (y, x))).filter(|&(y, x)| ((x as f64 - w as f64 / 2.0).powi(2) + (y as f64 - h as f64 / 2.0).powi(2)).sqrt() < 0.4 * h as f64).map(|(y, x)| o.at(y, x)[1]).collect();
+            let q = panostitch::image::quantiles(&mut v, &[0.02, 0.98]);
+            q[1] - q[0]
+        };
+        c.bg_fisheye = false;
+        let without = sk::post::extract_background_cfg(&disc, &wt, &c);
+        assert!(inside(&with) < inside(&without), "{model:?}: flatter without the option ({} vs {})", inside(&with), inside(&without));
+        assert!(inside(&with) < 0.5 * inside(&disc), "{model:?}: the gradient stayed ({} of {})", inside(&with), inside(&disc));
+    }
 }
 
 #[test]
@@ -1884,4 +1908,123 @@ fn damaged_files_and_tiny_images() {
         let out = panostitch::finish::export_size(&g, &p);
         assert_eq!(panostitch::finish::output_size(w, h, &p), (out.w, out.h), "{w}×{h} {p:?}");
     }
+}
+
+/// Tiny images through the v0.5 image code: results or errors, never panics.
+#[test]
+fn tiny_images_through_the_v05_code() {
+    use panostitch::image::{Gray, Img};
+    let mut bad = Vec::new();
+    for (h, w) in [(1usize, 1usize), (2, 3), (3, 2), (5, 5), (9, 16)] {
+        let img = Img::from_fn(h, w, |y, x| [(x + y) as f32 / 10.0, 0.2, 0.1]);
+        let mut check = |name: &str, f: &dyn Fn()| {
+            if std::panic::catch_unwind(std::panic::AssertUnwindSafe(f)).is_err() {
+                bad.push(format!("{name} {w}×{h}"));
+            }
+        };
+        check("solve::sky_mask", &|| drop(panostitch::stitcher::solve::sky_mask(&img)));
+        check("solve::photo_stars", &|| drop(panostitch::stitcher::solve::photo_stars(&img)));
+        check("horizon::find_horizon", &|| drop(panostitch::stitcher::horizon::find_horizon(&img, None)));
+        check("stacker::detect_sky", &|| drop(panostitch::stacker::detect_sky(&img, 96, None, 0.01)));
+        check("finish::process", &|| drop(panostitch::finish::process(&img, &Default::default(), 1.0, &mut Default::default())));
+        check("finish::fisheye_circle", &|| { let _ = panostitch::finish::fisheye_circle(&img); });
+        check("timelapse::preview", &|| drop(panostitch::timelapse::preview(&img, &Default::default(), 1.0)));
+        check("temporal::clean", &|| {
+            use panostitch::timelapse::temporal::{clean, Prepared, Temporal};
+            let t = Temporal { hot_pixels: true, trails: true, sky_frames: 3, ground_frames: 3 };
+            let sky = Gray::from_fn(h, w, |y, _| if y < h / 2 { 1.0 } else { 0.0 });
+            let ps: Vec<Prepared> = (0..3).map(|_| Prepared::new(img.clone(), &t, &sky)).collect();
+            let get = |j: usize| ps.get(j);
+            drop(clean(1, 3, &get, &t, &sky));
+        });
+    }
+    assert!(bad.is_empty(), "panicked: {bad:?}");
+}
+
+#[test]
+fn shrinking_averages_the_noise() {
+    // A photo of pure noise rendered at a fraction of its size: each output
+    // pixel must be the mean of the photo pixels it covers (noise down by the
+    // shrinking factor), not one picked point (noise left as it was).
+    let (h, w) = (600usize, 900usize);
+    let mut seed = 12345u64;
+    let mut rnd = move || {
+        seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+        ((seed >> 33) as f32 / (1u64 << 31) as f32) - 0.5
+    };
+    let noise: Vec<f32> = (0..h * w).map(|_| rnd()).collect();
+    let img = Img::from_fn(h, w, |y, x| { let v = 0.5 + 0.2 * noise[y * w + x]; [v, v, v] });
+    let sd = |im: &Img| -> f64 {
+        let v: Vec<f64> = im.px.iter().map(|p| p[0] as f64).collect();
+        let m = v.iter().sum::<f64>() / v.len() as f64;
+        (v.iter().map(|x| (x - m).powi(2)).sum::<f64>() / v.len() as f64).sqrt()
+    };
+    let s0 = sd(&img);
+    let c = [(w as f64 + 1.0) / 2.0, (h as f64 + 1.0) / 2.0];
+    for scale in [0.5, 0.29] {
+        let cp = st::ComposeParams { projection: st::Projection::Rectilinear, f: 5000.0, c, blend: st::Blend::Average, scale, ..Default::default() };
+        let box_ = st::bounds(&[st::outline(&st::M3::identity(), h, w, cp.projection, cp.f, c, cp.lens(0), 24)]);
+        let (out, _) = st::compose(&[&img], &[st::M3::identity()], box_, &cp, &[1.0], &[1.0], &[(h, w)], false);
+        let inner = out.crop(4, out.h - 4, 4, out.w - 4);
+        let r = sd(&inner) / s0;
+        eprintln!("scale {scale}: noise {r:.3} of the photo's (ideal {scale})");
+        assert!(r < 1.25 * scale, "scale {scale}: noise {r:.3} of the photo's, should be about {scale}");
+        assert!((inner.px.iter().map(|p| p[0] as f64).sum::<f64>() / inner.px.len() as f64 - 0.5).abs() < 0.01, "brightness kept");
+    }
+}
+
+#[test]
+fn pre_edits_of_photos() {
+    use st::pre::{rows_by_elevation, PreEdit, PreEdits};
+    // Nothing set: the photo is returned as it was.
+    let grey = Img::from_fn(40, 60, |_, _| [0.4f32, 0.4, 0.4]);
+    assert_eq!(PreEdit::default().apply(&grey, false).px, grey.px);
+    // +1 EV doubles the light (on linear values of sRGB-encoded data).
+    let up = PreEdit { ev: 1.0, ..Default::default() }.apply(&grey, false);
+    let lin = |v: f32| sk::srgb_to_linear(v);
+    assert!((lin(up.at(20, 30)[0]) / lin(0.4) - 2.0).abs() < 0.01);
+    // Warmer: red up, blue down, a grey's brightness about kept.
+    let warm = PreEdit { temperature: 0.5, ..Default::default() }.apply(&grey, true);
+    let p = warm.at(5, 5);
+    assert!(p[0] > p[1] && p[1] > p[2], "{p:?}");
+    assert!(((0.2126 * p[0] + 0.7152 * p[1] + 0.0722 * p[2]) / 0.4 - 1.0).abs() < 0.1, "{p:?}");
+    // Noise reduction lowers the noise.
+    let mut rng = ChaCha8Rng::seed_from_u64(3);
+    let noisy = Img::from_vec(80, 120, (0..80 * 120).map(|_| { let v = 0.3 + 0.03 * randn(&mut rng) as f32; [v, v, v] }).collect());
+    let sd = |im: &Img| { let m = im.px.iter().map(|p| p[1] as f64).sum::<f64>() / im.px.len() as f64; (im.px.iter().map(|p| (p[1] as f64 - m).powi(2)).sum::<f64>() / im.px.len() as f64).sqrt() };
+    let quiet = PreEdit { noise: 0.6, ..Default::default() }.apply(&noisy, false);
+    eprintln!("pre-edit noise: {:.4} -> {:.4}", sd(&noisy), sd(&quiet));
+    assert!(sd(&quiet) < 0.7 * sd(&noisy));
+    // The photo's own sky gradient goes, the foreground stays.
+    let sc = scene(300, 1);
+    let img = frame(&sc, 0, 0.004, 0.0, 100, 1.0, 1.1);
+    let truth = true_mask(H, W);
+    let mut grad = img.clone();
+    for y in 0..H {
+        for x in 0..W {
+            if truth.at(y, x) {
+                let g = 0.03 * x as f32 / W as f32;
+                let q = grad.at(y, x);
+                grad.set(y, x, [q[0] + g, q[1] + g, q[2] + g]);
+            }
+        }
+    }
+    let fixed = PreEdit { gradient: true, ..Default::default() }.apply(&grad, true);
+    let side = |im: &Img, x0: usize| { let v: Vec<f32> = (H / 10..H / 4).flat_map(|y| (x0..x0 + W / 10).map(move |x| (y, x))).filter(|&(y, x)| truth.at(y, x)).map(|(y, x)| im.at(y, x)[1]).collect(); median_of(v) as f64 };
+    let tilt = |im: &Img| side(im, W - W / 10 - 1) - side(im, 0);
+    eprintln!("pre-edit gradient: tilt {:.4} -> {:.4} (photo {:.4})", tilt(&grad), tilt(&fixed), tilt(&img));
+    assert!(tilt(&fixed).abs() < 0.3 * tilt(&grad).abs());
+    let ground = |im: &Img| { let v: Vec<f32> = (H - H / 10..H).flat_map(|y| (0..W).map(move |x| (y, x))).map(|(y, x)| im.at(y, x)[1]).collect(); median_of(v) as f64 };
+    assert!((ground(&fixed) - ground(&grad)).abs() < 0.01);
+    // Groups: a photo's own group, else "all".
+    let mut pe = PreEdits { all: PreEdit { ev: 0.5, ..Default::default() }, groups: vec![] };
+    pe.groups.push(st::pre::PreGroup { name: "Row 1".into(), edit: PreEdit { ev: 1.0, ..Default::default() }, paths: vec![] });
+    pe.assign(&["a.nef".into(), "b.nef".into()], Some(0));
+    assert_eq!(pe.of("a.nef").ev, 1.0);
+    assert_eq!(pe.of("c.nef").ev, 0.5);
+    pe.assign(&["a.nef".into()], None);
+    assert_eq!(pe.of("a.nef").ev, 0.5);
+    // Rows from the elevations: 3 rows, top first; unplaced photos in none.
+    let rows = rows_by_elevation(&[0.0, 30.0, 2.0, 61.0, f64::NAN, 29.0, 1.0], 8.0);
+    assert_eq!(rows, vec![vec![3], vec![1, 5], vec![2, 6, 0]]);
 }

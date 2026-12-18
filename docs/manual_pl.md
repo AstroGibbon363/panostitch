@@ -187,8 +187,7 @@ w Linuksie, `~/Library/Application Support/panostitch` w macOS,
   z powiększeniem, **nakładkami**, **✂ Kadruj**, **✐ Maski zdjęć**,
   **◧ Wypełnij puste miejsca**, **⊕ Siatka nieba**, cofnij i ponów.
 - **Prawa kolumna:** krok 3 (projekcja), krok 4 (składanie) i krok 5
-  (rozciąganie; w trybie Noc bez Prostego), potem format, rozmiar wyniku,
-  podgląd i zapis.
+  (rozciąganie; w trybie Noc), potem format, rozmiar wyniku, podgląd i zapis.
 - **Czerwony wiersz stanu** (pod widokiem): co program robi, wyniki i
   komunikaty o błędach.
 
@@ -281,6 +280,31 @@ Lista oznacza każdy wpis:
 
 Wyniki dopasowania są zachowywane, gdy zmieniasz kolejność lub usuwasz inne
 zdjęcia, więc nie trzeba dopasowywać od nowa.
+
+**Wstępna edycja zdjęć** (sekcja pod listą obrazów) poprawia zdjęcia przed
+sklejeniem, jak zrobiłaby to wywoływarka RAW: bardzo ciemne lub nierówne klatki
+lepiej się dopasowują i przenikają, gdy najpierw je rozjaśnisz i oczyścisz (jak w
+Sequatorze, gdzie często pomagała wcześniejsza edycja klatek w Lightroomie).
+Korekty dotyczą wszystkich zdjęć albo grup zdjęć z własnymi ustawieniami.
+
+| Element | Działanie |
+|---|---|
+| **Edytuj** | Zdjęcia, które ustawiają elementy poniżej: **Wszystkie zdjęcia** (gdy istnieją grupy, **Pozostałe zdjęcia**: te spoza grup) albo grupa. **Zaznacz jej zdjęcia** zaznacza je na liście. |
+| **✚ Grupa z zaznaczenia** | Nowa grupa ze zdjęć zaznaczonych na liście. Zdjęcie należy najwyżej do jednej grupy. |
+| **Grupy według rzędów** | Grupa dla każdego rzędu panoramy, od góry, ustalona na podstawie kierunku dopasowanych zdjęć (najpierw dopasuj). Rzędy przy horyzoncie mogą wtedy dostać inną ekspozycję lub balans bieli niż rząd w zenicie. |
+| **Usuń grupę** | Jej zdjęcia wracają do pozostałych. |
+| **Ekspozycja (EV)** | Jaśniej lub ciemniej, w EV (na świetle liniowym). |
+| **Temperatura**, **Odcień** | Balans bieli jak w Obróbce (w kelwinach z polem **K**). |
+| **Redukcja szumu**, **Szum kolorowy** | Zmniejsza szum jasności i koloru zdjęcia. |
+| **usuń gradient nieba** | (Tryb Noc) Zanieczyszczenie światłem lub poświata Księżyca na niebie każdego zdjęcia zostaje wyrównana. Niebo jest wykrywane samo; zdjęcia bez nieba pozostają bez zmian. |
+| **Zastosuj do N zdjęć** | Wczytuje ponownie zdjęcia, których wstępna edycja się zmieniła, i wstępnie je edytuje. Ich punkty zostaną znalezione ponownie przy następnym dopasowaniu; dopasowania zostają. |
+
+Dopóki sekcja jest otwarta, zaznaczone zdjęcie pokazuje wstępną edycję jeszcze
+przed jej zastosowaniem (w rozmiarze ekranu). Wstępną edycję dostają też zdjęcia
+dodane później, otwarty projekt i pliki RAW wczytywane ponownie w pełnym rozmiarze
+do zapisu; projekt pamięta grupy. Gdy wstępna edycja zmienia ekspozycję lub
+balans bieli zdjęcia, jego korekta jasności zaczyna się od nowa: kliknij ponownie
+**◌ Winietowanie**, jeśli go używałeś.
 
 ### 4.2 Krok 1: punkty
 
@@ -604,7 +628,7 @@ gdzie ma to znaczenie (konkursy, nauka).
 
 ### 4.6 Krok 5: rozciąganie
 
-Ten krok jest widoczny w trybie Noc przy wyłączonym **Prostym**.
+Ten krok jest widoczny w trybie Noc (także przy włączonym **Prostym**).
 
 Zdjęcia astronomiczne (i ciemne wywołania RAW) są zwykle **liniowe**:
 interesujące szczegóły leżą w kilku najciemniejszych procentach zakresu
@@ -936,7 +960,7 @@ ustawieniami, **⬇ Zapisz wynik…** zapisuje ponownie.
 
 | Ustawienie | Co robi |
 |---|---|
-| **Ekstrakcja tła** | Odejmuje gładki model tła nieba (gradienty od zanieczyszczenia światłem, Księżyca, winietowania); niebo zachowuje swój średni poziom. Dla **Całego nieba** (głębokie niebo) **Model** może być **RBF**: elastyczna powierzchnia przez pola próbek nieba, która nadąża za kilkoma łunami albo jasnym rogiem, czego wielomian nie potrafi; **Próbek na linię** (pola wzdłuż dłuższego boku) i **Wygładzanie** ustalają, jak ściśle powierzchnia nadąża; **Tolerancja siatki** ustala, jak bardzo pole może wystawać, zanim liczy się jako obiekt (wyżej zachowuje więcej), a **Pokaż próbki** zaznacza je na wyniku (zielony użyta, czerwony pominięta). Gwiazdy, galaktyki, mgławice i Droga Mleczna wraz z otoczeniem są pomijane w próbkach same. Krajobrazy (inne obszary nieba) używają **Wielomianu** wybranego **Stopnia**. **Siła** (także w Obróbce) ustala, ile znalezionego gradientu zostanie usunięte: przy dużej mgławicy lub galaktyce wypełniającej kadr model bierze jej część za tło i ją przyciemnia; mniejsza siła (np. 50 %) zachowuje jej więcej. |
+| **Ekstrakcja tła** | Odejmuje gładki model tła nieba (gradienty od zanieczyszczenia światłem, Księżyca, winietowania); niebo zachowuje swój średni poziom. Dla **Całego nieba** (głębokie niebo) **Model** może być **RBF**: elastyczna powierzchnia przez pola próbek nieba, która nadąża za kilkoma łunami albo jasnym rogiem, czego wielomian nie potrafi; **Próbek na linię** (pola wzdłuż dłuższego boku) i **Wygładzanie** ustalają, jak ściśle powierzchnia nadąża; **Tolerancja siatki** ustala, jak bardzo pole może wystawać, zanim liczy się jako obiekt (wyżej zachowuje więcej), a **Pokaż próbki** zaznacza je na wyniku (zielony użyta, czerwony pominięta). Gwiazdy, galaktyki, mgławice i Droga Mleczna wraz z otoczeniem są pomijane w próbkach same. Krajobrazy (inne obszary nieba) używają **Wielomianu** wybranego **Stopnia**. **Siła** (także w Obróbce) ustala, ile znalezionego gradientu zostanie usunięte: przy dużej mgławicy lub galaktyce wypełniającej kadr model bierze jej część za tło i ją przyciemnia; mniejsza siła (np. 50 %) zachowuje jej więcej. **Rybie oko: tylko wewnątrz koła obrazu** (dla okrągłego rybiego oka) mierzy model tylko wewnątrz oświetlonego koła obrazu, znajdowanego automatycznie, a ciemne otoczenie zostawia bez zmian, by czarne rogi go nie wyginały. |
 | **Kalibracja kolorów** | **Auto**: czyni tło nieba neutralnie szarym, a przeciętną gwiazdę białą. **Ręczny**: na wyniku przeciągnij **▭ Obszar tła** na pustym niebie i **▭ Wzorzec bieli** na czymś, co średnio powinno być białe (pole gwiazd, galaktyka, gwiazda podobna do Słońca); **Temperatura** i **Odcień** dostrajają dodatkowo. Bez obszarów działają tylko temperatura i odcień. |
 | **Redukuj szum kolorowy** | Usuwa kolorowe kropki i plamy: redukcja szumu falkami tylko na warstwach koloru, jasność zostaje dokładnie taka, jaka była. |
 | **Zanieczyszczenie światłem** | **Deep sky**: usuwa gładką łunę. **Nierównomierne**: śledzi łunę kafelek po kafelku (łuny miast na ujęciach szerokokątnych). **Siła** ustala, ile jest usuwane. Najpierw skoryguj winietowanie (flaty), inaczej będzie gorzej. |
@@ -1074,13 +1098,14 @@ Kroki zawsze wykonywane są w tej kolejności, od góry do dołu po lewej:
 | Sekcja | Co robi |
 |---|---|
 | **Obrót i kadrowanie** | ⟲ ⟳ obroty o ćwierć, **Odbicie lustrzane**, **Obrót (°)** o dowolny kąt (dokładnie przy 0°, jak odchylenie/pochylenie/przechył w łączeniu), **Odetnij puste narożniki** po obrocie, przycinanie z każdej strony lub do kształtu (3:2, 4:3, 16:9, 4:5, 1:1, 2:1). |
-| **Rozciąganie** (dane liniowe) | Najpierw **Ekstrakcja tła** i **Kalibracja kolorów** (obie opcjonalne, na danych liniowych), potem metoda rozciągania (niżej). |
-| **Balans bieli** | Na liniowym świetle, przed rozciąganiem. **◎ Próbka szarości**, potem przeciągnij prostokąt na czymś, co powinno być neutralne (tło nieba, chmura): z tego ustawiane są mnożniki kolorów. **Neutralne tło** czyni ciemniejszą połowę szarą. **Temperatura** i **Odcień** dostrajają. Gotowe obrazy są do tego wyjmowane z krzywej sRGB i potem do niej wracają, więc balans jest właściwy przy każdej jasności. |
-| **Światło** | **Ekspozycja (EV)**, **Kontrast**, **Światła** (około 75 %), **Półtony** (50 %), **Cienie** (25 %), **Biele** i **Czernie** (punkty końcowe), jak w edytorach zdjęć. |
+| **Rybie oko** | Dla okrągłego rybiego oka. **◯ Znajdź koło** znajduje oświetlone koło obrazu (ciemne rogi wokół); **✎ Narysuj koło**: naciśnij w środku koła i przeciągnij do jego krawędzi. Pokazuje je żółty obrys. Poza kołem nie działa żadna maska ani wygląd, a ekstrakcja tła, kalibracja kolorów i automatyczne rozciąganie mierzą tylko wewnątrz, więc czarne rogi ich nie psują. **Czarne poza kołem** zaczernia resztę (szum, poświatę, krawędź obiektywu). **Wył.** znów stosuje wszystko do całego obrazu. |
+| **Rozciąganie** (dane liniowe) | Najpierw **Ekstrakcja tła** i **Kalibracja kolorów** (obie opcjonalne, na danych liniowych), potem metoda rozciągania (niżej). Ekstrakcja tła ma dwa modele: **Wielomian**, gładką powierzchnię dla krajobrazów, i **RBF**, elastyczną powierzchnię przez próbki z całego obrazu, która podąża za nierównym zanieczyszczeniem światłem; dla obrazów, które są w całości niebem (deep sky lub rybie oko w trybie rybiego oka). |
+| **Balans bieli** | Na liniowym świetle, przed rozciąganiem. **◎ Próbka szarości**, potem przeciągnij prostokąt na czymś, co powinno być neutralne (tło nieba, chmura): z tego ustawiane są mnożniki kolorów. **Neutralne tło** czyni ciemniejszą połowę szarą. **Temperatura** i **Odcień** (−100 … 100) usuwają zafarby od lekkich po silne: temperatura podąża za barwami światła od 2000 K (lampy sodowe, przy −100) do 25 000 K (przy 100). Zaznacz **K**, by ustawiać ją w kelwinach: barwa światła, do której obraz jest korygowany, np. 3200 K neutralizuje światło żarówek, a 6500 K niczego nie zmienia (wybór obowiązuje we wszystkich kartach). Gotowe obrazy są do tego wyjmowane z krzywej sRGB i potem do niej wracają, więc balans jest właściwy przy każdej jasności. |
+| **Światło** | **Ekspozycja (EV)**, **Kontrast**, **Światła** (około 75 %), **Półtony** (50 %), **Cienie** (25 %), **Biele** i **Czernie** (punkty końcowe), jak w edytorach zdjęć. **Tekstura** wydobywa drobne struktury (skała, trawa, ziarno Drogi Mlecznej) lub je wygładza; **Przejrzystość** ustawia kontrast większych kształtów w półtonach (pasma pyłu, chmury); **Usuń zamglenie** usuwa zamglenie i poświatę zanieczyszczenia światłem, a po zmniejszeniu dodaje zamglenie. Silne wartości mocno przyciemniają lekkie zamglenie, więc potem sprawdź kolor nieba. |
 | **Krzywe** | Jedna krzywa dla wszystkich kolorów (**RGB**) i po jednej dla **Czerwony**, **Zielony**, **Niebieski**. Kliknij, by dodać punkt, przeciągnij, by go przesunąć, prawy przycisk, by usunąć. Histogram za krzywą dotyczy tego, co do niej wchodzi. • oznacza zmienione krzywe. |
 | **Kolor** | **Nasycenie** (0 = czarno-białe) i **Jaskrawość** (matowe kolory bardziej niż mocne). |
-| **Szczegóły** | **Redukcja szumu** (wygładza płaskie obszary, zachowuje krawędzie i gwiazdy), **Szum kolorowy**, **Redukcja gwiazd** (mniejsze gwiazdy), **Wyostrz** i jego promień. Promienie są w pikselach pełnego obrazu, więc podgląd odpowiada zapisanemu wynikowi. |
-| **Niebo i pierwszy plan** | Osobny wygląd nieba i pierwszego planu, na dodatek do wszystkiego powyżej, przez maskę (zob. niżej). |
+| **Szczegóły** | **Redukcja szumu** (wygładza płaskie obszary, zachowuje krawędzie i gwiazdy), **Szum kolorowy**, **Redukcja gwiazd** (mniejsze gwiazdy), **Wyostrz** (0–5) i jego promień (0,5–10 px). Promienie są w pikselach pełnego obrazu, więc podgląd odpowiada zapisanemu wynikowi. |
+| **Niebo i pierwszy plan** | Osobny wygląd nieba i pierwszego planu, na dodatek do wszystkiego powyżej, przez maskę (zob. niżej). **Maska 3**, **4** i **5** dodają własne wyglądy tam, gdzie je namalujesz. |
 
 **Metody rozciągania:**
 
@@ -1127,17 +1152,28 @@ lewej) daje kilku obrazom ten sam wygląd, np. fragmentom panoramy.
 
 **Niebo i pierwszy plan** (na początku zwinięte): krajobraz pod gwiazdami
 często wymaga innego potraktowania obu części, np. mniej szumu i mniejszych
-gwiazd na niebie, jaśniejszego i cieplejszego pierwszego planu. Namaluj maskę
-przez **✎ Maluj** (lewy przycisk = niebo, prawy = pierwszy plan, kółko myszy =
-rozmiar pędzla) albo pozwól **◎ Wykryj niebo** ją znaleźć (niebo u góry; popraw
-ją pędzlem; dla okrągłego rybiego oka użyj **◯ Koło rybiego oka**, rozdział
-10), z **Całe niebo**, **Odwróć** i **Wyczyść**, by zacząć od nowa. Potem wybierz
-**Niebo** lub **Pierwszy plan** i ustaw jego światło, temperaturę, kolor i
-szczegóły. **Miękka krawędź** łączy oba wyglądy na granicy; **Pokaż maskę**
-barwi niebo na niebiesko, a pierwszy plan na pomarańczowo (zawsze widoczne
-przy malowaniu). Maska leży na samym obrazie, więc zostaje na miejscu przy
+gwiazd na niebie, jaśniejszego i cieplejszego pierwszego planu. Maska działa
+jak maska warstwy w GIMP-ie lub Photoshopie: każde miejsce może być czymkolwiek
+od pierwszego planu (0) przez szarość (oba wyglądy zmieszane) po niebo (1).
+Namaluj ją przez **✎ Maluj** (lewy przycisk = w stronę nieba, prawy = w stronę
+pierwszego planu, kółko myszy = rozmiar pędzla) albo pozwól **◎ Wykryj niebo**
+ją znaleźć (niebo u góry; popraw ją pędzlem; dla okrągłego rybiego oka użyj
+**◯ Koło rybiego oka**, rozdział 10), z **Całe niebo**, **Odwróć** i
+**Wyczyść**, by zacząć od nowa. Pędzel ma **rozmiar**, **miękkość** (jaka
+część promienia zanika: 0 = twarda krawędź, 100 = miękko od samego środka;
+wewnętrzne koło obrysu pokazuje twardy rdzeń) i **siłę** (jak daleko jedno
+pociągnięcie przesuwa maskę: przy 50 % pociągnięcie robi z pierwszego planu
+pół nieba; ponowne przejście w tym samym pociągnięciu się nie sumuje, nowe
+pociągnięcie tak). Miękkimi, słabymi pociągnięciami zmieszasz wyglądy tam,
+gdzie niebo i ląd przechodzą w siebie stopniowo, np. poświata nad horyzontem.
+Potem wybierz **Niebo** lub **Pierwszy plan** i ustaw jego światło,
+temperaturę, kolor i szczegóły. **Pokaż maskę** barwi niebo na niebiesko,
+pierwszy plan na pomarańczowo, a szarości pomiędzy mieszanką obu (zawsze
+widoczne przy malowaniu). Maska leży na samym obrazie, więc zostaje na miejscu przy
 obrocie lub kadrowaniu. Zapisany plik dostaje ten sam wygląd; • za nazwą
 sekcji pokazuje, że jest w użyciu.
+
+**Maski 3, 4 i 5** (w tej samej sekcji, obok Nieba i Pierwszego planu) są na początku puste i nic nie pokrywają, dopóki ich nie namalujesz. Każda ma własny wygląd, działający na dodatek do wyglądów całej klatki, nieba i pierwszego planu, tylko tam, gdzie jest namalowana: np. by poprawić zły gradient przy horyzoncie albo rozjaśnić jedno drzewo. Wybierz maskę przy **Ustaw:**, namaluj ją tym samym pędzlem (lewy przycisk = gdzie działa jej wygląd, prawy = gumka) i ustaw jej wygląd; **Wypełnij** pokrywa cały obraz, **Wyczyść** ją opróżnia. **Pokaż maskę** barwi maskę 3 na purpurowo, maskę 4 na zielono i maskę 5 na czerwono. W trybie rybiego oka poza kołem nie działa żadna maska.
 
 **↶ Cofnij** i **↷ Ponów** (Ctrl+Z, Ctrl+Y lub Ctrl+Shift+Z) przechodzą wstecz
 i naprzód przez zmiany; przeciągnięcie suwaka lub pociągnięcie pędzlem to
@@ -1210,18 +1246,19 @@ nasycenie, jaskrawość), ustawiane osobno dla **Cała klatka**, **Niebo** i
 **Pierwszy plan**. Niebo i pierwszy plan działają na dodatek do wyglądu całej
 klatki, tylko w swojej części maski; • oznacza zmienione części. Wybrana
 klatka pokazuje wygląd (**Pokaż wygląd**; wyłączone pokazuje klatkę bez zmian).
-Deflicker i ruch kamery widać tylko w wideo.
+Deflicker i ruch kamery widać tylko w wideo. **Maska 3**, **4** i **5** dodają własne wyglądy tam, gdzie je namalujesz (na początku puste), np. by poprawić gradient przy horyzoncie; **Pokaż maskę** barwi je na purpurowo, zielono i czerwono.
 
 **Maska:** jak w Obróbce (rozdział 9): **✎ Maluj**, **◎ Wykryj niebo**,
-**Całe niebo**, **Odwróć**, **Wyczyść**, **Miękka krawędź**, **Pokaż maskę**.
+**Całe niebo**, **Odwróć**, **Wyczyść**, rozmiar, miękkość i siła pędzla,
+**Pokaż maskę**.
 Jedna maska służy wszystkim klatkom, bo na statywie pierwszy plan się nie
 rusza.
 
 Dla timelapse całego nieba z okrągłym rybim okiem skierowanym w górę
 **◯ Koło rybiego oka** znajduje oświetlone koło obrazu i robi z nieba dysk w
 jego środku; pierścień wokół (horyzont, drzewa, światła) to pierwszy plan.
-**Koło nieba** ustala, jaka część promienia koła jest niebem, a duża **Miękka
-krawędź** (do 25 %) zamienia granicę w gradient promienisty. Resztę popraw
+**Koło nieba** ustala, jaka część promienia koła jest niebem, a **Krawędź
+koła** (% jego promienia) zamienia granicę w gradient promienisty. Resztę popraw
 pędzlem, np. teleskop lub osobę wchodzącą w niebo.
 
 **Wideo:**
@@ -1352,7 +1389,7 @@ w % pełnej rozdzielczości aparatu; wiersz pod nim pokazuje rozmiar w pikselach
 wszystkie szczegóły; pliki RAW wczytane z **RAW w połowie rozmiaru** są przy
 zapisie odczytywane ponownie w pełnym rozmiarze, co wymaga więcej czasu i
 pamięci. 50 % lub 25 % szybko dają mniejszy plik; powyżej 100 % powiększa (bez
-nowych szczegółów).
+nowych szczegółów). Poniżej 100 % każdy piksel panoramy jest średnią pikseli zdjęć, które pokrywa, więc mniejsza panorama ma też mniej szumu, a nie jest tylko mniejsza. Widok Mercatora lub walcowy powiększa jednak niebo ku górze: wysoko zdjęcia są pokazane w swoim rozmiarze lub większe nawet przy 25–50 %, więc niebo nie staje się tam gładsze.
 
 Pod rozmiarem szacunek pokazuje, ile pamięci potrzebuje zapis i jak duży może
 być plik, obok tego, co jest wolne. Zmienia się na pomarańczowo (⚠), gdy się
@@ -1476,7 +1513,11 @@ w stopniach; `--auto-horizon`; `--vignetting` (z gradientami w każdym
 zdjęciu, `--no-gradients` bez nich) albo `--corners EV` ręcznie; `--crop`
 (automatyczne kadrowanie); `--fill` (wypełnij puste obszary);
 `--size PROCENT`; `--no-solve` (bez astrometrii). `--pairs` wypisuje każdą parę zdjęć: dopasowane punkty, inliery i czy została przyjęta, a jeśli nie, to dlaczego. Projekt zachowuje swoje
-dopasowania; `--rematch` dopasowuje od nowa. Dane aparatu (EXIF) ze zdjęć trafiają do panoramy: `--no-exif` je pomija, `--gps` zachowuje też pozycję GPS (`finish` ma te same dwie opcje; pola wyboru okna tu nie obowiązują).
+dopasowania i ustawienia (podana opcja zmienia tylko swoje); `--rematch` dopasowuje od nowa. Dane aparatu (EXIF) ze zdjęć trafiają do panoramy: `--no-exif` je pomija, `--gps` zachowuje też pozycję GPS (`finish` ma te same dwie opcje; pola wyboru okna tu nie obowiązują).
+
+`--pre-ev EV`, `--pre-temperature X` (−100…100 lub w kelwinach: `5500K`), `--pre-tint X`,
+`--pre-noise N`, `--pre-color-noise N` (0…1) i `--pre-gradient` wstępnie edytują każde
+zdjęcie przed sklejeniem (zob. [Wstępna edycja zdjęć](#41-zdjęcia)); grupy projektu zachowują własną.
 
 **Stackowanie gwiazd:**
 
@@ -1494,7 +1535,7 @@ Każde ustawienie karty ma swoją opcję: presety (`milky-way`, `trails`,
 rozciąganie, a dla filtrów: `--filter 1=Ha` (koło filtrowe, które zapisuje
 tylko pozycję), `--palette SHO`, `--strength SII=2`, `--green`, `--magenta`,
 `--cal OIII:flats=Ha` (kalibracja filtra wzięta od innego), `--plain` (tylko
-stosy, bez obrazu kolorowego). `--ignore-orientation` składa klatki tak, jak zapisała je matryca. Na końcu wypisywany jest raport klatek
+stosy, bez obrazu kolorowego). `--ignore-orientation` składa klatki tak, jak zapisała je matryca. Opcje podane z `--preset` zmieniają preset, w dowolnej kolejności (`--preset milky-way --mode accumulation` akumuluje). Na końcu wypisywany jest raport klatek
 i dziennik przetwarzania. `panostack` to to samo polecenie
 (`panostack OPCJE LIGHTY…`).
 
@@ -1513,6 +1554,8 @@ podany po `=`. `--preset` używa presetu zapisanego w karcie Obróbka;
 `--look PLIK` czyta plik presetu. Format timelapse wynika z nazwy wyjścia
 (`.mp4`, `.webm`, `.gif`, w przeciwnym razie numerowane obrazy); MP4 i WebM
 wymagają ffmpeg.
+
+Więcej opcji `finish`: `--texture`, `--clarity` i `--dehaze` (−1 … 1), `--temperature` (−100 … 100 lub w kelwinach, np. `3200K`) i `--tint` (−100 … 100), `--sharpen` (0 … 5) z `--sharpen-radius`, `--bg-rbf` (model RBF dla `--bgx`) oraz `--fisheye` dla trybu rybiego oka: bez wartości koło obrazu jest znajdowane na obrazie, albo podaj je jako `CX,CY,R` (ułamki szerokości); `--fisheye-black` zaczernia otoczenie. Przy stackowaniu `--bg-fisheye` mierzy tło tylko wewnątrz koła obrazu.
 
 **Mniej pamięci:** serwer, współdzielony komputer albo kontener mogą dać
 programowi mniej pamięci, niż ma maszyna. Limity kontenerów (cgroups

@@ -13,6 +13,8 @@ use super::{combo, image_view, slider, texture, View};
 use crate::image::{luminance, quantiles, resize, Bits, HalfImg, Img, Source};
 use crate::io::{self, basename, LoadOptions, RawDecoder, ShotInfo};
 use crate::stitcher::*;
+use crate::stitcher::pre::{PreEdit, PreEdits, PreGroup};
+use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
 use egui::{Color32, Pos2, Stroke};
 use rayon::prelude::*;
 use crate::sys::{available_disk, available_memory, gb, memory_reserve};
@@ -56,6 +58,8 @@ pub struct Item {
     pub solved: Option<Solved>,
     /// This photo's own corrections, set by hand.
     pub corr: Correction,
+    /// The pre-edit `img` and `disp` were made with (see `stitcher::pre`).
+    pub pre: PreEdit,
 }
 
 /// Corrections of one photo set by hand, on top of what the refinement found.
@@ -305,6 +309,13 @@ enum Msg {
     SkyMaps(Vec<(usize, Arc<SkyMap>)>),
     /// The vignetting found, for these photos (indices) in order.
     Vignetting(Vec<usize>, crate::stitcher::vignette::Vignetting),
+    /// A photo pre-edited again: index, path, image, screen copy, its scale, pre-edit.
+    PreApplied(usize, String, Arc<Img>, Arc<Img>, f64, PreEdit),
+    /// Pre-editing done: photos pre-edited, those that could not be read.
+    PreDone(usize, Vec<String>),
+    /// The selected photo as loaded (screen size), and pre-edited for the view.
+    PreOrig(String, Arc<Img>),
+    PreShown(String, u64, Arc<Img>),
     Done(String),
     Error(String),
 }
@@ -399,7 +410,7 @@ impl SaveNeeds {
         if self.mem > free {
             // The largest output size that fits: without reading the RAWs again (up to their loaded size), or with.
             let area = self.w0 * self.h0 * self.per_px;
-            let fit_loaded = (free.max(0.0) / area).sqrt().min(1.0) / self.nat * 100.0;
+            let fit_loaded = ((free - self.reread).max(0.0) / area).sqrt().min(1.0) / self.nat * 100.0;
             let fit_full = ((free - self.reread).max(0.0) / area).sqrt() / self.nat * 100.0;
             let best = if fit_full > 100.0 / self.nat { fit_full } else { fit_loaded };
             let pct = (best / 5.0).floor() * 5.0;
@@ -536,6 +547,29 @@ pub struct StitchTab {
     view_grid: bool,
     /// Show the sky's coordinates (RA / Dec grid and names) on the panorama.
     sky_grid: bool,
+    /// Pre-edits of the photos, and the group being edited (None: all photos).
+    pre: PreEdits,
+    pre_sel: Option<usize>,
+    /// The "Pre-edit photos" section is open: the selected photo shows its pre-edit.
+    pre_open: bool,
+    pre_view: Option<PreView>,
+    /// Photos being read for `pre_view` (one at a time: clicking through the
+    /// list must not decode many RAW files at once).
+    pre_loads: Arc<AtomicUsize>,
+}
+
+/// The selected photo shown with the pre-edit being set (before Apply).
+struct PreView {
+    path: String,
+    /// The photo as loaded, at the size of the screen copy (None: being read).
+    orig: Option<Arc<Img>>,
+    /// Its reading has started.
+    requested: bool,
+    /// The pre-edit being worked out for it.
+    computing: Option<u64>,
+    /// The result: (pre-edit, look) it was made with, and its texture.
+    tex: Option<((u64, u64), egui::TextureHandle)>,
+    img: Option<(u64, Arc<Img>)>,
 }
 
 struct Detail {
@@ -556,6 +590,7 @@ struct Snap {
     layout: Option<Placement>,
     crop: Option<(f64, f64, f64, f64)>,
     p: Params,
+    pre: PreEdits,
 }
 
 /// A project file being opened: applied once its images are loaded.
@@ -637,6 +672,9 @@ fn describe(a: &Snap, b: &Snap) -> String {
     if a.items.iter().zip(&b.items).any(|(x, y)| x.mask != y.mask) {
         return tr("source mask").into();
     }
+    if a.pre != b.pre || a.items.iter().zip(&b.items).any(|(x, y)| x.pre != y.pre) {
+        return tr("pre-edits").into();
+    }
     let (mut qa, mut qb) = (a.p.clone(), b.p.clone());
     for ((n, x, _), (_, y, _)) in sliders(&mut qa).into_iter().zip(sliders(&mut qb)) {
         if x != y {
@@ -682,6 +720,7 @@ impl Default for StitchTab {
             dialog: None, tex_cache: HashMap::new(), drag: None, show: Default::default(), want_night: false,  save_format: None, selected: Default::default(), note_after: None, undo: vec![], redo: vec![], committed: None, pending: None, saved_fp: None, to_finish: vec![], disp_view: Default::default(), disp_processed: true, save_linear: None, post_after: false, crop_edit: None, cp: None, mask_edit: None, mask_tex: None, saving_to: None, last_pano: None, job_t0: None, job_is_save: false, work_secs: 0.0, save_meta: (0, 0, false), report: None,
             project: None, pending_project: None, pano_version: 0, detail: None, detail_req: None, detail_busy: false,
             rendering_view: (Projection::Cylindrical, 1.0, [0.0; 3]), horizon: None, horizon_edit: None, centre_pick: false, shown_at: None, view_grid: false, sky_grid: false,
+            pre: PreEdits::default(), pre_sel: None, pre_open: false, pre_view: None, pre_loads: Arc::new(AtomicUsize::new(0)),
         }
     }
 }
@@ -1009,6 +1048,7 @@ impl StitchTab {
     fn add_paths_keep(&mut self, ps: Vec<String>) {
         let opt = LoadOptions { decoder: self.p.decoder, half: self.p.half, ..Default::default() };
         let n = ps.len();
+        let pres = self.pre.clone();
         self.spawn(&crate::trf!("Loading {} image(s)…", n), move |tx| {
             let done = std::sync::atomic::AtomicUsize::new(0);
             // Stop before the memory runs out: past that point the system swaps
@@ -1037,12 +1077,14 @@ impl StitchTab {
                         let per_px = if io::is_raw(p) { 48.0 } else { 20.0 };
                         *need.lock().unwrap_or_else(|e| e.into_inner()) = per_px * (img.w * img.h) as f64 * native * native;
                     }
+                    let pre = pres.of(p);
+                    let img = if pre.is_none() { img } else { pre.apply(&img, io::is_astro(p)) };
                     // The copy for the screen; a photo not much larger serves as it
                     // (a half-size RAW: 120 photos of 10 MP keep 2.4 GB less).
                     let img = Arc::new(img);
                     let f = (DISP_MAX as f64 / img.w.max(img.h) as f64).min(1.0);
                     let (disp, f) = if f < 0.6 { (Arc::new(resize(&img, f)), f) } else { (img.clone(), 1.0) };
-                    Item { path: p.clone(), img, disp, f, feats: None, featkey: None, gain: 1.0, tilt: [0.0; 2], offset: [0.0; 2], native, shot: io::shot_info(p), stars: None, sky_map: None, mask: Arc::new(vec![]), solved: None, corr: Correction::default() }
+                    Item { path: p.clone(), img, disp, f, feats: None, featkey: None, gain: 1.0, tilt: [0.0; 2], offset: [0.0; 2], native, shot: io::shot_info(p), stars: None, sky_map: None, mask: Arc::new(vec![]), solved: None, corr: Correction::default(), pre }
                 });
                 if available_memory() < reserve {
                     full.store(true, std::sync::atomic::Ordering::Relaxed);
@@ -1145,6 +1187,10 @@ impl StitchTab {
         self.sel = gone[0].min(self.items.len().saturating_sub(1));
         self.selected.clear();
         self.status = crate::trf!("Removed {} image(s); {} left.", n, self.items.len());
+        if self.items.is_empty() {
+            // A new set of photos starts without pre-edits.
+            (self.pre, self.pre_sel, self.pre_view) = (PreEdits::default(), None, None);
+        }
         self.list_changed_from(&old_of);
     }
 
@@ -1548,13 +1594,14 @@ impl StitchTab {
     }
 
     fn snap(&self) -> Snap {
-        Snap { items: self.items.clone(), pairs: self.pairs.clone(), ref_choice: self.ref_choice, layout: self.layout.clone(), crop: self.crop, p: self.p.clone() }
+        Snap { items: self.items.clone(), pairs: self.pairs.clone(), ref_choice: self.ref_choice, layout: self.layout.clone(), crop: self.crop, p: self.p.clone(), pre: self.pre.clone() }
     }
 
     fn fingerprint(&self) -> u64 {
         let items: Vec<(&str, [f64; 2], f64, [f64; 2], usize, f64, Correction)> = self.items.iter().map(|i| (i.path.as_str(), i.offset, i.gain, i.tilt, i.mask.len(), i.mask.iter().map(|d| d.x + d.y + d.r).sum::<f64>(), i.corr)).collect();
         let pairs: Vec<(usize, usize, bool, usize)> = self.pairs.iter().map(|q| (q.i, q.j, q.ok, q.inl.len())).collect();
-        hash_of(&format!("{items:?}{pairs:?}{:?}{:?}{:?}{}", self.ref_choice, self.crop, self.p, self.layout.is_some()))
+        let pre: Vec<u64> = self.items.iter().map(|i| i.pre.key()).collect();
+        hash_of(&format!("{items:?}{pairs:?}{:?}{:?}{:?}{}{pre:?}{:?}", self.ref_choice, self.crop, self.p, self.layout.is_some(), self.pre))
     }
 
     /// Record the state when it has changed and then stayed the same for a moment (a slider drag counts once).
@@ -1602,6 +1649,8 @@ impl StitchTab {
         self.layout = s.layout;
         self.crop = s.crop;
         self.p = s.p;
+        self.pre = s.pre;
+        self.pre_sel = self.pre_sel.filter(|&g| g < self.pre.groups.len());
         self.sel = self.sel.min(self.items.len().saturating_sub(1));
         self.selected.retain(|&i| i < self.items.len());
         self.committed = Some((self.fingerprint(), self.snap()));
@@ -1742,6 +1791,26 @@ impl StitchTab {
         d.insert("pairs".into(), Value::Array(pairs));
         if let Some(c) = self.crop {
             d.insert("crop".into(), arr(vec![c.0, c.1, c.2, c.3]));
+        }
+        if !self.pre.all.is_none() || !self.pre.groups.is_empty() {
+            // Pre-edits: of all photos, and of groups (their photos by number, from 1).
+            let mut t = Table::new();
+            if let Ok(Value::Table(a)) = Value::try_from(self.pre.all) {
+                t.insert("all".into(), Value::Table(a));
+            }
+            let groups: Vec<Value> = self
+                .pre
+                .groups
+                .iter()
+                .filter_map(|g| {
+                    let Ok(Value::Table(mut e)) = Value::try_from(g.edit) else { return None };
+                    e.insert("name".into(), g.name.clone().into());
+                    e.insert("images".into(), Value::Array((0..self.items.len()).filter(|&i| g.paths.contains(&self.items[i].path)).map(|i| Value::from((i + 1) as i64)).collect()));
+                    Some(Value::Table(e))
+                })
+                .collect();
+            t.insert("groups".into(), Value::Array(groups));
+            d.insert("pre_edit".into(), Value::Table(t));
         }
         std::fs::write(&path, toml::to_string(&d).map_err(|e| e.to_string())?).map_err(|e| crate::trf!("Cannot save {}: {}", path, e))?;
         self.project = Some(path.clone());
@@ -1884,6 +1953,25 @@ impl StitchTab {
                 manual: r.get("manual").and_then(|v| v.as_bool()).unwrap_or(false),
             });
         }
+        let pt = tbl("pre_edit");
+        let edit = |v: Option<&Value>| v.and_then(|v| v.clone().try_into::<PreEdit>().ok()).unwrap_or_default();
+        self.pre = PreEdits {
+            all: edit(pt.get("all")),
+            groups: pt
+                .get("groups")
+                .and_then(|v| v.as_array())
+                .map(|a| {
+                    a.iter()
+                        .map(|g| PreGroup {
+                            name: g.get("name").and_then(|v| v.as_str()).unwrap_or("Group").to_string(),
+                            edit: edit(Some(g)),
+                            paths: g.get("images").and_then(|v| v.as_array()).map(|a| a.iter().filter_map(|k| k.as_integer()).filter(|&k| k >= 1).filter_map(|k| paths.get(k as usize - 1)).filter(|p| !p.is_empty()).cloned().collect()).unwrap_or_default(),
+                        })
+                        .collect()
+                })
+                .unwrap_or_default(),
+        };
+        (self.pre_sel, self.pre_view) = (None, None);
         let reference = d.get("reference").and_then(|v| v.as_integer()).filter(|&r| r > 0).map(|r| r as usize - 1);
         let crop = d.get("crop").map(|v| fv(Some(v))).filter(|c| c.len() == 4).map(|c| (c[0], c[1], c[2], c[3]));
         Ok((paths, ProjData { path: path.to_string(), offsets, corrs, masks, missing, pairs, reference, crop }))
@@ -1938,8 +2026,11 @@ impl StitchTab {
         let scale = self.out_scale();
         let nat = self.layout.as_ref().and_then(|l| self.items.get(l.ref_)).map(|it| it.native).unwrap_or(1.0);
         let (w0, h0) = (box_.1 - box_.0 + 1.0, box_.3 - box_.2 + 1.0);
-        // Photos read again at full size are kept in half precision (6 bytes per pixel).
-        let reread = if scale > 1.0 { self.visible().iter().map(|&i| &self.items[i]).filter(|it| it.native > 1.0).map(|it| (it.img.w * it.img.h) as f64 * it.native.powi(2) * 6.0).sum() } else { 0.0 };
+        // Photos read again at full size are kept in half precision (6 bytes per
+        // pixel). Shrunk photos also get averaged smaller copies (a third more,
+        // in half precision).
+        let again = scale > 1.0;
+        let reread: f64 = self.visible().iter().map(|&i| &self.items[i]).map(|it| if again && it.native > 1.0 { (it.img.w * it.img.h) as f64 * it.native.powi(2) * 6.0 * 1.34 } else { (it.img.w * it.img.h) as f64 * 6.0 * 0.34 }).sum();
         let (w, h) = ((w0 * scale).round().max(1.0), (h0 * scale).round().max(1.0));
         // The panorama is kept in the file's own format and rendered in bands of
         // at least BAND_MIN rows (the smart blend keeps several layers per pixel).
@@ -2011,8 +2102,11 @@ impl StitchTab {
         // The camera data of the reference photo (else of the first one shown).
         let camera = super::CameraData::now();
         let exif_from = self.layout.as_ref().map(|l| l.ref_).filter(|r| vis.contains(r)).or(vis.first().copied()).map(|i| self.items[i].path.clone());
-        // Above the loaded resolution, read RAWs loaded at half size again at full size.
-        let reread: Vec<(usize, String, f64)> = vis.iter().enumerate().filter(|(_, &i)| self.items[i].native > 1.0 && scale > 1.0).map(|(k, &i)| (k, self.items[i].path.clone(), self.items[i].native)).collect();
+        // Above the loaded resolution, read RAWs loaded at half size again at full
+        // size. (Not for parts a projection enlarges below 100 %, e.g. the top of
+        // a Mercator: at night the stars are wider than two pixels, so the
+        // half-size photo loses nothing there and full size only adds noise.)
+        let reread: Vec<(usize, String, f64, PreEdit)> = vis.iter().enumerate().filter(|(_, &i)| self.items[i].native > 1.0 && scale > 1.0).map(|(k, &i)| (k, self.items[i].path.clone(), self.items[i].native, self.items[i].pre)).collect();
         if let Err(e) = crate::sys::check_writable(&out) {
             self.status = e;
             return;
@@ -2044,9 +2138,11 @@ impl StitchTab {
             let done = std::sync::atomic::AtomicUsize::new(0);
             // Several at a time, as many as the free memory allows (decoding a RAW
             // takes about 48 bytes per pixel for a moment).
-            let need = |(k, _, nat): &(usize, String, f64)| 48.0 * (sizes[*k].0 * sizes[*k].1) as f64 * nat * nat;
-            let full = crate::sys::map_in_memory(&reread, need, |(k, path, _)| {
+            let need = |(k, _, nat, _): &(usize, String, f64, PreEdit)| 48.0 * (sizes[*k].0 * sizes[*k].1) as f64 * nat * nat;
+            let full = crate::sys::map_in_memory(&reread, need, |(k, path, _, pre)| {
                 let r = io::load_any(path, &opt).ok().and_then(|full| {
+                    // With its pre-edit, as the photo loaded for stitching.
+                    let full = if pre.is_none() { full } else { pre.apply(&full, io::is_astro(path)) };
                     let (h0, w0) = sizes[*k];
                     let (rx, ry) = (full.w as f64 / w0 as f64, full.h as f64 / h0 as f64);
                     // Only if it is the same picture, just larger (same orientation and aspect).
@@ -2056,7 +2152,7 @@ impl StitchTab {
                 let _ = tx.send(Msg::Status(crate::trf!("Reading {}/{} at full size: {}", n, nre, basename(path))));
                 r
             });
-            for ((k, _, _), r) in reread.iter().zip(full) {
+            for ((k, _, _, _), r) in reread.iter().zip(full) {
                 if let Some((img, rx)) = r {
                     srcs[*k] = Source::Half(img);
                     scales[*k] = rx;
@@ -2223,6 +2319,30 @@ impl StitchTab {
                     self.note_after = Some(self.status.clone());
                     self.request_preview();
                 }
+                Msg::PreApplied(i, path, img, disp, f, pre) => self.pre_replace(i, &path, img, disp, f, pre),
+                Msg::PreDone(n, failed) => {
+                    self.busy = false;
+                    self.status = crate::trf!("Pre-edited {} photo(s). Their features are found again at the next matching.", n);
+                    if !failed.is_empty() {
+                        self.status += &format!("\n{}", crate::trf!("Could not read: {}", failed.join("; ")));
+                    }
+                    if self.pano.is_some() {
+                        self.note_after = Some(self.status.clone());
+                        self.request_preview();
+                    }
+                }
+                Msg::PreOrig(path, img) => {
+                    if let Some(v) = self.pre_view.as_mut().filter(|v| v.path == path) {
+                        v.orig = Some(img);
+                    }
+                }
+                Msg::PreShown(path, key, img) => {
+                    if let Some(v) = self.pre_view.as_mut().filter(|v| v.path == path) {
+                        v.computing = None;
+                        v.img = Some((key, img));
+                        v.tex = None;
+                    }
+                }
                 Msg::SkyMaps(ms) => {
                     for (i, m) in ms {
                         if let Some(it) = self.items.get_mut(i) {
@@ -2368,7 +2488,7 @@ impl StitchTab {
     }
 
     fn tex_for(&mut self, ctx: &egui::Context, i: usize) -> egui::TextureHandle {
-        let key = (self.items[i].path.clone(), self.p.ev.to_bits() ^ self.p.black.to_bits().rotate_left(7) ^ self.p.mid.to_bits().rotate_left(13) ^ self.p.white.to_bits().rotate_left(19) ^ self.disp_key().rotate_left(29));
+        let key = (self.items[i].path.clone(), self.items[i].pre.key() ^ self.p.ev.to_bits() ^ self.p.black.to_bits().rotate_left(7) ^ self.p.mid.to_bits().rotate_left(13) ^ self.p.white.to_bits().rotate_left(19) ^ self.disp_key().rotate_left(29));
         if let Some(t) = self.tex_cache.get(&key) {
             return t.clone();
         }
@@ -2599,6 +2719,7 @@ impl StitchTab {
                 ui.end_row();
             });
         });
+        self.pre_section(ui);
         ui.separator();
         if self.show.simple {
             if ui.add(egui::Button::new(egui::RichText::new(tr("▶ Run all steps")).strong())).on_hover_text(tr("Ctrl+Enter")).clicked() {
@@ -2877,7 +2998,7 @@ impl StitchTab {
         egui::CollapsingHeader::new(tr("Correct selected image")).id_salt("corr").show(ui, |ui| redo |= self.correction_ui(ui));
         }
         // Stretching linear data: for the night sky (daylight photos: Auto exposure).
-        if !simple && self.show.night {
+        if self.show.night {
         ui.separator();
         ui.heading(tr("5 · Stretch"));
         // The histogram of what is shown, without copying it (the Auto stretch button copies once).
@@ -4223,7 +4344,10 @@ impl StitchTab {
             return;
         }
         let i = self.sel.min(self.items.len() - 1);
-        let tex = self.tex_for(ctx, i);
+        let tex = match self.pre_tex(ctx, i) {
+            Some(t) => t,
+            None => self.tex_for(ctx, i),
+        };
         let it = &self.items[i];
         let (w, h) = (it.img.w as f64, it.img.h as f64);
         let kp = it.feats.as_ref().map(|f| crate::trf!("{} keypoints", f.pts.len())).unwrap_or_else(|| tr("no features yet").into());
@@ -4588,6 +4712,51 @@ impl StitchTab {
     pub fn cli_params(&mut self) -> &mut Params {
         &mut self.p
     }
+    /// panocli: change the pre-edit of all photos (a project's groups keep
+    /// theirs) and pre-edit the photos it changes; false: none changed.
+    pub fn cli_pre(&mut self, f: impl FnOnce(&mut PreEdit)) -> bool {
+        f(&mut self.pre.all);
+        if self.pre_pending().is_empty() {
+            return false;
+        }
+        self.pre_apply();
+        true
+    }
+    pub fn t_pre(&mut self) -> &mut PreEdits {
+        &mut self.pre
+    }
+    pub fn t_pre_sel(&mut self, g: Option<usize>) {
+        self.pre_sel = g;
+    }
+    pub fn t_pre_applied(&self) -> Vec<PreEdit> {
+        self.items.iter().map(|i| i.pre).collect()
+    }
+    pub fn t_pre_elevations(&self) -> Option<(Vec<f64>, f64)> {
+        self.pre_elevations()
+    }
+    pub fn t_pre_rows(&mut self) {
+        self.pre_rows();
+    }
+    pub fn t_pre_apply(&mut self) {
+        self.pre_apply();
+    }
+    /// The selected photo is shown with the pre-edit being set.
+    pub fn t_pre_previewed(&self) -> bool {
+        self.pre_view.as_ref().is_some_and(|v| v.tex.is_some())
+    }
+    pub fn t_pre_pending(&self) -> usize {
+        self.pre_pending().len()
+    }
+    pub fn t_item_mean(&self, i: usize) -> [f64; 3] {
+        let px = &self.items[i].img.px;
+        let mut m = [0.0; 3];
+        for p in px {
+            for c in 0..3 {
+                m[c] += p[c] as f64;
+            }
+        }
+        m.map(|v| v / px.len().max(1) as f64)
+    }
     pub fn t_set_tilts(&mut self, on: bool) {
         self.p.tilts = on;
     }
@@ -4722,6 +4891,10 @@ impl StitchTab {
     pub fn t_save(&mut self, path: &str) {
         self.save_full(path.to_string());
     }
+    /// The file the last save wrote, if it succeeded.
+    pub fn t_last_saved(&self) -> Option<&str> {
+        self.last_pano.as_deref()
+    }
     pub fn t_zoom(&mut self, k: f32) {
         super::zoom_by(&mut self.vstate, k);
     }
@@ -4830,6 +5003,295 @@ impl StitchTab {
     }
     pub fn t_sky_rate(&self) -> Option<f64> {
         self.layout.as_ref().and_then(|l| l.sky_rate)
+    }
+}
+
+// ---------------- pre-edits ----------------
+
+impl StitchTab {
+    /// The pre-edit being set: of the chosen group, or of all photos.
+    fn pre_edit_mut(&mut self) -> &mut PreEdit {
+        match self.pre_sel.and_then(|g| self.pre.groups.get_mut(g)) {
+            Some(g) => &mut g.edit,
+            None => &mut self.pre.all,
+        }
+    }
+
+    /// Photos whose pre-edit changed since it was applied.
+    fn pre_pending(&self) -> Vec<usize> {
+        (0..self.items.len()).filter(|&i| self.items[i].pre != self.pre.of(&self.items[i].path)).collect()
+    }
+
+    /// The photos of the group being edited (all photos: those in no group).
+    fn pre_members(&self) -> Vec<usize> {
+        (0..self.items.len()).filter(|&i| self.pre.group_of(&self.items[i].path) == self.pre_sel).collect()
+    }
+
+    /// Read the photos whose pre-edit changed again, and pre-edit them.
+    fn pre_apply(&mut self) {
+        let todo: Vec<(usize, String, PreEdit, f64)> = self
+            .pre_pending()
+            .into_iter()
+            .map(|i| {
+                let it = &self.items[i];
+                // Memory to decode it (as when loading).
+                let per_px = if io::is_raw(&it.path) { 48.0 } else { 20.0 };
+                (i, it.path.clone(), self.pre.of(&it.path), per_px * (it.img.w * it.img.h) as f64 * it.native * it.native)
+            })
+            .collect();
+        if todo.is_empty() {
+            self.status = tr("The photos already have these pre-edits.").into();
+            return;
+        }
+        let opt = LoadOptions { decoder: self.p.decoder, half: self.p.half, ..Default::default() };
+        let n = todo.len();
+        self.spawn(&crate::trf!("Pre-editing {} photo(s)…", n), move |tx| {
+            let done = AtomicUsize::new(0);
+            // Each is sent as soon as it is done: its old version is freed at once.
+            let res = crate::sys::map_in_memory(&todo, |t| t.3, |(i, p, pre, _)| {
+                let r = io::load_any(p, &opt).map(|img| {
+                    let img = Arc::new(pre.apply(&img, io::is_astro(p)));
+                    let f = (DISP_MAX as f64 / img.w.max(img.h) as f64).min(1.0);
+                    let (disp, f) = if f < 0.6 { (Arc::new(resize(&img, f)), f) } else { (img.clone(), 1.0) };
+                    let _ = tx.send(Msg::PreApplied(*i, p.clone(), img, disp, f, *pre));
+                });
+                let k = done.fetch_add(1, Relaxed) + 1;
+                let _ = tx.send(Msg::Status(crate::trf!("Pre-editing {}/{}: {}", k, n, basename(p))));
+                r.err().map(|e| format!("{}: {e}", basename(p)))
+            });
+            let failed: Vec<String> = res.into_iter().flatten().collect();
+            Ok(Msg::PreDone(n - failed.len(), failed))
+        });
+    }
+
+    /// A photo pre-edited again: it replaces the old one everywhere (also in
+    /// the undo steps, so that the old one is freed). What was measured on it
+    /// is found again; its brightness and gradient corrections start afresh
+    /// where the pre-edit changes them.
+    fn pre_replace(&mut self, i: usize, path: &str, img: Arc<Img>, disp: Arc<Img>, f: f64, pre: PreEdit) {
+        let fix = |it: &mut Item| {
+            if it.path != path {
+                return;
+            }
+            let old = it.pre;
+            (it.img, it.disp, it.f, it.pre) = (img.clone(), disp.clone(), f, pre);
+            (it.feats, it.featkey, it.stars, it.sky_map) = (None, None, None, None);
+            if (old.ev, old.temperature, old.tint) != (pre.ev, pre.temperature, pre.tint) {
+                it.gain = 1.0;
+            }
+            if old.gradient != pre.gradient {
+                it.tilt = [0.0; 2];
+            }
+        };
+        if let Some(it) = self.items.get_mut(i) {
+            fix(it);
+        }
+        for s in self.undo.iter_mut().chain(self.redo.iter_mut()).map(|u| &mut u.0).chain(self.committed.as_mut().map(|c| &mut c.1)) {
+            s.items.iter_mut().for_each(fix);
+        }
+        self.committed = None;
+        if self.pre_view.as_ref().is_some_and(|v| v.path == path) {
+            self.pre_view = None;
+        }
+    }
+
+    /// Where each photo points above the panorama's horizon (degrees; NaN:
+    /// not placed), and the gap that separates two rows.
+    fn pre_elevations(&self) -> Option<(Vec<f64>, f64)> {
+        let (f, c, g, vis, _) = self.geometry()?;
+        let kr = inv(&kmat(f, c));
+        let elev = |i: usize, y: f64| {
+            let it = &self.items[i];
+            let d = kr * g[i] * nalgebra::Vector3::new(it.img.w as f64 / 2.0, y, 1.0);
+            (-d[1] / d.norm()).clamp(-1.0, 1.0).asin().to_degrees()
+        };
+        let mut el = vec![f64::NAN; self.items.len()];
+        let mut fov = Vec::new();
+        for &i in &vis {
+            el[i] = elev(i, self.items[i].img.h as f64 / 2.0);
+            fov.push((elev(i, 0.0) - elev(i, self.items[i].img.h as f64)).abs());
+        }
+        fov.sort_by(f64::total_cmp);
+        // Rows overlap a lot in a night panorama (the Konice set: rows 20° apart,
+        // photos 61° tall), and a row not quite level spreads over several
+        // degrees, but its photos then follow each other closely.
+        let gap = fov.get(fov.len() / 2).map(|v| 0.1 * v).unwrap_or(5.0).max(2.0);
+        Some((el, gap))
+    }
+
+    /// Groups by the rows of the panorama (from where the photos point).
+    fn pre_rows(&mut self) {
+        let Some((el, gap)) = self.pre_elevations() else {
+            self.status = tr("Match the images first: the rows are found from where the photos point.").into();
+            return;
+        };
+        let rows = crate::stitcher::pre::rows_by_elevation(&el, gap);
+        if rows.len() < 2 {
+            self.status = tr("The photos are in one row: edit them as All photos.").into();
+            return;
+        }
+        // Rows replace the groups; each starts from the pre-edit of all photos.
+        self.pre.groups = rows
+            .iter()
+            .enumerate()
+            .map(|(k, r)| {
+                let mean = r.iter().map(|&i| el[i]).sum::<f64>() / r.len() as f64;
+                PreGroup { name: crate::trf!("Row {} ({}°)", k + 1, format!("{mean:.0}")), edit: self.pre.all, paths: r.iter().map(|&i| self.items[i].path.clone()).collect() }
+            })
+            .collect();
+        self.pre_sel = Some(0);
+        self.status = crate::trf!("{} rows, from the top. Choose a row to edit its photos.", rows.len());
+    }
+
+    /// The "Pre-edit photos" section.
+    fn pre_section(&mut self, ui: &mut egui::Ui) {
+        let r = egui::CollapsingHeader::new(egui::RichText::new(tr("Pre-edit photos")).strong()).id_salt("pre_edit").default_open(false).show(ui, |ui| {
+            ui.label(egui::RichText::new(tr("Corrections of the photos before stitching, as in a raw converter: dim or uneven frames match and blend better. Set them for all photos or for a group (e.g. a row), then Apply.")).weak().size(12.5));
+            ui.horizontal_wrapped(|ui| {
+                ui.label(tr("Edit"));
+                let name = |s: &Self, g: Option<usize>| -> String {
+                    let n = (0..s.items.len()).filter(|&i| s.pre.group_of(&s.items[i].path) == g).count();
+                    match g.and_then(|g| s.pre.groups.get(g)) {
+                        Some(gr) => format!("{} ({n})", gr.name),
+                        None => format!("{} ({n})", if s.pre.groups.is_empty() { tr("All photos") } else { tr("Other photos") }),
+                    }
+                };
+                let names: Vec<String> = std::iter::once(None).chain((0..self.pre.groups.len()).map(Some)).map(|g| name(self, g)).collect();
+                let mut cur = self.pre_sel;
+                egui::ComboBox::from_id_salt("pre_group").selected_text(names[cur.map(|g| g + 1).unwrap_or(0)].clone()).width(170.0).show_ui(ui, |ui| {
+                    for (k, n) in names.iter().enumerate() {
+                        ui.selectable_value(&mut cur, k.checked_sub(1), n);
+                    }
+                });
+                if cur != self.pre_sel {
+                    self.pre_sel = cur;
+                }
+                if ui.button(tr("Select its photos")).clicked() {
+                    let m = self.pre_members();
+                    if let Some(&first) = m.first() {
+                        self.selected = m.into_iter().collect();
+                        self.sel = first;
+                    }
+                }
+            });
+            ui.horizontal_wrapped(|ui| {
+                if ui.button(tr("✚ Group from selection")).on_hover_text(tr("A new group of the photos selected in the list (Ctrl- or Shift-click to select several)")).clicked() && !self.items.is_empty() {
+                    let paths: Vec<String> = self.targets().into_iter().map(|i| self.items[i].path.clone()).collect();
+                    let edit = *self.pre_edit_mut();
+                    let k = (1..).find(|k| !self.pre.groups.iter().any(|g| g.name == crate::trf!("Group {}", k))).unwrap_or(1);
+                    self.pre.groups.push(PreGroup { name: crate::trf!("Group {}", k), edit, paths: vec![] });
+                    let g = self.pre.groups.len() - 1;
+                    self.pre.assign(&paths, Some(g));
+                    self.pre.groups.retain(|gr| !gr.paths.is_empty());
+                    self.pre_sel = Some(self.pre.groups.len() - 1);
+                }
+                if ui.button(tr("Groups by rows")).on_hover_text(tr("A group for each row of the panorama, found from where the matched photos point")).clicked() {
+                    self.pre_rows();
+                }
+                if let Some(g) = self.pre_sel {
+                    if ui.button(tr("Delete group")).on_hover_text(tr("Its photos go back to the others")).clicked() {
+                        self.pre.groups.remove(g);
+                        self.pre_sel = None;
+                    }
+                }
+            });
+            let night = self.show.night;
+            let e = self.pre_edit_mut();
+            egui::Grid::new("pre_light").num_columns(2).show(ui, |ui| {
+                slider(ui, tr("Exposure (EV)"), &mut e.ev, -3.0..=3.0, 0.05, 0.0);
+            });
+            let mut fp = crate::finish::FinishParams { temperature: e.temperature, tint: e.tint, ..Default::default() };
+            super::finish::temperature_controls(ui, &mut fp, "pre_temp");
+            (e.temperature, e.tint) = (fp.temperature, fp.tint);
+            egui::Grid::new("pre_noise").num_columns(2).show(ui, |ui| {
+                slider(ui, tr("Noise reduction"), &mut e.noise, 0.0..=1.0, 0.01, 0.0);
+                slider(ui, tr("Colour noise"), &mut e.color_noise, 0.0..=1.0, 0.01, 0.0);
+            });
+            if night || e.gradient {
+                ui.checkbox(&mut e.gradient, tr("take out the sky's gradient")).on_hover_text(tr("Light pollution or moonlight across the sky of each photo is evened out (the sky is found by itself; photos without sky stay as they are)"));
+            }
+            let pending = self.pre_pending().len();
+            ui.horizontal_wrapped(|ui| {
+                let b = ui.add_enabled(pending > 0, egui::Button::new(egui::RichText::new(crate::trf!("Apply to {} photo(s)", pending)).strong()));
+                if b.on_hover_text(tr("Reads the photos again and pre-edits them. Their features are found again at the next matching. Where the exposure or white balance changes, their brightness correction starts afresh: click ◌ Vignetting again if you used it.")).clicked() {
+                    self.pre_apply();
+                }
+                if ui.button(tr("Reset")).clicked() {
+                    *self.pre_edit_mut() = PreEdit::default();
+                }
+            });
+            if pending > 0 && self.items.get(self.sel).is_some_and(|it| it.pre != self.pre.of(&it.path)) {
+                ui.label(egui::RichText::new(tr("The selected photo shows the pre-edit (screen size).")).weak().size(12.0));
+            }
+        });
+        self.pre_open = r.body_returned.is_some();
+        if !self.pre_open {
+            self.pre_view = None;
+        }
+    }
+
+    /// The selected photo with the pre-edit being set, for the view (None:
+    /// as loaded). Its original is read, and the pre-edit worked out, in the
+    /// background.
+    fn pre_tex(&mut self, ctx: &egui::Context, i: usize) -> Option<egui::TextureHandle> {
+        if !self.pre_open {
+            return None;
+        }
+        let it = self.items.get(i)?;
+        let want = self.pre.of(&it.path);
+        if want == it.pre {
+            return None;
+        }
+        let path = it.path.clone();
+        let size = (it.disp.h, it.disp.w);
+        if self.pre_view.as_ref().is_none_or(|v| v.path != path) {
+            self.pre_view = Some(PreView { path: path.clone(), orig: None, requested: false, computing: None, tex: None, img: None });
+        }
+        let loads = self.pre_loads.clone();
+        if self.pre_view.as_ref().is_some_and(|v| !v.requested) && loads.load(Relaxed) == 0 {
+            if let Some(v) = self.pre_view.as_mut() {
+                v.requested = true;
+            }
+            let opt = LoadOptions { decoder: self.p.decoder, half: self.p.half, ..Default::default() };
+            let tx = self.tx.clone();
+            let p = path.clone();
+            loads.fetch_add(1, Relaxed);
+            crate::sys::background(move || {
+                if let Ok(img) = io::load_any(&p, &opt) {
+                    let small = if (img.h, img.w) == size { img } else { crate::image::resize_exact(&img, size.0, size.1) };
+                    let _ = tx.send(Msg::PreOrig(p, Arc::new(small)));
+                }
+                loads.fetch_sub(1, Relaxed);
+            });
+        }
+        let key = want.key();
+        let look = self.p.ev.to_bits() ^ self.p.black.to_bits().rotate_left(7) ^ self.p.mid.to_bits().rotate_left(13) ^ self.p.white.to_bits().rotate_left(19) ^ self.disp_key().rotate_left(29);
+        let v = self.pre_view.as_mut()?;
+        if let Some(orig) = v.orig.clone() {
+            if v.img.as_ref().is_none_or(|(k, _)| *k != key) && v.computing.is_none() {
+                v.computing = Some(key);
+                let tx = self.tx.clone();
+                let p = path.clone();
+                crate::sys::background(move || {
+                    let out = want.apply(&orig, io::is_astro(&p));
+                    let _ = tx.send(Msg::PreShown(p, key, Arc::new(out)));
+                });
+            }
+        }
+        if v.computing.is_some() || (v.orig.is_none() && (!v.requested || self.pre_loads.load(Relaxed) > 0)) {
+            ctx.request_repaint_after(std::time::Duration::from_millis(50));
+        }
+        let (k, img) = v.img.clone()?;
+        if let Some((tk, t)) = &v.tex {
+            if *tk == (k, look) {
+                return Some(t.clone());
+            }
+        }
+        let t = texture(ctx, "pre_view", &self.shown_img(&img, 2f64.powf(self.p.ev), None));
+        if let Some(v) = self.pre_view.as_mut() {
+            v.tex = Some(((k, look), t.clone()));
+        }
+        Some(t)
     }
 }
 

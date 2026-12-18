@@ -181,8 +181,7 @@ on Linux, `~/Library/Application Support/panostitch` on macOS,
   with zoom, **overlays**, **✂ Crop**, **✐ Source masks**, **◧ Fill empty
   areas**, **⊕ Sky grid**, undo and redo.
 - **Right column:** step 3 (projection), step 4 (compose) and step 5 (stretch;
-  Night mode without Simple), then the format, the output size, the preview and
-  saving.
+  Night mode), then the format, the output size, the preview and saving.
 - **Red status line** (under the view): what the program is doing, results and
   error messages.
 
@@ -271,6 +270,30 @@ The list marks each entry:
 
 Matching results are kept when you reorder images or remove other images, so
 you do not have to match again.
+
+**Pre-edit photos** (a section under the image list) corrects the photos before
+stitching, as a raw converter would: very dim or uneven frames match and blend
+better when they are brightened and cleaned first (as with Sequator, where
+editing the frames in Lightroom first often helped). The corrections apply to
+all photos, or to groups of photos with settings of their own.
+
+| Control | What it does |
+|---|---|
+| **Edit** | The photos the controls below set: **All photos** (**Other photos** once there are groups: those in no group) or a group. **Select its photos** selects them in the list. |
+| **✚ Group from selection** | A new group of the photos selected in the list. A photo is in one group at most. |
+| **Groups by rows** | A group for each row of the panorama, from the top, found from where the matched photos point (match first). The rows near the horizon can then get another exposure or white balance than the row at the zenith. |
+| **Delete group** | Its photos go back to the others. |
+| **Exposure (EV)** | Brighter or darker, in stops (on linear light). |
+| **Temperature**, **Tint** | White balance, as in Post-processing (in kelvin with the **K** box). |
+| **Noise reduction**, **Colour noise** | The photo's brightness and colour noise reduced. |
+| **take out the sky's gradient** | (Night mode) Light pollution or moonlight across the sky of each photo is evened out. The sky is found by itself; photos without sky stay as they are. |
+| **Apply to N photos** | Reads the photos whose pre-edit changed again and pre-edits them. Their features are found again at the next matching; the matches stay. |
+
+While the section is open, the selected photo shows the pre-edit before you
+apply it (at screen size). Photos added later, an opened project and RAW files
+read again at full size for saving get their pre-edits too, and a project keeps
+the groups. Where a pre-edit changes a photo's exposure or white balance, its
+brightness correction starts afresh: click **◌ Vignetting** again if you used it.
 
 ### 4.2 Step 1: Features
 
@@ -583,7 +606,7 @@ made up: check it before you publish, and say so where it matters
 
 ### 4.6 Step 5: Stretch
 
-This step is shown in Night mode with **Simple** off.
+This step is shown in Night mode (with **Simple** on too).
 
 Astronomical images (and dark RAW renderings) are usually **linear**: the
 interesting detail sits in the darkest few percent of the brightness range and
@@ -903,7 +926,7 @@ Applied to the stacked result at once; **Start** saves with these settings,
 
 | Setting | What it does |
 |---|---|
-| **Background extraction** | Subtracts a smooth model of the sky background (gradients from light pollution, moonlight, vignetting); the sky keeps its average level. For **All sky** (deep sky) the **Model** can be **RBF**: a flexible surface through sample boxes of the sky, which follows several glows or a bright corner that a polynomial cannot; **Samples per line** (boxes along the long side) and **Smoothing** set how closely it follows; **Grid tolerance** sets how far a box may stand out before it counts as an object (higher keeps more), and **Show the samples** marks them on the result (green used, red left out). Stars, galaxies, nebulae and the Milky Way, and the area just around them, are left out of the samples automatically. Landscapes (other sky regions) use the **Polynomial** of the chosen **Degree**. **Strength** (also in Post-processing) sets how much of the gradient found is taken out: on a large nebula or galaxy that fills the frame the model takes part of it for background and darkens it; a lower strength (e.g. 50 %) keeps more of it. |
+| **Background extraction** | Subtracts a smooth model of the sky background (gradients from light pollution, moonlight, vignetting); the sky keeps its average level. For **All sky** (deep sky) the **Model** can be **RBF**: a flexible surface through sample boxes of the sky, which follows several glows or a bright corner that a polynomial cannot; **Samples per line** (boxes along the long side) and **Smoothing** set how closely it follows; **Grid tolerance** sets how far a box may stand out before it counts as an object (higher keeps more), and **Show the samples** marks them on the result (green used, red left out). Stars, galaxies, nebulae and the Milky Way, and the area just around them, are left out of the samples automatically. Landscapes (other sky regions) use the **Polynomial** of the chosen **Degree**. **Strength** (also in Post-processing) sets how much of the gradient found is taken out: on a large nebula or galaxy that fills the frame the model takes part of it for background and darkens it; a lower strength (e.g. 50 %) keeps more of it. **Fisheye: inside the image circle only** (for a circular fisheye) measures the model inside the lit image circle only, found automatically, and leaves the dark outside alone, so the black corners do not bend it. |
 | **Color calibration** | **Auto**: makes the sky background neutral grey and the average star white. **Manual**: drag **▭ Background area** over empty sky and **▭ White reference** over something that should be white on average (a star field, a galaxy, a sun-like star) on the result; **Temperature** and **Tint** adjust on top. Without areas only temperature and tint apply. |
 | **Reduce colour noise** | Removes coloured speckles and blotches: wavelet noise reduction on the colour layers only, the brightness stays exactly as it was. |
 | **Light pollution** | **Deep sky**: removes a smooth glow. **Uneven**: follows the glow tile by tile (domes of city light in wide-angle shots). **Strength** sets how much is removed. Correct the vignetting first (vignetting images), or it gets worse. |
@@ -1040,13 +1063,14 @@ The steps always run in this order, top to bottom on the left:
 | Section | What it does |
 |---|---|
 | **Turn and crop** | ⟲ ⟳ quarter turns, **Mirror**, **Rotate** by any angle (fine near 0°, as Yaw/Pitch/Roll in the stitcher), **Cut away the empty corners** after rotating, crop from each side, or crop to a shape (3:2, 4:3, 16:9, 4:5, 1:1, 2:1). |
-| **Stretch** (linear data) | **Background extraction** and **Colour calibration** first (both optional, on the linear data), then the stretch method (below). |
-| **White balance** | On linear light, before the stretch. **◎ Sample grey**, then drag a rectangle over something that should be neutral (sky background, a cloud): the colour multipliers are set from it. **Neutral background** makes the darker half grey. **Temperature** and **Tint** fine-tune. Finished images are taken out of their sRGB curve for this and put back, so the balance is right at every brightness. |
-| **Light** | **Exposure** (EV), **Contrast**, **Highlights** (around 75 %), **Midtones** (50 %), **Shadows** (25 %), **Whites** and **Blacks** (the end points), as in photo editors. |
+| **Fisheye** | For a circular fisheye. **◯ Find the circle** finds the lit image circle (dark corners around it); **✎ Draw the circle**: press at its centre and drag out to its edge. A yellow outline shows it. Outside the circle no mask or look applies, and background extraction, colour calibration and the automatic stretch measure inside it only, so the black corners don't spoil them. **Black outside the circle** makes the rest black (noise, glow, the lens's rim). **Off** applies everything to the whole image again. |
+| **Stretch** (linear data) | **Background extraction** and **Colour calibration** first (both optional, on the linear data), then the stretch method (below). Background extraction has two models: **Polynomial**, a smooth surface for landscapes, and **RBF**, a flexible surface through samples across the image that follows uneven light pollution, for images that are all sky (deep sky, or a fisheye in fisheye mode). |
+| **White balance** | On linear light, before the stretch. **◎ Sample grey**, then drag a rectangle over something that should be neutral (sky background, a cloud): the colour multipliers are set from it. **Neutral background** makes the darker half grey. **Temperature** and **Tint** (−100 … 100) fix casts from slight to severe: the temperature follows the colours of light from 2,000 K (sodium street lights, at −100) to 25,000 K (at 100). Tick **K** to set it in kelvin instead: the colour of the light the picture is corrected for, e.g. 3200 K makes tungsten light neutral and 6500 K changes nothing (the choice is kept for every tab). Finished images are taken out of their sRGB curve for this and put back, so the balance is right at every brightness. |
+| **Light** | **Exposure** (EV), **Contrast**, **Highlights** (around 75 %), **Midtones** (50 %), **Shadows** (25 %), **Whites** and **Blacks** (the end points), as in photo editors. **Texture** brings out fine structure (rock, grass, the Milky Way's grain) or smooths it; **Clarity** sets the contrast of larger shapes in the midtones (dust lanes, clouds); **Dehaze** takes out haze and the glow of light pollution, or adds haze when lowered. Strong Dehaze darkens a thin haze a lot, so check the sky's colour after. |
 | **Curves** | One curve for all colours (**RGB**) and one each for **Red**, **Green**, **Blue**. Click to add a point, drag to move it, right-click to remove it. The histogram behind the curve is of what goes into it. A • marks the curves you changed. |
 | **Colour** | **Saturation** (0 = black and white) and **Vibrance** (dull colours more than strong ones). |
-| **Detail** | **Noise reduction** (smooths flat areas, keeps edges and stars), **Colour noise**, **Star reduction** (smaller stars), **Sharpen** and its radius. Radii are in pixels of the full image, so the preview matches the saved result. |
-| **Sky and foreground** | Looks of their own for the sky and the foreground, on top of everything above, through a mask (see below). |
+| **Detail** | **Noise reduction** (smooths flat areas, keeps edges and stars), **Colour noise**, **Star reduction** (smaller stars), **Sharpen** (0–5) and its radius (0.5–10 px). Radii are in pixels of the full image, so the preview matches the saved result. |
+| **Sky and foreground** | Looks of their own for the sky and the foreground, on top of everything above, through a mask (see below). **Mask 3**, **4** and **5** add looks of their own where you paint them. |
 
 **Stretch methods:**
 
@@ -1093,16 +1117,26 @@ same look, e.g. the panels of a panorama.
 
 **Sky and foreground** (closed at first): a landscape under the stars often
 needs the two treated differently, e.g. less noise and smaller stars in the
-sky, a brighter and warmer foreground. Paint the mask with **✎ Paint** (left
-button = sky, right button = foreground, mouse wheel = brush size) or let
-**◎ Detect sky** find it (sky at the top; correct it with the brush; for a
-circular fisheye use **◯ Fisheye circle**, chapter 10), with
-**All sky**, **Invert** and **Clear** to start over. Then choose **Sky** or
-**Foreground** and set its light, temperature, colour and detail. **Soft
-edge** blends the two looks at the border; **Show mask** tints the sky blue
-and the foreground orange (always shown while painting). The mask lies on
-the image itself, so it stays in place when you turn or crop. The saved file
-gets the same looks; a • after the section's name shows that they are in use.
+sky, a brighter and warmer foreground. The mask works like a layer mask in
+GIMP or Photoshop: every spot can be anything from foreground (0) through
+grey (both looks mixed) to sky (1). Paint it with **✎ Paint** (left button =
+towards sky, right button = towards foreground, mouse wheel = brush size) or
+let **◎ Detect sky** find it (sky at the top; correct it with the brush; for
+a circular fisheye use **◯ Fisheye circle**, chapter 10), with **All sky**,
+**Invert** and **Clear** to start over. The brush has a **size**, a
+**softness** (how much of its radius fades out: 0 = a hard edge, 100 = soft
+from the middle; the inner circle of the outline shows the hard core) and a
+**strength** (how far one stroke moves the mask: at 50 % a stroke makes
+foreground half sky; going over the same place again in one stroke does not
+add up, a new stroke does). Soft, weak strokes blend the looks where sky and
+land meet gradually, e.g. a glow on the horizon. Then choose **Sky** or
+**Foreground** and set its light, temperature, colour and detail. **Show
+mask** tints the sky blue and the foreground orange, the greys in between
+(always shown while painting). The mask lies on the image itself, so it
+stays in place when you turn or crop. The saved file gets the same looks; a
+• after the section's name shows that they are in use.
+
+**Masks 3, 4 and 5** (in the same section, next to Sky and Foreground) are empty at first and cover nothing until you paint them. Each has a look of its own, applied on top of the whole-frame, sky and foreground looks, only where it is painted: e.g. to fix a bad gradient at the horizon or brighten one tree. Choose the mask under **Adjust:**, paint it with the same brush (left button = where its look applies, right button = erase) and set its look; **Fill** covers the whole image, **Clear** empties it. **Show mask** tints mask 3 magenta, mask 4 green and mask 5 red. In fisheye mode no mask applies outside the circle.
 
 **↶ Undo** and **↷ Redo** (Ctrl+Z, Ctrl+Y or Ctrl+Shift+Z) step back and
 forward through the changes; a slider drag or a brush stroke counts as one
@@ -1174,17 +1208,18 @@ saturation, vibrance), set separately for the **Whole frame**, the **Sky**
 and the **Foreground**. Sky and foreground come on top of the whole-frame
 look, only inside their part of the mask; • marks the parts you changed. The
 selected frame shows the look (**Show the look**; off shows the frame as it
-is). Deflicker and the camera move show only in the video.
+is). Deflicker and the camera move show only in the video. **Mask 3**, **4** and **5** add looks of their own where you paint them (empty at first), e.g. to fix a gradient at the horizon; **Show mask** tints them magenta, green and red.
 
 **Mask:** as in Post-processing (chapter 9): **✎ Paint**, **◎ Detect sky**,
-**All sky**, **Invert**, **Clear**, **Soft edge**, **Show mask**. One mask
+**All sky**, **Invert**, **Clear**, the brush's size, softness and strength,
+**Show mask**. One mask
 serves every frame, because on a tripod the foreground does not move.
 
 For an all-sky timelapse with a circular fisheye pointing up, **◯ Fisheye
 circle** finds the lit image circle and makes the sky a disc in its middle;
 the ring outside it (horizon, trees, lights) is foreground. **Sky circle**
-sets how much of the circle's radius is sky, and a large **Soft edge** (up to
-25 %) turns the border into a radial gradient. Correct the rest with the
+sets how much of the circle's radius is sky, and **Circle edge** (% of its
+radius) turns the border into a radial gradient. Correct the rest with the
 brush, e.g. a telescope or a person reaching into the sky.
 
 **Video:**
@@ -1313,7 +1348,7 @@ the chosen one.
 pixels (after a preview). The buttons ¼, ½, full and 2× are quick choices.
 100 % keeps all the detail; RAW files loaded with **half size** are read again
 at full size while saving, so this needs more time and memory. 50 % or 25 %
-give a smaller file quickly, above 100 % enlarges (no new detail).
+give a smaller file quickly, above 100 % enlarges (no new detail). Below 100 %, each pixel of the panorama is the average of the photo pixels it covers, so a smaller panorama is also less noisy, not only smaller. A Mercator or cylindrical view enlarges the sky towards the top, though: high up the photos are shown at their own size or larger even at 25–50 %, so the sky there gets no smoother.
 
 Below the size, an estimate shows how much memory saving needs and how big
 the file can get, next to what is free. It turns orange (⚠) when it does not
@@ -1438,7 +1473,11 @@ panocli run pano.panoproj -o pano.tif                     # a project set up in 
 degrees; `--auto-horizon`; `--vignetting` (with gradients per photo,
 `--no-gradients` without), or `--corners EV` by hand; `--crop` (auto crop);
 `--fill` (fill empty areas); `--size PCT`; `--no-solve` (no plate solving). `--pairs` prints each pair of images: its matched points, inliers, and whether it was accepted or why not.
-A project keeps its matches; `--rematch` matches again. The photos' camera data (EXIF) goes into the panorama: `--no-exif` leaves it out, `--gps` keeps the GPS position too (`finish` takes the same two options; the window's check boxes do not count here).
+A project keeps its matches and settings (an option given changes only that setting); `--rematch` matches again. The photos' camera data (EXIF) goes into the panorama: `--no-exif` leaves it out, `--gps` keeps the GPS position too (`finish` takes the same two options; the window's check boxes do not count here).
+
+`--pre-ev EV`, `--pre-temperature X` (−100…100, or kelvin: `5500K`), `--pre-tint X`,
+`--pre-noise N`, `--pre-color-noise N` (0…1) and `--pre-gradient` pre-edit every
+photo before stitching (see [Pre-edit photos](#41-images)); a project's groups keep their own.
 
 **Star stacking:**
 
@@ -1456,7 +1495,7 @@ All the tab's settings have an option: the presets (`milky-way`, `trails`,
 and for filters: `--filter 1=Ha` (a filter wheel that writes only its
 position), `--palette SHO`, `--strength SII=2`, `--green`, `--magenta`,
 `--cal OIII:flats=Ha` (a filter's calibration from another), `--plain` (the
-stacks only, no colour image). `--ignore-orientation` stacks the frames as the sensor recorded them. The frame report and the process log are
+stacks only, no colour image). `--ignore-orientation` stacks the frames as the sensor recorded them. Options given with `--preset` change the preset, in any order (`--preset milky-way --mode accumulation` accumulates). The frame report and the process log are
 printed at the end. `panostack` is the same command (`panostack OPTIONS
 LIGHTS…`).
 
@@ -1474,6 +1513,8 @@ A stack's filter comes from its FILTER keyword or name, or is given after `=`.
 `--preset` uses a preset saved in the Post-processing tab; `--look FILE`
 reads a preset file. The timelapse's format follows the output name (`.mp4`,
 `.webm`, `.gif`, else numbered images); MP4 and WebM need ffmpeg.
+
+More `finish` options: `--texture`, `--clarity` and `--dehaze` (−1 … 1), `--temperature` (−100 … 100, or kelvin such as `3200K`) and `--tint` (−100 … 100), `--sharpen` (0 … 5) with `--sharpen-radius`, `--bg-rbf` (the RBF model for `--bgx`), and `--fisheye` for fisheye mode: without a value the image circle is found in the image, or give it as `CX,CY,R` (fractions of the width); `--fisheye-black` makes the outside black. For stacking, `--bg-fisheye` measures the background inside the image circle only.
 
 **Less memory:** a server, a shared PC or a container may give the program
 less memory than the machine has. Container limits (Linux cgroups) are

@@ -311,7 +311,7 @@ pub fn video_size(w: usize, h: usize, s: &Settings) -> (usize, usize) {
 pub struct Look {
     base: Option<FinishParams>,
     look: Option<FinishParams>,
-    local: Option<(Local, Gray)>,
+    local: Option<(Local, Gray, Vec<Option<Gray>>)>,
     /// The frames are finished (sRGB) images, not linear data.
     encoded: bool,
 }
@@ -322,7 +322,7 @@ impl Look {
         let base = base.filter(|b| *b != FinishParams::default());
         let encoded = base.as_ref().is_none_or(|b| b.stretch == finish::StretchMode::Off);
         let look = finish::look_used(&s.look).then(|| finish::look_part(&s.look));
-        let local = s.local.used().then(|| (s.local.clone(), finish::soft_mask(&s.local.mask, s.local.feather)));
+        let local = s.local.used().then(|| (s.local.clone(), s.local.mask.to_gray(), s.local.extra.iter().map(|l| l.used().then(|| l.mask.to_gray())).collect()));
         Self { base, look, local, encoded }
     }
 }
@@ -339,9 +339,10 @@ pub fn apply_look(img: Img, lk: &Look, src: (usize, usize), geo: &FinishParams, 
     if let Some(l) = &lk.look {
         img = finish::process(&img, l, scale, &mut Measured::default());
     }
-    if let Some((local, soft)) = &lk.local {
+    if let Some((local, soft, extra)) = &lk.local {
         let wt = finish::sky_weight(soft, src.0, src.1, geo, img.w, img.h);
-        img = finish::apply_local(&img, local, &wt, scale);
+        let extra: Vec<Option<Gray>> = extra.iter().map(|m| m.as_ref().map(|m| finish::sky_weight(m, src.0, src.1, geo, img.w, img.h))).collect();
+        img = finish::apply_local_in(&img, local, &wt, &extra, None, scale);
     }
     img
 }
@@ -737,14 +738,14 @@ pub fn make(s: &Settings, progress: &(dyn Fn(&str, f64, f64) -> Result<(), Strin
     // Pass 1: the brightness and colour of every frame, region by region
     // (deflicker), and the pixels that stick out (hot pixels).
     let mut lv: Vec<Vec<[f64; 3]>> = vec![Vec::new(); n];
-    let mut hot_cands: Vec<Vec<u32>> = Vec::new();
+    let mut hot_cands: Vec<Vec<temporal::HotCand>> = Vec::new();
     if pass1 > 0 {
         let (gx, gy) = grid(fw, fh, s.deflicker_regions);
         let idx: Vec<usize> = if measuring { (0..n).collect() } else { hot_samples.clone() };
         for chunk in idx.chunks(par) {
             let what = if measuring { "Measuring brightness and colour" } else { "Looking for hot pixels" };
             progress(&format!("{what}: frame {} of {n}", chunk[0] + 1), done, total)?;
-            let r: Vec<Result<(Vec<[f64; 3]>, Option<Vec<u32>>), String>> = chunk
+            let r: Vec<Result<(Vec<[f64; 3]>, Option<Vec<temporal::HotCand>>), String>> = chunk
                 .par_iter()
                 .map(|&i| {
                     let f = if i == 0 { first.clone() } else { load(i)? };
@@ -774,10 +775,10 @@ pub fn make(s: &Settings, progress: &(dyn Fn(&str, f64, f64) -> Result<(), Strin
     // Sky and foreground for the clean-up: the painted mask, else the sky found in the first frame.
     let sky: Gray = if tp.uses_neighbours() {
         let soft = if s.local.mask.any() {
-            finish::soft_mask(&s.local.mask, s.local.feather)
+            s.local.mask.to_gray()
         } else {
             let (m, _) = crate::stacker::detect_sky(&first, 96, None, 0.01);
-            finish::soft_mask(&m, 0.02)
+            finish::Mask::from_bits(&m, 0.02).to_gray()
         };
         finish::sky_weight(&soft, fw, fh, &FinishParams::default(), fw, fh)
     } else {
@@ -825,9 +826,12 @@ pub fn make(s: &Settings, progress: &(dyn Fn(&str, f64, f64) -> Result<(), Strin
             let (lo, hi) = (chunk[0].saturating_sub(r), (chunk[chunk.len() - 1] + r).min(n - 1));
             cache.retain(|&k, _| k >= lo);
             let missing: Vec<usize> = (lo..=hi).filter(|k| !cache.contains_key(k)).collect();
-            let loaded: Vec<Result<temporal::Prepared, String>> = missing.par_iter().map(|&i| prepare(i, load(i)?)).collect();
-            for (i, p) in missing.into_iter().zip(loaded) {
-                cache.insert(i, std::sync::Arc::new(p?));
+            // At most `par` loading at once (the first chunks need up to 2r neighbours).
+            for group in missing.chunks(par) {
+                let loaded: Vec<Result<temporal::Prepared, String>> = group.par_iter().map(|&i| prepare(i, load(i)?)).collect();
+                for (&i, p) in group.iter().zip(loaded) {
+                    cache.insert(i, std::sync::Arc::new(p?));
+                }
             }
             let get = |j: usize| cache.get(&j).map(|a| &**a);
             let m0 = m;
@@ -919,11 +923,13 @@ pub struct ProjectExtras {
     pub fisheye: Option<(f64, f64, f64)>,
     /// The sky's share of the circle's radius, in percent.
     pub sky_radius: f64,
+    /// The sky circle's soft edge, in percent of its radius.
+    pub circle_edge: f64,
 }
 
 impl Default for ProjectExtras {
     fn default() -> Self {
-        Self { use_finish: false, fisheye: None, sky_radius: 85.0 }
+        Self { use_finish: false, fisheye: None, sky_radius: 85.0, circle_edge: 6.0 }
     }
 }
 
@@ -974,8 +980,11 @@ struct ProjectFile {
     quality: u32,
     bounce: bool,
     hold_last: f64,
-    soft_edge: f64,
+    /// Projects before the greyscale mask: the on / off `mask` got this soft edge (fraction of the width).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    soft_edge: Option<f64>,
     sky_circle: f64,
+    circle_edge: f64,
     #[serde(skip_serializing_if = "Option::is_none")]
     fisheye: Option<[f64; 3]>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -984,13 +993,29 @@ struct ProjectFile {
     look: FinishParams,
     sky: FinishParams,
     ground: FinishParams,
+    /// The on / off mask of older projects (see `soft_edge`).
     #[serde(skip_serializing_if = "Option::is_none")]
     mask: Option<MaskRuns>,
+    /// The greyscale mask: runs of value (0 … 255) and count.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    mask_grey: Option<MaskRuns>,
+    /// Masks 3, 4 and 5 (none when all are unused).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    masks: Vec<ProjectLayer>,
+}
+
+/// One of masks 3 … 5 in a project.
+#[derive(Serialize, Deserialize, Default)]
+#[serde(default)]
+struct ProjectLayer {
+    look: FinishParams,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    mask_grey: Option<MaskRuns>,
 }
 
 impl Default for ProjectFile {
     fn default() -> Self {
-        let (s, x, l) = (Settings::default(), ProjectExtras::default(), Local::default());
+        let (s, x) = (Settings::default(), ProjectExtras::default());
         Self {
             format: PROJECT_FORMAT.into(),
             version: 1,
@@ -1016,8 +1041,9 @@ impl Default for ProjectFile {
             quality: s.quality,
             bounce: s.bounce,
             hold_last: s.hold_last,
-            soft_edge: l.feather,
+            soft_edge: None,
             sky_circle: x.sky_radius,
+            circle_edge: x.circle_edge,
             fisheye: None,
             output: None,
             frames: Vec::new(),
@@ -1025,6 +1051,8 @@ impl Default for ProjectFile {
             sky: FinishParams::default(),
             ground: FinishParams::default(),
             mask: None,
+            mask_grey: None,
+            masks: Vec::new(),
         }
     }
 }
@@ -1059,15 +1087,20 @@ pub fn project_text(s: &Settings, x: &ProjectExtras, dir: &Path) -> Result<Strin
         quality: s.quality,
         bounce: s.bounce,
         hold_last: s.hold_last,
-        soft_edge: s.local.feather,
         sky_circle: x.sky_radius,
+        circle_edge: x.circle_edge,
         fisheye: x.fisheye.map(|(a, b, c)| [a, b, c]),
         output: (!s.out.trim().is_empty()).then(|| fref(s.out.trim())),
         frames: s.frames.iter().map(|p| fref(p)).collect(),
         look: s.look.clone(),
         sky: s.local.sky.clone(),
         ground: s.local.ground.clone(),
-        mask: m.any().then(|| MaskRuns { size: [m.h, m.w], runs: m.to_runs() }),
+        mask_grey: m.any().then(|| MaskRuns { size: [m.h, m.w], runs: m.to_runs() }),
+        masks: if s.local.extra.iter().any(|l| l.mask.any() || l.look != FinishParams::default()) {
+            s.local.extra.iter().map(|l| ProjectLayer { look: l.look.clone(), mask_grey: l.mask.any().then(|| MaskRuns { size: [l.mask.h, l.mask.w], runs: l.mask.to_runs() }) }).collect()
+        } else {
+            Vec::new()
+        },
         ..Default::default()
     };
     toml::to_string(&f).map_err(|e| e.to_string())
@@ -1124,9 +1157,11 @@ pub fn open_project(path: &str) -> Result<Opened, String> {
     let decoder = io::RawDecoder::from_name(&f.raw_via)
         .filter(|d| *d == io::RawDecoder::Auto || io::available_raw_decoders().contains(d))
         .unwrap_or(io::RawDecoder::Builtin);
-    let mask = match &f.mask {
-        Some(m) if m.size[0] > 0 && m.size[1] > 0 => crate::image::Bits::from_runs(&m.runs, m.size[0], m.size[1]),
-        _ => crate::image::Bits::new(0, 0),
+    let mask = match (&f.mask_grey, &f.mask) {
+        (Some(m), _) if m.size[0] > 0 && m.size[1] > 0 => finish::Mask::from_runs(&m.runs, m.size[0], m.size[1]).unwrap_or_default(),
+        // An older project: an on / off mask with a soft edge of its own.
+        (None, Some(m)) if m.size[0] > 0 && m.size[1] > 0 => finish::Mask::from_bits(&crate::image::Bits::from_runs(&m.runs, m.size[0], m.size[1]), f.soft_edge.unwrap_or(0.02).clamp(0.0, 0.25)),
+        _ => finish::Mask::default(),
     };
     let settings = Settings {
         frames,
@@ -1137,7 +1172,17 @@ pub fn open_project(path: &str) -> Result<Opened, String> {
         deflicker_regions: f.deflicker_regions,
         base: None,
         look: f.look,
-        local: Local { mask, feather: f.soft_edge.clamp(0.0, 0.25), sky: f.sky, ground: f.ground },
+        local: {
+            let mut l = Local { mask, sky: f.sky, ground: f.ground, ..Default::default() };
+            for (k, pl) in f.masks.into_iter().take(finish::EXTRA_MASKS).enumerate() {
+                l.extra[k].look = pl.look;
+                if let Some(m) = pl.mask_grey.filter(|m| m.size[0] > 0 && m.size[1] > 0) {
+                    l.extra[k].mask = finish::Mask::from_runs(&m.runs, m.size[0], m.size[1]).unwrap_or_default();
+                }
+            }
+            l.fit_extra();
+            l
+        },
         temporal: temporal::Temporal {
             hot_pixels: f.hot_pixels,
             trails: f.remove_trails,
@@ -1157,6 +1202,6 @@ pub fn open_project(path: &str) -> Result<Opened, String> {
         hold_last: f.hold_last.clamp(0.0, 5.0),
         out,
     };
-    let extras = ProjectExtras { use_finish: f.use_post_processing_look, fisheye: f.fisheye.map(|a| (a[0], a[1], a[2])), sky_radius: f.sky_circle.clamp(30.0, 100.0) };
+    let extras = ProjectExtras { use_finish: f.use_post_processing_look, fisheye: f.fisheye.map(|a| (a[0], a[1], a[2])), sky_radius: f.sky_circle.clamp(30.0, 100.0), circle_edge: f.circle_edge.clamp(0.0, 50.0) };
     Ok(Opened { settings, extras, missing })
 }

@@ -567,8 +567,9 @@ impl App {
         if std::env::var("PANOSTITCH_TAB").as_deref() == Ok("timelapse") {
             app.tab = Tab::Timelapse;
         }
+        // The window's crash notice is left for the window (a command-line run would swallow it).
         let marker = config_dir().join("crashed");
-        if marker.exists() {
+        if !headless() && marker.exists() {
             let _ = std::fs::remove_file(&marker);
             app.stitch.notice(crate::trf!("PanoStitch closed unexpectedly last time. The details are in {} – please attach that file when you report it.", crash_log().display()));
         }
@@ -1068,6 +1069,7 @@ fn load_prefs() -> Prefs {
     let on = |k: &str| t.get(k).and_then(|v| v.as_bool()).unwrap_or(true);
     KEEP_EXIF.store(on("keep_exif"), std::sync::atomic::Ordering::Relaxed);
     KEEP_GPS.store(b("keep_gps"), std::sync::atomic::Ordering::Relaxed);
+    KELVIN.store(b("kelvin"), std::sync::atomic::Ordering::Relaxed);
     Prefs { dark: b("dark"), modern: b("modern"), simple: b("simple"), night: on("night"), welcome: on("welcome"), tours: on("tours"), tours_seen: t.get("tours_seen").and_then(|v| v.as_integer()).unwrap_or(0) as u8, lang }
 }
 fn save_prefs(p: Prefs) {
@@ -1076,7 +1078,7 @@ fn save_prefs(p: Prefs) {
     }
     let dir = config_dir();
     let _ = std::fs::create_dir_all(&dir);
-    let _ = std::fs::write(dir.join("ui.toml"), format!("dark = {}\nmodern = {}\nsimple = {}\nnight = {}\nwelcome = {}\ntours = {}\ntours_seen = {}\nlang = \"{}\"\nkeep_exif = {}\nkeep_gps = {}\n", p.dark, p.modern, p.simple, p.night, p.welcome, p.tours, p.tours_seen, p.lang.code(), keep_exif(), keep_gps()));
+    let _ = std::fs::write(dir.join("ui.toml"), format!("dark = {}\nmodern = {}\nsimple = {}\nnight = {}\nwelcome = {}\ntours = {}\ntours_seen = {}\nlang = \"{}\"\nkeep_exif = {}\nkeep_gps = {}\nkelvin = {}\n", p.dark, p.modern, p.simple, p.night, p.welcome, p.tours, p.tours_seen, p.lang.code(), keep_exif(), keep_gps(), kelvin()));
 }
 
 /// Whether saved images keep the camera data (EXIF) of their source photo
@@ -1086,6 +1088,17 @@ static KEEP_EXIF: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool:
 static KEEP_GPS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 /// Set when a choice changed, so the settings are saved.
 static EXIF_CHANGED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+/// Temperature sliders in kelvin rather than −100 … 100.
+static KELVIN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+pub fn kelvin() -> bool {
+    KELVIN.load(std::sync::atomic::Ordering::Relaxed)
+}
+/// Choose kelvin for the temperature sliders (kept with the settings).
+pub fn set_kelvin(on: bool) {
+    KELVIN.store(on, std::sync::atomic::Ordering::Relaxed);
+    EXIF_CHANGED.store(true, std::sync::atomic::Ordering::Relaxed);
+}
 
 pub fn keep_exif() -> bool {
     KEEP_EXIF.load(std::sync::atomic::Ordering::Relaxed)

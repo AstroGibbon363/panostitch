@@ -49,6 +49,11 @@ const PANO_HELP: &str = "panocli pano IMAGES|FOLDER… [options]   (or a .panopr
   --crop               auto crop to the largest rectangle without empty areas
   --fill               fill the empty areas (auto-complete; made-up content)
   --size PCT           output size in % of the photos' resolution (default 100)
+  --pre-ev EV          pre-edit every photo before stitching: exposure (EV) …
+  --pre-temperature X, --pre-tint X   … white balance (−100…100, or kelvin: 3200K) …
+  --pre-noise N, --pre-color-noise N  … noise reduction (0…1) …
+  --pre-gradient       … and its own sky gradient taken out
+                       (a project's groups keep their own pre-edits)
   --save-project FILE  also save the project (.panoproj)
   --pairs              print each pair of images: matched points, accepted or why not
   --no-exif            save without the photos' camera data (EXIF)
@@ -60,7 +65,8 @@ const STACK_HELP: &str = "panocli stack LIGHT_FRAMES_OR_FOLDER… [options]   (t
 
   -o FILE             output: .tif (16-bit), .jpg, .fits / .xisf (32-bit float, linear);
                       default stacked.tif next to the first light frame
-  --preset NAME       milky-way | trails | deep-sky | narrowband (the Preset menu)
+  --preset NAME       milky-way | trails | deep-sky | narrowband (the Preset menu);
+                      the other options given change it, in any order
   --base FILE         base frame the others are aligned to (default: the middle one)
   --darks X           dark frames: a folder or comma-separated files
   --bias X, --flats X, --flatdarks X   bias, flat and flat-dark frames, the same way
@@ -91,6 +97,7 @@ const STACK_HELP: &str = "panocli stack LIGHT_FRAMES_OR_FOLDER… [options]   (t
   --bgx [DEG]         background extraction (polynomial degree, default 2)
   --bg-model M        poly (default with --bgx) | rbf
   --bg-strength PCT   take out this much of the background found (default 100)
+  --bg-fisheye        circular fisheye: background measured inside the image circle only
   --colorcal          basic colour calibration (neutral sky, white stars)
   --color-noise S     reduce colour noise with strength S (5–100)
   --stretch           automatic histogram stretch instead of the sRGB curve
@@ -133,12 +140,17 @@ const FINISH_HELP: &str = "panocli finish IMAGE [options]
   --preset NAME      a preset saved in the Post-processing tab (without the turning, cropping, size)
   --look FILE        a preset file (.toml) saved by the Post-processing tab
   --stretch M        off | srgb | auto (MTF, automatic) | asinh | ghs   (linear data: auto)
-  --bgx              background extraction (linear data), --bg-strength PCT
+  --bgx              background extraction (linear data), --bg-strength PCT, --bg-rbf (RBF model)
+  --fisheye [CX,CY,R]  fisheye mode: masks, looks, background and auto stretch inside the image
+                     circle only; found in the image, or given (fractions of the width)
+  --fisheye-black    black outside the fisheye's circle
   --colorcal         colour calibration (linear data)
   --neutral          neutral background
   --exposure EV, --contrast X, --highlights X, --shadows X, --whites X, --blacks X   (−1…1)
-  --temperature X, --tint X (−1…1), --saturation X (0…2), --vibrance X (−1…1)
-  --noise X, --color-noise X, --star-reduce X (0…1), --sharpen X (0…2)
+  --texture X, --clarity X, --dehaze X   (−1…1)
+  --temperature X (−100…100, or kelvin: 3200K), --tint X (−100…100)
+  --saturation X (0…2), --vibrance X (−1…1)
+  --noise X, --color-noise X, --star-reduce X (0…1), --sharpen X (0…5), --sharpen-radius PX
   --rotate DEG, --quarter N (90° turns), --mirror
   --long-edge PX     export size (0 = full), --jpeg-quality Q
   --no-exif          save without the image's camera data (EXIF)
@@ -161,7 +173,7 @@ const TIMELAPSE_HELP: &str = "panocli timelapse FRAMES|FOLDER… [options]   (fr
   --sky-frames N     average the sky over N frames aligned on the stars (3, 5, 7, 9):
                      less star flicker and sky noise
   --foreground-frames N   average the foreground over N frames (3, 5, 7, 9): less noise
-  --sky-mask FILE    the sky for these (white = sky; an image of any size); default: found
+  --sky-mask FILE    the sky for these (white = sky, black = foreground, grey = a mix; any size); default: found
   --zoom X           slow zoom in over the video (0–0.5, default 0)
   --pan X[:DIR]      slider move across the frame (0–0.5); DIR right | left | up | down
   --no-ease          the move at the same speed all the way
@@ -235,6 +247,15 @@ impl<'a> Args<'a> {
         let v = self.value(opt)?;
         v.parse::<f64>().ok().filter(|x| x.is_finite()).ok_or_else(|| format!("{opt} needs a number, not {v}"))
     }
+    /// An optional value right after the option: three numbers with commas (`--fisheye 0.5,0.33,0.3`).
+    fn maybe_value(&mut self) -> Option<&'a str> {
+        let v = self.a.get(self.i)?;
+        if v.split(',').count() != 3 || v.split(',').any(|x| x.trim().parse::<f64>().is_err()) {
+            return None;
+        }
+        self.i += 1;
+        Some(v.as_str())
+    }
     /// An optional number right after the option (`--bgx 3` or just `--bgx`).
     fn maybe_num(&mut self) -> Option<f64> {
         let v = self.a.get(self.i)?.parse::<f64>().ok()?;
@@ -278,26 +299,53 @@ fn palette_arg(s: &str) -> Result<CombineCfg, String> {
     c.weights().map(|_| c)
 }
 
-/// Combine options shared by `stack` and `combine`; true if `opt` was one.
-fn combine_opt(opt: &str, a: &mut Args, c: &mut CombineCfg, palette_set: &mut bool) -> Result<bool, String> {
-    match opt {
-        "--palette" => {
-            let strength = c.strength;
-            *c = palette_arg(a.value(opt)?)?;
-            c.strength = strength;
-            *palette_set = true;
+/// Combine options shared by `stack` and `combine`, gathered first and applied
+/// last ([`CombineArgs::apply`]), so their order does not matter and the palette
+/// picked for the filters does not undo them.
+#[derive(Default)]
+struct CombineArgs {
+    palette: Option<CombineCfg>,
+    strength: Vec<(usize, f32)>,
+    green: Option<f32>,
+    magenta: Option<f32>,
+    no_even: bool,
+}
+
+impl CombineArgs {
+    /// True if `opt` was one of them.
+    fn opt(&mut self, opt: &str, a: &mut Args) -> Result<bool, String> {
+        match opt {
+            "--palette" => self.palette = Some(palette_arg(a.value(opt)?)?),
+            "--strength" => {
+                let v = a.value(opt)?;
+                let (f, x) = v.split_once('=').ok_or("--strength needs FILTER=X, e.g. SII=2")?;
+                self.strength.push((filter_arg(f)?.index(), x.parse::<f32>().map_err(|_| format!("--strength: {x} is not a number"))?));
+            }
+            "--green" => self.green = Some(a.num(opt)? as f32),
+            "--magenta" => self.magenta = Some(a.num(opt)? as f32),
+            "--no-even" => self.no_even = true,
+            _ => return Ok(false),
         }
-        "--strength" => {
-            let v = a.value(opt)?;
-            let (f, x) = v.split_once('=').ok_or("--strength needs FILTER=X, e.g. SII=2")?;
-            c.strength[filter_arg(f)?.index()] = x.parse::<f32>().map_err(|_| format!("--strength: {x} is not a number"))?;
-        }
-        "--green" => c.green = a.num(opt)? as f32,
-        "--magenta" => c.magenta = a.num(opt)? as f32,
-        "--no-even" => c.even = false,
-        _ => return Ok(false),
+        Ok(true)
     }
-    Ok(true)
+    /// The palette given (keeping the strengths and the crop), then the rest.
+    fn apply(&self, c: &mut CombineCfg) {
+        if let Some(p) = &self.palette {
+            *c = CombineCfg { strength: c.strength, crop: c.crop, ..p.clone() };
+        }
+        for &(i, x) in &self.strength {
+            c.strength[i] = x;
+        }
+        if let Some(g) = self.green {
+            c.green = g;
+        }
+        if let Some(m) = self.magenta {
+            c.magenta = m;
+        }
+        if self.no_even {
+            c.even = false;
+        }
+    }
 }
 
 /// Progress messages, each once.
@@ -393,12 +441,13 @@ impl Session {
     }
 }
 
-/// An error unless the file was written.
-fn written(path: &str, status: &str) -> Result<(), String> {
-    if std::path::Path::new(path).exists() && !status.starts_with("Error") {
-        Ok(())
-    } else {
-        Err(format!("{path} not written: {status}"))
+/// An error unless the tab says its save succeeded (`saved`: the file it wrote).
+/// Not from the file being there (it may be left from an earlier run) nor from
+/// the status text (its failures are worded in many ways).
+fn written(saved: Option<&str>, path: &str, status: &str) -> Result<(), String> {
+    match saved {
+        Some(f) if std::path::Path::new(f).exists() => Ok(()),
+        _ => Err(format!("{path} not written: {status}")),
     }
 }
 
@@ -410,25 +459,41 @@ fn pano(args: &[String]) -> Result<(), String> {
     let mut a = Args::new(args);
     let mut inputs: Vec<String> = Vec::new();
     let (mut out, mut preset, mut proj, mut blend, mut save_project) = (None, None, None, None, None);
-    let (mut solve, mut rematch, mut horizon, mut vignetting, mut gradients, mut crop, mut fill, mut quiet) = (true, false, false, false, true, false, false, false);
+    let (mut rematch, mut horizon, mut vignetting, mut crop, mut fill, mut quiet) = (false, false, false, false, false, false);
+    // Only when given: a project keeps its own.
+    let (mut solve, mut gradients): (Option<bool>, Option<bool>) = (None, None);
     let mut show_pairs = false;
     // Camera data kept, its GPS position left out, unless asked.
     let mut camera = (true, false);
     let (mut angles, mut corners, mut size): ([Option<f64>; 3], Option<f64>, Option<f64>) = ([None; 3], None, None);
+    // Pre-edit settings given: (ev, temperature, tint, noise, colour noise, gradient).
+    let mut pre: (Option<f64>, Option<f64>, Option<f64>, Option<f64>, Option<f64>, bool) = (None, None, None, None, None, false);
     while let Some(o) = a.next() {
         match o {
             "-o" => out = Some(abs(a.value(o)?)),
+            "--pre-ev" => pre.0 = Some(a.num(o)?.clamp(-5.0, 5.0)),
+            "--pre-temperature" => {
+                let v = a.value(o)?;
+                pre.1 = Some(match v.trim().strip_suffix(['K', 'k']) {
+                    Some(k) => crate::finish::temperature_from_kelvin(k.trim().parse::<f64>().map_err(|_| format!("{o}: not a temperature: {v}"))?),
+                    None => crate::finish::temperature_from_slider(v.trim().parse::<f64>().map_err(|_| format!("{o}: not a number: {v}"))?),
+                });
+            }
+            "--pre-tint" => pre.2 = Some(crate::finish::tint_from_slider(a.num(o)?)),
+            "--pre-noise" => pre.3 = Some(a.num(o)?.clamp(0.0, 1.0)),
+            "--pre-color-noise" => pre.4 = Some(a.num(o)?.clamp(0.0, 1.0)),
+            "--pre-gradient" => pre.5 = true,
             "--preset" => preset = Some(a.value(o)?.to_string()),
             "--projection" => proj = Some(crate::stitcher::Projection::from_name(a.value(o)?).ok_or("unknown projection (see --help)")?),
             "--blend" => blend = Some(crate::stitcher::Blend::from_name(a.value(o)?).ok_or("unknown blend (smart, feather, seam, average)")?),
-            "--no-solve" => solve = false,
+            "--no-solve" => solve = Some(false),
             "--rematch" => rematch = true,
             "--yaw" => angles[0] = Some(a.num(o)?),
             "--pitch" => angles[1] = Some(a.num(o)?),
             "--roll" => angles[2] = Some(a.num(o)?),
             "--auto-horizon" => horizon = true,
             "--vignetting" => vignetting = true,
-            "--no-gradients" => gradients = false,
+            "--no-gradients" => gradients = Some(false),
             "--corners" => corners = Some(a.num(o)?),
             "--crop" => crop = true,
             "--fill" => fill = true,
@@ -466,12 +531,29 @@ fn pano(args: &[String]) -> Result<(), String> {
         };
         st.cli_preset(full).ok_or_else(|| format!("unknown preset {name} (day, handheld, astro, deep-sky, macro, scan)"))?;
     }
-    st.t_set_solve(solve);
+    // New photos: plate solving and gradients per photo on unless turned off; a project as saved unless an option says.
+    if let Some(v) = solve.or((!project).then_some(true)) {
+        st.t_set_solve(v);
+    }
     if let Some(b) = blend {
         st.cli_params().blend = b;
     }
-    st.cli_params().tilts = gradients;
+    if let Some(v) = gradients.or((!project).then_some(true)) {
+        st.cli_params().tilts = v;
+    }
     s.wait();
+    let pre_changed = s.app.stitch.cli_pre(|e| {
+        e.ev = pre.0.unwrap_or(e.ev);
+        e.temperature = pre.1.unwrap_or(e.temperature);
+        e.tint = pre.2.unwrap_or(e.tint);
+        e.noise = pre.3.unwrap_or(e.noise);
+        e.color_noise = pre.4.unwrap_or(e.color_noise);
+        e.gradient |= pre.5;
+    });
+    if pre_changed {
+        s.started()?;
+        s.wait();
+    }
     if !project || rematch || s.app.stitch.t_pano_size().is_none() {
         s.app.stitch.t_run_all();
         s.started()?;
@@ -532,7 +614,7 @@ fn pano(args: &[String]) -> Result<(), String> {
     s.app.stitch.t_save(&out);
     s.started()?;
     s.wait();
-    written(&out, s.app.stitch.t_status())
+    written(s.app.stitch.t_last_saved(), &out, s.app.stitch.t_status())
 }
 
 // --------------------------------------------------------------------------
@@ -554,90 +636,123 @@ pub fn stack_main(args: Vec<String>) -> i32 {
     }
 }
 
-fn stack(args: &[String]) -> Result<(), String> {
-    let mut cfg = sk::StackConfig::default();
-    let mut stars: Vec<String> = Vec::new();
-    let mut sky = sk::Sky { mode: sk::SkyMode::None, line: None, gradient: 0.0, mask: crate::image::Bits::new(0, 0), feather: 0.01 };
-    let (mut output, mut preview, mut quiet, mut preset): (Option<String>, bool, bool, Option<String>) = (None, false, false, None);
-    let (mut filters, mut palette_set) = (true, false);
-    let mut map: Vec<(String, Filter)> = Vec::new();
-    let mut cal: Vec<(Filter, sk::CalKind, sk::CalSource)> = Vec::new();
-    let mut bg_model = None;
+/// The `stack` options as given.
+struct StackArgs {
+    cfg: sk::StackConfig,
+    stars: Vec<String>,
+    sky: sk::Sky,
+    output: Option<String>,
+    preview: bool,
+    quiet: bool,
+    preset: Option<String>,
+    filters: bool,
+    map: Vec<(String, Filter)>,
+    cal: Vec<(Filter, sk::CalKind, sk::CalSource)>,
+    bg_model: Option<sk::BgModel>,
+    combine: CombineArgs,
+}
+
+/// The options on top of `cfg` (the defaults, or a preset's).
+fn stack_args(args: &[String], cfg: sk::StackConfig) -> Result<StackArgs, String> {
+    let mut p = StackArgs {
+        cfg,
+        stars: Vec::new(),
+        sky: sk::Sky { mode: sk::SkyMode::None, line: None, gradient: 0.0, mask: crate::image::Bits::new(0, 0), feather: 0.01 },
+        output: None,
+        preview: false,
+        quiet: false,
+        preset: None,
+        filters: true,
+        map: Vec::new(),
+        cal: Vec::new(),
+        bg_model: None,
+        combine: CombineArgs::default(),
+    };
     let mut a = Args::new(args);
     let files = |s: &str| files_of(s).iter().map(|p| abs(p)).collect::<Vec<_>>();
     while let Some(o) = a.next() {
-        if combine_opt(o, &mut a, &mut cfg.combine, &mut palette_set)? {
+        if p.combine.opt(o, &mut a)? {
             continue;
         }
         match o {
-            "-o" => output = Some(a.value(o)?.to_string()),
-            "--preset" => preset = Some(a.value(o)?.to_string()),
-            "--base" => cfg.base = Some(abs(a.value(o)?)),
-            "--darks" => cfg.darks = files(a.value(o)?),
-            "--bias" => cfg.bias = files(a.value(o)?),
-            "--flats" => cfg.flats = files(a.value(o)?),
-            "--flatdarks" => cfg.flatdarks = files(a.value(o)?),
+            "-o" => p.output = Some(a.value(o)?.to_string()),
+            "--preset" => p.preset = Some(a.value(o)?.to_string()),
+            "--base" => p.cfg.base = Some(abs(a.value(o)?)),
+            "--darks" => p.cfg.darks = files(a.value(o)?),
+            "--bias" => p.cfg.bias = files(a.value(o)?),
+            "--flats" => p.cfg.flats = files(a.value(o)?),
+            "--flatdarks" => p.cfg.flatdarks = files(a.value(o)?),
             "--mode" => {
                 let m = a.value(o)?;
                 match m {
                     "trails" | "trails-motion" => {
-                        cfg.composition = sk::Composition::StarTrails;
-                        cfg.motion_effect = m == "trails-motion";
+                        p.cfg.composition = sk::Composition::StarTrails;
+                        p.cfg.motion_effect = m == "trails-motion";
                     }
-                    "accumulation" => cfg.align_mode = sk::AlignMode::Accumulation,
-                    "best" => cfg.align_mode = sk::AlignMode::Best,
-                    "freeze" => cfg.align_mode = sk::AlignMode::Freeze,
-                    "alignonly" => cfg.align_mode = sk::AlignMode::AlignOnly,
-                    _ => return Err(format!("unknown mode {m}")),
+                    _ => {
+                        p.cfg.align_mode = match m {
+                            "accumulation" => sk::AlignMode::Accumulation,
+                            "best" => sk::AlignMode::Best,
+                            "freeze" => sk::AlignMode::Freeze,
+                            "alignonly" => sk::AlignMode::AlignOnly,
+                            _ => return Err(format!("unknown mode {m} (trails, trails-motion, accumulation, best, freeze, alignonly)")),
+                        };
+                        // The last --mode wins: no star trails left from an earlier one.
+                        p.cfg.composition = sk::Composition::AlignStars;
+                        p.cfg.motion_effect = false;
+                    }
                 }
             }
             "--fade" => {
-                cfg.trails.0 = match a.value(o)? {
+                p.cfg.trails.0 = match a.value(o)? {
                     "in" => sk::Fade::In,
                     "out" => sk::Fade::Out,
                     "both" => sk::Fade::Both,
                     f => return Err(format!("unknown fade {f}")),
                 }
             }
-            "--fill-gaps" => cfg.trails.1 = true,
-            "--auto-sky" => sky.mode = sk::SkyMode::Automatic,
-            "--all-sky" => sky.mode = sk::SkyMode::All,
-            "--foreground" => cfg.foreground.path = abs(a.value(o)?),
-            "--fg-ev" => cfg.foreground.ev = a.num(o)?,
-            "--fg-no-match" => cfg.foreground.match_brightness = false,
+            "--fill-gaps" => p.cfg.trails.1 = true,
+            "--auto-sky" => p.sky.mode = sk::SkyMode::Automatic,
+            "--all-sky" => p.sky.mode = sk::SkyMode::All,
+            "--foreground" => p.cfg.foreground.path = abs(a.value(o)?),
+            "--fg-ev" => p.cfg.foreground.ev = a.num(o)?,
+            "--fg-no-match" => p.cfg.foreground.match_brightness = false,
             "--horizon" => {
                 let v = a.num(o)?;
-                sky.mode = if sky.gradient > 0.0 { sk::SkyMode::Gradient } else { sk::SkyMode::BoundaryLine };
-                sky.line = Some((0.0, v, 1.0, v));
+                p.sky.mode = if p.sky.gradient > 0.0 { sk::SkyMode::Gradient } else { sk::SkyMode::BoundaryLine };
+                p.sky.line = Some((0.0, v, 1.0, v));
             }
             "--gradient" => {
-                sky.gradient = a.num(o)?;
-                sky.mode = if sky.line.is_none() { sk::SkyMode::None } else { sk::SkyMode::Gradient };
+                p.sky.gradient = a.num(o)?;
+                // With a horizon line (before or after): a gradient across it; else the region chosen stays.
+                if p.sky.line.is_some() {
+                    p.sky.mode = sk::SkyMode::Gradient;
+                }
             }
             "--sigma" => {
                 let v: Vec<f64> = a.value(o)?.split(',').filter_map(|x| x.parse().ok()).collect();
                 if v.len() != 2 {
                     return Err("--sigma needs LO,HI".into());
                 }
-                cfg.sigma = sk::Sigma { low: v[0], high: v[1], iters: 3 };
+                p.cfg.sigma = sk::Sigma { low: v[0], high: v[1], iters: 3 };
             }
-            "--half" => cfg.raw.half = true,
-            "--ignore-orientation" => cfg.upright = false,
+            "--half" => p.cfg.raw.half = true,
+            "--ignore-orientation" => p.cfg.upright = false,
             "--raw-decoder" => {
                 let d = a.value(o)?;
-                cfg.raw.decoder = io::RawDecoder::from_name(d).ok_or_else(|| format!("unknown RAW decoder {d}"))?;
+                p.cfg.raw.decoder = io::RawDecoder::from_name(d).ok_or_else(|| format!("unknown RAW decoder {d}"))?;
             }
             "--wb" => {
                 let w = a.value(o)?;
-                cfg.raw.wb = io::WhiteBalance::from_name(w).ok_or_else(|| format!("unknown white balance {w}"))?;
+                p.cfg.raw.wb = io::WhiteBalance::from_name(w).ok_or_else(|| format!("unknown white balance {w}"))?;
             }
             "--debayer" => {
                 let d = a.value(o)?;
-                cfg.raw.cfa = io::Cfa::ALL.iter().copied().find(|c| c.name().eq_ignore_ascii_case(d) || format!("{c:?}").eq_ignore_ascii_case(d)).ok_or_else(|| format!("unknown pattern {d}"))?;
+                p.cfg.raw.cfa = io::Cfa::ALL.iter().copied().find(|c| c.name().eq_ignore_ascii_case(d) || format!("{c:?}").eq_ignore_ascii_case(d)).ok_or_else(|| format!("unknown pattern {d}"))?;
             }
-            "--no-reject" => cfg.reject.auto = false,
+            "--no-reject" => p.cfg.reject.auto = false,
             "--normalize" => {
-                cfg.normalize = match a.value(o)? {
+                p.cfg.normalize = match a.value(o)? {
                     "off" => sk::Normalize::Off,
                     "additive" => sk::Normalize::Additive,
                     "multiplicative" => sk::Normalize::Multiplicative,
@@ -645,49 +760,51 @@ fn stack(args: &[String]) -> Result<(), String> {
                     n => return Err(format!("unknown normalisation {n}")),
                 }
             }
-            "--frame-gradient" => cfg.frame_gradient = true,
+            "--frame-gradient" => p.cfg.frame_gradient = true,
             "--distortion" => {
                 let d = a.value(o)?;
-                let d = format!("{}{}", d[..1].to_uppercase(), &d[1..]);
-                cfg.distortion = sk::Distortion::from_name(&d).ok_or_else(|| format!("unknown distortion correction {d}"))?;
+                let mut c = d.chars();
+                let d = c.next().map(|f| f.to_uppercase().chain(c).collect::<String>()).unwrap_or_default();
+                p.cfg.distortion = sk::Distortion::from_name(&d).ok_or_else(|| format!("unknown distortion correction \"{d}\""))?;
             }
             "--lp" => {
                 let v = a.value(o)?;
                 let f: Vec<&str> = v.split(':').collect();
-                cfg.light_pollution.filter = match f[0] {
+                p.cfg.light_pollution.filter = match f[0] {
                     "deep" => sk::Pollution::DeepSky,
                     "uneven" => sk::Pollution::Uneven,
                     _ => return Err("--lp needs deep or uneven".into()),
                 };
-                cfg.light_pollution.strength = f.get(1).and_then(|v| v.parse().ok()).unwrap_or(50.0);
+                p.cfg.light_pollution.strength = f.get(1).and_then(|v| v.parse().ok()).unwrap_or(50.0);
             }
-            "--enhance" => cfg.enhance_stars = (true, a.num(o)?),
-            "--timelapse" => cfg.timelapse = (true, a.num(o)? as usize),
-            "--adobe" => cfg.color_space = sk::ColorSpace::AdobeRgb,
-            "--bgx" => cfg.bg_extraction = (true, a.maybe_num().map(|d| d as usize).unwrap_or(2)),
+            "--enhance" => p.cfg.enhance_stars = (true, a.num(o)?),
+            "--timelapse" => p.cfg.timelapse = (true, a.num(o)? as usize),
+            "--adobe" => p.cfg.color_space = sk::ColorSpace::AdobeRgb,
+            "--bgx" => p.cfg.bg_extraction = (true, a.maybe_num().map(|d| d as usize).unwrap_or(2)),
             "--bg-model" => {
-                bg_model = Some(match a.value(o)? {
+                p.bg_model = Some(match a.value(o)? {
                     "rbf" => sk::BgModel::Rbf,
                     "poly" | "polynomial" => sk::BgModel::Polynomial,
                     m => return Err(format!("unknown background model {m}")),
                 })
             }
-            "--bg-strength" => cfg.bg_strength = (a.num(o)? / 100.0).clamp(0.0, 1.0),
-            "--colorcal" => cfg.color_calibration = true,
-            "--color-noise" => cfg.color_noise = (true, a.num(o)?),
-            "--stretch" => cfg.tone = sk::Tone::Stretch,
-            "--hdr" => cfg.hdr = true,
-            "--no-auto-brightness" => cfg.auto_brightness = false,
-            "--linear" => cfg.tone = sk::Tone::Linear,
-            "--merge4" => cfg.merge4 = true,
-            "--dynamic-noise" => cfg.dynamic_noise = true,
-            "--no-filters" => filters = false,
+            "--bg-strength" => p.cfg.bg_strength = (a.num(o)? / 100.0).clamp(0.0, 1.0),
+            "--bg-fisheye" => p.cfg.bg_fisheye = true,
+            "--colorcal" => p.cfg.color_calibration = true,
+            "--color-noise" => p.cfg.color_noise = (true, a.num(o)?),
+            "--stretch" => p.cfg.tone = sk::Tone::Stretch,
+            "--hdr" => p.cfg.hdr = true,
+            "--no-auto-brightness" => p.cfg.auto_brightness = false,
+            "--linear" => p.cfg.tone = sk::Tone::Linear,
+            "--merge4" => p.cfg.merge4 = true,
+            "--dynamic-noise" => p.cfg.dynamic_noise = true,
+            "--no-filters" => p.filters = false,
             "--filter" => {
                 let v = a.value(o)?;
                 let (t, f) = v.split_once('=').ok_or("--filter needs TEXT=FILTER, e.g. 1=Ha")?;
-                map.push((t.trim().to_string(), filter_arg(f)?));
+                p.map.push((t.trim().to_string(), filter_arg(f)?));
             }
-            "--plain" => cfg.plain = true,
+            "--plain" => p.cfg.plain = true,
             "--cal" => {
                 let v = a.value(o)?;
                 let bad = || format!("--cal needs FILTER:KIND=SOURCE, e.g. OIII:flats=Ha (not {v})");
@@ -701,46 +818,60 @@ fn stack(args: &[String]) -> Result<(), String> {
                     _ => return Err(bad()),
                 };
                 let src = sk::CalSource::from_key(src).or_else(|| Filter::parse(src).map(sk::CalSource::From)).ok_or_else(bad)?;
-                cal.push((filter_arg(f)?, kind, src));
+                p.cal.push((filter_arg(f)?, kind, src));
             }
-            "--preview" => preview = true,
-            "--quiet" => quiet = true,
+            "--preview" => p.preview = true,
+            "--quiet" => p.quiet = true,
             _ if o.starts_with('-') => return Err(format!("unknown option {o} (see --help)")),
-            _ => stars.extend(files(o)),
+            _ => p.stars.extend(files(o)),
         }
     }
-    // Light frames whose header or name says dark, flat, bias or flat-dark go to
-    // their own group, as in the window (a whole night's folder).
-    stars.retain(|p| {
-        let to = match io::frame_kind(p) {
+    Ok(p)
+}
+
+/// Light frames whose header or name says dark, flat, bias or flat-dark go to
+/// their own group, as in the window (a whole night's folder); the filters
+/// from the headers or names are tagged. Returns the lights' filters.
+fn sort_frames(p: &mut StackArgs) -> Vec<Filter> {
+    let cfg = &mut p.cfg;
+    p.stars.retain(|f| {
+        let to = match io::frame_kind(f) {
             Some(io::FrameKind::Dark) => &mut cfg.darks,
             Some(io::FrameKind::Bias) => &mut cfg.bias,
             Some(io::FrameKind::Flat) => &mut cfg.flats,
             Some(io::FrameKind::FlatDark) => &mut cfg.flatdarks,
             _ => return true,
         };
-        if !to.contains(p) {
-            to.push(p.clone());
+        if !to.contains(f) {
+            to.push(f.clone());
         }
         false
     });
-    if stars.is_empty() {
-        return Err("no light frames given".into());
-    }
     // Filters from the headers or names (lights, flats, flat darks), as the window tags them.
     let mut fs: Vec<Filter> = Vec::new();
-    if filters {
-        for p in stars.iter().chain(&cfg.flats).chain(&cfg.flatdarks) {
-            let f = io::filter_of(p).or_else(|| io::filter_text(p).and_then(|t| map.iter().find(|(k, _)| k.eq_ignore_ascii_case(&t)).map(|m| m.1)));
-            if let Some(f) = f {
-                cfg.filters.insert(p.clone(), f);
-                if stars.contains(p) && !fs.contains(&f) {
-                    fs.push(f);
+    if p.filters {
+        for f in p.stars.iter().chain(&cfg.flats).chain(&cfg.flatdarks) {
+            let filter = io::filter_of(f).or_else(|| io::filter_text(f).and_then(|t| p.map.iter().find(|(k, _)| k.eq_ignore_ascii_case(&t)).map(|m| m.1)));
+            if let Some(filter) = filter {
+                cfg.filters.insert(f.clone(), filter);
+                if p.stars.contains(f) && !fs.contains(&filter) {
+                    fs.push(filter);
                 }
             }
         }
         fs.sort();
     }
+    fs
+}
+
+fn stack(args: &[String]) -> Result<(), String> {
+    let mut p = stack_args(args, sk::StackConfig::default())?;
+    let mut fs = sort_frames(&mut p);
+    if p.stars.is_empty() {
+        return Err("no light frames given".into());
+    }
+    // A preset first, then the options given on top of it (they win, as in `panocli finish`).
+    let preset = p.preset.clone();
     if let Some(name) = preset {
         let full = match name.as_str() {
             "milky-way" | "milkyway" | "landscape" => "Milky Way landscape",
@@ -752,32 +883,35 @@ fn stack(args: &[String]) -> Result<(), String> {
         if !sk::STACK_PRESETS.contains(&full) {
             return Err(format!("unknown preset {name} (milky-way, trails, deep-sky, narrowband)"));
         }
-        let combine = cfg.combine.clone();
-        sk::apply_preset(&mut cfg, full, &fs);
-        if palette_set {
-            cfg.combine = combine;
-        }
+        let mut base = sk::StackConfig::default();
+        sk::apply_preset(&mut base, full, &fs);
+        let region = base.sky.mode;
+        p = stack_args(args, base)?;
+        fs = sort_frames(&mut p);
         // The preset's sky region unless one was given.
-        if sky.mode == sk::SkyMode::None {
-            sky.mode = cfg.sky.mode;
+        if p.sky.mode == sk::SkyMode::None {
+            p.sky.mode = region;
         }
     }
-    if let Some(m) = bg_model {
+    let mut cfg = p.cfg;
+    if let Some(m) = p.bg_model {
         cfg.bg_model = m;
         cfg.bg_extraction.0 = true;
     }
-    if fs.len() > 1 && !palette_set {
+    if fs.len() > 1 && p.combine.palette.is_none() {
         if let Some(c) = cfg.combine.for_filters(&fs) {
             let strength = cfg.combine.strength;
             cfg.combine = CombineCfg { strength, ..c };
         }
     }
-    for (f, k, src) in cal {
+    p.combine.apply(&mut cfg.combine);
+    for (f, k, src) in p.cal {
         cfg.cal_source.insert((f, k), src);
     }
-    cfg.output = output.map(|o| abs(&o)).unwrap_or_else(|| next_to(&stars[0], "stacked.tif"));
-    cfg.stars = stars;
-    cfg.sky = sky;
+    cfg.output = p.output.map(|o| abs(&o)).unwrap_or_else(|| next_to(&p.stars[0], "stacked.tif"));
+    cfg.stars = p.stars;
+    cfg.sky = p.sky;
+    let (preview, quiet) = (p.preview, p.quiet);
     let say = Say::new(quiet);
     if fs.len() > 1 {
         say.line(&format!("Filters: {} (palette {})", fs.iter().map(|f| f.name()).collect::<Vec<_>>().join(", "), cfg.combine.code));
@@ -823,6 +957,16 @@ fn finish_opt(opt: &str, a: &mut Args, p: &mut crate::finish::FinishParams, look
         }
         "--bgx" => p.bg_extraction = true,
         "--bg-strength" => p.bg_strength = (a.num(opt)? / 100.0).clamp(0.0, 1.0),
+        "--bg-rbf" => p.bg_rbf = true,
+        "--fisheye" => {
+            // Given as CX,CY,R; else found in the image once it is open (marked by −1).
+            let v: Vec<f64> = a.maybe_value().map(|v| v.split(',').filter_map(|x| x.trim().parse().ok()).collect()).unwrap_or_default();
+            p.fisheye = Some(if v.len() == 3 && v[2] > 0.0 { [v[0], v[1], v[2]] } else { [-1.0; 3] });
+        }
+        "--fisheye-black" => p.fisheye_black = true,
+        "--texture" => p.texture = c(a.num(opt)?),
+        "--clarity" => p.clarity = c(a.num(opt)?),
+        "--dehaze" => p.dehaze = c(a.num(opt)?),
         "--colorcal" => p.color_calibration = true,
         "--neutral" => p.neutral_bg = true,
         "--exposure" => p.exposure = a.num(opt)?.clamp(-5.0, 5.0),
@@ -831,14 +975,21 @@ fn finish_opt(opt: &str, a: &mut Args, p: &mut crate::finish::FinishParams, look
         "--shadows" => p.shadows = c(a.num(opt)?),
         "--whites" => p.whites = c(a.num(opt)?),
         "--blacks" => p.blacks = c(a.num(opt)?),
-        "--temperature" => p.temperature = c(a.num(opt)?),
-        "--tint" => p.tint = c(a.num(opt)?),
+        "--temperature" => {
+            let v = a.value(opt)?;
+            p.temperature = match v.trim().strip_suffix(['K', 'k']) {
+                Some(k) => crate::finish::temperature_from_kelvin(k.trim().parse::<f64>().map_err(|_| format!("{opt}: not a temperature: {v}"))?),
+                None => crate::finish::temperature_from_slider(v.trim().parse::<f64>().map_err(|_| format!("{opt}: not a number: {v}"))?),
+            };
+        }
+        "--tint" => p.tint = crate::finish::tint_from_slider(a.num(opt)?),
         "--saturation" => p.saturation = a.num(opt)?.clamp(0.0, 2.0),
         "--vibrance" => p.vibrance = c(a.num(opt)?),
         "--noise" => p.noise = a.num(opt)?.clamp(0.0, 1.0),
         "--color-noise" => p.color_noise = a.num(opt)?.clamp(0.0, 1.0),
         "--star-reduce" => p.star_reduce = a.num(opt)?.clamp(0.0, 1.0),
-        "--sharpen" => p.sharpen = a.num(opt)?.clamp(0.0, 2.0),
+        "--sharpen" => p.sharpen = a.num(opt)?.clamp(0.0, 5.0),
+        "--sharpen-radius" => p.sharpen_radius = a.num(opt)?.clamp(0.5, 10.0),
         "--rotate" => p.angle = a.num(opt)?,
         "--quarter" => p.quarter = (a.num(opt)?.rem_euclid(4.0)) as u8,
         "--mirror" => p.flip_h = true,
@@ -864,7 +1015,7 @@ fn finish_and_save(s: &mut Session, set: &[String], look: Option<String>, preset
         let body = pr.get("look").cloned().unwrap_or(toml::Value::Table(pr));
         let lk: crate::finish::FinishParams = body.try_into().map_err(|e| format!("{f}: {e}"))?;
         let p = s.app.finish.cli_params();
-        *p = crate::finish::FinishParams { quarter: p.quarter, flip_h: p.flip_h, angle: p.angle, auto_crop: p.auto_crop, crop: p.crop, long_edge: p.long_edge, jpeg_quality: p.jpeg_quality, ..lk };
+        *p = crate::finish::FinishParams { quarter: p.quarter, flip_h: p.flip_h, angle: p.angle, auto_crop: p.auto_crop, crop: p.crop, fisheye: p.fisheye, fisheye_black: p.fisheye_black, long_edge: p.long_edge, jpeg_quality: p.jpeg_quality, ..lk };
     }
     // Options given on the command line win over the preset.
     let mut a = Args::new(set);
@@ -872,12 +1023,15 @@ fn finish_and_save(s: &mut Session, set: &[String], look: Option<String>, preset
     while let Some(o) = a.next() {
         finish_opt(o, &mut a, s.app.finish.cli_params(), &mut l2, &mut p2)?;
     }
+    if s.app.finish.cli_params().fisheye == Some([-1.0; 3]) {
+        s.app.finish.cli_find_fisheye()?;
+    }
     s.wait();
     s.app.finish.t_set_out(out);
     s.app.finish.t_save();
     s.started()?;
     s.wait();
-    written(out, s.app.finish.t_status())
+    written(s.app.finish.t_last_saved(), out, s.app.finish.t_status())
 }
 
 /// Splits the arguments: the Post-processing options (kept to apply after the
@@ -933,11 +1087,12 @@ fn finish(args: &[String]) -> Result<(), String> {
 fn combine(args: &[String]) -> Result<(), String> {
     let (fin, other, look, preset) = split_finish(args)?;
     let mut cc = CombineCfg::default();
-    let (mut palette_set, mut out, mut quiet) = (false, None, false);
+    let mut given = CombineArgs::default();
+    let (mut out, mut quiet) = (None, false);
     let mut stacks: Vec<(String, Filter)> = Vec::new();
     let mut a = Args::new(&other);
     while let Some(o) = a.next() {
-        if combine_opt(o, &mut a, &mut cc, &mut palette_set)? {
+        if given.opt(o, &mut a)? {
             continue;
         }
         match o {
@@ -962,11 +1117,12 @@ fn combine(args: &[String]) -> Result<(), String> {
         return Err("needs two or more stacks".into());
     }
     let have: Vec<Filter> = stacks.iter().map(|s| s.1).collect();
-    if !palette_set {
+    if given.palette.is_none() {
         if let Some(c) = cc.for_filters(&have) {
             cc = CombineCfg { strength: cc.strength, crop: cc.crop, ..c };
         }
     }
+    given.apply(&mut cc);
     if !cc.fits(&have) {
         return Err(format!("palette {} needs filters that are not there ({})", cc.code, have.iter().map(|f| f.name()).collect::<Vec<_>>().join(", ")));
     }
@@ -1055,8 +1211,8 @@ fn timelapse(args: &[String]) -> Result<(), String> {
                 let p = abs(&a.value(o)?);
                 let m = crate::io::load_any(&p, &Default::default()).map_err(|e| format!("sky mask: {e}"))?;
                 let small = crate::image::resize(&m, (256.0 / m.w.max(m.h) as f64).min(1.0));
-                t.local.mask = crate::image::Bits::from_fn(small.h, small.w, |y, x| crate::image::luminance(small.at(y, x)) > 0.5);
-                t.local.feather = 0.02;
+                // Greyscale: white = sky, black = foreground, grey = in between.
+                t.local.mask = crate::finish::Mask::from_fn(small.h, small.w, |y, x| crate::image::luminance(small.at(y, x)).clamp(0.0, 1.0) as f32);
             }
             "--bounce" => t.bounce = true,
             "--hold" => t.hold_last = a.num(o)?.clamp(0.0, 60.0),
@@ -1070,13 +1226,7 @@ fn timelapse(args: &[String]) -> Result<(), String> {
         return Err("needs two or more frames".into());
     }
     let out = out.unwrap_or_else(|| next_to(&frames[0], "timelapse.mp4"));
-    let ext = std::path::Path::new(&out).extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
-    t.format = match ext.as_str() {
-        "mp4" => Format::Mp4,
-        "webm" => Format::WebM,
-        "gif" => Format::Gif,
-        _ => Format::Sequence,
-    };
+    t.format = format_of(&out);
     if t.format.needs_ffmpeg() && crate::timelapse::find_ffmpeg().is_none() {
         return Err(crate::timelapse::NO_FFMPEG.into());
     }
@@ -1107,6 +1257,17 @@ fn timelapse(args: &[String]) -> Result<(), String> {
         Ok(())
     } else {
         Err(format!("video not made: {}", s.app.timelapse.t_status()))
+    }
+}
+
+/// The video format a file name asks for: numbered images unless .mp4, .webm or .gif.
+fn format_of(out: &str) -> crate::timelapse::Format {
+    use crate::timelapse::Format;
+    match std::path::Path::new(out).extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default().as_str() {
+        "mp4" => Format::Mp4,
+        "webm" => Format::WebM,
+        "gif" => Format::Gif,
+        _ => Format::Sequence,
     }
 }
 
@@ -1151,7 +1312,10 @@ fn run(args: &[String]) -> Result<(), String> {
         Ok(())
     } else if low.ends_with(crate::timelapse::PROJECT_EXT) {
         if let Some(o) = out {
-            s.app.timelapse.t_settings().out = o;
+            // The new name's type decides the format (a .webm name gets WebM, not the project's MP4).
+            let t = s.app.timelapse.t_settings();
+            t.format = format_of(&o);
+            t.out = o;
         }
         let out = s.app.timelapse.t_settings().out.clone();
         s.wait();

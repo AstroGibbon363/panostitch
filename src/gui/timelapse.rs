@@ -21,7 +21,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
 /// Where a look applies.
-const TARGETS: [&str; 3] = ["Whole frame", "Sky", "Foreground"]; // tr
+const TARGETS: [&str; 6] = ["Whole frame", "Sky", "Foreground", "Mask 3", "Mask 4", "Mask 5"]; // tr
 /// Longest side of the frame preview.
 const PREVIEW_EDGE: usize = 1600;
 
@@ -197,8 +197,8 @@ impl TimelapseTab {
     }
 
     fn extras(&self) -> tl::ProjectExtras {
-        let (fisheye, sky_radius) = self.mask.circle_state();
-        tl::ProjectExtras { use_finish: self.use_finish, fisheye, sky_radius }
+        let (fisheye, sky_radius, circle_edge) = self.mask.circle_state();
+        tl::ProjectExtras { use_finish: self.use_finish, fisheye, sky_radius, circle_edge }
     }
 
     /// Everything a project keeps, as one number.
@@ -266,7 +266,7 @@ impl TimelapseTab {
                 let local = std::mem::take(&mut s.local);
                 self.s = s;
                 self.mask.set_local(local);
-                self.mask.set_circle(o.extras.fisheye, o.extras.sky_radius);
+                self.mask.set_circle(o.extras.fisheye, o.extras.sky_radius, o.extras.circle_edge);
                 self.use_finish = o.extras.use_finish;
                 self.selected = (!self.s.frames.is_empty()).then_some(0);
                 self.shown = None;
@@ -615,21 +615,27 @@ impl TimelapseTab {
                 for (k, t) in TARGETS.iter().enumerate() {
                     let t = tr(t);
                     let edited = finish::look_used(self.look(k));
-                    if ui.selectable_label(self.target == k, if edited { format!("{t} •") } else { t.to_string() }).clicked() {
+                    let text = if edited { format!("{t} •") } else { t.to_string() };
+                    if ui.selectable_label(self.target == k, super::mask::target_text(text, k.saturating_sub(2))).clicked() {
                         self.target = k;
                     }
                 }
             });
+            self.mask.set_layer(self.target.saturating_sub(2));
             let note = match self.target {
                 0 => tr("Applies to every pixel of every frame."),
                 1 => tr("On top of the whole-frame look, only where the mask is sky."),
-                _ => tr("On top of the whole-frame look, only where the mask is foreground."),
+                2 => tr("On top of the whole-frame look, only where the mask is foreground."),
+                _ => tr("On top of the whole-frame, sky and foreground looks, only where this mask is painted (empty at first): e.g. to fix a gradient at the horizon."),
             };
             ui.label(egui::RichText::new(note).weak().size(12.0));
-            if self.target > 0 && !self.mask.has_sky() {
+            if (1..3).contains(&self.target) && !self.mask.has_sky() {
                 ui.colored_label(Color32::from_rgb(230, 150, 30), tr("Paint the mask or detect the sky first (Mask below): nothing is sky yet."));
             }
-            let id = ["tl_whole", "tl_sky", "tl_fg"][self.target];
+            if self.target >= 3 && !self.mask.mask_of(self.target - 2).any() {
+                ui.colored_label(Color32::from_rgb(230, 150, 30), tr("This mask is empty: paint where its look should apply (✎ Paint below)."));
+            }
+            let id = ["tl_whole", "tl_sky", "tl_fg", "tl_m3", "tl_m4", "tl_m5"][self.target];
             let k = self.target;
             let p = self.look_mut(k);
             light_controls(ui, p, &format!("{id}_light"));
@@ -638,13 +644,15 @@ impl TimelapseTab {
             if ui.small_button(match k {
                 0 => tr("Reset whole frame"),
                 1 => tr("Reset sky"),
-                _ => tr("Reset foreground"),
+                2 => tr("Reset foreground"),
+                _ => tr("Reset this mask's look"),
             }).clicked() {
                 *p = FinishParams::default();
             }
         });
 
-        section(ui, tr("Mask (sky / foreground)"), true, |ui| {
+        let title = if self.target >= 3 { crate::trf!("Mask {}", self.target) } else { tr("Mask (sky / foreground)").to_string() };
+        super::finish::section_id(ui, "tl_mask", &title, true, |ui| {
             let src = self.shown.as_ref().map(|f| f.img.clone());
             self.mask.controls(ui, src);
             ui.label(egui::RichText::new(tr("One mask serves every frame: on a tripod the foreground does not move.")).weak().size(12.0));
@@ -655,7 +663,8 @@ impl TimelapseTab {
         match k {
             0 => &self.s.look,
             1 => &self.mask.local.sky,
-            _ => &self.mask.local.ground,
+            2 => &self.mask.local.ground,
+            _ => &self.mask.local.extra[k - 3].look,
         }
     }
 
@@ -663,7 +672,8 @@ impl TimelapseTab {
         match k {
             0 => &mut self.s.look,
             1 => &mut self.mask.local.sky,
-            _ => &mut self.mask.local.ground,
+            2 => &mut self.mask.local.ground,
+            _ => &mut self.mask.local.extra[k - 3].look,
         }
     }
 

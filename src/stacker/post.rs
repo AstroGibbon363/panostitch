@@ -500,13 +500,41 @@ pub fn extract_background(img: &Img, wt: &Gray, degree: usize) -> Img {
 /// are all sky (deep sky), the polynomial for landscapes (the sky region's
 /// edge and the ground would bend a flexible surface).
 pub fn extract_background_cfg(img: &Img, wt: &Gray, cfg: &StackConfig) -> Img {
+    let fe = fisheye_weight(img, cfg);
+    let both = fe.as_ref().map(|f| wt.zip_map(f, |a, b| a * b));
+    let wt = both.as_ref().unwrap_or(wt);
     // RBF for frames that are all sky (no sky region drawn counts as all sky).
     let model = if matches!(cfg.sky.mode, super::SkyMode::All | super::SkyMode::None) { cfg.bg_model } else { BgModel::Polynomial };
     let b = match model {
         BgModel::Rbf => rbf_background(img, wt, cfg.bg_samples, cfg.bg_smooth, cfg.bg_tolerance),
         BgModel::Polynomial => poly_background(img, wt, cfg.bg_extraction.1),
     };
-    subtract_background(img, b, cfg.bg_strength)
+    let done = subtract_background(img, b, cfg.bg_strength);
+    // Outside the image circle the model means nothing: those pixels stay as they were.
+    match fe {
+        Some(f) => Img::from_fn(img.h, img.w, |y, x| {
+            let (a, o, t) = (done.at(y, x), img.at(y, x), f.at(y, x));
+            [0, 1, 2].map(|k| o[k] + (a[k] - o[k]) * t)
+        }),
+        None => done,
+    }
+}
+
+/// With `cfg.bg_fisheye`: the image circle of a circular fisheye (found in
+/// `img`, slightly inside its rim) as weights, 1 inside and 0 outside. None
+/// when off or when `img` has no dark corners around a lit circle.
+pub fn fisheye_weight(img: &Img, cfg: &StackConfig) -> Option<Gray> {
+    if !cfg.bg_fisheye {
+        return None;
+    }
+    let (cx, cy, r) = crate::finish::fisheye_circle(img)?;
+    let w = img.w as f64;
+    let (cx, cy, r) = (cx * w, cy * w, r * w * 0.97);
+    let edge = (0.01 * r).max(1.0);
+    Some(Gray::from_fn(img.h, img.w, move |y, x| {
+        let d = ((x as f64 + 0.5 - cx).powi(2) + (y as f64 + 0.5 - cy).powi(2)).sqrt() - r;
+        (0.5 - d / (2.0 * edge)).clamp(0.0, 1.0) as f32
+    }))
 }
 
 /// The image minus `strength` (0…1) of the background model's variation, the
@@ -743,8 +771,9 @@ pub fn postprocess(raw: &Img, wt: &Gray, cfg: &StackConfig, fwhm: f64, gain: Opt
     let mut img = raw.clone();
     let rbf = cfg.bg_extraction.0 && cfg.bg_model == BgModel::Rbf && matches!(cfg.sky.mode, super::SkyMode::All | super::SkyMode::None);
     let long = raw.w.max(raw.h) as f64;
+    let fe = if rbf { fisheye_weight(raw, cfg).map(|f| wt.zip_map(&f, |a, b| a * b)) } else { None };
     let samples: Vec<(f32, f32, bool)> = if rbf {
-        rbf_grid(raw, wt, cfg.bg_samples, cfg.bg_tolerance)
+        rbf_grid(raw, fe.as_ref().unwrap_or(wt), cfg.bg_samples, cfg.bg_tolerance)
             .map(|g| g.p.iter().zip(&g.keep).map(|(q, &k)| ((q.0 * long / raw.w as f64) as f32, (q.1 * long / raw.h as f64) as f32, k)).collect())
             .unwrap_or_default()
     } else {

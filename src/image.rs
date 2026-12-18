@@ -793,18 +793,141 @@ impl HalfImg {
     fn at(&self, y: usize, x: usize) -> Rgb {
         self.px[y * self.w + x].map(|v| h2f(v.to_bits()))
     }
+    /// Half the size, each pixel the mean of (up to) 2 × 2.
+    fn half_down(&self) -> HalfImg {
+        let (h1, w1) = (self.h.div_ceil(2), self.w.div_ceil(2));
+        let px = (0..h1 * w1)
+            .into_par_iter()
+            .map(|k| {
+                let (r, c) = (k / w1, k % w1);
+                let mut acc = [0f32; 3];
+                let mut cnt = 0f32;
+                for y in 2 * r..(2 * r + 2).min(self.h) {
+                    for x in 2 * c..(2 * c + 2).min(self.w) {
+                        let v = self.at(y, x);
+                        acc = [acc[0] + v[0], acc[1] + v[1], acc[2] + v[2]];
+                        cnt += 1.0;
+                    }
+                }
+                acc.map(|a| half::f16::from_bits(f2h(a / cnt)))
+            })
+            .collect();
+        HalfImg { w: w1, h: h1, px }
+    }
 }
 
 /// An image that can be sampled between pixels, in full or half precision.
 pub trait Sample: Sync {
     /// Bilinear interpolation at 1-based (y, x), as `bilinear`.
     fn sample_at(&self, y: f64, x: f64) -> Rgb;
+    /// (height, width) in pixels.
+    fn dims(&self) -> (usize, usize);
+    /// As `sample_at`, for an output pixel that covers 2^`lod` × 2^`lod` of
+    /// these pixels: images with averaged smaller copies ([`Mip`]) average
+    /// that many pixels instead of picking a point; others ignore `lod`.
+    #[inline]
+    fn sample_lod(&self, y: f64, x: f64, _lod: f32) -> Rgb {
+        self.sample_at(y, x)
+    }
+    /// How many averaged smaller copies `sample_lod` can use (0: none).
+    fn mip_levels(&self) -> usize {
+        0
+    }
 }
 
 impl Sample for Img {
     #[inline]
     fn sample_at(&self, y: f64, x: f64) -> Rgb {
         bilinear(self, y, x)
+    }
+    fn dims(&self) -> (usize, usize) {
+        (self.h, self.w)
+    }
+}
+
+/// An image with copies averaged down to 1/2, 1/4, … of its size (a mipmap),
+/// so that it can be shrunk properly: an output pixel covering many pixels
+/// gets their average (lower noise, no aliasing) instead of one point.
+pub struct Mip<'a, S: Sample> {
+    base: &'a S,
+    /// levels[k - 1] = level k: each pixel the mean of 2^k × 2^k base pixels
+    levels: Vec<HalfImg>,
+}
+
+impl<'a, S: Sample> Mip<'a, S> {
+    /// `base` with `n` averaged levels (fewer if it gets down to one pixel).
+    pub fn new(base: &'a S, n: usize) -> Self {
+        let mut levels: Vec<HalfImg> = Vec::new();
+        let (h, w) = base.dims();
+        if n > 0 && h > 1 && w > 1 {
+            // Level 1 straight from the base (pixel centres read exactly).
+            let (h1, w1) = (h.div_ceil(2), w.div_ceil(2));
+            let px: Vec<[half::f16; 3]> = (0..h1 * w1)
+                .into_par_iter()
+                .map(|k| {
+                    let (r, c) = (k / w1, k % w1);
+                    let mut acc = [0f32; 3];
+                    let mut cnt = 0f32;
+                    for y in 2 * r..(2 * r + 2).min(h) {
+                        for x in 2 * c..(2 * c + 2).min(w) {
+                            let v = base.sample_at((y + 1) as f64, (x + 1) as f64);
+                            acc = [acc[0] + v[0], acc[1] + v[1], acc[2] + v[2]];
+                            cnt += 1.0;
+                        }
+                    }
+                    acc.map(|a| half::f16::from_bits(f2h(a / cnt)))
+                })
+                .collect();
+            levels.push(HalfImg { w: w1, h: h1, px });
+            while levels.len() < n {
+                let last = levels.last().unwrap();
+                if last.w < 2 || last.h < 2 {
+                    break;
+                }
+                let next = last.half_down();
+                levels.push(next);
+            }
+        }
+        Self { base, levels }
+    }
+}
+
+impl<S: Sample> Sample for Mip<'_, S> {
+    #[inline]
+    fn sample_at(&self, y: f64, x: f64) -> Rgb {
+        self.base.sample_at(y, x)
+    }
+    fn dims(&self) -> (usize, usize) {
+        self.base.dims()
+    }
+    fn mip_levels(&self) -> usize {
+        self.levels.len()
+    }
+    /// Trilinear: bilinear in the two levels around `lod`, mixed.
+    #[inline]
+    fn sample_lod(&self, y: f64, x: f64, lod: f32) -> Rgb {
+        if !(lod > 0.0) || self.levels.is_empty() {
+            return self.base.sample_at(y, x);
+        }
+        let top = self.levels.len() as f32;
+        let lod = lod.min(top);
+        let l = lod.floor() as usize;
+        let t = lod - l as f32;
+        // 1-based base position → 1-based position in level k (pixel i of level
+        // k covers base pixels i·2^k … (i+1)·2^k − 1).
+        let at = |k: usize| -> Rgb {
+            if k == 0 {
+                return self.base.sample_at(y, x);
+            }
+            let f = (1u64 << k) as f64;
+            self.levels[k - 1].sample_at((y - 0.5) / f + 0.5, (x - 0.5) / f + 0.5)
+        };
+        let a = at(l);
+        if t <= 1e-3 || l >= self.levels.len() {
+            return a;
+        }
+        let b = at(l + 1);
+        [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]
     }
 }
 
@@ -822,6 +945,9 @@ impl Sample for HalfImg {
         let bot = p(y1, x0).scale(1.0 - dx).add(p(y1, x1).scale(dx));
         top.scale(1.0 - dy).add(bot.scale(dy))
     }
+    fn dims(&self) -> (usize, usize) {
+        (self.h, self.w)
+    }
 }
 
 /// A photo to stitch: as loaded (shared with the window), or re-read at full
@@ -837,6 +963,12 @@ impl Sample for Source {
         match self {
             Source::Full(a) => bilinear(a, y, x),
             Source::Half(a) => a.sample_at(y, x),
+        }
+    }
+    fn dims(&self) -> (usize, usize) {
+        match self {
+            Source::Full(a) => (a.h, a.w),
+            Source::Half(a) => (a.h, a.w),
         }
     }
 }

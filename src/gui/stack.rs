@@ -525,7 +525,7 @@ fn stack_report(r: &StackResult, secs: f64, calib: &str, nlights: usize) -> supe
     fn post_fingerprint(&self) -> u64 {
         let c = &self.cfg;
         hash_str(&format!("{:?}{:?}{:?}{:?}{:?}{:?}{:?}{:?}{:?}{:?}{:?}{:?}{:?}{:?}{:?}{:?}{}{:?}{:?}{:?}{:?}", c.bg_model, c.bg_samples, c.bg_smooth, c.bg_tolerance, c.color_cal, c.manual_cal.temperature, c.manual_cal.tint, c.manual_cal.background, c.manual_cal.white, c.bg_extraction, c.color_calibration, c.color_noise, c.light_pollution, c.enhance_stars, c.auto_brightness, c.hdr, c.tone.name(), c.stretch, c.color_space, c.sky.mode, self.raw_small.as_ref().map(|r| r.0.w)))
-            ^ hash_str(&format!("{:?}{}{}{}", c.combine, c.plain, self.chan_small.is_some(), c.bg_strength))
+            ^ hash_str(&format!("{:?}{}{}{}{}", c.combine, c.plain, self.chan_small.is_some(), c.bg_strength, c.bg_fisheye))
     }
 
     /// Take in what the background jobs sent (also while the tab is not on show).
@@ -716,7 +716,7 @@ fn stack_report(r: &StackResult, secs: f64, calib: &str, nlights: usize) -> supe
             ("foreground match", &mut c.foreground.match_brightness), ("half size", &mut c.raw.half),
             ("auto brightness", &mut c.auto_brightness), ("hdr", &mut c.hdr), ("dynamic noises", &mut c.dynamic_noise),
             ("iaa", &mut c.light_pollution.iaa), ("background extraction", &mut c.bg_extraction.0),
-            ("color calibration", &mut c.color_calibration), ("colour noise", &mut c.color_noise.0),
+            ("color calibration", &mut c.color_calibration), ("background fisheye", &mut c.bg_fisheye), ("colour noise", &mut c.color_noise.0),
             ("automatic stretch", &mut c.stretch.auto), ("enhance star light", &mut c.enhance_stars.0),
             ("merge 4 pixels", &mut c.merge4), ("time-lapse", &mut c.timelapse.0), ("upright", &mut c.upright),
             ("plain stacks", &mut c.plain), ("even out levels", &mut c.combine.even), ("cut to common area", &mut c.combine.crop),
@@ -1991,6 +1991,7 @@ fn stack_report(r: &StackResult, secs: f64, calib: &str, nlights: usize) -> supe
                         combo(ui, tr("Model"), &mut c.bg_model, BgModel::ALL, |v| v.name());
                     });
                 }
+                ch(ui.checkbox(&mut c.bg_fisheye, tr("Fisheye: inside the image circle only")).on_hover_text(tr("For a circular fisheye: the model is measured inside the lit image circle only (found automatically) and the dark outside is left alone, so the black corners do not bend it")), "Background extraction");
                 if rbf_ok && c.bg_model == BgModel::Rbf {
                     ch(super::dflt(ui.add(egui::Slider::new(&mut c.bg_samples, 8..=40).text(tr("Samples per line"))), &mut c.bg_samples, StackConfig::default().bg_samples).on_hover_text(tr("Sample boxes along the long side: more follow smaller changes of the background")), "Background extraction");
                     ch(super::dflt(ui.add(egui::Slider::new(&mut c.bg_tolerance, 0.25..=4.0).logarithmic(true).text(tr("Grid tolerance"))), &mut c.bg_tolerance, StackConfig::default().bg_tolerance).on_hover_text(tr("How far a sample may stand out from its neighbours before it is taken for an object (galaxy, nebula, Milky Way) and left out, with its surroundings. Higher keeps more samples; lower if objects get darkened around")), "Background extraction");

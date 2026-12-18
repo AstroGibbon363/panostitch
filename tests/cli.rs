@@ -137,6 +137,19 @@ fn pano_from_the_command_line() {
     let (ok, t) = panocli(&["pano", &pj(d, "shots"), "--projection", "flat"], cfg.path());
     assert!(!ok && t.contains("unknown projection"), "{t}");
 
+    // Pre-edits: +1 EV makes the panorama brighter; kept in the saved project.
+    let mean = |p: &str| { let im = panostitch::io::load_any(p, &Default::default()).unwrap(); im.px.iter().map(|q| q[1] as f64).sum::<f64>() / im.px.len() as f64 };
+    let (plain, bright) = (pj(d, "plain.png"), pj(d, "bright.png"));
+    let (ok, t) = panocli(&["pano", &pj(d, "shots"), "--size", "40", "--quiet", "-o", &plain], cfg.path());
+    assert!(ok, "{t}");
+    let pre_proj = pj(d, "pre.panoproj");
+    let (ok, t) = panocli(&["pano", &pj(d, "shots"), "--pre-ev", "1", "--pre-temperature", "5500K", "--pre-noise", "0.3", "--size", "40", "--quiet", "--save-project", &pre_proj, "-o", &bright], cfg.path());
+    assert!(ok, "{t}");
+    assert!(mean(&bright) > 1.15 * mean(&plain), "{} vs {}", mean(&bright), mean(&plain));
+    assert!(std::fs::read_to_string(&pre_proj).unwrap().contains("[pre_edit.all]"));
+    let (ok, t) = panocli(&["pano", &pj(d, "shots"), "--pre-noise", "x"], cfg.path());
+    assert!(!ok, "{t}");
+
     // One image is not a panorama.
     let (ok, t) = panocli(&["pano", &pj(d, "shots/frame0.png"), "-o", &pj(d, "x.tif")], cfg.path());
     assert!(!ok && t.contains("two or more"), "{t}");
@@ -205,6 +218,17 @@ fn stack_combine_finish_from_the_command_line() {
         i.px.iter().map(|c| (c[0] + c[1] + c[2]) as f64).sum::<f64>() / i.px.len() as f64
     };
     assert!(mean(&bright) > 1.3 * mean(&plain), "{} vs {}", mean(&bright), mean(&plain));
+    // The newer sliders and options: temperature in kelvin, texture, clarity, dehaze; a fisheye circle given.
+    let warm = pj(d, "warm.png");
+    let (ok, t) = panocli(&["finish", &fin, "--temperature", "3200K", "--tint", "40", "--texture", "0.5", "--clarity", "0.4", "--dehaze", "0.3", "--sharpen", "4", "--sharpen-radius", "8", "--fisheye", "0.5,0.5,0.3", "--fisheye-black", "-o", &warm], cfg.path());
+    assert!(ok, "{t}");
+    let i = panostitch::io::load_plain(&warm).unwrap();
+    assert_eq!(i.at(1, 1), [0.0; 3], "not black outside the circle");
+    let (ok, t) = panocli(&["finish", &fin, "--temperature", "warm"], cfg.path());
+    assert!(!ok && t.contains("--temperature"), "{t}");
+    // --fisheye without a circle looks for one: an ordinary picture has none.
+    let (ok, t) = panocli(&["finish", &fin, "--fisheye", "-o", &warm], cfg.path());
+    assert!(!ok && t.contains("no dark corners"), "{t}");
     let (ok, t) = panocli(&["finish", &comb, "--preset", "no such preset"], cfg.path());
     assert!(!ok && t.contains("no preset"), "{t}");
     assert_eq!(std::fs::read_dir(cfg.path()).unwrap().count(), 0, "settings written by the command line");
@@ -330,4 +354,56 @@ fn camera_data_and_colour_space_from_the_command_line() {
     }
     // Nothing written to the window's settings.
     assert_eq!(std::fs::read_to_string(cfg.path().join("ui.toml")).unwrap(), "keep_exif = false\nkeep_gps = true\n");
+}
+
+/// Options given with a preset win over it; a failed save is an error even when
+/// an old file of that name is there; a project keeps its own settings unless
+/// an option changes them; a bad value is an error, not a crash.
+#[test]
+fn options_win_and_failures_are_reported() {
+    let cfg = tempfile::tempdir().unwrap();
+    let dir = tempfile::tempdir().unwrap();
+    let d = dir.path();
+    std::fs::create_dir(d.join("lights")).unwrap();
+    for (k, img) in star_frames(6).into_iter().enumerate() {
+        panostitch::io::save_image(&pj(d, &format!("lights/l{k:02}.tif")), &img, 95).unwrap();
+    }
+    let lights = pj(d, "lights");
+    let combined = |t: &str| t.lines().find(|l| l.contains("Combined:")).unwrap_or("(no Combined line)").trim().to_string();
+    // The preset would freeze the ground; --mode accumulation was asked for.
+    let (ok, t) = panocli(&["stack", &lights, "--preset", "milky-way", "--mode", "accumulation", "--horizon", "0.6", "-o", &pj(d, "a.tif")], cfg.path());
+    assert!(ok && combined(&t).contains("Combined: average"), "{}\n{t}", combined(&t));
+    // The last --mode wins: no star trails left from the first.
+    let (ok, t) = panocli(&["stack", &lights, "--mode", "trails", "--mode", "accumulation", "--all-sky", "-o", &pj(d, "b.tif")], cfg.path());
+    assert!(ok && combined(&t).contains("Combined: average"), "{}\n{t}", combined(&t));
+    // An empty value: a message, not a crash.
+    let (ok, t) = panocli(&["stack", &lights, "--distortion", "", "-o", &pj(d, "c.tif")], cfg.path());
+    assert!(!ok && t.contains("unknown distortion") && !t.contains("panicked"), "{t}");
+
+    // A save that fails over an old file of the same name.
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let old = pj(d, "old.jpg");
+        std::fs::write(&old, b"an old result").unwrap();
+        std::fs::set_permissions(&old, std::fs::Permissions::from_mode(0o444)).unwrap();
+        let (ok, t) = panocli(&["finish", &pj(d, "lights/l00.tif"), "--exposure", "0.5", "-o", &old], cfg.path());
+        assert_eq!(std::fs::read(&old).unwrap(), b"an old result");
+        assert!(!ok && t.contains("not written"), "{t}");
+    }
+
+    // A project saved with Gradients per photo off keeps it off when made again.
+    let sc = scene(500, 1300, 5);
+    std::fs::create_dir(d.join("shots")).unwrap();
+    for k in 0..3 {
+        panostitch::io::save_panorama(&pj(d, &format!("shots/frame{k}.png")), &sc.crop(0, 500, k * 400, k * 400 + 500)).unwrap();
+    }
+    let (p1, p2) = (pj(d, "one.panoproj"), pj(d, "two.panoproj"));
+    let (ok, t) = panocli(&["pano", &pj(d, "shots"), "--no-gradients", "--size", "30", "--save-project", &p1, "-o", &pj(d, "one.jpg")], cfg.path());
+    assert!(ok, "{t}");
+    let (ok, t) = panocli(&["pano", &p1, "--save-project", &p2, "-o", &pj(d, "two.jpg")], cfg.path());
+    assert!(ok, "{t}");
+    let off = |p: &str| std::fs::read_to_string(p).unwrap().lines().any(|l| l.replace(' ', "") == "gradients_per_photo=false");
+    assert!(off(&p1), "the first project has gradients per photo on");
+    assert!(off(&p2), "panocli turned the project's gradients per photo back on");
 }

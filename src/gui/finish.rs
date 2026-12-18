@@ -68,7 +68,8 @@ struct Preset {
     look: FinishParams,
     sky: FinishParams,
     ground: FinishParams,
-    feather: f64,
+    /// The looks of masks 3, 4 and 5.
+    masks: Vec<FinishParams>,
 }
 
 /// Which part of the crop frame a drag moves.
@@ -135,6 +136,9 @@ pub struct FinishTab {
     dialog: Option<(Receiver<Picked>, &'static str)>,
     /// White balance sampling: on, and the rectangle being dragged (image coordinates).
     sampling: bool,
+    /// Fisheye mode: drawing the image circle (drag from its centre outwards), and where the drag started (source pixels).
+    drawing_circle: bool,
+    circle_from: Option<(f64, f64)>,
     sample_from: Option<(f64, f64)>,
     curve_ch: usize,
     /// Combine channels: the mono stacks and their filters.
@@ -189,6 +193,8 @@ impl Default for FinishTab {
             last_saved: None,
             dialog: None,
             sampling: false,
+            drawing_circle: false,
+            circle_from: None,
             sample_from: None,
             curve_ch: 0,
             mask: MaskEditor::new(false),
@@ -586,6 +592,7 @@ impl FinishTab {
             let r = std::panic::catch_unwind(|| {
                 let mut m = Measured::default();
                 let prepared = finish::prepare(&px, &p);
+                finish::measure_inside(px.w, px.h, &prepared, &p, &mut m);
                 let balanced = finish::balance(&prepared, &p, &mut m);
                 let background = finish::background_points(&balanced);
                 let stretched = finish::stretch(&balanced, &p, &mut m);
@@ -599,6 +606,7 @@ impl FinishTab {
                     result.clone()
                 } else {
                     let mut m0 = Measured::default();
+                    finish::measure_inside(px.w, px.h, &prepared, &sp, &mut m0);
                     finish::finish_tone(finish::stretch(&prepared, &sp, &mut m0), &sp, scale)
                 };
                 Box::new(Preview { params: p, prepared, before, result, measured: m, curve_hist, background, local })
@@ -695,10 +703,10 @@ impl FinishTab {
         let name = self.preset_name.trim().to_string();
         let geo = FinishParams::default();
         let pr = Preset {
-            look: FinishParams { quarter: geo.quarter, flip_h: geo.flip_h, angle: geo.angle, auto_crop: geo.auto_crop, crop: geo.crop, long_edge: geo.long_edge, jpeg_quality: geo.jpeg_quality, ..self.p.clone() },
+            look: FinishParams { quarter: geo.quarter, flip_h: geo.flip_h, angle: geo.angle, auto_crop: geo.auto_crop, crop: geo.crop, fisheye: geo.fisheye, fisheye_black: geo.fisheye_black, long_edge: geo.long_edge, jpeg_quality: geo.jpeg_quality, ..self.p.clone() },
             sky: self.mask.local.sky.clone(),
             ground: self.mask.local.ground.clone(),
-            feather: self.mask.local.feather,
+            masks: self.mask.local.extra.iter().map(|l| l.look.clone()).collect(),
         };
         let r = toml::to_string(&pr).map_err(|e| e.to_string()).and_then(|t| {
             let dir = presets_dir();
@@ -718,9 +726,12 @@ impl FinishTab {
         match r {
             Ok(pr) => {
                 let c = &self.p;
-                self.p = FinishParams { quarter: c.quarter, flip_h: c.flip_h, angle: c.angle, auto_crop: c.auto_crop, crop: c.crop, long_edge: c.long_edge, jpeg_quality: c.jpeg_quality, ..pr.look };
+                self.p = FinishParams { quarter: c.quarter, flip_h: c.flip_h, angle: c.angle, auto_crop: c.auto_crop, crop: c.crop, fisheye: c.fisheye, fisheye_black: c.fisheye_black, long_edge: c.long_edge, jpeg_quality: c.jpeg_quality, ..pr.look };
                 let mut l = self.mask.local.clone();
-                (l.sky, l.ground, l.feather) = (pr.sky, pr.ground, pr.feather);
+                (l.sky, l.ground) = (pr.sky, pr.ground);
+                for (k, q) in pr.masks.into_iter().take(finish::EXTRA_MASKS).enumerate() {
+                    l.extra[k].look = q;
+                }
                 self.mask.set_local(l);
                 self.status = crate::trf!("Preset “{}” applied (Ctrl+Z undoes it).", name);
             }
@@ -973,6 +984,9 @@ impl FinishTab {
             }
         });
 
+        let on = if self.p.fisheye.is_some() { " •" } else { "" };
+        section_id(ui, "fin_fisheye", &crate::trf!("Fisheye{}", on), false, |ui| self.fisheye_ui(ui));
+
         // Stretching linear data (stacks, FITS): for the night sky.
         if show.night && (self.p.stretch != StretchMode::Off || self.linear) {
             section(ui, tr("Stretch"), true, |ui| self.stretch_ui(ui));
@@ -1036,7 +1050,7 @@ impl FinishTab {
         });
 
         let edited = if self.mask.local.used() { " •" } else { "" };
-        section(ui, &crate::trf!("Sky and foreground{}", edited), false, |ui| self.local_ui(ui));
+        section_id(ui, "fin_local", &crate::trf!("Sky and foreground{}", edited), false, |ui| self.local_ui(ui));
 
         if super::hidden_note(ui, show, &self.night_in_use()) {
             self.want_night = true;
@@ -1051,34 +1065,63 @@ impl FinishTab {
 
     /// The mask and the sky / foreground looks.
     fn local_ui(&mut self, ui: &mut egui::Ui) {
-        ui.label(egui::RichText::new(tr("Adjust the sky and the foreground separately, on top of everything above: e.g. less noise and smaller stars in the sky, a brighter, warmer foreground. Paint or detect the mask, then set the looks.")).weak().size(12.0));
+        ui.label(egui::RichText::new(tr("Adjust the sky and the foreground separately, on top of everything above: e.g. less noise and smaller stars in the sky, a brighter, warmer foreground. Paint or detect the mask, then set the looks. Masks 3, 4 and 5 are empty at first: paint one where a look of its own should apply, e.g. to fix a gradient at the horizon.")).weak().size(12.0));
         if self.mask.painting {
             self.sampling = false;
         }
-        self.mask.controls(ui, self.proxy.clone());
-        ui.add_space(4.0);
+        // The look chosen also chooses the mask painted: sky / foreground share one.
         ui.horizontal_wrapped(|ui| {
             ui.label(tr("Adjust:"));
-            for (k, t) in [tr("Sky"), tr("Foreground")].iter().enumerate() {
-                let q = if k == 0 { &self.mask.local.sky } else { &self.mask.local.ground };
-                let edited = finish::look_used(q);
-                if ui.selectable_label(self.local_k == k, if edited { format!("{t} •") } else { t.to_string() }).clicked() {
+            let names = [tr("Sky"), tr("Foreground"), tr("Mask 3"), tr("Mask 4"), tr("Mask 5")];
+            for (k, t) in names.iter().enumerate() {
+                let edited = finish::look_used(self.local_look(k));
+                let text = if edited { format!("{t} •") } else { t.to_string() };
+                if ui.selectable_label(self.local_k == k, super::mask::target_text(text, k.saturating_sub(1))).clicked() {
                     self.local_k = k;
                 }
             }
         });
-        if !self.mask.has_sky() {
+        let k = self.local_k;
+        self.mask.set_layer(k.saturating_sub(1));
+        self.mask.controls(ui, self.proxy.clone());
+        ui.add_space(4.0);
+        if k < 2 && !self.mask.has_sky() {
             ui.colored_label(Color32::from_rgb(230, 150, 30), tr("Nothing is sky yet: paint the mask or detect the sky."));
         }
-        let k = self.local_k;
-        let id = ["fin_sky", "fin_fg"][k];
-        let q = if k == 0 { &mut self.mask.local.sky } else { &mut self.mask.local.ground };
+        if k >= 2 && !self.mask.mask_of(k - 1).any() {
+            ui.colored_label(Color32::from_rgb(230, 150, 30), tr("This mask is empty: paint where its look should apply (✎ Paint above)."));
+        }
+        let id = ["fin_sky", "fin_fg", "fin_m3", "fin_m4", "fin_m5"][k];
+        let show = self.show;
+        let q = self.local_look_mut(k);
         light_controls(ui, q, &format!("{id}_light"));
         temperature_controls(ui, q, &format!("{id}_temp"));
         colour_controls(ui, q, &format!("{id}_col"));
-        detail_controls(ui, q, &format!("{id}_det"), self.show);
-        if ui.small_button(if k == 0 { tr("Reset the sky look") } else { tr("Reset the foreground look") }).clicked() {
+        detail_controls(ui, q, &format!("{id}_det"), show);
+        let reset = match k {
+            0 => tr("Reset the sky look"),
+            1 => tr("Reset the foreground look"),
+            _ => tr("Reset this mask's look"),
+        };
+        if ui.small_button(reset).clicked() {
             *q = FinishParams::default();
+        }
+    }
+
+    /// The look of the sky (0), the foreground (1) or masks 3 … 5 (2 … 4).
+    fn local_look(&self, k: usize) -> &FinishParams {
+        match k {
+            0 => &self.mask.local.sky,
+            1 => &self.mask.local.ground,
+            _ => &self.mask.local.extra[k - 2].look,
+        }
+    }
+
+    fn local_look_mut(&mut self, k: usize) -> &mut FinishParams {
+        match k {
+            0 => &mut self.mask.local.sky,
+            1 => &mut self.mask.local.ground,
+            _ => &mut self.mask.local.extra[k - 2].look,
         }
     }
 
@@ -1155,6 +1198,14 @@ impl FinishTab {
                 ui.checkbox(&mut self.p.color_calibration, tr("Colour calibration")).on_hover_text(tr("Before stretching: neutral sky background, average star white"));
             });
             if self.p.bg_extraction {
+                ui.horizontal_wrapped(|ui| {
+                    ui.label(tr("Model"));
+                    ui.selectable_value(&mut self.p.bg_rbf, false, tr("Polynomial")).on_hover_text(tr("A smooth surface: for landscapes (the ground and the sky's edge would bend a flexible one)"));
+                    ui.selectable_value(&mut self.p.bg_rbf, true, "RBF").on_hover_text(tr("A flexible surface through samples across the image: follows uneven light pollution; for images that are all sky (deep sky, or a fisheye in fisheye mode)"));
+                });
+                if self.p.fisheye.is_some() {
+                    ui.weak(tr("Fisheye mode: measured inside the circle only."));
+                }
                 let mut pc = self.p.bg_strength * 100.0;
                 if super::dflt(ui.add(egui::Slider::new(&mut pc, 0.0..=100.0).step_by(5.0).suffix(" %").text(tr("Strength"))), &mut pc, 100.0).on_hover_text(tr("How much of the gradient found is taken out: lower when a large nebula or galaxy gets darkened around (the model took part of it for background)")).changed() {
                     self.p.bg_strength = pc / 100.0;
@@ -1358,10 +1409,13 @@ impl FinishTab {
         if let Some(t) = &ov {
             layers.push((t, b));
         }
-        let shown = image_view(ui, &mut self.view, (w, h), &layers, !self.sampling && !self.mask.painting && !self.cropping);
+        let shown = image_view(ui, &mut self.view, (w, h), &layers, !self.sampling && !self.mask.painting && !self.cropping && !self.drawing_circle);
         self.mask.input(ui, &shown, src, &geo, out);
         if self.cropping && s.params.crop == [0.0; 4] {
             self.crop_input(ui, &shown, w, h);
+        }
+        if !compare {
+            self.fisheye_input(ui, &shown, src, &geo, out);
         }
         let Some(s) = &self.shown else { return };
         if compare {
@@ -1395,6 +1449,82 @@ impl FinishTab {
 }
 
 impl FinishTab {
+    /// Fisheye mode: find or draw the image circle.
+    fn fisheye_ui(&mut self, ui: &mut egui::Ui) {
+        ui.label(egui::RichText::new(tr("For a circular fisheye: outside the image circle no mask or look applies, and background extraction and the automatic stretch measure inside it only.")).weak().size(12.0));
+        ui.horizontal_wrapped(|ui| {
+            let src = self.proxy.clone();
+            if ui.add_enabled(src.is_some(), egui::Button::new(tr("◯ Find the circle"))).on_hover_text(tr("Find the lit image circle (dark corners around it)")).clicked() {
+                if let Some(img) = &src {
+                    match finish::fisheye_circle(img) {
+                        Some((cx, cy, r)) => {
+                            self.p.fisheye = Some([cx, cy, r]);
+                            self.status = tr("Image circle found: check the yellow outline, or draw it yourself.").into();
+                        }
+                        None => self.status = tr("No dark corners around a lit circle: draw the circle yourself (✎ Draw the circle).").into(),
+                    }
+                }
+            }
+            let t = if self.drawing_circle { tr("✎ Drag from the centre…") } else { tr("✎ Draw the circle") };
+            if ui.selectable_label(self.drawing_circle, t).on_hover_text(tr("Press at the circle's centre and drag out to its edge")).clicked() {
+                self.drawing_circle = !self.drawing_circle;
+                self.circle_from = None;
+                if self.drawing_circle {
+                    (self.mask.painting, self.sampling, self.cropping) = (false, false, false);
+                }
+            }
+            if ui.add_enabled(self.p.fisheye.is_some(), egui::Button::new(tr("Off"))).on_hover_text(tr("Fisheye mode off: everything applies to the whole image")).clicked() {
+                self.p.fisheye = None;
+                self.drawing_circle = false;
+            }
+        });
+        if let Some([cx, cy, r]) = self.p.fisheye {
+            ui.checkbox(&mut self.p.fisheye_black, tr("Black outside the circle")).on_hover_text(tr("Make everything outside the circle black (noise, glow and the lens's rim)"));
+            ui.label(egui::RichText::new(crate::trf!("Circle: centre {} %, {} % of the width, radius {} %.", format!("{:.1}", cx * 100.0), format!("{:.1}", cy * 100.0), format!("{:.1}", r * 100.0))).weak().size(12.0));
+        }
+    }
+
+    /// Fisheye mode on the view `s`: draw the circle (when drawing) and its outline.
+    fn fisheye_input(&mut self, ui: &egui::Ui, s: &super::Shown, src: (usize, usize), geo: &FinishParams, out: (usize, usize)) {
+        let (gw, gh) = finish::geometry_size(src.0, src.1, geo);
+        let (kx, ky) = (gw as f64 / out.0.max(1) as f64, gh as f64 / out.1.max(1) as f64);
+        let sw = src.0.max(1) as f64;
+        if self.drawing_circle {
+            let to_src = |p: Pos2| {
+                let (x, y) = s.to_image(p);
+                finish::source_point(src.0, src.1, geo, (x - 0.5) * kx, (y - 0.5) * ky)
+            };
+            if s.resp.drag_started() {
+                self.circle_from = s.resp.interact_pointer_pos().map(to_src);
+            }
+            if let (Some(a), Some(p)) = (self.circle_from, s.resp.interact_pointer_pos()) {
+                let b = to_src(p);
+                let r = ((b.0 - a.0).powi(2) + (b.1 - a.1).powi(2)).sqrt();
+                if r > 2.0 {
+                    self.p.fisheye = Some([a.0 / sw, a.1 / sw, r / sw]);
+                }
+            }
+            if s.resp.drag_stopped() {
+                self.circle_from = None;
+                self.drawing_circle = false;
+                if self.p.fisheye.is_some() {
+                    self.status = tr("Image circle drawn: outside it no mask or look applies.").into();
+                }
+            }
+        }
+        if let Some([cx, cy, r]) = self.p.fisheye {
+            let pts: Vec<Pos2> = (0..=96)
+                .map(|i| {
+                    let t = i as f64 / 96.0 * std::f64::consts::TAU;
+                    let (gx, gy) = finish::geometry_point(src.0, src.1, geo, (cx + r * t.cos()) * sw, (cy + r * t.sin()) * sw);
+                    s.to_screen(gx / kx + 0.5, gy / ky + 0.5)
+                })
+                .collect();
+            let p = ui.painter().with_clip_rect(s.rect);
+            p.add(egui::Shape::line(pts, Stroke::new(1.5, Color32::from_rgba_unmultiplied(255, 210, 0, 200))));
+        }
+    }
+
     /// Crop on the shown (uncropped) image of `w × h`: draw, resize or move the frame.
     fn crop_input(&mut self, ui: &egui::Ui, s: &super::Shown, w: f64, h: f64) {
         let c = self.p.crop;
@@ -1503,7 +1633,11 @@ fn change_label(a: &Snap, b: &Snap) -> String {
     if p.crop != q.crop {
         v.push("crop");
     }
-    if (p.stretch, p.inverse, p.keep_colour, p.target, p.unlinked, p.black, p.mid, p.white, p.asinh, p.bg_extraction, p.color_calibration, p.bg_strength) != (q.stretch, q.inverse, q.keep_colour, q.target, q.unlinked, q.black, q.mid, q.white, q.asinh, q.bg_extraction, q.color_calibration, q.bg_strength)
+    if (p.fisheye, p.fisheye_black) != (q.fisheye, q.fisheye_black) {
+        v.push(tr("fisheye circle"));
+    }
+    if (p.stretch, p.inverse, p.keep_colour, p.target, p.unlinked, p.black, p.mid, p.white, p.asinh) != (q.stretch, q.inverse, q.keep_colour, q.target, q.unlinked, q.black, q.mid, q.white, q.asinh)
+        || (p.bg_extraction, p.color_calibration, p.bg_strength, p.bg_rbf) != (q.bg_extraction, q.color_calibration, q.bg_strength, q.bg_rbf)
         || (p.ghs_d, p.ghs_b, p.ghs_sp, p.ghs_lp, p.ghs_hp) != (q.ghs_d, q.ghs_b, q.ghs_sp, q.ghs_lp, q.ghs_hp)
     {
         v.push("stretch");
@@ -1511,7 +1645,7 @@ fn change_label(a: &Snap, b: &Snap) -> String {
     if (p.wb, p.neutral_bg, p.temperature, p.tint) != (q.wb, q.neutral_bg, q.temperature, q.tint) {
         v.push(tr("white balance"));
     }
-    if (p.exposure, p.contrast, p.highlights, p.midtones, p.shadows, p.whites, p.blacks) != (q.exposure, q.contrast, q.highlights, q.midtones, q.shadows, q.whites, q.blacks) {
+    if (p.exposure, p.contrast, p.highlights, p.midtones, p.shadows, p.whites, p.blacks, p.texture, p.clarity, p.dehaze) != (q.exposure, q.contrast, q.highlights, q.midtones, q.shadows, q.whites, q.blacks, q.texture, q.clarity, q.dehaze) {
         v.push("light");
     }
     if p.curves != q.curves {
@@ -1526,7 +1660,7 @@ fn change_label(a: &Snap, b: &Snap) -> String {
     if (p.long_edge, p.jpeg_quality) != (q.long_edge, q.jpeg_quality) {
         v.push("size");
     }
-    if a.1.mask != b.1.mask || a.1.feather != b.1.feather {
+    if a.1.mask != b.1.mask {
         v.push("mask");
     }
     if a.1.sky != b.1.sky {
@@ -1534,6 +1668,9 @@ fn change_label(a: &Snap, b: &Snap) -> String {
     }
     if a.1.ground != b.1.ground {
         v.push(tr("foreground look"));
+    }
+    if a.1.extra != b.1.extra {
+        v.push(tr("masks 3–5"));
     }
     if v.is_empty() { "a change".into() } else { v.join(", ") }
 }
@@ -1569,9 +1706,13 @@ pub(crate) fn light_controls(ui: &mut egui::Ui, p: &mut FinishParams, id: &str) 
         slider(ui, tr("Shadows"), &mut p.shadows, FinishParams::default().shadows, -1.0..=1.0, tr("Dark areas (around 25 %): raise to see into the foreground"));
         slider(ui, tr("Whites"), &mut p.whites, FinishParams::default().whites, -1.0..=1.0, tr("White point: raise to make the brightest parts white, lower to keep them from clipping"));
         slider(ui, tr("Blacks"), &mut p.blacks, FinishParams::default().blacks, -1.0..=1.0, tr("Black point: lower for deeper blacks, raise to lift them"));
+        slider(ui, tr("Texture"), &mut p.texture, FinishParams::default().texture, -1.0..=1.0, tr("Fine structure (rock, grass, the Milky Way's grain): raise to bring it out, lower to smooth it. Leaves larger shapes and smooth areas alone"));
+        slider(ui, tr("Clarity"), &mut p.clarity, FinishParams::default().clarity, -1.0..=1.0, tr("Contrast of larger structure in the midtones (dust lanes, clouds, the foreground's shapes): raise for punch, lower for a softer look"));
+        slider(ui, tr("Dehaze"), &mut p.dehaze, FinishParams::default().dehaze, -1.0..=1.0, tr("Takes out haze and the glow of light pollution (raise) or adds haze (lower). Strong values darken thin haze a lot: check the sky's colour after"));
     });
     if ui.small_button(tr("Reset light")).clicked() {
         (p.exposure, p.contrast, p.highlights, p.midtones, p.shadows, p.whites, p.blacks) = (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0);
+        (p.texture, p.clarity, p.dehaze) = (0.0, 0.0, 0.0);
     }
 }
 
@@ -1584,20 +1725,53 @@ pub(crate) fn detail_controls(ui: &mut egui::Ui, p: &mut FinishParams, id: &str,
         if show.night {
             slider(ui, tr("Star reduction"), &mut p.star_reduce, FinishParams::default().star_reduce, 0.0..=1.0, tr("Makes stars smaller so the Milky Way or nebula stands out"));
         }
-        slider(ui, tr("Sharpen"), &mut p.sharpen, FinishParams::default().sharpen, 0.0..=2.0, tr("Unsharp mask; check at 1:1 zoom"));
+        slider(ui, tr("Sharpen"), &mut p.sharpen, FinishParams::default().sharpen, 0.0..=5.0, tr("Unsharp mask; check at 1:1 zoom"));
         if !simple {
             ui.label(tr("Sharpen radius (px)"));
-            super::dflt(ui.add(egui::Slider::new(&mut p.sharpen_radius, 0.5..=5.0).step_by(0.1)), &mut p.sharpen_radius, FinishParams::default().sharpen_radius);
+            super::dflt(ui.add(egui::Slider::new(&mut p.sharpen_radius, 0.5..=10.0).logarithmic(true).step_by(0.1)), &mut p.sharpen_radius, FinishParams::default().sharpen_radius);
             ui.end_row();
         }
     });
 }
 
-/// Temperature and tint sliders.
+/// Temperature and tint sliders: −100 … 100, or the temperature in kelvin
+/// (a check box, one choice for every tab).
 pub(crate) fn temperature_controls(ui: &mut egui::Ui, p: &mut FinishParams, id: &str) {
     egui::Grid::new(id).num_columns(2).show(ui, |ui| {
-        slider(ui, tr("Temperature"), &mut p.temperature, FinishParams::default().temperature, -1.0..=1.0, tr("Cooler (blue) ← → warmer (yellow)"));
-        slider(ui, tr("Tint"), &mut p.tint, FinishParams::default().tint, -1.0..=1.0, tr("Greener ← → more magenta"));
+        let tip = tr("Cooler (blue) ← → warmer (yellow). In kelvin: the colour of the light the picture is corrected for, e.g. 3200 K makes tungsten light neutral, 6500 K changes nothing");
+        ui.label(tr("Temperature")).on_hover_text(tip);
+        ui.horizontal(|ui| {
+            let mut k = super::kelvin();
+            let r = if k {
+                let mut v = finish::temperature_kelvin(p.temperature).round();
+                let r = ui.add(egui::Slider::new(&mut v, finish::KELVIN_RANGE.0..=finish::KELVIN_RANGE.1).logarithmic(true).step_by(10.0).suffix(" K"));
+                if r.changed() {
+                    p.temperature = finish::temperature_from_kelvin(v);
+                }
+                r
+            } else {
+                let mut v = (finish::temperature_to_slider(p.temperature) * 10.0).round() / 10.0;
+                let r = ui.add(egui::Slider::new(&mut v, -100.0..=100.0).step_by(1.0).max_decimals(1));
+                if r.changed() {
+                    p.temperature = finish::temperature_from_slider(v);
+                }
+                r
+            };
+            super::dflt(r, &mut p.temperature, FinishParams::default().temperature).on_hover_text(tip);
+            if ui.checkbox(&mut k, "K").on_hover_text(tr("Temperature in kelvin")).changed() {
+                super::set_kelvin(k);
+            }
+        });
+        ui.end_row();
+        let tip = tr("Greener ← → more magenta");
+        ui.label(tr("Tint")).on_hover_text(tip);
+        let mut v = (finish::tint_to_slider(p.tint) * 10.0).round() / 10.0;
+        let r = ui.add(egui::Slider::new(&mut v, -100.0..=100.0).step_by(1.0).max_decimals(1));
+        if r.changed() {
+            p.tint = finish::tint_from_slider(v);
+        }
+        super::dflt(r, &mut p.tint, FinishParams::default().tint).on_hover_text(tip);
+        ui.end_row();
     });
 }
 
@@ -1612,6 +1786,12 @@ pub(crate) fn colour_controls(ui: &mut egui::Ui, p: &mut FinishParams, id: &str)
 /// A collapsible group of controls.
 pub(crate) fn section(ui: &mut egui::Ui, title: &str, open: bool, add: impl FnOnce(&mut egui::Ui)) {
     egui::CollapsingHeader::new(egui::RichText::new(title).strong()).default_open(open).show(ui, add);
+}
+
+/// A section whose title changes (e.g. a • when in use): `id` keeps it open or
+/// closed across the change (egui would take it for another section).
+pub(crate) fn section_id(ui: &mut egui::Ui, id: &str, title: &str, open: bool, add: impl FnOnce(&mut egui::Ui)) {
+    egui::CollapsingHeader::new(egui::RichText::new(title).strong()).id_salt(id).default_open(open).show(ui, add);
 }
 
 /// A labelled slider (row of a grid), double-click the value to type it.
@@ -1777,6 +1957,21 @@ impl FinishTab {
             self.mask.paint(x, y, src, &geo, out, sky);
         }
     }
+    /// The command line's `--fisheye` without a circle: find it in the open image.
+    pub fn cli_find_fisheye(&mut self) -> Result<(), String> {
+        let img = self.proxy.clone().ok_or("no image open")?;
+        let (cx, cy, r) = finish::fisheye_circle(&img).ok_or("--fisheye: no dark corners around a lit circle in this image; give the circle as CX,CY,R")?;
+        self.p.fisheye = Some([cx, cy, r]);
+        Ok(())
+    }
+    /// Brush size (% width), softness and strength (%).
+    pub fn t_brush(&mut self, size: f64, softness: f64, strength: f64) {
+        (self.mask.brush, self.mask.softness, self.mask.strength) = (size, softness, strength);
+    }
+    /// The image on the screen (points).
+    pub fn t_view_rect(&self) -> Option<egui::Rect> {
+        self.mask.view
+    }
     pub fn t_step(&mut self, redo: bool) {
         self.step(redo);
     }
@@ -1798,5 +1993,9 @@ impl FinishTab {
     }
     pub fn t_save(&mut self) {
         self.save();
+    }
+    /// The file the last save wrote, if it succeeded.
+    pub fn t_last_saved(&self) -> Option<&str> {
+        self.last_saved.as_deref()
     }
 }

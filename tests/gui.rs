@@ -507,7 +507,7 @@ fn post_processing_tab() {
     let m = &w.app.finish.t_local().mask;
     assert!(m.count() > 500, "painted {}", m.count());
     // Shown (150, 10) → source (55, 150): 45 px cropped off the top of the shown image, i.e. the source's left.
-    assert!(m.at(mh / 2, 55 * mw / 450) && !m.at(mh / 2, mw - 10), "the mask is not at the source's left");
+    assert!(m.at(mh / 2, 55 * mw / 450) > 0.9 && m.at(mh / 2, mw - 10) == 0.0, "the mask is not at the source's left");
     w.app.finish.t_local().sky.exposure = -1.0;
     w.idle("preview with sky look");
     w.idle("preview with sky look again");

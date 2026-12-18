@@ -111,9 +111,21 @@ pub fn noise(img: &Img) -> f32 {
 // Hot pixels
 // --------------------------------------------------------------------------
 
+/// A pixel that sticks out of one frame, with what tells a hot pixel from a
+/// star or a distant light.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct HotCand {
+    /// y · width + x.
+    pub p: u32,
+    /// How much of the centre's brightness above the background its four
+    /// direct neighbours have (mean, 0 = a single pixel). The lens spreads
+    /// every point of light; a hot pixel is spread only by demosaicing.
+    pub spread: f32,
+}
+
 /// Pixels that stick out of this frame: the brightest of their 3 × 3 block and
 /// clearly brighter than every pixel two away. Stars do so too, but they move.
-pub fn hot_candidates(img: &Img) -> Vec<u32> {
+pub fn hot_candidates(img: &Img) -> Vec<HotCand> {
     let (w, h) = (img.w, img.h);
     if w < 5 || h < 5 {
         return Vec::new();
@@ -142,30 +154,77 @@ pub fn hot_candidates(img: &Img) -> Vec<u32> {
                         return None;
                     }
                 }
-                Some((y * w + x) as u32)
+                Some(HotCand { p: (y * w + x) as u32, spread: spread(img, y, x) })
             })
         })
         .collect()
 }
 
-/// Hot pixels from the candidates of several frames spread over the sequence:
-/// those found in at least 60 % of them (and 3). Fewer than 3 frames: none.
-pub fn hot_map(cands: &[Vec<u32>]) -> Vec<u32> {
+/// Spread of the point at (y, x) (see [`HotCand`]), against the median of the
+/// ring two pixels away. Needs 2 pixels of room on every side.
+fn spread(img: &Img, y: usize, x: usize) -> f32 {
+    let mut ring: [Vec<f32>; 3] = Default::default();
+    for dy in -2i64..=2 {
+        for dx in -2i64..=2 {
+            if dy.abs().max(dx.abs()) == 2 {
+                let c = img.at((y as i64 + dy) as usize, (x as i64 + dx) as usize);
+                for k in 0..3 {
+                    ring[k].push(c[k]);
+                }
+            }
+        }
+    }
+    let bg = [0, 1, 2].map(|k| crate::image::median(&mut ring[k]));
+    let c = img.at(y, x);
+    let centre = luminance([c[0] - bg[0], c[1] - bg[1], c[2] - bg[2]]);
+    if centre <= 0.0 {
+        return 1.0;
+    }
+    let excess = |yy: usize, xx: usize| {
+        let n = img.at(yy, xx);
+        luminance([n[0] - bg[0], n[1] - bg[1], n[2] - bg[2]]).max(0.0)
+    };
+    ((excess(y - 1, x) + excess(y + 1, x) + excess(y, x - 1) + excess(y, x + 1)) / (4.0 * centre)).min(1.0)
+}
+
+/// Hot pixels from the candidates of several frames spread over the sequence.
+/// A hot pixel stays put: it is found in at least 60 % of the frames (and 3).
+/// So does a distant light in the foreground of a tripod timelapse (a street
+/// lamp, a lit window), which must stay. The lens draws such a light like a
+/// star, as wide as the stars; a hot pixel is far sharper. Fewer than 3 frames: none.
+pub fn hot_map(cands: &[Vec<HotCand>]) -> Vec<u32> {
     let n = cands.len();
     if n < 3 {
         return Vec::new();
     }
     let need = ((0.6 * n as f64).ceil() as usize).max(3);
-    let mut count: HashMap<u32, usize> = HashMap::new();
+    // Per pixel: how often, and the summed spread.
+    let mut seen: HashMap<u32, (usize, f32)> = HashMap::new();
     for c in cands {
-        for &p in c {
-            *count.entry(p).or_default() += 1;
+        for h in c {
+            let e = seen.entry(h.p).or_default();
+            e.0 += 1;
+            e.1 += h.spread;
         }
     }
-    let mut v: Vec<u32> = count.into_iter().filter(|&(_, k)| k >= need).map(|(p, _)| p).collect();
+    // The stars (found once: they move) show how much the optics spread a point of light.
+    let mut stars: Vec<f32> = seen.values().filter(|e| e.0 == 1).map(|e| e.1).collect();
+    // Too few stars to tell (clouds, a test): as sharp stars.
+    let star = if stars.len() >= 15 { crate::image::median(&mut stars) } else { 0.5 };
+    let mut v: Vec<u32> = seen
+        .into_iter()
+        .filter(|&(_, (k, s))| k >= need && s / k as f32 <= HOT_SPREAD * star)
+        .map(|(p, _)| p)
+        .collect();
     v.sort_unstable();
     v
 }
+
+/// A hot pixel spreads at most this share of the stars' median spread. Measured
+/// on 12 frames of a Nikon Z6 II (camera turning, so anything that stayed put
+/// was the sensor's): hot pixels 0.02–0.07, stars 0.21–0.49 (10–90 %, at half
+/// size) and 0.32–0.72 (full size).
+const HOT_SPREAD: f32 = 0.4;
 
 /// Replace each hot pixel and its 3 × 3 block (demosaicing spreads it) with the
 /// median of the ring of pixels two away, per colour.
@@ -551,8 +610,8 @@ mod tests {
             f.set(20, 30, [0.9, 0.5, 0.7]); // hot in every frame
         }
         frames[2].set(25, 12, [0.9; 3]); // once only (a star, noise): not hot
-        let cands: Vec<Vec<u32>> = frames.iter().map(hot_candidates).collect();
-        assert!(cands[0].contains(&(20 * w as u32 + 30)));
+        let cands: Vec<Vec<HotCand>> = frames.iter().map(hot_candidates).collect();
+        assert!(cands[0].iter().any(|c| c.p == 20 * w as u32 + 30));
         let hot = hot_map(&cands);
         assert_eq!(hot, vec![20 * w as u32 + 30]);
         let mut f = frames[0].clone();
@@ -560,5 +619,34 @@ mod tests {
         assert!((f.at(20, 30)[0] - 0.1).abs() < 0.02, "{:?}", f.at(20, 30));
         assert_eq!(f.at(10, 5), frames[0].at(10, 5), "the star stays");
         assert!(hot_map(&cands[..2]).is_empty(), "too few frames to tell");
+    }
+
+    /// A distant light in the foreground of a tripod timelapse (a street lamp,
+    /// a lit window) stays put like a hot pixel but is drawn by the lens like a
+    /// star: it must stay, of any size and brightness, while a hot pixel in the
+    /// same frames goes.
+    #[test]
+    fn static_lights_are_not_hot_pixels() {
+        let (w, h) = (120usize, 80usize);
+        for sigma in [0.6f64, 0.9, 1.5, 2.5] {
+            for peak in [0.1f32, 0.7] {
+                let frames: Vec<Img> = (0..12)
+                    .map(|i| {
+                        Img::from_fn(h, w, |y, x| {
+                            let n = (((x * 7 + y * 13 + i * 31) % 17) as f32 - 8.0) * 0.0005;
+                            let d2 = (x as f64 - 40.0).powi(2) + (y as f64 - 60.0).powi(2);
+                            let l = peak * (-d2 / (2.0 * sigma * sigma)).exp() as f32;
+                            let hot = if (y, x) == (20, 90) { 0.6 } else { 0.0 };
+                            [0.05 + n + l + hot, 0.045 + n + 0.8 * l, 0.04 + n + 0.5 * l]
+                        })
+                    })
+                    .collect();
+                let hot = hot_map(&frames.iter().map(hot_candidates).collect::<Vec<_>>());
+                assert_eq!(hot, vec![20 * w as u32 + 90], "sigma {sigma}, peak {peak}");
+                let mut f = frames[0].clone();
+                fix_hot(&mut f, &hot);
+                assert_eq!(f.at(60, 40), frames[0].at(60, 40), "the light stays (sigma {sigma}, peak {peak})");
+            }
+        }
     }
 }

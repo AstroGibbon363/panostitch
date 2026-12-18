@@ -196,8 +196,8 @@ sous macOS, `%APPDATA%\panostitch` sous Windows.
   **✐ Masques d'image**, **◧ Remplir les zones vides**, **⊕ Grille du ciel**,
   annuler et rétablir.
 - **Colonne de droite :** l'étape 3 (projection), l'étape 4 (composer) et
-  l'étape 5 (étirement ; en mode Nuit sans Simple), puis le format, la taille de
-  sortie, l'aperçu et l'enregistrement.
+  l'étape 5 (étirement ; en mode Nuit), puis le format, la taille de sortie,
+  l'aperçu et l'enregistrement.
 - **Ligne d'état rouge** (sous la vue) : ce que fait le programme, les résultats
   et les messages d'erreur.
 
@@ -292,6 +292,33 @@ La liste marque chaque entrée :
 
 Les résultats d'appariement sont conservés quand vous réordonnez des images ou
 en retirez d'autres, il n'est donc pas nécessaire d'apparier à nouveau.
+
+**Pré-retouche des photos** (une section sous la liste des images) corrige les
+photos avant l'assemblage, comme le ferait un dérawtiseur : les vues très sombres
+ou inégales s'apparient et se fondent mieux une fois éclaircies et nettoyées
+(comme avec Sequator, où retoucher d'abord les vues dans Lightroom aidait
+souvent). Les corrections s'appliquent à toutes les photos, ou à des groupes de
+photos avec leurs propres réglages.
+
+| Commande | Effet |
+|---|---|
+| **Modifier** | Les photos que règlent les commandes ci-dessous : **Toutes les photos** (dès qu'il y a des groupes, **Autres photos** : celles qui ne sont dans aucun groupe) ou un groupe. **Sélectionner ses photos** les sélectionne dans la liste. |
+| **✚ Groupe depuis la sélection** | Un nouveau groupe des photos sélectionnées dans la liste. Une photo est dans un groupe au plus. |
+| **Groupes par rangées** | Un groupe par rangée du panorama, depuis le haut, trouvé d'après la direction des photos appariées (appariez d'abord). Les rangées près de l'horizon peuvent ainsi recevoir une autre exposition ou balance des blancs que la rangée au zénith. |
+| **Supprimer le groupe** | Ses photos retournent avec les autres. |
+| **Exposition (EV)** | Plus clair ou plus sombre, en IL (sur la lumière linéaire). |
+| **Température**, **Teinte** | Balance des blancs, comme en Post-traitement (en kelvins avec la case **K**). |
+| **Réduction du bruit**, **Bruit chromatique** | Le bruit de luminance et de couleur de la photo réduit. |
+| **retirer le dégradé du ciel** | (Mode Nuit) La pollution lumineuse ou le clair de lune sur le ciel de chaque photo est égalisé. Le ciel est trouvé tout seul ; les photos sans ciel restent telles quelles. |
+| **Appliquer à N photo(s)** | Relit les photos dont la pré-retouche a changé et les pré-retouche. Leurs points sont recherchés à nouveau au prochain appariement ; les appariements restent. |
+
+Tant que la section est ouverte, la photo sélectionnée montre la pré-retouche
+avant de l'appliquer (à la taille de l'écran). Les photos ajoutées plus tard, un
+projet ouvert et les fichiers RAW relus en pleine taille pour l'enregistrement
+reçoivent aussi leurs pré-retouches ; un projet garde les groupes. Là où une
+pré-retouche change l'exposition ou la balance des blancs d'une photo, sa
+correction de luminosité repart de zéro : recliquez sur **◌ Vignetage** si vous
+l'avez utilisé.
 
 ### 4.2 Étape 1 : points clés
 
@@ -627,7 +654,7 @@ vérifiez avant de publier, et dites-le là où cela compte (concours, science).
 
 ### 4.6 Étape 5 : étirement
 
-Cette étape est affichée en mode Nuit quand **Simple** est désactivé.
+Cette étape est affichée en mode Nuit (aussi avec **Simple** activé).
 
 Les images astronomiques (et les rendus RAW sombres) sont en général
 **linéaires** : le détail intéressant se trouve dans les quelques pour cent
@@ -974,7 +1001,7 @@ réglages, **⬇ Enregistrer le résultat…** enregistre à nouveau.
 
 | Réglage | Effet |
 |---|---|
-| **Extraction du fond** | Soustrait un modèle lisse du fond du ciel (dégradés dus à la pollution lumineuse, à la Lune, au vignetage) ; le ciel garde son niveau moyen. Pour **Tout le ciel** (ciel profond), le **Modèle** peut être **RBF** : une surface souple passant par des cases d'échantillons du ciel, qui suit plusieurs halos ou un coin lumineux, ce qu'un polynôme ne peut pas ; **Échantillons par ligne** (cases le long du grand côté) et **Lissage** règlent la fidélité ; **Tolérance de la grille** règle jusqu'où une case peut dépasser avant de compter comme un objet (plus haut en garde plus), et **Afficher les échantillons** les marque sur le résultat (vert utilisé, rouge écarté). Les étoiles, galaxies, nébuleuses et la Voie lactée, ainsi que leurs abords, sont écartés des échantillons d'eux-mêmes. Les paysages (autres régions du ciel) utilisent le **Polynôme** du **Degré** choisi. **Force** (aussi dans Post-traitement) règle quelle part du dégradé trouvé est retirée : sur une grande nébuleuse ou galaxie qui remplit l'image, le modèle en prend une partie pour du fond et l'assombrit ; une force plus basse (p. ex. 50 %) en garde davantage. |
+| **Extraction du fond** | Soustrait un modèle lisse du fond du ciel (dégradés dus à la pollution lumineuse, à la Lune, au vignetage) ; le ciel garde son niveau moyen. Pour **Tout le ciel** (ciel profond), le **Modèle** peut être **RBF** : une surface souple passant par des cases d'échantillons du ciel, qui suit plusieurs halos ou un coin lumineux, ce qu'un polynôme ne peut pas ; **Échantillons par ligne** (cases le long du grand côté) et **Lissage** règlent la fidélité ; **Tolérance de la grille** règle jusqu'où une case peut dépasser avant de compter comme un objet (plus haut en garde plus), et **Afficher les échantillons** les marque sur le résultat (vert utilisé, rouge écarté). Les étoiles, galaxies, nébuleuses et la Voie lactée, ainsi que leurs abords, sont écartés des échantillons d'eux-mêmes. Les paysages (autres régions du ciel) utilisent le **Polynôme** du **Degré** choisi. **Force** (aussi dans Post-traitement) règle quelle part du dégradé trouvé est retirée : sur une grande nébuleuse ou galaxie qui remplit l'image, le modèle en prend une partie pour du fond et l'assombrit ; une force plus basse (p. ex. 50 %) en garde davantage. **Fisheye : seulement dans le cercle image** (pour un fisheye circulaire) mesure le modèle seulement dans le cercle image éclairé, trouvé automatiquement, et laisse l'extérieur sombre tel quel, pour que les coins noirs ne le faussent pas. |
 | **Calibration des couleurs** | **Auto** : rend le fond du ciel gris neutre et l'étoile moyenne blanche. **Manuel** : sur le résultat, tracez **▭ Zone de fond** sur du ciel vide et **▭ Référence blanche** sur ce qui doit être blanc en moyenne (un champ d'étoiles, une galaxie, une étoile semblable au Soleil) ; **Température** et **Teinte** ajustent en plus. Sans zones, seules température et teinte s'appliquent. |
 | **Réduire le bruit chromatique** | Supprime les points et taches de couleur : réduction du bruit par ondelettes sur les couches de couleur seulement, la luminosité reste exactement la même. |
 | **Pollution lumineuse** | **Ciel profond** : enlève une lueur lisse. **Irrégulière** : suit la lueur tuile par tuile (dômes de lumière des villes en grand-angle). **Intensité** règle la quantité retirée. Corrigez d'abord le vignetage (flats), sinon c'est pire. |
@@ -1121,13 +1148,14 @@ Les étapes s'exécutent toujours dans cet ordre, de haut en bas à gauche :
 | Section | Effet |
 |---|---|
 | **Rotation et recadrage** | ⟲ ⟳ quarts de tour, **Miroir**, **Rotation (°)** de n'importe quel angle (fin près de 0°, comme lacet/tangage/roulis dans l'assemblage), **Supprimer les coins vides** après la rotation, recadrage de chaque côté ou recadrage à une forme (3:2, 4:3, 16:9, 4:5, 1:1, 2:1). |
-| **Étirement** (données linéaires) | D'abord **Extraction du fond** et **Calibration des couleurs** (toutes deux facultatives, sur les données linéaires), puis la méthode d'étirement (ci-dessous). |
-| **Balance des blancs** | Sur la lumière linéaire, avant l'étirement. **◎ Mesurer le gris**, puis tracez un rectangle sur quelque chose qui doit être neutre (fond du ciel, un nuage) : les multiplicateurs de couleur en sont déduits. **Fond neutre** rend gris la moitié la plus sombre. **Température** et **Teinte** affinent. Les images finies sont sorties de leur courbe sRGB pour cela puis y sont remises, la balance est donc juste à toutes les luminosités. |
-| **Lumière** | **Exposition (EV)**, **Contraste**, **Hautes lumières** (vers 75 %), **Tons moyens** (50 %), **Ombres** (25 %), **Blancs** et **Noirs** (les extrémités), comme dans les éditeurs photo. |
+| **Fisheye** | Pour un fisheye circulaire. **◯ Trouver le cercle** trouve le cercle image éclairé (coins sombres autour) ; **✎ Tracer le cercle** : appuyez au centre du cercle et faites glisser jusqu'à son bord. Un contour jaune le montre. Hors du cercle, aucun masque ni rendu ne s'applique, et l'extraction du fond, la calibration des couleurs et l'étirement automatique ne mesurent qu'à l'intérieur, pour que les coins noirs ne les faussent pas. **Noir hors du cercle** rend le reste noir (bruit, lueur, le bord de l'objectif). **Désactivé** applique de nouveau tout à l'image entière. |
+| **Étirement** (données linéaires) | D'abord **Extraction du fond** et **Calibration des couleurs** (toutes deux facultatives, sur les données linéaires), puis la méthode d'étirement (ci-dessous). L'extraction du fond a deux modèles : **Polynôme**, une surface lisse pour les paysages, et **RBF**, une surface souple passant par des échantillons sur toute l'image, qui suit une pollution lumineuse inégale, pour les images entièrement de ciel (ciel profond, ou un fisheye en mode fisheye). |
+| **Balance des blancs** | Sur la lumière linéaire, avant l'étirement. **◎ Mesurer le gris**, puis tracez un rectangle sur quelque chose qui doit être neutre (fond du ciel, un nuage) : les multiplicateurs de couleur en sont déduits. **Fond neutre** rend gris la moitié la plus sombre. **Température** et **Teinte** (−100 … 100) corrigent les dominantes, des légères aux fortes : la température suit les couleurs de la lumière de 2 000 K (lampes au sodium, à −100) à 25 000 K (à 100). Cochez **K** pour la régler en kelvins : la couleur de la lumière pour laquelle l'image est corrigée, p. ex. 3200 K neutralise la lumière des lampes à incandescence et 6500 K ne change rien (le choix vaut pour tous les onglets). Les images finies sont sorties de leur courbe sRGB pour cela puis y sont remises, la balance est donc juste à toutes les luminosités. |
+| **Lumière** | **Exposition (EV)**, **Contraste**, **Hautes lumières** (vers 75 %), **Tons moyens** (50 %), **Ombres** (25 %), **Blancs** et **Noirs** (les extrémités), comme dans les éditeurs photo. **Texture** fait ressortir la structure fine (roche, herbe, le grain de la Voie lactée) ou la lisse ; **Clarté** règle le contraste des grandes formes dans les tons moyens (bandes de poussière, nuages) ; **Correction du voile** retire le voile et la lueur de la pollution lumineuse, ou ajoute du voile quand on la baisse. Des valeurs fortes assombrissent beaucoup un voile léger : vérifiez ensuite la couleur du ciel. |
 | **Courbes** | Une courbe pour toutes les couleurs (**RVB**) et une pour chacune : **Rouge**, **Vert**, **Bleu**. Cliquez pour ajouter un point, faites-le glisser pour le déplacer, clic droit pour le retirer. L'histogramme derrière la courbe est celui de ce qui y entre. Un • marque les courbes modifiées. |
 | **Couleur** | **Saturation** (0 = noir et blanc) et **Vibrance** (les couleurs ternes plus que les vives). |
-| **Détail** | **Réduction du bruit** (lisse les zones unies, garde contours et étoiles), **Bruit chromatique**, **Réduction des étoiles** (étoiles plus petites), **Netteté** et son rayon. Les rayons sont en pixels de l'image entière, l'aperçu correspond donc au résultat enregistré. |
-| **Ciel et premier plan** | Des rendus propres au ciel et au premier plan, en plus de tout ce qui précède, à travers un masque (voir plus bas). |
+| **Détail** | **Réduction du bruit** (lisse les zones unies, garde contours et étoiles), **Bruit chromatique**, **Réduction des étoiles** (étoiles plus petites), **Netteté** (0–5) et son rayon (0,5–10 px). Les rayons sont en pixels de l'image entière, l'aperçu correspond donc au résultat enregistré. |
+| **Ciel et premier plan** | Des rendus propres au ciel et au premier plan, en plus de tout ce qui précède, à travers un masque (voir plus bas). Les **Masques 3**, **4** et **5** ajoutent des rendus propres là où vous les peignez. |
 
 **Méthodes d'étirement :**
 
@@ -1176,17 +1204,28 @@ images, p. ex. les panneaux d'un panorama.
 **Ciel et premier plan** (fermé au départ) : un paysage sous les étoiles
 demande souvent de traiter les deux différemment, p. ex. moins de bruit et des
 étoiles plus petites dans le ciel, un premier plan plus clair et plus chaud.
-Peignez le masque avec **✎ Peindre** (bouton gauche = ciel, bouton droit =
-premier plan, molette = taille du pinceau) ou laissez **◎ Détecter le ciel** le
-trouver (ciel en haut ; corrigez-le au pinceau ; pour un fisheye circulaire,
-utilisez **◯ Cercle fisheye**, chapitre 10), avec **Tout le ciel**,
-**Inverser** et **Vider** pour recommencer. Choisissez ensuite **Ciel** ou
-**Premier plan** et réglez sa lumière, sa température, sa couleur et son
-détail. **Bord doux** fond les deux rendus à la frontière ; **Montrer le
-masque** teinte le ciel en bleu et le premier plan en orange (toujours affiché
-en peignant). Le masque est posé sur l'image elle-même, il reste donc en place
+Le masque fonctionne comme un masque de calque dans GIMP ou Photoshop : chaque
+point peut aller du premier plan (0) au ciel (1) en passant par le gris (les
+deux rendus mélangés). Peignez-le avec **✎ Peindre** (bouton gauche = vers le
+ciel, bouton droit = vers le premier plan, molette = taille du pinceau) ou
+laissez **◎ Détecter le ciel** le trouver (ciel en haut ; corrigez-le au
+pinceau ; pour un fisheye circulaire, utilisez **◯ Cercle fisheye**, chapitre
+10), avec **Tout le ciel**, **Inverser** et **Vider** pour recommencer. Le
+pinceau a une **taille**, une **douceur** (la part de son rayon qui s'estompe :
+0 = bord dur, 100 = doux dès le centre ; le cercle intérieur du contour montre
+le cœur dur) et une **force** (jusqu'où un trait déplace le masque : à 50 %, un
+trait rend le premier plan à moitié ciel ; repasser au même endroit dans un
+même trait ne s'additionne pas, un nouveau trait si). Des traits doux et
+faibles mélangent les rendus là où ciel et terre se rejoignent
+progressivement, p. ex. une lueur sur l'horizon. Choisissez ensuite **Ciel**
+ou **Premier plan** et réglez sa lumière, sa température, sa couleur et son
+détail. **Montrer le masque** teinte le ciel en bleu, le premier plan en
+orange et les gris entre les deux en mélange (toujours affiché en
+peignant). Le masque est posé sur l'image elle-même, il reste donc en place
 quand vous tournez ou recadrez. Le fichier enregistré reçoit les mêmes rendus ;
 un • après le nom de la section indique qu'ils sont utilisés.
+
+Les **masques 3, 4 et 5** (dans la même section, à côté de Ciel et Premier plan) sont vides au départ et ne couvrent rien tant que vous ne les peignez pas. Chacun a son propre rendu, appliqué en plus des rendus de l'image entière, du ciel et du premier plan, seulement là où il est peint : p. ex. pour corriger un mauvais dégradé à l'horizon ou éclaircir un arbre. Choisissez le masque à **Régler :**, peignez-le avec le même pinceau (bouton gauche = où son rendu s'applique, bouton droit = effacer) et réglez son rendu ; **Remplir** couvre toute l'image, **Vider** le vide. **Montrer le masque** teinte le masque 3 en magenta, le masque 4 en vert et le masque 5 en rouge. En mode fisheye, aucun masque ne s'applique hors du cercle.
 
 **↶ Annuler** et **↷ Rétablir** (Ctrl+Z, Ctrl+Y ou Ctrl+Maj+Z) reculent et
 avancent dans les modifications ; un glissement de curseur ou un coup de
@@ -1266,18 +1305,18 @@ pour **Toute l'image**, le **Ciel** et le **Premier plan**. Ciel et premier plan
 s'ajoutent au rendu de toute l'image, seulement dans leur partie du masque ; •
 marque les parties modifiées. L'image choisie montre le rendu (**Montrer le
 rendu** ; désactivé, l'image est montrée telle quelle). L'anti-scintillement et
-le mouvement de caméra n'apparaissent que dans la vidéo.
+le mouvement de caméra n'apparaissent que dans la vidéo. Les **Masques 3**, **4** et **5** ajoutent des rendus propres là où vous les peignez (vides au départ), p. ex. pour corriger un dégradé à l'horizon ; **Montrer le masque** les teinte en magenta, vert et rouge.
 
 **Masque :** comme dans Post-traitement (chapitre 9) : **✎ Peindre**,
-**◎ Détecter le ciel**, **Tout le ciel**, **Inverser**, **Vider**, **Bord doux**,
-**Montrer le masque**. Un seul masque sert à toutes les images, car sur
+**◎ Détecter le ciel**, **Tout le ciel**, **Inverser**, **Vider**, la taille, la
+douceur et la force du pinceau, **Montrer le masque**. Un seul masque sert à toutes les images, car sur
 trépied le premier plan ne bouge pas.
 
 Pour un timelapse du ciel entier avec un fisheye circulaire pointé vers le
 haut, **◯ Cercle fisheye** trouve le cercle image éclairé et fait du ciel un
 disque en son milieu ; l'anneau autour (horizon, arbres, lumières) est le
 premier plan. **Cercle du ciel** règle quelle part du rayon du cercle est le
-ciel, et un grand **Bord doux** (jusqu'à 25 %) fait de la frontière un dégradé
+ciel, et **Bord du cercle** (% de son rayon) fait de la frontière un dégradé
 radial. Corrigez le reste au pinceau, p. ex. un télescope ou une personne qui
 entre dans le ciel.
 
@@ -1413,7 +1452,7 @@ dessous indique la taille en pixels (après un aperçu). Les boutons ¼, ½,
 complet et 2× sont des raccourcis. 100 % garde tout le détail ; les RAW chargés
 avec **RAW en demi-taille** sont relus en taille réelle à l'enregistrement, ce
 qui demande plus de temps et de mémoire. 50 % ou 25 % donnent vite un fichier
-plus petit ; au-delà de 100 %, on agrandit (sans nouveau détail).
+plus petit ; au-delà de 100 %, on agrandit (sans nouveau détail). Sous 100 %, chaque pixel du panorama est la moyenne des pixels des photos qu'il couvre : un panorama plus petit est donc aussi moins bruité, pas seulement plus petit. Une vue Mercator ou cylindrique agrandit toutefois le ciel vers le haut : en haut, les photos sont montrées à leur taille ou plus grandes même à 25–50 %, le ciel n'y devient donc pas plus lisse.
 
 Sous la taille, une estimation indique la mémoire nécessaire à
 l'enregistrement et la taille possible du fichier, à côté de ce qui est libre.
@@ -1544,7 +1583,11 @@ panocli run pano.panoproj -o pano.tif                     # un projet préparé 
 dégradés par photo, `--no-gradients` sans), ou `--corners EV` à la main ;
 `--crop` (recadrage automatique) ; `--fill` (remplir les zones vides) ;
 `--size POURCENT` ; `--no-solve` (sans résolution astrométrique). `--pairs` affiche chaque paire d'images : points appariés, inliers, et si elle a été acceptée ou pourquoi pas. Un projet
-garde ses appariements ; `--rematch` apparie de nouveau. Les données de l'appareil (EXIF) des photos vont dans le panorama : `--no-exif` les omet, `--gps` garde aussi la position GPS (`finish` accepte les deux mêmes options ; les cases de la fenêtre ne comptent pas ici).
+garde ses appariements et ses réglages (une option donnée ne change que le sien) ; `--rematch` apparie de nouveau. Les données de l'appareil (EXIF) des photos vont dans le panorama : `--no-exif` les omet, `--gps` garde aussi la position GPS (`finish` accepte les deux mêmes options ; les cases de la fenêtre ne comptent pas ici).
+
+`--pre-ev EV`, `--pre-temperature X` (−100…100, ou en kelvins : `5500K`), `--pre-tint X`,
+`--pre-noise N`, `--pre-color-noise N` (0…1) et `--pre-gradient` pré-retouchent
+chaque photo avant l'assemblage (voir [Pré-retouche des photos](#41-images)) ; les groupes d'un projet gardent la leur.
 
 **Empilement d'étoiles :**
 
@@ -1563,7 +1606,7 @@ normalisation, l'extraction du fond (`--bgx`, `--bg-model rbf`,
 filtres : `--filter 1=Ha` (une roue à filtres qui n'écrit que sa position),
 `--palette SHO`, `--strength SII=2`, `--green`, `--magenta`,
 `--cal OIII:flats=Ha` (la calibration d'un filtre prise d'un autre),
-`--plain` (les empilements seuls, sans image couleur). `--ignore-orientation` empile les images telles que le capteur les a enregistrées. Le rapport des images
+`--plain` (les empilements seuls, sans image couleur). `--ignore-orientation` empile les images telles que le capteur les a enregistrées. Les options données avec `--preset` modifient le préréglage, dans n'importe quel ordre (`--preset milky-way --mode accumulation` accumule). Le rapport des images
 et le journal du traitement s'affichent à la fin. `panostack` est la même
 commande (`panostack OPTIONS LIGHTS…`).
 
@@ -1582,6 +1625,8 @@ donné après `=`. `--preset` utilise un préréglage enregistré dans l'onglet
 Post-traitement ; `--look FICHIER` lit un fichier de préréglage. Le format du
 timelapse suit le nom de sortie (`.mp4`, `.webm`, `.gif`, sinon des images
 numérotées) ; MP4 et WebM demandent ffmpeg.
+
+Autres options de `finish` : `--texture`, `--clarity` et `--dehaze` (−1 … 1), `--temperature` (−100 … 100, ou en kelvins comme `3200K`) et `--tint` (−100 … 100), `--sharpen` (0 … 5) avec `--sharpen-radius`, `--bg-rbf` (le modèle RBF pour `--bgx`), et `--fisheye` pour le mode fisheye : sans valeur, le cercle image est trouvé dans l'image, ou donnez-le sous la forme `CX,CY,R` (fractions de la largeur) ; `--fisheye-black` rend l'extérieur noir. Pour l'empilement, `--bg-fisheye` mesure le fond seulement dans le cercle image.
 
 **Moins de mémoire :** un serveur, un ordinateur partagé ou un conteneur
 peuvent donner au programme moins de mémoire que la machine n'en a. Les

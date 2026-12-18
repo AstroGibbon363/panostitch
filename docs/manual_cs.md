@@ -190,8 +190,7 @@ Linuxu, `~/Library/Application Support/panostitch` na macOS,
   s přiblížením, **překryvy**, **✂ Ořez**, **✐ Masky snímků**, **◧ Doplnit
   prázdná místa**, **⊕ Mřížka oblohy**, zpět a znovu.
 - **Pravý sloupec:** krok 3 (projekce), krok 4 (skládání) a krok 5 (roztažení;
-  v režimu Noc bez Jednoduchého), pak formát, výstupní velikost, náhled a
-  uložení.
+  v režimu Noc), pak formát, výstupní velikost, náhled a uložení.
 - **Červený stavový řádek** (pod náhledem): co program dělá, výsledky a chybová
   hlášení.
 
@@ -281,6 +280,30 @@ Značky v seznamu:
 
 Výsledky párování zůstanou zachované, když snímky přeřadíte nebo odstraníte
 jiné snímky. Párovat znovu tedy nemusíte.
+
+**Předúpravy fotek** (oddíl pod seznamem snímků) upraví fotky před sešitím,
+jako by to udělal RAW konvertor: velmi tmavé nebo nerovnoměrné snímky se lépe
+spárují i prolnou, když je nejdřív zesvětlíte a vyčistíte (jako u Sequatoru, kde
+často pomohlo upravit snímky nejdřív v Lightroomu). Úpravy platí pro všechny
+fotky, nebo pro skupiny fotek s vlastním nastavením.
+
+| Ovládací prvek | Co dělá |
+|---|---|
+| **Upravit** | Fotky, které nastavují prvky níže: **Všechny fotky** (když existují skupiny, **Ostatní fotky**: ty, které nejsou v žádné skupině) nebo skupina. **Vybrat její fotky** je vybere v seznamu. |
+| **✚ Skupina z výběru** | Nová skupina z fotek vybraných v seznamu. Fotka je nanejvýš v jedné skupině. |
+| **Skupiny podle řad** | Skupina pro každou řadu panoramatu, shora, zjištěná podle toho, kam spárované fotky míří (nejdřív spárujte). Řady u obzoru pak mohou dostat jinou expozici nebo vyvážení bílé než řada u zenitu. |
+| **Smazat skupinu** | Její fotky se vrátí mezi ostatní. |
+| **Expozice (EV)** | Světlejší nebo tmavší, v EV (na lineárním světle). |
+| **Teplota**, **Odstín** | Vyvážení bílé jako v Dodatečných úpravách (v kelvinech se zaškrtávátkem **K**). |
+| **Redukce šumu**, **Barevný šum** | Sníží jasový a barevný šum fotky. |
+| **odstranit gradient oblohy** | (Režim Noc) Světelné znečištění nebo měsíční svit přes oblohu každé fotky se vyrovná. Obloha se najde sama; fotky bez oblohy zůstanou, jak jsou. |
+| **Použít na N fotek** | Znovu načte fotky, jejichž předúprava se změnila, a předupraví je. Jejich body se při dalším párování najdou znovu; párování zůstanou. |
+
+Dokud je oddíl otevřený, vybraná fotka ukazuje předúpravu ještě před použitím
+(ve velikosti obrazovky). Předúpravy dostanou i fotky přidané později, otevřený
+projekt a soubory RAW načtené znovu v plné velikosti pro uložení; projekt si
+skupiny pamatuje. Kde předúprava mění expozici nebo vyvážení bílé fotky, její
+korekce jasu začne znovu: pokud jste použil **◌ Vinětace**, klikněte na ni znovu.
 
 ### 4.2 Krok 1: Význačné body (Features)
 
@@ -588,7 +611,7 @@ zveřejněním to zkontrolujte a tam, kde na tom záleží (soutěže, věda), t
 
 ### 4.6 Krok 5: Roztažení histogramu (Stretch)
 
-Tento krok se ukazuje v režimu Noc, když je **Jednoduchý** vypnutý.
+Tento krok se ukazuje v režimu Noc (i se zapnutým **Jednoduchým**).
 
 Astronomické snímky (a tmavé převody RAW) jsou obvykle **lineární**: zajímavé
 detaily leží v nejtmavších několika procentech rozsahu jasu a snímek vypadá
@@ -910,7 +933,7 @@ result…** uloží znovu.
 
 | Nastavení | Co dělá |
 |---|---|
-| **Extrakce pozadí** | Odečte hladký model pozadí oblohy (přechody od světelného znečištění, Měsíce, vinětace); obloha si ponechá průměrnou úroveň. Pro **Celou oblohu** (deep sky) může být **Model** **RBF**: pružná plocha proložená vzorkovacími čtverci oblohy, která zvládne několik září nebo jasný roh, na což polynom nestačí; **Vzorků na řádek** (čtverce podél delší strany) a **Vyhlazení** určují, jak těsně plocha sleduje pozadí; **Tolerance mřížky** určuje, jak moc smí čtverec vyčnívat, než se počítá za objekt (vyšší ponechá víc), a **Zobrazit vzorky** je vyznačí na výsledku (zelená použito, červená vynecháno). Hvězdy, galaxie, mlhoviny a Mléčná dráha i okolí kolem nich se ze vzorků vynechají samy. Krajinky (ostatní oblasti oblohy) používají **Polynom** zvoleného **Stupně**. **Síla** (také v Dodatečných úpravách) určuje, kolik z nalezeného přechodu se odebere: u velké mlhoviny nebo galaxie přes celý snímek vezme model její část za pozadí a ztmaví ji; nižší síla (např. 50 %) jí víc zachová. |
+| **Extrakce pozadí** | Odečte hladký model pozadí oblohy (přechody od světelného znečištění, Měsíce, vinětace); obloha si ponechá průměrnou úroveň. Pro **Celou oblohu** (deep sky) může být **Model** **RBF**: pružná plocha proložená vzorkovacími čtverci oblohy, která zvládne několik září nebo jasný roh, na což polynom nestačí; **Vzorků na řádek** (čtverce podél delší strany) a **Vyhlazení** určují, jak těsně plocha sleduje pozadí; **Tolerance mřížky** určuje, jak moc smí čtverec vyčnívat, než se počítá za objekt (vyšší ponechá víc), a **Zobrazit vzorky** je vyznačí na výsledku (zelená použito, červená vynecháno). Hvězdy, galaxie, mlhoviny a Mléčná dráha i okolí kolem nich se ze vzorků vynechají samy. Krajinky (ostatní oblasti oblohy) používají **Polynom** zvoleného **Stupně**. **Síla** (také v Dodatečných úpravách) určuje, kolik z nalezeného přechodu se odebere: u velké mlhoviny nebo galaxie přes celý snímek vezme model její část za pozadí a ztmaví ji; nižší síla (např. 50 %) jí víc zachová. **Fisheye: jen uvnitř obrazového kruhu** (pro kruhové rybí oko) měří model jen uvnitř osvětleného obrazového kruhu, který se najde sám, a tmavé okolí nechá, jak je, takže ho černé rohy neohnou. |
 | **Kalibrace barev** | **Auto**: pozadí oblohy bude neutrálně šedé a průměrná hvězda bílá. **Ruční**: na výsledku natáhněte **▭ Oblast pozadí** přes prázdnou oblohu a **▭ Bílá reference** přes něco, co má být v průměru bílé (pole hvězd, galaxie, hvězda podobná Slunci); **Teplota** a **Odstín** doladí navíc. Bez oblastí platí jen teplota a odstín. |
 | **Snížit barevný šum** | Odstraní barevné tečky a skvrny: vlnková redukce šumu jen na barevných složkách, jas zůstane přesně jako byl. |
 | **Světelné znečištění** | **Deep sky**: odstraní hladkou záři. **Nerovnoměrné**: sleduje záři po dlaždicích (kopule světla měst na širokoúhlých snímcích). **Síla** určuje, kolik se odstraní. Nejdřív opravte vinětaci (vinětační snímky), jinak se zhorší. |
@@ -1043,13 +1066,14 @@ Kroky běží vždy v tomto pořadí, vlevo shora dolů:
 | Oddíl | Co dělá |
 |---|---|
 | **Otočit a oříznout** | ⟲ ⟳ otočení o 90°, **Zrcadlit** (zrcadlení), **Otočit** o libovolný úhel (jemné u 0°, jako Yaw/Pitch/Roll ve spojování), **Odříznout prázdné rohy** (odříznout prázdné rohy po otočení), ořez z každé strany nebo na tvar (3:2, 4:3, 16:9, 4:5, 1:1, 2:1). |
-| **Roztažení** (lineární data) | Nejdřív **Extrakce pozadí** a **Kalibrace barev** (obojí volitelné, na lineárních datech), potom metoda roztažení (viz níže). |
-| **Vyvážení bílé** | Na lineárním světle, před roztažením. **◎ Vzorek šedé**, potom táhněte obdélník přes něco, co má být neutrální (pozadí oblohy, mrak): podle něj se nastaví násobitele barev. **Neutrální pozadí** udělá tmavší polovinu šedou. **Teplota** a **Odstín** doladí. Hotové snímky se kvůli tomu vyjmou z křivky sRGB a pak do ní vrátí, takže vyvážení sedí v každém jasu. |
-| **Světlo** | **Expozice** (EV), **Kontrast**, **Světla** (kolem 75 %), **Středy** (50 %), **Stíny** (25 %), **Bílé** a **Černé** (krajní body), jako ve fotoeditorech. |
+| **Fisheye** | Pro kruhové rybí oko. **◯ Najít kruh** najde osvětlený obrazový kruh (tmavé rohy kolem); **✎ Nakreslit kruh**: stiskněte ve středu kruhu a táhněte k jeho okraji. Ukáže ho žlutý obrys. Mimo kruh neplatí žádná maska ani vzhled a extrakce pozadí, kalibrace barev i automatické roztažení měří jen uvnitř, takže je černé rohy nepokazí. **Černá mimo kruh** udělá zbytek černým (šum, záře, okraj objektivu). **Vypnuto** vrátí vše na celý snímek. |
+| **Roztažení** (lineární data) | Nejdřív **Extrakce pozadí** a **Kalibrace barev** (obojí volitelné, na lineárních datech), potom metoda roztažení (viz níže). Extrakce pozadí má dva modely: **Polynom**, hladkou plochu pro krajiny, a **RBF**, pružnou plochu vedenou vzorky po celém snímku, která sleduje nerovnoměrný světelný smog; pro snímky, které jsou celé obloha (deep sky nebo fisheye v režimu fisheye). |
+| **Vyvážení bílé** | Na lineárním světle, před roztažením. **◎ Vzorek šedé**, potom táhněte obdélník přes něco, co má být neutrální (pozadí oblohy, mrak): podle něj se nastaví násobitele barev. **Neutrální pozadí** udělá tmavší polovinu šedou. **Teplota** a **Odstín** (−100 … 100) opraví nádech od slabého po silný: teplota sleduje barvy světla od 2 000 K (sodíkové lampy, na −100) po 25 000 K (na 100). Zaškrtnutím **K** ji nastavíte v kelvinech: barva světla, na kterou se snímek opraví, např. 3200 K zneutralizuje světlo žárovek a 6500 K nic nemění (volba platí pro všechny karty). Hotové snímky se kvůli tomu vyjmou z křivky sRGB a pak do ní vrátí, takže vyvážení sedí v každém jasu. |
+| **Světlo** | **Expozice** (EV), **Kontrast**, **Světla** (kolem 75 %), **Středy** (50 %), **Stíny** (25 %), **Bílé** a **Černé** (krajní body), jako ve fotoeditorech. **Textura** zvýrazní jemné struktury (skála, tráva, zrnitost Mléčné dráhy), nebo je vyhladí; **Čistota** nastaví kontrast větších tvarů ve středních tónech (prachové pásy, mraky); **Odstranit opar** odstraní opar a záři světelného smogu, nebo opar přidá, když ho snížíte. Silné hodnoty slabý opar hodně ztmaví, pak zkontrolujte barvu oblohy. |
 | **Křivky** | Jedna křivka pro všechny barvy (**RGB**) a po jedné pro **Červená**, **Zelená**, **Modrá**. Kliknutím přidáte bod, tažením ho posunete, pravým tlačítkem odeberete. Histogram za křivkou je histogram toho, co do ní vstupuje. • označuje změněné křivky. |
 | **Barvy** | **Sytost** (0 = černobílé) a **Živost** (mdlé barvy víc než sytré). |
-| **Detaily** | **Redukce šumu** (vyhladí plochá místa, zachová hrany a hvězdy), **Barevný šum**, **Zmenšení hvězd** (menší hvězdy), **Doostřit** a jeho poloměr. Poloměry jsou v pixelech celého snímku, takže náhled odpovídá uloženému výsledku. |
-| **Obloha a popředí** | Vlastní vzhled pro oblohu a pro popředí, navíc ke všemu výše, přes masku (viz níže). |
+| **Detaily** | **Redukce šumu** (vyhladí plochá místa, zachová hrany a hvězdy), **Barevný šum**, **Zmenšení hvězd** (menší hvězdy), **Doostřit** (0–5) a jeho poloměr (0,5–10 px). Poloměry jsou v pixelech celého snímku, takže náhled odpovídá uloženému výsledku. |
+| **Obloha a popředí** | Vlastní vzhled pro oblohu a pro popředí, navíc ke všemu výše, přes masku (viz níže). **Maska 3**, **4** a **5** přidají vlastní vzhledy tam, kde je namalujete. |
 
 **Metody roztažení:**
 
@@ -1094,15 +1118,25 @@ několika snímkům stejný vzhled, např. dílům panoramy.
 
 **Obloha a popředí** (obloha a popředí; na začátku zavřené): krajina pod
 hvězdami často potřebuje obě části upravit jinak, např. méně šumu a menší
-hvězdy na obloze, světlejší a teplejší popředí. Masku namalujte pomocí
-**✎ Malovat** (levé tlačítko = obloha, pravé = popředí, kolečko myši = velikost
-štětce) nebo ji nechte najít **◎ Rozpoznat oblohu** (obloha nahoře; opravte ji
-štětcem; pro kruhové rybí oko **◯ Kruh fisheye**, kapitola 10); **Celá obloha**, **Invertovat** a **Vymazat** začnou znovu. Pak zvolte
-**Obloha** nebo **Popředí** a nastavte jejich světla, teplotu, barvy a
-detail. **Měkký okraj** prolne oba vzhledy na hranici; **Ukázat masku** obarví
-oblohu modře a popředí oranžově (při malování vždy). Maska leží na samotném
+hvězdy na obloze, světlejší a teplejší popředí. Maska funguje jako maska vrstvy
+v GIMPu nebo Photoshopu: každé místo může být cokoli od popředí (0) přes šedou
+(oba vzhledy smíchané) po oblohu (1). Namalujte ji pomocí **✎ Malovat** (levé
+tlačítko = k obloze, pravé = k popředí, kolečko myši = velikost štětce) nebo ji
+nechte najít **◎ Rozpoznat oblohu** (obloha nahoře; opravte ji štětcem; pro
+kruhové rybí oko **◯ Kruh fisheye**, kapitola 10); **Celá obloha**,
+**Invertovat** a **Vymazat** začnou znovu. Štětec má **velikost**, **měkkost**
+(jaká část poloměru slábne: 0 = tvrdý okraj, 100 = měkký už od středu; vnitřní
+kruh obrysu ukazuje tvrdé jádro) a **sílu** (jak daleko jeden tah masku posune:
+při 50 % udělá tah z popředí napůl oblohu; opakované přejetí v jednom tahu se
+nesčítá, nový tah ano). Měkkými, slabými tahy prolnete vzhledy tam, kde obloha
+a krajina přecházejí pozvolna, např. záře nad obzorem. Pak zvolte **Obloha**
+nebo **Popředí** a nastavte jejich světla, teplotu, barvy a detail. **Ukázat
+masku** obarví oblohu modře, popředí oranžově a šedé mezi nimi (při malování
+vždy). Maska leží na samotném
 snímku, takže při otočení nebo ořezu zůstane na místě. Uložený soubor dostane
 stejné úpravy; • za názvem oddílu ukazuje, že se používají.
+
+**Masky 3, 4 a 5** (ve stejné sekci, vedle Oblohy a Popředí) jsou zprvu prázdné a nepokrývají nic, dokud je nenamalujete. Každá má vlastní vzhled, který platí navíc ke vzhledům celého snímku, oblohy a popředí, jen tam, kde je namalovaná: např. pro opravu špatného přechodu u obzoru nebo zesvětlení jednoho stromu. Masku vyberte u **Upravit:**, namalujte ji stejným štětcem (levé tlačítko = kde platí její vzhled, pravé = gumovat) a nastavte její vzhled; **Vyplnit** pokryje celý snímek, **Vymazat** ji vyprázdní. **Ukázat masku** obarví masku 3 purpurově, masku 4 zeleně a masku 5 červeně. V režimu fisheye neplatí mimo kruh žádná maska.
 
 **↶ Zpět** a **↷ Znovu** (Ctrl+Z, Ctrl+Y nebo Ctrl+Shift+Z) vracejí a
 opakují změny; tažení posuvníku nebo tah štětcem je jeden krok a popisek
@@ -1173,17 +1207,17 @@ odstín, sytost, živost), zvlášť pro **Celý snímek**, **Obloha**
 (oblohu) a **Popředí**. Obloha a popředí se přidávají k vzhledu
 celého snímku, jen ve své části masky; • označuje změněné části. Vybraný
 snímek ukazuje vzhled (**Ukázat vzhled**; vypnuto = snímek tak, jak je).
-Odstranění blikání a pohyb kamery jsou vidět jen ve videu.
+Odstranění blikání a pohyb kamery jsou vidět jen ve videu. **Maska 3**, **4** a **5** přidají vlastní vzhledy tam, kde je namalujete (zprvu prázdné), např. pro opravu přechodu u obzoru; **Ukázat masku** je obarví purpurově, zeleně a červeně.
 
 **Maska:** jako v Dodatečných úpravách (kapitola 9): **✎ Malovat**,
-**◎ Rozpoznat oblohu**, **Celá obloha**, **Invertovat**, **Vymazat**, **Měkký okraj**,
-**Ukázat masku**. Jedna maska platí pro všechny snímky, protože na stativu se
+**◎ Rozpoznat oblohu**, **Celá obloha**, **Invertovat**, **Vymazat**, velikost,
+měkkost a síla štětce, **Ukázat masku**. Jedna maska platí pro všechny snímky, protože na stativu se
 popředí nehýbe.
 
 Pro celooblohový timelapse s kruhovým rybím okem namířeným nahoru najde
 **◯ Kruh fisheye** osvětlený obrazový kruh a oblohou udělá kotouč uprostřed;
 prstenec kolem (obzor, stromy, světla) je popředí. **Kruh oblohy** nastaví,
-kolik poloměru kruhu je obloha, a velká hodnota **Měkký okraj** (až 25 %) udělá
+kolik poloměru kruhu je obloha, a **Okraj kruhu** (% jeho poloměru) udělá
 z hranice radiální přechod. Zbytek opravte štětcem, např. dalekohled nebo
 člověka, který zasahuje do oblohy.
 
@@ -1313,7 +1347,7 @@ v % plného rozlišení fotoaparátu; řádek pod ním ukazuje velikost v pixele
 (po náhledu). Tlačítka ¼, ½, full a 2× jsou rychlá volba. 100 % zachová
 všechen detail; soubory RAW načtené s **poloviční velikost** se při ukládání načtou
 znovu v plné velikosti, takže to trvá déle a potřebuje víc paměti. 50 % nebo
-25 % dají rychle menší soubor, nad 100 % se zvětšuje (bez nového detailu).
+25 % dají rychle menší soubor, nad 100 % se zvětšuje (bez nového detailu). Pod 100 % je každý pixel panoramy průměrem pixelů snímku, které pokrývá, takže menší panorama má i méně šumu, není jen menší. Mercator nebo válcové zobrazení ale oblohu směrem nahoru zvětšuje: vysoko jsou snímky i při 25–50 % ve své velikosti nebo větší, takže tam obloha hladší nebude.
 
 Pod velikostí je odhad, kolik paměti uložení potřebuje a jak velký může být
 soubor, vedle volného místa. Když se nevejde, zbarví se oranžově (⚠); po
@@ -1435,8 +1469,12 @@ z [Projekcí](#6-projekce) (např. `cylindrical`, `fisheye`, `little_planet`);
 ve stupních; `--auto-horizon`; `--vignetting` (s přechody v každé fotce,
 `--no-gradients` bez nich), nebo `--corners EV` ručně; `--crop`
 (automatický ořez); `--fill` (vyplnit prázdná místa); `--size PROCENTA`;
-`--no-solve` (bez astrometrie). `--pairs` vypíše každou dvojici snímků: spárované body, inliery a zda byla přijata, nebo proč ne. Projekt si ponechá svá párování; `--rematch`
+`--no-solve` (bez astrometrie). `--pairs` vypíše každou dvojici snímků: spárované body, inliery a zda byla přijata, nebo proč ne. Projekt si ponechá svá párování i nastavení (zadaná volba změní jen to své); `--rematch`
 páruje znovu. Do panoramatu jdou údaje fotoaparátu (EXIF) ze snímků: `--no-exif` je vynechá, `--gps` ponechá i polohu GPS (`finish` má tytéž dvě volby; zaškrtávací políčka okna tu neplatí).
+
+`--pre-ev EV`, `--pre-temperature X` (−100…100, nebo v kelvinech: `5500K`), `--pre-tint X`,
+`--pre-noise N`, `--pre-color-noise N` (0…1) a `--pre-gradient` předupraví každou
+fotku před sešitím (viz [Předúpravy fotek](#41-snímky-images)); skupiny projektu si nechají své.
 
 **Skládání hvězd:**
 
@@ -1454,7 +1492,7 @@ Všechna nastavení karty mají svou volbu: předvolby (`milky-way`, `trails`,
 a pro filtry: `--filter 1=Ha` (filtrové kolo, které zapisuje jen pozici),
 `--palette SHO`, `--strength SII=2`, `--green`, `--magenta`,
 `--cal OIII:flats=Ha` (kalibrace filtru od jiného), `--plain` (jen stacky,
-bez barevného obrázku). `--ignore-orientation` skládá snímky tak, jak je zaznamenal snímač. Na konci se vypíše přehled snímků a záznam postupu.
+bez barevného obrázku). `--ignore-orientation` skládá snímky tak, jak je zaznamenal snímač. Volby zadané s `--preset` předvolbu mění, v libovolném pořadí (`--preset milky-way --mode accumulation` sčítá). Na konci se vypíše přehled snímků a záznam postupu.
 `panostack` je tentýž příkaz (`panostack VOLBY SVĚTLA…`).
 
 **Spojení kanálů, dodatečné úpravy, timelapse:**
@@ -1472,6 +1510,8 @@ za `=`. `--preset` použije předvolbu uloženou v kartě Dodatečné úpravy;
 `--look SOUBOR` načte soubor předvolby. Formát timelapse se řídí názvem
 výstupu (`.mp4`, `.webm`, `.gif`, jinak číslované obrázky); MP4 a WebM
 potřebují ffmpeg.
+
+Další volby `finish`: `--texture`, `--clarity` a `--dehaze` (−1 … 1), `--temperature` (−100 … 100, nebo v kelvinech, např. `3200K`) a `--tint` (−100 … 100), `--sharpen` (0 … 5) s `--sharpen-radius`, `--bg-rbf` (model RBF pro `--bgx`) a `--fisheye` pro režim fisheye: bez hodnoty se obrazový kruh najde ve snímku, nebo ho zadejte jako `CX,CY,R` (zlomky šířky); `--fisheye-black` udělá okolí černým. Při skládání `--bg-fisheye` měří pozadí jen uvnitř obrazového kruhu.
 
 **Méně paměti:** server, sdílený počítač nebo kontejner může programu dát
 méně paměti, než stroj má. Limity kontejnerů (cgroups na Linuxu) se dodrží

@@ -206,6 +206,9 @@ pub struct StackConfig {
     pub cal_source: std::collections::HashMap<(channels::Filter, CalKind), CalSource>,
     /// How much of the background model is taken out (0…1; 1 = all).
     pub bg_strength: f64,
+    /// A circular fisheye: background extraction (and colour calibration) look
+    /// inside the image circle only (found automatically) and leave the outside alone.
+    pub bg_fisheye: bool,
     /// How the filters' stacks become one colour image.
     pub combine: channels::CombineCfg,
     /// Save the plain stacks only: no background extraction, colour work or
@@ -375,6 +378,7 @@ impl Default for StackConfig {
             combine: Default::default(),
             cal_source: Default::default(),
             bg_strength: 1.0,
+            bg_fisheye: false,
             plain: false,
         }
     }
@@ -2134,6 +2138,12 @@ pub fn apply_preset(c: &mut StackConfig, name: &str, fs: &[channels::Filter]) ->
     c.timelapse.0 = false;
     c.model = Model::Homography;
     c.distortion = Distortion::Off;
+    // What another preset may have set (Narrowband after Milky Way and back).
+    let d = StackConfig::default();
+    c.normalize = d.normalize;
+    c.bg_model = d.bg_model;
+    c.color_noise = d.color_noise;
+    c.frame_gradient = d.frame_gradient;
     match name {
         "Milky Way landscape" => {
             c.align_mode = AlignMode::Freeze;

@@ -189,8 +189,8 @@ macOS, `%APPDATA%\panostitch` en Windows.
   de imagen**, **◧ Rellenar zonas vacías**, **⊕ Cuadrícula celeste**, deshacer
   y rehacer.
 - **Columna derecha:** el paso 3 (proyección), el paso 4 (componer) y el paso 5
-  (estirado; en modo Noche sin Simple), luego el formato, el tamaño de salida,
-  la vista previa y el guardado.
+  (estirado; en modo Noche), luego el formato, el tamaño de salida, la vista
+  previa y el guardado.
 - **Línea de estado roja** (bajo la vista): qué está haciendo el programa,
   resultados y mensajes de error.
 
@@ -283,6 +283,31 @@ La lista marca cada entrada:
 
 Los resultados del emparejado se conservan al reordenar imágenes o quitar
 otras, así que no hay que volver a emparejar.
+
+**Preedición de fotos** (una sección bajo la lista de imágenes) corrige las fotos
+antes de unirlas, como lo haría un revelador RAW: las tomas muy oscuras o
+desiguales se emparejan y funden mejor si primero se aclaran y limpian (como con
+Sequator, donde editar antes las tomas en Lightroom solía ayudar). Las
+correcciones se aplican a todas las fotos o a grupos de fotos con ajustes propios.
+
+| Control | Qué hace |
+|---|---|
+| **Editar** | Las fotos que ajustan los controles de abajo: **Todas las fotos** (en cuanto hay grupos, **Otras fotos**: las que no están en ningún grupo) o un grupo. **Seleccionar sus fotos** las selecciona en la lista. |
+| **✚ Grupo desde la selección** | Un grupo nuevo con las fotos seleccionadas en la lista. Una foto está como mucho en un grupo. |
+| **Grupos por filas** | Un grupo por cada fila del panorama, desde arriba, según hacia dónde apuntan las fotos emparejadas (empareje primero). Así las filas cerca del horizonte pueden tener otra exposición o balance de blancos que la fila del cénit. |
+| **Eliminar grupo** | Sus fotos vuelven con las demás. |
+| **Exposición (EV)** | Más clara o más oscura, en pasos (sobre luz lineal). |
+| **Temperatura**, **Matiz** | Balance de blancos, como en Posprocesado (en kelvin con la casilla **K**). |
+| **Reducción de ruido**, **Ruido de color** | Reduce el ruido de luminancia y de color de la foto. |
+| **quitar el degradado del cielo** | (Modo Noche) La contaminación lumínica o la luz de la luna en el cielo de cada foto se iguala. El cielo se detecta solo; las fotos sin cielo quedan como están. |
+| **Aplicar a N foto(s)** | Vuelve a leer las fotos cuya preedición cambió y las preedita. Sus puntos se buscan de nuevo en el próximo emparejamiento; los emparejamientos se mantienen. |
+
+Mientras la sección está abierta, la foto seleccionada muestra la preedición
+antes de aplicarla (a tamaño de pantalla). Las fotos añadidas después, un
+proyecto abierto y los archivos RAW releídos a tamaño completo para guardar
+reciben también sus preediciones; un proyecto guarda los grupos. Donde una
+preedición cambia la exposición o el balance de blancos de una foto, su
+corrección de brillo empieza de nuevo: vuelva a pulsar **◌ Viñeteo** si lo usó.
 
 ### 4.2 Paso 1: puntos clave
 
@@ -615,7 +640,7 @@ donde importe (concursos, ciencia).
 
 ### 4.6 Paso 5: estirado
 
-Este paso se muestra en modo Noche con **Simple** desactivado.
+Este paso se muestra en modo Noche (también con **Simple** activado).
 
 Las imágenes astronómicas (y los revelados RAW oscuros) suelen ser
 **lineales**: el detalle interesante está en el pequeño porcentaje más oscuro
@@ -958,7 +983,7 @@ ajustes, **⬇ Guardar resultado…** guarda de nuevo.
 
 | Ajuste | Qué hace |
 |---|---|
-| **Extracción de fondo** | Resta un modelo suave del fondo del cielo (gradientes por contaminación lumínica, Luna, viñeteo); el cielo conserva su nivel medio. Para **Todo cielo** (cielo profundo) el **Modelo** puede ser **RBF**: una superficie flexible que pasa por cuadros de muestra del cielo y sigue varios resplandores o una esquina brillante, lo que un polinomio no puede; **Muestras por línea** (cuadros a lo largo del lado largo) y **Suavizado** fijan lo ajustada que va; **Tolerancia de la cuadrícula** fija cuánto puede destacar un cuadro antes de contar como objeto (más alto conserva más), y **Mostrar las muestras** las marca sobre el resultado (verde usada, rojo excluida). Las estrellas, galaxias, nebulosas y la Vía Láctea, y la zona de su alrededor, se excluyen de las muestras solas. Los paisajes (otras regiones de cielo) usan el **Polinomio** del **Grado** elegido. **Intensidad** (también en Posprocesado) fija cuánto del degradado encontrado se quita: con una gran nebulosa o galaxia que llena la imagen, el modelo toma parte de ella por fondo y la oscurece; una intensidad menor (p. ej. 50 %) conserva más. |
+| **Extracción de fondo** | Resta un modelo suave del fondo del cielo (gradientes por contaminación lumínica, Luna, viñeteo); el cielo conserva su nivel medio. Para **Todo cielo** (cielo profundo) el **Modelo** puede ser **RBF**: una superficie flexible que pasa por cuadros de muestra del cielo y sigue varios resplandores o una esquina brillante, lo que un polinomio no puede; **Muestras por línea** (cuadros a lo largo del lado largo) y **Suavizado** fijan lo ajustada que va; **Tolerancia de la cuadrícula** fija cuánto puede destacar un cuadro antes de contar como objeto (más alto conserva más), y **Mostrar las muestras** las marca sobre el resultado (verde usada, rojo excluida). Las estrellas, galaxias, nebulosas y la Vía Láctea, y la zona de su alrededor, se excluyen de las muestras solas. Los paisajes (otras regiones de cielo) usan el **Polinomio** del **Grado** elegido. **Intensidad** (también en Posprocesado) fija cuánto del degradado encontrado se quita: con una gran nebulosa o galaxia que llena la imagen, el modelo toma parte de ella por fondo y la oscurece; una intensidad menor (p. ej. 50 %) conserva más. **Ojo de pez: solo dentro del círculo de imagen** (para un ojo de pez circular) mide el modelo solo dentro del círculo de imagen iluminado, encontrado automáticamente, y deja el exterior oscuro como está, para que las esquinas negras no lo doblen. |
 | **Calibración de color** | **Auto**: deja el fondo del cielo gris neutro y la estrella media blanca. **Manual**: arrastre sobre el resultado **▭ Zona de fondo** en cielo vacío y **▭ Referencia blanca** sobre algo que deba ser blanco en promedio (un campo de estrellas, una galaxia, una estrella como el Sol); **Temperatura** y **Matiz** ajustan además. Sin zonas solo cuentan temperatura y matiz. |
 | **Reducir ruido de color** | Quita los puntos y manchas de color: reducción de ruido por ondículas solo en las capas de color, el brillo queda exactamente igual. |
 | **Contaminación lumínica** | **Cielo profundo**: quita un resplandor suave. **Irregular**: sigue el resplandor celda a celda (cúpulas de luz de ciudades en tomas gran angulares). **Fuerza** fija cuánto se quita. Corrija antes el viñeteo (flats), o empeorará. |
@@ -1099,13 +1124,14 @@ Los pasos siempre se ejecutan en este orden, de arriba abajo a la izquierda:
 | Sección | Qué hace |
 |---|---|
 | **Girar y recortar** | ⟲ ⟳ cuartos de vuelta, **Espejo**, **Girar (°)** con cualquier ángulo (fino cerca de 0°, como guiñada/cabeceo/alabeo en la unión), **Quitar las esquinas vacías** tras girar, recorte por cada lado o recorte a una forma (3:2, 4:3, 16:9, 4:5, 1:1, 2:1). |
-| **Estirado** (datos lineales) | Primero **Extracción de fondo** y **Calibración de color** (ambas opcionales, sobre los datos lineales), luego el método de estirado (abajo). |
-| **Balance de blancos** | Sobre luz lineal, antes del estirado. **◎ Muestrear gris** y luego arrastre un rectángulo sobre algo que deba ser neutro (fondo del cielo, una nube): los multiplicadores de color se fijan a partir de ello. **Fondo neutro** vuelve gris la mitad más oscura. **Temperatura** y **Matiz** afinan. A las imágenes terminadas se les quita su curva sRGB para esto y se les devuelve, así el balance es correcto en todos los brillos. |
-| **Luz** | **Exposición (EV)**, **Contraste**, **Luces** (en torno al 75 %), **Medios tonos** (50 %), **Sombras** (25 %), **Blancos** y **Negros** (los extremos), como en los editores de fotos. |
+| **Ojo de pez** | Para un ojo de pez circular. **◯ Buscar el círculo** encuentra el círculo de imagen iluminado (esquinas oscuras alrededor); **✎ Dibujar el círculo**: pulse en el centro del círculo y arrastre hasta su borde. Un contorno amarillo lo muestra. Fuera del círculo no se aplica ninguna máscara ni aspecto, y la extracción de fondo, la calibración de color y el estirado automático miden solo dentro, para que las esquinas negras no los estropeen. **Negro fuera del círculo** pone el resto en negro (ruido, resplandor, el borde del objetivo). **Desactivado** vuelve a aplicarlo todo a toda la imagen. |
+| **Estirado** (datos lineales) | Primero **Extracción de fondo** y **Calibración de color** (ambas opcionales, sobre los datos lineales), luego el método de estirado (abajo). La extracción de fondo tiene dos modelos: **Polinomio**, una superficie suave para paisajes, y **RBF**, una superficie flexible a través de muestras por toda la imagen que sigue la contaminación lumínica desigual, para imágenes que son todo cielo (cielo profundo, o un ojo de pez en modo ojo de pez). |
+| **Balance de blancos** | Sobre luz lineal, antes del estirado. **◎ Muestrear gris** y luego arrastre un rectángulo sobre algo que deba ser neutro (fondo del cielo, una nube): los multiplicadores de color se fijan a partir de ello. **Fondo neutro** vuelve gris la mitad más oscura. **Temperatura** y **Matiz** (−100 … 100) corrigen dominantes de leves a severas: la temperatura sigue los colores de la luz desde 2000 K (farolas de sodio, en −100) hasta 25 000 K (en 100). Marque **K** para ajustarla en kelvin: el color de la luz para la que se corrige la imagen, p. ej. 3200 K neutraliza la luz de bombillas incandescentes y 6500 K no cambia nada (la elección vale para todas las pestañas). A las imágenes terminadas se les quita su curva sRGB para esto y se les devuelve, así el balance es correcto en todos los brillos. |
+| **Luz** | **Exposición (EV)**, **Contraste**, **Luces** (en torno al 75 %), **Medios tonos** (50 %), **Sombras** (25 %), **Blancos** y **Negros** (los extremos), como en los editores de fotos. **Textura** resalta la estructura fina (roca, hierba, el grano de la Vía Láctea) o la suaviza; **Claridad** ajusta el contraste de las formas mayores en los medios tonos (bandas de polvo, nubes); **Eliminar neblina** quita la neblina y el resplandor de la contaminación lumínica, o añade neblina si se baja. Los valores fuertes oscurecen mucho la neblina fina: revise después el color del cielo. |
 | **Curvas** | Una curva para todos los colores (**RGB**) y una para cada uno: **Rojo**, **Verde**, **Azul**. Clic para añadir un punto, arrastrar para moverlo, clic derecho para quitarlo. El histograma tras la curva es de lo que entra en ella. Un • marca las curvas que cambió. |
 | **Color** | **Saturación** (0 = blanco y negro) e **Intensidad** (los colores apagados más que los fuertes). |
-| **Detalle** | **Reducción de ruido** (suaviza zonas lisas, conserva bordes y estrellas), **Ruido de color**, **Reducción de estrellas** (estrellas más pequeñas), **Enfocar** y su radio. Los radios están en píxeles de la imagen completa, así la vista previa coincide con el resultado guardado. |
-| **Cielo y primer plano** | Aspectos propios para el cielo y el primer plano, encima de todo lo anterior, mediante una máscara (ver abajo). |
+| **Detalle** | **Reducción de ruido** (suaviza zonas lisas, conserva bordes y estrellas), **Ruido de color**, **Reducción de estrellas** (estrellas más pequeñas), **Enfocar** (0–5) y su radio (0,5–10 px). Los radios están en píxeles de la imagen completa, así la vista previa coincide con el resultado guardado. |
+| **Cielo y primer plano** | Aspectos propios para el cielo y el primer plano, encima de todo lo anterior, mediante una máscara (ver abajo). Las **Máscaras 3**, **4** y **5** añaden aspectos propios donde las pinte. |
 
 **Métodos de estirado:**
 
@@ -1153,17 +1179,28 @@ de una panorámica.
 
 **Cielo y primer plano** (cerrado al principio): un paisaje bajo las estrellas
 suele necesitar tratar los dos de forma distinta, p. ej. menos ruido y
-estrellas más pequeñas en el cielo, un primer plano más claro y cálido. Pinte
-la máscara con **✎ Pintar** (botón izquierdo = cielo, derecho = primer plano,
-rueda = tamaño del pincel) o deje que **◎ Detectar cielo** la encuentre (cielo
-arriba; corríjala con el pincel; para un ojo de pez circular use **◯ Círculo
-de ojo de pez**, capítulo 10), con **Todo cielo**, **Invertir** y **Vaciar**
-para empezar de nuevo. Luego elija **Cielo** o **Primer plano** y ajuste su
-luz, temperatura, color y detalle. **Borde suave** funde los dos aspectos en
-el borde; **Mostrar máscara** tiñe el cielo de azul y el primer plano de
-naranja (siempre visible al pintar). La máscara está sobre la propia imagen,
+estrellas más pequeñas en el cielo, un primer plano más claro y cálido. La
+máscara funciona como una máscara de capa en GIMP o Photoshop: cada punto
+puede ser cualquier cosa desde primer plano (0), pasando por gris (los dos
+aspectos mezclados), hasta cielo (1). Píntela con **✎ Pintar** (botón
+izquierdo = hacia cielo, derecho = hacia primer plano, rueda = tamaño del
+pincel) o deje que **◎ Detectar cielo** la encuentre (cielo arriba; corríjala
+con el pincel; para un ojo de pez circular use **◯ Círculo de ojo de pez**,
+capítulo 10), con **Todo cielo**, **Invertir** y **Vaciar** para empezar de
+nuevo. El pincel tiene **tamaño**, **suavidad** (qué parte de su radio se
+desvanece: 0 = borde duro, 100 = suave desde el centro; el círculo interior
+del contorno muestra el núcleo duro) y **fuerza** (cuánto mueve un trazo la
+máscara: al 50 % un trazo deja el primer plano medio cielo; repasar el mismo
+sitio en un mismo trazo no se suma, un trazo nuevo sí). Con trazos suaves y
+débiles se mezclan los aspectos donde cielo y tierra se unen poco a poco,
+p. ej. un resplandor sobre el horizonte. Luego elija **Cielo** o **Primer
+plano** y ajuste su luz, temperatura, color y detalle. **Mostrar máscara**
+tiñe el cielo de azul, el primer plano de naranja y los grises intermedios
+mezclados (siempre visible al pintar). La máscara está sobre la propia imagen,
 así se queda en su sitio al girar o recortar. El archivo guardado recibe los
 mismos aspectos; un • tras el nombre de la sección indica que están en uso.
+
+Las **máscaras 3, 4 y 5** (en la misma sección, junto a Cielo y Primer plano) están vacías al principio y no cubren nada hasta que las pinte. Cada una tiene su propio aspecto, aplicado además de los aspectos de toda la toma, del cielo y del primer plano, solo donde está pintada: p. ej. para corregir un mal degradado en el horizonte o aclarar un árbol. Elija la máscara en **Ajustar:**, píntela con el mismo pincel (botón izquierdo = donde se aplica su aspecto, derecho = borrar) y ajuste su aspecto; **Rellenar** cubre toda la imagen, **Vaciar** la vacía. **Mostrar máscara** tiñe la máscara 3 de magenta, la 4 de verde y la 5 de rojo. En modo ojo de pez no se aplica ninguna máscara fuera del círculo.
 
 **↶ Deshacer** y **↷ Rehacer** (Ctrl+Z, Ctrl+Y o Ctrl+Mayús+Z) van hacia atrás
 y hacia delante por los cambios; arrastrar un deslizador o un trazo de pincel
@@ -1241,19 +1278,19 @@ temperatura, matiz, saturación, intensidad), ajustados por separado para
 encima del aspecto de toda la toma, solo dentro de su parte de la máscara; •
 marca las partes que cambió. La toma seleccionada muestra el aspecto
 (**Mostrar el aspecto**; desactivado muestra la toma tal cual). El deflicker y
-el movimiento de cámara solo se ven en el vídeo.
+el movimiento de cámara solo se ven en el vídeo. Las **Máscaras 3**, **4** y **5** añaden aspectos propios donde las pinte (vacías al principio), p. ej. para corregir un degradado en el horizonte; **Mostrar máscara** las tiñe de magenta, verde y rojo.
 
 **Máscara:** como en Posprocesado (capítulo 9): **✎ Pintar**, **◎ Detectar
-cielo**, **Todo cielo**, **Invertir**, **Vaciar**, **Borde suave**, **Mostrar
-máscara**. Una máscara sirve para todas las tomas, porque en trípode el primer
+cielo**, **Todo cielo**, **Invertir**, **Vaciar**, el tamaño, la suavidad y la
+fuerza del pincel, **Mostrar máscara**. Una máscara sirve para todas las tomas, porque en trípode el primer
 plano no se mueve.
 
 Para un timelapse de todo el cielo con un ojo de pez circular apuntando
 arriba, **◯ Círculo de ojo de pez** encuentra el círculo de imagen iluminado y
 hace del cielo un disco en su centro; el anillo de fuera (horizonte, árboles,
 luces) es primer plano. **Círculo del cielo** fija qué parte del radio del
-círculo es cielo, y un **Borde suave** grande (hasta el 25 %) convierte el
-borde en un degradado radial. Corrija el resto con el pincel, p. ej. un
+círculo es cielo, y **Borde del círculo** (% de su radio) convierte el borde
+en un degradado radial. Corrija el resto con el pincel, p. ej. un
 telescopio o una persona que entre en el cielo.
 
 **Vídeo:**
@@ -1386,7 +1423,7 @@ debajo muestra el tamaño en píxeles (tras una vista previa). Los botones ¼, �
 completo y 2× son atajos. El 100 % conserva todo el detalle; los RAW cargados
 con **RAW a medio tamaño** se vuelven a leer a tamaño completo al guardar, lo
 que lleva más tiempo y memoria. El 50 % o el 25 % dan un archivo más pequeño
-rápidamente; por encima del 100 % se amplía (sin detalle nuevo).
+rápidamente; por encima del 100 % se amplía (sin detalle nuevo). Por debajo del 100 %, cada píxel de la panorámica es la media de los píxeles de las fotos que cubre, así que una panorámica más pequeña también tiene menos ruido, no solo es más pequeña. Pero una vista Mercator o cilíndrica amplía el cielo hacia arriba: en lo alto las fotos se muestran a su tamaño o mayores incluso al 25–50 %, así que allí el cielo no queda más suave.
 
 Bajo el tamaño, una estimación muestra cuánta memoria necesita el guardado y
 cuánto puede ocupar el archivo, junto a lo que hay libre. Se vuelve naranja
@@ -1514,7 +1551,11 @@ las [Proyecciones](#6-proyecciones) (p. ej. `cylindrical`, `fisheye`,
 degradados por foto, `--no-gradients` sin ellos), o `--corners EV` a mano;
 `--crop` (recorte automático); `--fill` (rellenar zonas vacías);
 `--size PORCENTAJE`; `--no-solve` (sin resolución astrométrica). `--pairs` muestra cada pareja de imágenes: puntos emparejados, inliers y si se aceptó o por qué no. Un proyecto
-conserva sus emparejados; `--rematch` vuelve a emparejar. Los datos de la cámara (EXIF) de las fotos pasan al panorama: `--no-exif` los omite, `--gps` conserva también la posición GPS (`finish` admite las mismas dos opciones; las casillas de la ventana no cuentan aquí).
+conserva sus emparejados y sus ajustes (una opción dada cambia solo el suyo); `--rematch` vuelve a emparejar. Los datos de la cámara (EXIF) de las fotos pasan al panorama: `--no-exif` los omite, `--gps` conserva también la posición GPS (`finish` admite las mismas dos opciones; las casillas de la ventana no cuentan aquí).
+
+`--pre-ev EV`, `--pre-temperature X` (−100…100, o en kelvin: `5500K`), `--pre-tint X`,
+`--pre-noise N`, `--pre-color-noise N` (0…1) y `--pre-gradient` preeditan cada foto
+antes de unirlas (véase [Preedición de fotos](#41-imágenes)); los grupos de un proyecto conservan la suya.
 
 **Apilado de estrellas:**
 
@@ -1533,7 +1574,7 @@ normalización, la extracción de fondo (`--bgx`, `--bg-model rbf`,
 `--filter 1=Ha` (una rueda de filtros que solo escribe su posición),
 `--palette SHO`, `--strength SII=2`, `--green`, `--magenta`,
 `--cal OIII:flats=Ha` (la calibración de un filtro tomada de otro), `--plain`
-(solo los apilados, sin imagen en color). `--ignore-orientation` apila los fotogramas tal como los registró el sensor. Al final se imprimen el informe de
+(solo los apilados, sin imagen en color). `--ignore-orientation` apila los fotogramas tal como los registró el sensor. Las opciones dadas con `--preset` modifican el preajuste, en cualquier orden (`--preset milky-way --mode accumulation` acumula). Al final se imprimen el informe de
 fotogramas y el registro del proceso. `panostack` es la misma orden
 (`panostack OPCIONES LIGHTS…`).
 
@@ -1552,6 +1593,8 @@ indica tras `=`. `--preset` usa un preajuste guardado en la pestaña
 Posprocesado; `--look ARCHIVO` lee un archivo de preajuste. El formato del
 timelapse sigue al nombre de salida (`.mp4`, `.webm`, `.gif`, si no imágenes
 numeradas); MP4 y WebM necesitan ffmpeg.
+
+Más opciones de `finish`: `--texture`, `--clarity` y `--dehaze` (−1 … 1), `--temperature` (−100 … 100, o en kelvin como `3200K`) y `--tint` (−100 … 100), `--sharpen` (0 … 5) con `--sharpen-radius`, `--bg-rbf` (el modelo RBF para `--bgx`), y `--fisheye` para el modo ojo de pez: sin valor, el círculo de imagen se busca en la imagen, o se da como `CX,CY,R` (fracciones del ancho); `--fisheye-black` pone el exterior en negro. Al apilar, `--bg-fisheye` mide el fondo solo dentro del círculo de imagen.
 
 **Menos memoria:** un servidor, un ordenador compartido o un contenedor
 pueden dar al programa menos memoria de la que tiene la máquina. Los límites

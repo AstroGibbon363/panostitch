@@ -108,9 +108,17 @@ pub struct FinishParams {
     pub auto_crop: bool,
     /// Crop: fraction of the width / height taken off each side (left, top, right, bottom).
     pub crop: [f64; 4],
+    /// Fisheye mode: the image circle of a circular fisheye (centre x, y and radius,
+    /// fractions of the source image's width). Outside it no mask or look applies,
+    /// background extraction and the automatic stretch measure only inside.
+    pub fisheye: Option<[f64; 3]>,
+    /// Fisheye mode: make everything outside the circle black.
+    pub fisheye_black: bool,
 
     // Linear data
     pub bg_extraction: bool,
+    /// Background extraction with RBF (a flexible surface, for all-sky images) instead of the polynomial.
+    pub bg_rbf: bool,
     /// How much of the background model is taken out (0…1).
     pub bg_strength: f64,
     pub color_calibration: bool,
@@ -152,6 +160,12 @@ pub struct FinishParams {
     pub shadows: f64,    // -1…1
     pub whites: f64,     // -1…1
     pub blacks: f64,     // -1…1
+    /// Local contrast of fine structure (−1 smooths … 1 brings out).
+    pub texture: f64,
+    /// Local contrast of larger structure, in the midtones (−1 … 1).
+    pub clarity: f64,
+    /// Takes out (positive) or adds (negative) haze and light pollution (−1 … 1).
+    pub dehaze: f64,
     /// Curves: all colours, then red, green, blue.
     pub curves: [Curve; 4],
 
@@ -180,7 +194,10 @@ impl Default for FinishParams {
             angle: 0.0,
             auto_crop: true,
             crop: [0.0; 4],
+            fisheye: None,
+            fisheye_black: false,
             bg_extraction: false,
+            bg_rbf: false,
             bg_strength: 1.0,
             color_calibration: false,
             stretch: StretchMode::Off,
@@ -208,6 +225,9 @@ impl Default for FinishParams {
             shadows: 0.0,
             whites: 0.0,
             blacks: 0.0,
+            texture: 0.0,
+            clarity: 0.0,
+            dehaze: 0.0,
             curves: [identity_curve(), identity_curve(), identity_curve(), identity_curve()],
             saturation: 1.0,
             vibrance: 0.0,
@@ -609,7 +629,8 @@ pub fn stretch(img: &Img, p: &FinishParams, m: &mut Measured) -> Img {
 /// Background colour offset: the median of each colour over the darker half, minus their mean
 /// (subtracting it makes the background neutral grey without changing its brightness).
 fn measure_bg(img: &Img) -> Rgb {
-    let px: Vec<Rgb> = img.subsample(img.step_for(200_000)).collect();
+    // Pure black (outside a fisheye's circle) is not background.
+    let px: Vec<Rgb> = img.subsample(img.step_for(200_000)).filter(|c| luminance(*c) > 0.0).collect();
     let mut l: Vec<f32> = px.iter().map(|c| luminance(*c)).collect();
     if l.is_empty() {
         return [0.0; 3];
@@ -633,11 +654,101 @@ pub fn wb_from_sample(grey: Rgb) -> [f64; 3] {
     grey.map(|v| (l / v as f64).clamp(0.2, 5.0))
 }
 
-/// The colour multipliers: sampled white balance × temperature × tint.
+// Temperature is a shift along the black-body (Planckian) colours, in units of
+// MIRED_PER_UNIT mireds: +1 corrects for light of about 10,000 K (warmer), −1 for
+// about 4,900 K (cooler), as the old ±25 % red / blue did. The scale runs from
+// 2,000 K (sodium street lights) to 25,000 K. Tint scales green by e^(−0.223·tint):
+// ±1 is the old ±20 %, the scale runs to ±5.
+
+/// Mireds per unit of `FinishParams::temperature`.
+const MIRED_PER_UNIT: f64 = 55.0;
+/// The neutral temperature (no change).
+pub const NEUTRAL_KELVIN: f64 = 6500.0;
+/// The ends of the temperature scale, in kelvin.
+pub const KELVIN_RANGE: (f64, f64) = (2000.0, 25000.0);
+/// The ends of the tint scale.
+pub const TINT_RANGE: (f64, f64) = (-5.0, 5.0);
+
+/// The light (in kelvin) a temperature setting corrects for: higher = warmer result.
+pub fn temperature_kelvin(t: f64) -> f64 {
+    1e6 / (1e6 / NEUTRAL_KELVIN - t * MIRED_PER_UNIT).clamp(1e6 / KELVIN_RANGE.1, 1e6 / KELVIN_RANGE.0)
+}
+
+/// The temperature setting that corrects for light of `k` kelvin.
+pub fn temperature_from_kelvin(k: f64) -> f64 {
+    (1e6 / NEUTRAL_KELVIN - 1e6 / k.clamp(KELVIN_RANGE.0, KELVIN_RANGE.1)) / MIRED_PER_UNIT
+}
+
+/// The temperature scale's ends.
+pub fn temperature_range() -> (f64, f64) {
+    (temperature_from_kelvin(KELVIN_RANGE.0), temperature_from_kelvin(KELVIN_RANGE.1))
+}
+
+/// The temperature slider (−100 … 100, 0 = no change) → the setting: each half
+/// of the slider covers its end of the kelvin scale (−100 = 2,000 K, 100 = 25,000 K).
+pub fn temperature_from_slider(s: f64) -> f64 {
+    let (lo, hi) = temperature_range();
+    let s = s.clamp(-100.0, 100.0) / 100.0;
+    if s < 0.0 { -s * lo } else { s * hi }
+}
+
+/// The setting → the temperature slider (see [`temperature_from_slider`]).
+pub fn temperature_to_slider(t: f64) -> f64 {
+    let (lo, hi) = temperature_range();
+    (if t < 0.0 { -100.0 * t / lo } else { 100.0 * t / hi }).clamp(-100.0, 100.0)
+}
+
+/// The tint slider (−100 … 100) → the setting (±5).
+pub fn tint_from_slider(s: f64) -> f64 {
+    s.clamp(-100.0, 100.0) / 100.0 * TINT_RANGE.1
+}
+
+/// The setting → the tint slider.
+pub fn tint_to_slider(t: f64) -> f64 {
+    (t / TINT_RANGE.1 * 100.0).clamp(-100.0, 100.0)
+}
+
+/// Linear sRGB of the black-body colour at `k` kelvin (Kim et al.'s fit of the
+/// Planckian locus, 1667–25000 K), brightness Y = 1.
+fn planck_rgb(k: f64) -> [f64; 3] {
+    let t = k.clamp(1667.0, 25000.0);
+    let x = if t <= 4000.0 {
+        -0.2661239e9 / t.powi(3) - 0.2343589e6 / t.powi(2) + 0.8776956e3 / t + 0.179910
+    } else {
+        -3.0258469e9 / t.powi(3) + 2.1070379e6 / t.powi(2) + 0.2226347e3 / t + 0.240390
+    };
+    let y = if t <= 2222.0 {
+        -1.1063814 * x.powi(3) - 1.34811020 * x * x + 2.18555832 * x - 0.20219683
+    } else if t <= 4000.0 {
+        -0.9549476 * x.powi(3) - 1.37418593 * x * x + 2.09137015 * x - 0.16748867
+    } else {
+        3.0817580 * x.powi(3) - 5.87338670 * x * x + 3.75112997 * x - 0.37001483
+    };
+    let (xx, zz) = (x / y, (1.0 - x - y) / y);
+    [
+        3.2404542 * xx - 1.5371385 - 0.4985314 * zz,
+        -0.9692660 * xx + 1.8760108 + 0.0415560 * zz,
+        0.0556434 * xx - 0.2040259 + 1.0572252 * zz,
+    ]
+}
+
+/// Colour multipliers of a temperature and tint (settings as in
+/// `FinishParams`; 0 = unchanged) that keep the brightness of a grey.
+pub fn wb_gains(temperature: f64, tint: f64) -> [f32; 3] {
+    wb_multipliers(&FinishParams { temperature, tint, wb: [1.0; 3], ..Default::default() })
+}
+
+/// The colour multipliers: sampled white balance × temperature × tint. The
+/// temperature and tint part keeps the brightness of a grey.
 fn wb_multipliers(p: &FinishParams) -> [f32; 3] {
-    let t = p.temperature as f32 * 0.25;
-    let g = 1.0 - p.tint as f32 * 0.2;
-    [p.wb[0] as f32 * (1.0 + t), p.wb[1] as f32 * g, p.wb[2] as f32 * (1.0 - t)]
+    let mut m = [1.0f64; 3];
+    if p.temperature != 0.0 {
+        let (n, k) = (planck_rgb(NEUTRAL_KELVIN), planck_rgb(temperature_kelvin(p.temperature)));
+        m = [0, 1, 2].map(|i| n[i] / k[i].max(1e-6));
+    }
+    m[1] *= (-0.223 * p.tint.clamp(TINT_RANGE.0, TINT_RANGE.1)).exp();
+    let l = 0.2126 * m[0] + 0.7152 * m[1] + 0.0722 * m[2];
+    [0, 1, 2].map(|i| (p.wb[i] * m[i] / l) as f32)
 }
 
 /// White balance and neutral background, on linear light. A finished image
@@ -845,19 +956,57 @@ fn detail(img: Img, p: &FinishParams, scale: f64) -> Img {
 // The whole chain
 // --------------------------------------------------------------------------
 
-/// Turned and cropped; for linear data also background extraction and colour calibration.
+/// RBF background extraction in Post-processing: the Star stacking tab's defaults.
+const BG_RBF: (usize, f64, f64) = (20, 0.5, 1.0);
+
+/// Turned and cropped; for linear data also background extraction and colour
+/// calibration (in fisheye mode measured inside the circle only); in fisheye
+/// mode with `fisheye_black` black outside the circle.
 pub fn prepare(src: &Img, p: &FinishParams) -> Img {
     let mut img = geometry(src, p);
-    if p.stretch != StretchMode::Off && (p.bg_extraction || p.color_calibration) {
-        let wt = Image::filled(img.h, img.w, 1.0f32);
+    let linear_steps = p.stretch != StretchMode::Off && (p.bg_extraction || p.color_calibration);
+    let inside = if linear_steps || p.fisheye_black { inside_weight(src.w, src.h, p, img.w, img.h) } else { None };
+    if linear_steps {
+        let wt = inside.clone().unwrap_or_else(|| Image::filled(img.h, img.w, 1.0f32));
         if p.bg_extraction {
-            img = crate::stacker::subtract_background(&img, crate::stacker::poly_background(&img, &wt, 2), p.bg_strength);
+            let model = if p.bg_rbf { crate::stacker::rbf_background(&img, &wt, BG_RBF.0, BG_RBF.1, BG_RBF.2) } else { crate::stacker::poly_background(&img, &wt, 2) };
+            let done = crate::stacker::subtract_background(&img, model, p.bg_strength);
+            // Outside the circle the model means nothing: the pixels stay as they were.
+            img = match &inside {
+                Some(m) => Image::from_fn(img.h, img.w, |y, x| {
+                    let (a, b, t) = (done.at(y, x), img.at(y, x), m.at(y, x));
+                    [0, 1, 2].map(|k| b[k] + (a[k] - b[k]) * t)
+                }),
+                None => done,
+            };
         }
         if p.color_calibration {
             img = calibrate_color(&img, &wt);
         }
     }
+    if p.fisheye_black {
+        if let Some(m) = &inside {
+            img = img.zip_map(m, |c, t| c.map(|v| v * t));
+        }
+    }
     img
+}
+
+/// Fisheye mode: the automatic stretch and the neutral background measured
+/// inside the circle only (into `m`, which `balance` and `stretch` then use).
+/// `prepared` is the output of `prepare` for a source of `src_w × src_h`.
+pub fn measure_inside(src_w: usize, src_h: usize, prepared: &Img, p: &FinishParams, m: &mut Measured) {
+    if p.fisheye.is_none() || p.fisheye_black {
+        return; // black outside: not measured anyway (zero)
+    }
+    let need = (p.stretch == StretchMode::MtfAuto && m.stretch.is_none()) || (p.neutral_bg && p.wb_used() && m.bg.is_none());
+    if !need {
+        return;
+    }
+    let Some(inside) = inside_weight(src_w, src_h, p, prepared.w, prepared.h) else { return };
+    let masked = prepared.zip_map(&inside, |c, t| if t >= 0.5 { c } else { [0.0; 3] });
+    let b = balance(&masked, p, m);
+    let _ = stretch(&b, p, m);
 }
 
 /// The settings with only turning, cropping and the stretch kept: the starting
@@ -876,6 +1025,9 @@ pub fn starting_point(p: &FinishParams) -> FinishParams {
         shadows: d.shadows,
         whites: d.whites,
         blacks: d.blacks,
+        texture: d.texture,
+        clarity: d.clarity,
+        dehaze: d.dehaze,
         curves: d.curves,
         saturation: d.saturation,
         vibrance: d.vibrance,
@@ -887,13 +1039,19 @@ pub fn starting_point(p: &FinishParams) -> FinishParams {
     }
 }
 
-/// The steps after the stretch: light and curves, colour, detail.
+/// The steps after the stretch: dehaze, light and curves, clarity and texture, colour, detail.
 pub fn finish_tone(img: Img, p: &FinishParams, scale: f64) -> Img {
     let mut img = img;
+    if p.dehaze != 0.0 {
+        img = dehaze(&img.map(|c| c.map(|v| v.clamp(0.0, 1.0))), p.dehaze.clamp(-1.0, 1.0) as f32);
+    }
     if p.tone_used() || p.curves_used() {
         img = tone_and_curves(&img, p);
     } else {
         img = img.map(|c| c.map(|v| v.clamp(0.0, 1.0)));
+    }
+    if p.clarity != 0.0 || p.texture != 0.0 {
+        img = local_contrast(&img, p.clarity.clamp(-1.0, 1.0) as f32, p.texture.clamp(-1.0, 1.0) as f32);
     }
     if p.colour_used() {
         img = colour(&img, p);
@@ -901,11 +1059,92 @@ pub fn finish_tone(img: Img, p: &FinishParams, scale: f64) -> Img {
     detail(img, p, scale)
 }
 
+// Dehaze, clarity and texture work at sizes relative to the image (not in
+// pixels), so the preview looks like the saved image.
+
+/// The long side the haze is measured at (it varies slowly across the image).
+const HAZE_LONG: f64 = 512.0;
+
+/// Takes out (`a` > 0) or adds (`a` < 0) haze: the dark channel prior (He et
+/// al.). The haze is what lifts even the darkest colour of an area; its colour
+/// (the "airlight") is that of the haziest areas. Light pollution over a night
+/// sky counts as haze too.
+fn dehaze(img: &Img, a: f32) -> Img {
+    let long = img.w.max(img.h) as f64;
+    let small = if long > HAZE_LONG { resize(img, HAZE_LONG / long) } else { img.clone() };
+    let r = ((small.w.max(small.h) as f64 * 0.012).round() as usize).max(1);
+    let dark: Gray = min_filter(&small, r).map(|c| c[0].min(c[1]).min(c[2]));
+    let dark = blur(&dark, r as f64 * 1.5);
+    // The airlight: the mean colour of the haziest 0.2 % (by the dark channel).
+    let mut v: Vec<f32> = dark.px.clone();
+    let cut = quantiles(&mut v, &[0.998])[0];
+    let (mut sum, mut n) = ([0f64; 3], 0usize);
+    for (c, d) in small.px.iter().zip(&dark.px) {
+        if *d >= cut {
+            for k in 0..3 {
+                sum[k] += c[k] as f64;
+            }
+            n += 1;
+        }
+    }
+    let air: Rgb = sum.map(|s| ((s / n.max(1) as f64) as f32).clamp(0.05, 1.0));
+    let al = luminance(air).max(0.05);
+    let (sh, sw) = (small.h, small.w);
+    let (ky, kx) = (sh as f64 / img.h as f64, sw as f64 / img.w as f64);
+    let haze = Gray::from_fn(img.h, img.w, |y, x| crate::image::bilinear(&dark, (y as f64 + 0.5) * ky - 0.5, (x as f64 + 0.5) * kx - 0.5));
+    img.zip_map(&haze, move |c, d| {
+        if a > 0.0 {
+            // How much of the scene's own light gets through the haze (at least 15 %).
+            let t = (1.0 - 0.85 * a * (d / al).min(1.0)).max(0.15);
+            [0, 1, 2].map(|k| ((c[k] - air[k]) / t + air[k]).clamp(0.0, 1.0))
+        } else {
+            // Haze added: most where the scene is darkest, as real haze.
+            let k = -a * 0.6;
+            [0, 1, 2].map(|i| (c[i] + (air[i] - c[i]) * k).clamp(0.0, 1.0))
+        }
+    })
+}
+
+/// Clarity (contrast of larger structure, in the midtones) and texture (of
+/// fine structure; negative smooths), on the brightness, keeping the colours.
+fn local_contrast(img: &Img, clarity: f32, texture: f32) -> Img {
+    let long = img.w.max(img.h) as f64;
+    let l: Gray = img.luminance();
+    let large = (clarity != 0.0).then(|| blur(&l, (0.012 * long).max(1.0)));
+    let band = (texture != 0.0).then(|| {
+        let fine = blur(&l, (0.0004 * long).max(0.4));
+        let medium = blur(&l, (0.0025 * long).max(1.0));
+        fine.zip_map(&medium, |a, b| a - b)
+    });
+    Image::from_fn(img.h, img.w, |y, x| {
+        let c = img.at(y, x);
+        let v = l.at(y, x);
+        let mut d = 0.0;
+        if let Some(g) = &large {
+            // Most in the midtones: the shadows and highlights keep their ends.
+            let m = (4.0 * v * (1.0 - v)).clamp(0.0, 1.0);
+            d += clarity * (v - g.at(y, x)) * m;
+        }
+        if let Some(b) = &band {
+            // −1 takes out the whole band (smooth), 1 doubles it.
+            d += texture * b.at(y, x);
+        }
+        let n = (v + d).clamp(0.0, 1.0);
+        if v > 1e-4 {
+            let k = n / v;
+            c.map(|u| (u * k).clamp(0.0, 1.0))
+        } else {
+            c.map(|u| (u + (n - v)).clamp(0.0, 1.0))
+        }
+    })
+}
+
 /// The finished image. `scale` is the size of `src` relative to the full image
 /// (1 for the full image, below 1 for a preview copy). Values measured here are
 /// written to `m`; values already in `m` are used as they are.
 pub fn process(src: &Img, p: &FinishParams, scale: f64, m: &mut Measured) -> Img {
     let prepared = prepare(src, p);
+    measure_inside(src.w, src.h, &prepared, p, m);
     let balanced = balance(&prepared, p, m);
     let s = stretch(&balanced, p, m);
     finish_tone(s, p, scale)
@@ -1058,21 +1297,132 @@ pub fn summary(p: &FinishParams, t: fn(&'static str) -> &'static str) -> String 
 /// Width of a sky mask grid; its height follows the image's shape.
 pub const MASK_W: usize = 640;
 
-/// Looks of their own for the sky and for the foreground, on top of the main
-/// settings. The mask (true = sky) lies on the source image, before turning and
-/// cropping, so it stays in place when those change.
-#[derive(Clone, PartialEq, Debug)]
-pub struct Local {
-    pub mask: Bits,
-    /// Width of the soft edge between sky and foreground, as a fraction of the image width.
-    pub feather: f64,
-    pub sky: FinishParams,
-    pub ground: FinishParams,
+/// A greyscale mask on the source image: 0 … 1 per cell (kept as 0 … 255),
+/// `MASK_W` cells wide. Copies share the cells until one is changed, so undo
+/// steps cost little.
+#[derive(Clone, PartialEq, Debug, Default)]
+pub struct Mask {
+    pub h: usize,
+    pub w: usize,
+    v: std::sync::Arc<Vec<u8>>,
 }
 
-impl Default for Local {
-    fn default() -> Self {
-        Self { mask: Bits::new(0, 0), feather: 0.02, sky: FinishParams::default(), ground: FinishParams::default() }
+impl Mask {
+    /// All zero.
+    pub fn new(h: usize, w: usize) -> Self {
+        Self { h, w, v: std::sync::Arc::new(vec![0; h * w]) }
+    }
+    pub fn from_fn(h: usize, w: usize, f: impl Fn(usize, usize) -> f32) -> Self {
+        let v = (0..h * w).map(|i| Self::quant(f(i / w.max(1), i % w.max(1)))).collect();
+        Self { h, w, v: std::sync::Arc::new(v) }
+    }
+    /// From a grey image (values 0 … 1).
+    pub fn from_gray(g: &Gray) -> Self {
+        Self { h: g.h, w: g.w, v: std::sync::Arc::new(g.px.iter().map(|&v| Self::quant(v)).collect()) }
+    }
+    /// From an on / off mask, its edge softened by a blur of `soft` × the width
+    /// (as the old global soft edge did: `soft` = 0.02 is a gentle edge).
+    pub fn from_bits(b: &Bits, soft: f64) -> Self {
+        let g = b.to_gray();
+        Self::from_gray(&if soft > 0.0 { blur(&g, soft * b.w as f64 / 4.0) } else { g })
+    }
+    fn quant(v: f32) -> u8 {
+        (v.clamp(0.0, 1.0) * 255.0).round() as u8
+    }
+    pub fn is_empty(&self) -> bool {
+        self.h == 0 || self.w == 0
+    }
+    pub fn len(&self) -> usize {
+        self.h * self.w
+    }
+    /// Some cell is above zero.
+    pub fn any(&self) -> bool {
+        self.v.iter().any(|&a| a > 0)
+    }
+    pub fn at(&self, y: usize, x: usize) -> f32 {
+        self.v[y * self.w + x] as f32 / 255.0
+    }
+    pub fn set(&mut self, y: usize, x: usize, v: f32) {
+        let w = self.w;
+        std::sync::Arc::make_mut(&mut self.v)[y * w + x] = Self::quant(v);
+    }
+    /// The cells, mutable (copied first if shared).
+    pub fn cells_mut(&mut self) -> &mut [u8] {
+        std::sync::Arc::make_mut(&mut self.v).as_mut_slice()
+    }
+    pub fn cells(&self) -> &[u8] {
+        &self.v
+    }
+    /// Cells at least half sky.
+    pub fn count(&self) -> usize {
+        self.v.iter().filter(|&&v| v >= 128).count()
+    }
+    /// The mean value: how much of the image the mask covers (0 … 1).
+    pub fn coverage(&self) -> f64 {
+        self.v.iter().map(|&a| a as f64).sum::<f64>() / (255.0 * self.len().max(1) as f64)
+    }
+    pub fn to_gray(&self) -> Gray {
+        Gray::from_vec(self.h, self.w, self.v.iter().map(|&a| a as f32 / 255.0).collect())
+    }
+    /// Each cell turned to 1 − value.
+    pub fn inverted(&self) -> Self {
+        Self { h: self.h, w: self.w, v: std::sync::Arc::new(self.v.iter().map(|&a| 255 - a).collect()) }
+    }
+    /// Run-length code for project files: value, count, value, count …
+    pub fn to_runs(&self) -> Vec<i64> {
+        let mut r: Vec<i64> = Vec::new();
+        for &a in self.v.iter() {
+            let n = r.len();
+            if n >= 2 && r[n - 2] == a as i64 {
+                r[n - 1] += 1;
+            } else {
+                r.extend([a as i64, 1]);
+            }
+        }
+        r
+    }
+    /// The inverse of `to_runs`; None when the runs don't fill `rows × cols`.
+    pub fn from_runs(r: &[i64], rows: usize, cols: usize) -> Option<Self> {
+        let mut v = Vec::with_capacity(rows * cols);
+        for p in r.chunks(2) {
+            let [a, n] = p else { return None };
+            if !(0..=255).contains(a) || *n < 0 || v.len() + *n as usize > rows * cols {
+                return None;
+            }
+            v.extend(std::iter::repeat_n(*a as u8, *n as usize));
+        }
+        (v.len() == rows * cols).then(|| Self { h: rows, w: cols, v: std::sync::Arc::new(v) })
+    }
+}
+
+/// Looks of their own for the sky and for the foreground, on top of the main
+/// settings. The mask (1 = sky, 0 = foreground, anything between mixes the two
+/// looks) lies on the source image, before turning and cropping, so it stays in
+/// place when those change.
+#[derive(Clone, PartialEq, Debug, Default)]
+pub struct Local {
+    pub mask: Mask,
+    pub sky: FinishParams,
+    pub ground: FinishParams,
+    /// Masks 3, 4 and 5: a mask of its own each (empty until painted), with a
+    /// look on top of sky and foreground, e.g. to fix a gradient at the horizon.
+    pub extra: [Layer; EXTRA_MASKS],
+}
+
+/// How many masks there are besides sky / foreground.
+pub const EXTRA_MASKS: usize = 3;
+
+/// One of masks 3 … 5: where (1 = fully) its look applies.
+#[derive(Clone, PartialEq, Debug, Default)]
+pub struct Layer {
+    pub mask: Mask,
+    pub look: FinishParams,
+}
+
+impl Layer {
+    /// Painted somewhere and its look changes something.
+    pub fn used(&self) -> bool {
+        self.mask.any() && look_used(&self.look)
     }
 }
 
@@ -1082,16 +1432,33 @@ impl Local {
         ((MASK_W as f64 * h as f64 / w.max(1) as f64).round() as usize).max(1)
     }
     /// A mask of the right shape for an image of `w × h` (nothing is sky).
-    pub fn empty_mask(w: usize, h: usize) -> Bits {
-        Bits::new(Self::mask_rows(w, h), MASK_W)
+    pub fn empty_mask(w: usize, h: usize) -> Mask {
+        Mask::new(Self::mask_rows(w, h), MASK_W)
     }
     /// The mask has the shape for an image of `w × h`.
     pub fn fits(&self, w: usize, h: usize) -> bool {
         (self.mask.h, self.mask.w) == (Self::mask_rows(w, h), MASK_W)
     }
-    /// Either look changes something (and there is a mask to apply it through).
+    /// A look changes something (and there is a mask to apply it through).
     pub fn used(&self) -> bool {
+        self.base_used() || self.extra.iter().any(|l| l.used())
+    }
+    /// The sky or the foreground look changes something.
+    pub fn base_used(&self) -> bool {
         !self.mask.is_empty() && (look_used(&self.sky) || look_used(&self.ground))
+    }
+    /// The extra masks made to the shape of the sky / foreground mask, when that
+    /// has one (masks of another shape are replaced by empty ones).
+    pub fn fit_extra(&mut self) {
+        let (h, w) = (self.mask.h, self.mask.w);
+        if self.mask.is_empty() {
+            return;
+        }
+        for l in &mut self.extra {
+            if (l.mask.h, l.mask.w) != (h, w) {
+                l.mask = Mask::new(h, w);
+            }
+        }
     }
 }
 
@@ -1110,6 +1477,9 @@ pub fn look_part(p: &FinishParams) -> FinishParams {
         shadows: p.shadows,
         whites: p.whites,
         blacks: p.blacks,
+        texture: p.texture,
+        clarity: p.clarity,
+        dehaze: p.dehaze,
         curves: p.curves.clone(),
         saturation: p.saturation,
         vibrance: p.vibrance,
@@ -1127,48 +1497,112 @@ pub fn look_used(p: &FinishParams) -> bool {
     look_part(p) != FinishParams::default()
 }
 
-/// The mask with its soft edge (1 = sky), at the mask's resolution.
-pub fn soft_mask(mask: &Bits, feather: f64) -> Gray {
-    blur(&mask.to_gray(), feather * mask.w as f64 / 4.0)
-}
-
-/// Sky weight (1 = sky) for each pixel of an `out_w × out_h` image that shows
-/// `geometry(src, p)` (resized to that size), for a source of `src_w × src_h`.
-pub fn sky_weight(soft: &Gray, src_w: usize, src_h: usize, p: &FinishParams, out_w: usize, out_h: usize) -> Gray {
+/// Weight (from `mask`, 1 = full) for each pixel of an `out_w × out_h` image
+/// that shows `geometry(src, p)` (resized to that size), for a source of `src_w × src_h`.
+pub fn sky_weight(mask: &Gray, src_w: usize, src_h: usize, p: &FinishParams, out_w: usize, out_h: usize) -> Gray {
     let (gw, gh) = geometry_size(src_w, src_h, p);
     let (kx, ky) = (gw as f64 / out_w.max(1) as f64, gh as f64 / out_h.max(1) as f64);
-    let (mx, my) = (soft.w as f64 / src_w.max(1) as f64, soft.h as f64 / src_h.max(1) as f64);
+    let (mx, my) = (mask.w as f64 / src_w.max(1) as f64, mask.h as f64 / src_h.max(1) as f64);
     let p = p.clone();
     Gray::from_fn(out_h, out_w, move |y, x| {
         let (sx, sy) = source_point(src_w, src_h, &p, (x as f64 + 0.5) * kx, (y as f64 + 0.5) * ky);
-        crate::image::bilinear(soft, sy * my + 0.5, sx * mx + 0.5)
+        crate::image::bilinear(mask, sy * my + 0.5, sx * mx + 0.5)
     })
 }
 
 /// The sky and foreground looks of `local` on `img` (a finished image, e.g. the
 /// output of `process`), blended by the sky weight `wt` (from `sky_weight`).
+/// `inside` (fisheye mode): where any look may apply (1) or none (0).
 pub fn apply_local(img: &Img, local: &Local, wt: &Gray, scale: f64) -> Img {
-    let run = |q: &FinishParams| look_used(q).then(|| process(img, &look_part(q), scale, &mut Measured::default()));
-    let (sky, ground) = rayon::join(|| run(&local.sky), || run(&local.ground));
-    let s = sky.as_ref().unwrap_or(img);
-    let g = ground.as_ref().unwrap_or(img);
-    Image::from_vec(
-        img.h,
-        img.w,
-        s.px.iter().zip(&g.px).zip(&wt.px).map(|((a, b), &t)| {
-            let t = t.clamp(0.0, 1.0);
-            [0, 1, 2].map(|k| a[k] * t + b[k] * (1.0 - t))
-        }).collect(),
-    )
+    apply_local_in(img, local, wt, &[], None, scale)
 }
 
-/// `img` (the output of `geometry(src, p)`, `scale` × full size) with the looks of `local` applied.
+/// As [`apply_local`], then the extra masks' looks, each by its weight in
+/// `extra` (one per extra mask, from `sky_weight`; missing ones are skipped),
+/// all limited to `inside` when given.
+pub fn apply_local_in(img: &Img, local: &Local, wt: &Gray, extra: &[Option<Gray>], inside: Option<&Gray>, scale: f64) -> Img {
+    let run = |q: &FinishParams| look_used(q).then(|| process(img, &look_part(q), scale, &mut Measured::default()));
+    let mut out = if local.base_used() {
+        let (sky, ground) = rayon::join(|| run(&local.sky), || run(&local.ground));
+        let s = sky.as_ref().unwrap_or(img);
+        let g = ground.as_ref().unwrap_or(img);
+        Image::from_fn(img.h, img.w, |y, x| {
+            let i = y * img.w + x;
+            let t = wt.px[i].clamp(0.0, 1.0);
+            let (a, b) = (s.px[i], g.px[i]);
+            let v = [0, 1, 2].map(|k| a[k] * t + b[k] * (1.0 - t));
+            match inside {
+                Some(m) => {
+                    let o = m.px[i].clamp(0.0, 1.0);
+                    let c = img.px[i];
+                    [0, 1, 2].map(|k| c[k] + (v[k] - c[k]) * o)
+                }
+                None => v,
+            }
+        })
+    } else {
+        img.clone()
+    };
+    // Masks 3 … 5, one after the other, each on the result so far.
+    for (l, w) in local.extra.iter().zip(extra) {
+        let Some(w) = w else { continue };
+        if !l.used() {
+            continue;
+        }
+        let done = process(&out, &look_part(&l.look), scale, &mut Measured::default());
+        out = Image::from_fn(out.h, out.w, |y, x| {
+            let i = y * out.w + x;
+            let t = w.px[i].clamp(0.0, 1.0) * inside.map_or(1.0, |m| m.px[i].clamp(0.0, 1.0));
+            let (a, b) = (done.px[i], out.px[i]);
+            [0, 1, 2].map(|k| b[k] + (a[k] - b[k]) * t)
+        });
+    }
+    out
+}
+
+/// `img` (the output of `geometry(src, p)`, `scale` × full size) with the looks
+/// of `local` applied (in fisheye mode only inside the circle).
 pub fn with_local(img: Img, src_w: usize, src_h: usize, p: &FinishParams, local: &Local, scale: f64) -> Img {
     if !local.used() {
         return img;
     }
-    let wt = sky_weight(&soft_mask(&local.mask, local.feather), src_w, src_h, p, img.w, img.h);
-    apply_local(&img, local, &wt, scale)
+    let wt = if local.base_used() { sky_weight(&local.mask.to_gray(), src_w, src_h, p, img.w, img.h) } else { Gray::new(img.h, img.w) };
+    let extra: Vec<Option<Gray>> = local.extra.iter().map(|l| l.used().then(|| sky_weight(&l.mask.to_gray(), src_w, src_h, p, img.w, img.h))).collect();
+    let inside = inside_weight(src_w, src_h, p, img.w, img.h);
+    apply_local_in(&img, local, &wt, &extra, inside.as_ref(), scale)
+}
+
+/// Where the source point (sx, sy) lands in `geometry(src, p)` (pixel
+/// coordinates): the inverse of [`source_point`] (both are rigid moves).
+pub fn geometry_point(w: usize, h: usize, p: &FinishParams, sx: f64, sy: f64) -> (f64, f64) {
+    let o = source_point(w, h, p, 0.0, 0.0);
+    let a = source_point(w, h, p, 1.0, 0.0);
+    let b = source_point(w, h, p, 0.0, 1.0);
+    let (ax, ay, bx, by) = (a.0 - o.0, a.1 - o.1, b.0 - o.0, b.1 - o.1);
+    let det = ax * by - bx * ay;
+    if det.abs() < 1e-12 {
+        return (sx, sy);
+    }
+    let (dx, dy) = (sx - o.0, sy - o.1);
+    ((dx * by - bx * dy) / det, (ax * dy - dx * ay) / det)
+}
+
+/// Fisheye mode: 1 inside the image circle `p.fisheye`, 0 outside (a soft edge
+/// of 1 % of the radius), for each pixel of an `out_w × out_h` image that shows
+/// `geometry(src, p)`, for a source of `src_w × src_h`. None without the mode.
+pub fn inside_weight(src_w: usize, src_h: usize, p: &FinishParams, out_w: usize, out_h: usize) -> Option<Gray> {
+    let [cx, cy, r] = p.fisheye?;
+    let (gw, gh) = geometry_size(src_w, src_h, p);
+    let (kx, ky) = (gw as f64 / out_w.max(1) as f64, gh as f64 / out_h.max(1) as f64);
+    let sw = src_w.max(1) as f64;
+    let (cx, cy, r) = (cx * sw, cy * sw, (r * sw).max(1.0));
+    let edge = (0.01 * r).max(0.75);
+    let p = p.clone();
+    Some(Gray::from_fn(out_h, out_w, move |y, x| {
+        let (sx, sy) = source_point(src_w, src_h, &p, (x as f64 + 0.5) * kx, (y as f64 + 0.5) * ky);
+        let d = ((sx - cx).powi(2) + (sy - cy).powi(2)).sqrt() - r;
+        (0.5 - d / (2.0 * edge)).clamp(0.0, 1.0) as f32
+    }))
 }
 
 /// The image circle of a circular fisheye (lit disc, dark corners): centre
@@ -1220,13 +1654,17 @@ pub fn fisheye_circle(img: &Img) -> Option<(f64, f64, f64)> {
     Some((cx / w as f64, cy / w as f64, r / w as f64))
 }
 
-/// A mask (`rows × cols`, for a `w × h` image) that is sky inside the circle
-/// at (cx, cy) with radius r (fractions of the image width).
-pub fn circle_mask(rows: usize, cols: usize, w: usize, h: usize, cx: f64, cy: f64, r: f64) -> Bits {
+/// A mask (`rows × cols`, for a `w × h` image) that is 1 inside the circle at
+/// (cx, cy) with radius r (fractions of the image width) and 0 outside, with a
+/// soft edge `edge` × r wide (centred on the circle; 0 = sharp).
+pub fn circle_mask(rows: usize, cols: usize, w: usize, h: usize, cx: f64, cy: f64, r: f64, edge: f64) -> Mask {
     let (w, h) = (w as f64, h as f64);
-    Bits::from_fn(rows, cols, |y, x| {
+    let half = (edge * r * w / 2.0).max(1e-9);
+    Mask::from_fn(rows, cols, |y, x| {
         let px = (x as f64 + 0.5) / cols as f64 * w;
         let py = (y as f64 + 0.5) / rows as f64 * h;
-        (px - cx * w).powi(2) + (py - cy * w).powi(2) <= (r * w).powi(2)
+        let d = ((px - cx * w).powi(2) + (py - cy * w).powi(2)).sqrt() - r * w;
+        let t = ((half - d) / (2.0 * half)).clamp(0.0, 1.0);
+        (t * t * (3.0 - 2.0 * t)) as f32
     })
 }
