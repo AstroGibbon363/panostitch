@@ -105,6 +105,18 @@ type Reread = (usize, String, f64, PreEdit, LoadOptions, Arc<Vec<u32>>, Arc<Vec<
 
 /// The copy of a photo for the screen, and its scale; a photo not much larger
 /// serves as it (a half-size RAW: 120 photos of 10 MP keep 2.4 GB less).
+/// A panorama image as the view shows it: As saved (the stretch of step 5, or
+/// for a linear file the data brightened for the screen, measured on
+/// `reference`), or a view mode of its own.
+fn view_of(img: &Img, p: &Params, as_saved: bool, view: crate::finish::ViewStretch, linear: bool, reference: &Img) -> Img {
+    use crate::finish::{display_view, Display, ViewStretch};
+    match (as_saved, linear) {
+        (true, false) => look(img, 1.0, p),
+        (true, true) => display_view(img, ViewStretch { mode: Display::AutoStretch, ..Default::default() }, reference),
+        (false, _) => display_view(img, view, reference),
+    }
+}
+
 fn disp_of(img: &Arc<Img>) -> (Arc<Img>, f64) {
     let f = (DISP_MAX as f64 / img.w.max(img.h) as f64).min(1.0);
     if f < 0.6 { (Arc::new(resize(img, f)), f) } else { (img.clone(), 1.0) }
@@ -3220,6 +3232,12 @@ impl StitchTab {
         if self.show.night {
         ui.separator();
         ui.heading(tr("5 · Stretch"));
+        // A linear file gets no stretch: greyed out then (it would only change the screen).
+        let lin_file = self.saves_linear_now();
+        if lin_file {
+            ui.label(egui::RichText::new(tr("The file will hold the linear data: the stretch is not in it. Choose Stretched (for viewing) above Save panorama to save it stretched.")).color(Color32::from_rgb(230, 150, 30)).size(12.0));
+        }
+        ui.add_enabled_ui(!lin_file, |ui| {
         // The histogram of what is shown, without copying it (the Auto stretch button copies once).
         let stretch = Some((self.p.black, self.p.mid, self.p.white));
         if self.view == ViewKind::Pano && self.pano.is_some() {
@@ -3241,6 +3259,7 @@ impl StitchTab {
             if ui.button(tr("Reset stretch")).clicked() {
                 (self.p.black, self.p.mid, self.p.white) = (0.0, 0.5, 1.0);
             }
+        });
         });
         }
         if super::hidden_note(ui, self.show, &self.night_in_use()) {
@@ -3698,16 +3717,24 @@ impl StitchTab {
     /// An image as the views show it: with the stretch panel, or with the
     /// display mode (measured on `reference`, the whole preview, when given).
     fn shown_img(&self, a: &Img, gain: f64, reference: Option<&Img>) -> Img {
-        if self.disp_processed {
+        let lin = self.saves_linear_now();
+        if self.disp_processed && !lin {
             return look(a, gain, &self.p);
         }
         let g = gain as f32;
         let b = if g == 1.0 { a.clone() } else { a.map(move |c| [c[0] * g, c[1] * g, c[2] * g]) };
-        crate::finish::display_view(&b, self.disp_view, reference.unwrap_or(&b))
+        view_of(&b, &self.p, self.disp_processed, self.disp_view, lin, reference.unwrap_or(&b))
     }
 
     fn disp_key(&self) -> u64 {
-        if self.disp_processed { 0 } else { self.disp_view.key().rotate_left(5) | 2 }
+        if self.disp_processed { self.saves_linear_now() as u64 * 4 } else { self.disp_view.key().rotate_left(5) | 2 }
+    }
+
+    /// Whether the panorama will be saved as linear data (else stretched), for
+    /// the chosen file type: what "As saved" shows.
+    fn saves_linear_now(&self) -> bool {
+        let ext = self.save_format.unwrap_or_else(|| self.auto_format());
+        io::holds_linear(ext) && self.save_linear.unwrap_or_else(|| matches!(ext, "fits" | "fit" | "xisf"))
     }
 
     /// The source masks of the images `vis` as soft rasters for rendering (None when there are none).
@@ -4535,6 +4562,9 @@ impl StitchTab {
                 self.step(true);
             }
         });
+        if self.show.night && self.pano.is_some() && self.view == ViewKind::Pano {
+            super::saved_caption(ui, self.saves_linear_now(), self.disp_processed);
+        }
         if self.p.autofill {
             // Made-up content: say so plainly, most of all for the night sky.
             let text = if self.show.night {
@@ -4733,13 +4763,14 @@ impl StitchTab {
 
     fn show_pano(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
         let dk = self.disp_key();
+        let lin = self.saves_linear_now();
         let Some(pv) = &mut self.pano else {
             ui.centered_and_justified(|ui| ui.weak(tr("Panorama: press “Preview panorama”.")));
             return;
         };
         let key = (self.p.black.to_bits(), self.p.mid.to_bits(), self.p.white.to_bits(), dk | 1);
         if pv.tex.is_none() || pv.tex_key != key {
-            let shown = if self.disp_processed { look(&pv.img, 1.0, &self.p) } else { crate::finish::display_view(&pv.img, self.disp_view, &pv.img) };
+            let shown = view_of(&pv.img, &self.p, self.disp_processed, self.disp_view, lin, &pv.img);
             pv.tex = Some(texture(ctx, "pano", &shown));
             pv.tex_key = key;
         }
@@ -4791,7 +4822,7 @@ impl StitchTab {
         if let Some(d) = &mut self.detail {
             let tk = (self.p.black.to_bits(), self.p.mid.to_bits(), self.p.white.to_bits(), dk);
             if d.tex_key != tk {
-                let shown = if self.disp_processed { look(&d.img, 1.0, &self.p) } else { crate::finish::display_view(&d.img, self.disp_view, self.pano.as_ref().map(|p| &p.img).unwrap_or(&d.img)) };
+                let shown = view_of(&d.img, &self.p, self.disp_processed, self.disp_view, lin, self.pano.as_ref().map(|p| &p.img).unwrap_or(&d.img));
                 d.tex = texture(ctx, "detail", &shown);
                 d.tex_key = tk;
             }
@@ -4998,7 +5029,7 @@ impl StitchTab {
     pub fn t_report(&self) -> Option<&super::JobReport> {
         self.report.as_ref()
     }
-    /// Show the preview in a display mode of its own (not "As processed").
+    /// Show the preview in a display mode of its own (not "As saved").
     pub fn t_set_display(&mut self, v: crate::finish::ViewStretch) {
         (self.disp_view, self.disp_processed) = (v, false);
     }

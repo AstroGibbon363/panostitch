@@ -2086,8 +2086,16 @@ fn stack_report(r: &StackResult, secs: f64, calib: &str, nlights: usize) -> supe
             }
         }
         ch(ui.checkbox(&mut c.auto_brightness, tr("Auto brightness")), "Auto brightness");
+        // A linear file gets none of what follows (HDR, tone, colour space): greyed out then.
+        let lin_file = c.saves_linear(if c.output.is_empty() { "stacked.tif" } else { &c.output });
+        if lin_file {
+            ui.label(egui::RichText::new(tr("The file will hold the linear data: High dynamic range, Tone and Color space below are not in it (they shape only a stretched file). Choose Stretched (for viewing) under Save to use them.")).color(Color32::from_rgb(230, 150, 30)).size(12.0));
+        }
+        ui.add_enabled_ui(!lin_file, |ui| {
         if !simple {
-            ch(ui.checkbox(&mut c.hdr, tr("High dynamic range")), "High dynamic range");
+            if ui.checkbox(&mut c.hdr, tr("High dynamic range")).changed() {
+                changed = Some("High dynamic range");
+            }
         }
         let (t0, c0) = (c.tone, c.color_space);
         let tone_label = num(tr("Tone"));
@@ -2138,6 +2146,7 @@ fn stack_report(r: &StackResult, secs: f64, calib: &str, nlights: usize) -> supe
                 changed = Some("Tone");
             }
         }
+        });
         }
         if comb_changed {
             changed = Some("Combine the filters");
@@ -2351,12 +2360,19 @@ fn stack_report(r: &StackResult, secs: f64, calib: &str, nlights: usize) -> supe
         };
         let showing_bg = self.show_bg && self.post.as_ref().is_some_and(|p| p.background.is_some());
         ui.label(format!("{}{}: {}", if showing_bg { tr("Removed background") } else { tr("Result") }, if r.preview { tr(" (quick preview)") } else { "" }, r.saved.last().map(|s| basename(s)).unwrap_or_else(|| tr("not saved").into())));
-        let key = self.post_key ^ (showing_bg as u64) ^ if self.disp_processed { 0 } else { self.disp_view.key().rotate_left(3) | 1 };
+        let out = if self.cfg.output.is_empty() { "stacked.tif".to_string() } else { self.cfg.output.clone() };
+        let lin_file = !self.cfg.plain && self.cfg.saves_linear(&out);
+        if !showing_bg && !self.cfg.plain {
+            super::saved_caption(ui, lin_file, self.disp_processed);
+        }
+        let key = self.post_key ^ (showing_bg as u64) ^ if self.disp_processed { (lin_file as u64) << 7 } else { self.disp_view.key().rotate_left(3) | 1 };
         if self.res_tex.as_ref().is_none_or(|(k, _)| *k != key) {
             let img = match &self.post {
                 Some(p) if showing_bg => p.background.clone().unwrap(),
                 // A display mode shows the linear result, as Siril does.
                 Some(p) if !self.disp_processed => crate::finish::display_view(&p.linear, self.disp_view, &p.linear),
+                // As saved: a linear file is the linear data, brightened for the screen.
+                Some(p) if lin_file => super::linear_shown(&p.linear),
                 Some(p) => p.image.clone(),
                 None if !self.disp_processed => crate::finish::display_view(&r.image, self.disp_view, &r.image),
                 None => r.image.clone(),
@@ -2526,7 +2542,7 @@ impl StackTab {
     pub fn t_report(&self) -> Option<&super::JobReport> {
         self.report.as_ref()
     }
-    /// Show the Result view in a display mode of its own (not "As processed").
+    /// Show the Result view in a display mode of its own (not "As saved").
     pub fn t_set_display(&mut self, v: crate::finish::ViewStretch) {
         (self.disp_view, self.disp_processed, self.view) = (v, false, ViewKind::Result);
     }

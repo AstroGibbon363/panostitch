@@ -1398,6 +1398,10 @@ impl FinishTab {
             }
         });
         ui.label(egui::RichText::new(&self.status).size(12.5));
+        // A linear file is not the picture shown: say so over it.
+        if self.show.night && self.save_linear && self.p.stretch != StretchMode::Off && io::holds_linear(&io::ext_of(&self.out)) {
+            ui.label(egui::RichText::new(tr("The file will hold the linear data: only turn and crop, background, colour calibration and white balance (dark in ordinary viewers). The picture shows the finished look, which is not saved.")).color(Color32::from_rgb(230, 150, 30)).size(12.0));
+        }
         if self.scale < 1.0 && self.shown.is_some() {
             ui.label(egui::RichText::new(crate::trf!("Preview at {} % of full size; the full image is processed when saving.", format!("{:.0}", self.scale * 100.0))).weak().size(12.0));
         }

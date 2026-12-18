@@ -170,7 +170,7 @@ Linuxu, `~/Library/Application Support/panostitch` na macOS,
 ┌──────────────────────┬──────────────────────────────────────┬─────────────────────┐
 │ [Otevřít…] [Uložit…] │ [Obrázek + body] [Shody párů]        │ 3 · Projekce        │
 │ Obrázky              │ [Panorama] [+] [−] [Přizpůsobit]     │  projekce, Focal,   │
-│  Přidat Odebrat ▲▼   │ Zobrazení, Ořez, Zpět, Znovu         │  Yaw, Pitch, Roll   │
+│  Přidat Odebrat ▲▼   │ Pohled, Ořez, Zpět, Znovu            │  Yaw, Pitch, Roll   │
 │  pole pro cestu      │                                      │ 4 · Skládání        │
 │  seznam snímků       │                                      │  prolnutí, expozice,│
 │  Reference, Předvolba│            hlavní náhled             │  automatická expo-  │
@@ -650,13 +650,20 @@ skoro černě. Roztažení histogramu je zviditelní.
 - Změna roztažení je okamžitá, nic se nepřepočítává.
 - **Expozice** se uplatní před roztažením.
 
-**Zobrazovací režimy (jen pohled).** **Zobrazení** nad náhledem ukáže data jako
-Siril: *Lineární*, *Logaritmus*, *Odmocnina*, *Druhá mocnina*, *Asinh*,
-*AutoStretch* nebo *Vyrovnání histogramu*, s posuvníky **Low** a **High**:
-hodnoty pod Low jsou černé, nad High bílé (pro slabá lineární data zkuste High
-kolem 0,01–0,1; ↺ je vrátí). *Jak je zpracováno* ukazuje roztažení z tohoto
-panelu. Zobrazovací režim nikdy nemění, co se uloží. Výsledek skládání hvězd
-a záložka Dodatečné úpravy mají stejný ovládací prvek.
+**Pohled: co vidíte a co se uloží.** **Pohled** nad náhledem volí, jak se
+panorama ukazuje na obrazovce. **Jak se uloží** (výchozí) ukazuje to, co zapíše
+**Uložit panorama…**: roztažený obraz, nebo, když soubor dostane lineární data, tato data
+zesvětlená jen pro obrazovku. Ostatní položky jsou režimy zobrazení ze Sirilu:
+*Lineární*, *Logaritmus*, *Odmocnina*, *Druhá mocnina*, *Asinh*, *AutoStretch*
+nebo *Vyrovnání histogramu*, s posuvníky **Low** a **High**: hodnoty pod Low
+jsou černé, nad High bílé (pro slabá lineární data zkuste High kolem 0,01–0,1;
+↺ je vrátí). Mění jen obrazovku, nikdy soubor, a vedle nich zůstává oranžová
+poznámka **jen pohled**; změny roztažení se v nich neukazují, takže roztažení
+posuzujte v **Jak se uloží**. V Nočním režimu řádek pod lištou říká, co bude v souboru.
+Když v něm budou lineární data, je **5 · Roztažení** zašedlé, protože roztažení by v
+souboru nebylo: chcete-li ho uložit roztažené, zvolte nad **Uložit panorama…** **Roztažené (k prohlížení)**.
+Viz *Co vidíte a co se uloží* v kapitole 13. Výsledek skládání hvězd a karta
+Dokončení mají stejnou nabídku.
 
 ### 4.7 Zpět, znovu a projekty
 
@@ -923,7 +930,7 @@ bias, flat) se neukládají.
 
 ### 8.4 Zobrazení
 
-**Zobrazení** nad základním snímkem ukáže jednotlivý snímek roztažený: lineární soubory (FITS, XISF) začínají automaticky roztažené, takže ještě před skládáním posoudíte ostrost, mraky, vedení a záběr; jsou tu i Logaritmus, Asinh a další režimy. Jen pro zobrazení: na stacku se nic nemění.
+**Pohled** nad základním snímkem ukáže jednotlivý snímek roztažený: lineární soubory (FITS, XISF) začínají automaticky roztažené, takže ještě před skládáním posoudíte ostrost, mraky, vedení a záběr; jsou tu i Logaritmus, Asinh a další režimy. Jen pro zobrazení: na stacku se nic nemění. Nad **Výsledek** začíná **Pohled** na **Jak se uloží**: složený snímek tak, jak bude v souboru (lineární soubor zesvětlený), a řádek pod ním říká, co soubor bude obsahovat.
 
 - **Základní snímek**: snímek, ke kterému se ostatní zarovnávají; zde se kreslí
   oblast oblohy. Kliknutím na soubor v seznamu vstupů ho zobrazíte.
@@ -960,7 +967,7 @@ result…** uloží znovu.
 | **Vysoký dynamický rozsah** | Jasné hvězdy a světla stlačí místo přepálení. |
 | **Tón** | **křivka sRGB** (jako fotoaparát), **MTF roztažení** (černý bod, střední tóny, bílý bod; automaticky nebo ručně), **Arcsinh roztažení** (faktor roztažení; zachová barvy hvězd), **GHS roztažení** (generalizované hyperbolické: síla, lokální intenzita, bod symetrie) nebo **Lineární** (bez křivky). U Arcsinh a GHS se černý bod (a u GHS bod symetrie) měří na pozadí oblohy, pokud neodškrtnete **Černý bod z pozadí**. |
 | **Barevný prostor** | sRGB nebo Adobe RGB pro výstup TIFF a JPEG, s odpovídajícím barevným profilem (ICC) v souboru. |
-| **Uložit: Lineární / Roztažené** | **Lineární (ke zpracování)**: do souboru jde světlo tak, jak bylo naměřeno (po extrakci pozadí, kalibraci barev a jasu), pro záložku Dodatečné úpravy, Siril nebo PixInsight; v běžných prohlížečích vypadá tmavě, proto FITS, XISF nebo TIFF. **Roztažené (k prohlížení)**: do souboru jde obrázek tak, jak je zobrazen, připravený k prohlížení a sdílení. Dokud nevyberete, FITS / XISF dostanou lineární data a TIFF / PNG / JPEG roztažený obrázek. |
+| **Uložit: Lineární / Roztažené** | **Lineární (ke zpracování)**: do souboru jde světlo tak, jak bylo naměřeno (po extrakci pozadí, kalibraci barev a jasu), pro záložku Dodatečné úpravy, Siril nebo PixInsight; v běžných prohlížečích vypadá tmavě, proto FITS, XISF nebo TIFF. **Roztažené (k prohlížení)**: do souboru jde obrázek tak, jak je zobrazen, připravený k prohlížení a sdílení. Dokud nevyberete, FITS / XISF dostanou lineární data a TIFF / PNG / JPEG roztažený obrázek. Když soubor dostane lineární data, jsou **Vysoký dynamický rozsah**, **Tón** a **Barevný prostor** zašedlé: tvarují jen roztažený soubor. |
 | **Použít ve skládání panoramat** | Přidá uložený výsledek do karty Skládání panoramat jako jeden díl panoramatu (viz 8.7). |
 
 ### 8.6 Projekty
@@ -1110,11 +1117,11 @@ roztahuje jas a zachová barvu každého pixelu (vypnuto: každá barva zvláš�
 sytější obloha, bledší hvězdy); **Body z pozadí** nastaví černý
 bod těsně pod pozadí nejtmavší barvy a u GHS bod symetrie na pozadí.
 
-**Zobrazení** (nad náhledem) mění jen zobrazení náhledu, nikdy uložený snímek,
+**Pohled** (nad náhledem) mění jen zobrazení náhledu, nikdy uložený snímek,
 jako režimy zobrazení v Sirilu: **Lineární (jak je uloženo)**, **Logaritmus**,
 **Odmocnina**, **Druhá mocnina**, **Asinh**, **AutoStretch**, **Histogram
 equalisation**. Hodí se k nahlédnutí do stínů nebo kontrole pozadí, aniž byste
-cokoli měnili. Dokud není zvoleno Linear, svítí „view only".
+cokoli měnili. Dokud není zvoleno Linear, svítí „view only". Když v Nočním režimu soubor dostane lineární data (**Lineární (ke zpracování)** a FITS, XISF nebo TIFF), řekne to oranžový řádek pod stavem: soubor dostane jen otočení a ořez, pozadí, kalibraci barev a vyvážení bílé, náhled přitom ukazuje hotový vzhled.
 
 **◐ Porovnat** (podržte ho, nebo podržte B) ukáže výchozí bod: otočeno,
 oříznuto a roztaženo, nic víc.
@@ -1404,6 +1411,22 @@ astronomický software, a **Roztažené (k prohlížení)** tak, jak je zobrazen
 Dokud nevyberete, FITS a XISF jsou lineární a TIFF, PNG a JPEG roztažené.
 Lineární data potřebují hodně úrovní: ukládejte je jako FITS, XISF nebo TIFF,
 ne JPEG nebo PNG. U JPEG a PNG se volba nezobrazuje: ukládají se vždy tak, jak je vidíte.
+
+**Co vidíte a co se uloží.** Lineární soubor obsahuje světlo tak, jak bylo
+naměřeno: vhodné k dalšímu zpracování, ale v běžných prohlížečích skoro černé.
+Aby obrazovka neklamala:
+
+- **Pohled: Jak se uloží** (výchozí v Panoramě a ve Skládání hvězd) ukazuje to, co bude v
+  souboru. Lineární soubor se ukazuje zesvětlený jen pro obrazovku; soubor
+  zůstane lineární.
+- Řádek pod obrazem říká, co bude v souboru: roztažený obraz, nebo lineární
+  data.
+- Ostatní položky **Pohled** (režimy zobrazení ze Sirilu) mění jen obrazovku. Dokud
+  je některá zvolená, zůstává vedle ní oranžová poznámka **jen pohled**.
+- Když soubor dostane lineární data, je zašedlé to, co by v něm nebylo:
+  **5 · Roztažení** v Panoramě, **Vysoký dynamický rozsah**, **Tón** a **Barevný prostor** ve Skládání hvězd. Dokončení
+  místo toho ukáže oranžový řádek, protože jeho náhled ukazuje hotový vzhled.
+- Chcete-li uložit obraz tak, jak ho vidíte, zvolte **Roztažené (k prohlížení)**.
 
 **Barevný profil a údaje fotoaparátu.** Soubory TIFF, PNG a JPEG nesou
 barevný profil (ICC), takže je editory a prohlížeče jako darktable, GIMP nebo

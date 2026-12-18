@@ -124,7 +124,7 @@ pub fn zoom_by(view: &mut View, k: f32) {
 }
 
 /// The display mode of a preview with Low / High cut-offs, as Siril's (only the
-/// view changes). `processed`: offer "As processed" first, which shows the
+/// view changes). `processed`: offer "As saved" first, which shows the
 /// preview with the tab's own stretch (`*processed == true`). Returns true when
 /// something changed.
 pub fn view_stretch_ui(ui: &mut egui::Ui, id: &str, v: &mut crate::finish::ViewStretch, mut processed: Option<&mut bool>) -> bool {
@@ -143,12 +143,12 @@ pub fn view_stretch_ui(ui: &mut egui::Ui, id: &str, v: &mut crate::finish::ViewS
         }
     };
     let text_w = |ui: &egui::Ui, t: &str| egui::WidgetText::from(t).into_galley(ui, Some(egui::TextWrapMode::Extend), f32::INFINITY, egui::TextStyle::Button).size().x;
-    let combo_w = ui.spacing().combo_width.max(text_w(ui, if as_processed { tr("As processed") } else { name(v.mode) }) + 30.0);
-    room(ui, text_w(ui, tr("Display")) + combo_w + 2.0 * ui.spacing().item_spacing.x);
-    ui.label(tr("Display"));
-    egui::ComboBox::from_id_salt(id).selected_text(if as_processed { tr("As processed") } else { name(v.mode) }).show_ui(ui, |ui| {
+    let combo_w = ui.spacing().combo_width.max(text_w(ui, if as_processed { tr("As saved") } else { name(v.mode) }) + 30.0);
+    room(ui, text_w(ui, tr("View")) + combo_w + 2.0 * ui.spacing().item_spacing.x);
+    ui.label(tr("View"));
+    egui::ComboBox::from_id_salt(id).selected_text(if as_processed { tr("As saved") } else { name(v.mode) }).show_ui(ui, |ui| {
         if let Some(p) = processed.as_deref_mut() {
-            if ui.selectable_label(*p, tr("As processed")).on_hover_text(tr("The preview with the stretch set in the panel")).clicked() {
+            if ui.selectable_label(*p, tr("As saved")).on_hover_text(tr("What the file will hold: the stretched picture, or the linear data brightened for the screen (the line above the picture says which)")).clicked() {
                 *p = true;
             }
         }
@@ -160,7 +160,7 @@ pub fn view_stretch_ui(ui: &mut egui::Ui, id: &str, v: &mut crate::finish::ViewS
                 }
             }
         }
-    }).response.on_hover_text(tr("How the preview is shown, as Siril's display modes: only the view changes, never the saved image. Low and High set the range of values shown."));
+    }).response.on_hover_text(tr("How the picture is shown on the screen, as Siril's display modes. Only the screen changes, never the file. Low and High set the range of values shown."));
     let as_processed = processed.as_deref().copied().unwrap_or(false);
     if !as_processed && v.has_range() {
         ui.spacing_mut().slider_width = 90.0;
@@ -181,11 +181,30 @@ pub fn view_stretch_ui(ui: &mut egui::Ui, id: &str, v: &mut crate::finish::ViewS
             (v.low, v.high) = (0.0, 1.0);
         }
     }
-    if !as_processed && !v.plain() {
-        room(ui, text_w(ui, tr("view only")) + ui.spacing().item_spacing.x);
-        ui.colored_label(Color32::from_rgb(230, 150, 30), tr("view only"));
+    // A view of its own: the file looks different, and the stretch set in the panel does not show.
+    if !as_processed && (offers_processed || !v.plain()) {
+        let t = if offers_processed { tr("view only: the file looks different, and stretch changes do not show here") } else { tr("view only: the file looks different") };
+        room(ui, text_w(ui, t) + ui.spacing().item_spacing.x);
+        ui.colored_label(Color32::from_rgb(230, 150, 30), t);
     }
     (*v, processed.as_deref().copied()) != before
+}
+
+/// One line over a result: what the file will hold and how the picture shown
+/// relates to it (`as_saved`: the View menu is on As saved).
+pub fn saved_caption(ui: &mut egui::Ui, linear: bool, as_saved: bool) {
+    let text = match (linear, as_saved) {
+        (false, true) => tr("Shown as it will be saved: the stretched picture."),
+        (true, true) => tr("The file will hold the linear data (unstretched, dark in ordinary viewers). Shown brightened for the screen only."),
+        (false, false) => tr("The file will hold the stretched picture (View: As saved shows it)."),
+        (true, false) => tr("The file will hold the linear data (unstretched, dark in ordinary viewers). View: As saved shows it brightened."),
+    };
+    ui.label(egui::RichText::new(text).weak().size(12.0));
+}
+
+/// The linear data as "As saved" shows it: brightened for the screen.
+pub fn linear_shown(img: &crate::image::Img) -> crate::image::Img {
+    crate::finish::display_view(img, crate::finish::ViewStretch { mode: crate::finish::Display::AutoStretch, ..Default::default() }, img)
 }
 
 /// What saving linear or stretched means (the same words in every tab).

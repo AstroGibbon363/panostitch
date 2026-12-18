@@ -174,7 +174,7 @@ unter Linux, `~/Library/Application Support/panostitch` unter macOS,
 ┌──────────────────────┬──────────────────────────────────────┬─────────────────────┐
 │ [Öffnen…][Speichern…]│ [Bild + Merkmale] [Paarzuordnungen]  │ 3 · Projektion      │
 │ Bilder               │ [Panorama] [+] [−] [Einpassen]       │  Projektion, Focal, │
-│  Hinzu Entfernen ▲▼  │ Anzeige, Zuschnitt, Rückgängig…      │  Yaw, Pitch, Roll   │
+│  Hinzu Entfernen ▲▼  │ Ansicht, Zuschnitt, Rückgängig…      │  Yaw, Pitch, Roll   │
 │  Pfadfeld            │                                      │ 4 · Zusammensetzen  │
 │  Bilderliste         │                                      │  Überblendung,      │
 │  Referenz, Vorgabe   │            Hauptansicht              │  Belichtung,        │
@@ -696,13 +696,22 @@ macht sie sichtbar.
 - Änderungen der Streckung wirken sofort; nichts muss neu berechnet werden.
 - **Belichtung** wird vor der Streckung angewendet.
 
-**Anzeigemodi (nur Ansicht).** **Anzeige** über der Ansicht zeigt die Daten wie
-Siril: *Linear*, *Logarithmus*, *Quadratwurzel*, *Quadriert*, *Asinh*,
-*AutoStretch* oder *Histogrammausgleich*, mit **Low** und **High**: Werte unter
-Low sind schwarz, über High weiß (für schwache lineare Daten High um 0,01–0,1
-versuchen; ↺ setzt sie zurück). *Wie bearbeitet* zeigt die Streckung dieses
-Bereichs. Der Anzeigemodus ändert nie, was gespeichert wird. Das Ergebnis des
-Sternstackings und der Tab Nachbearbeitung haben dasselbe Bedienelement.
+**Ansicht: was Sie sehen und was gespeichert wird.** **Ansicht** über der
+Vorschau wählt, wie das Panorama auf dem Bildschirm gezeigt wird. **Wie gespeichert** (die
+Voreinstellung) zeigt, was **Panorama speichern…** schreibt: das gestreckte Bild oder, wenn
+die Datei lineare Daten erhält, diese Daten nur für den Bildschirm aufgehellt.
+Die übrigen Einträge sind die Anzeigemodi von Siril: *Linear*, *Logarithmus*,
+*Quadratwurzel*, *Quadriert*, *Asinh*, *AutoStretch* oder
+*Histogrammausgleich*, mit **Low** und **High**: Werte unter Low sind schwarz,
+über High weiß (für schwache lineare Daten High um 0,01–0,1 versuchen; ↺ setzt
+sie zurück). Sie ändern nur den Bildschirm, nie die Datei, und daneben bleibt
+der orange Hinweis **nur Ansicht**; Änderungen der Streckung zeigen sich in ihnen
+nicht, beurteilen Sie die Streckung also in **Wie gespeichert**. Im Nachtmodus sagt eine
+Zeile unter der Werkzeugleiste, was die Datei enthalten wird. Enthält sie
+lineare Daten, ist **5 · Strecken** ausgegraut, weil die Streckung nicht in der Datei
+wäre: wählen Sie über **Panorama speichern…** **Gestreckt (zum Ansehen)**, um gestreckt zu speichern. Siehe *Was
+Sie sehen und was gespeichert wird* in Kapitel 13. Das Ergebnis des
+Sternstackings und der Tab Nachbearbeitung haben dasselbe Menü.
 
 ### 4.7 Rückgängig, Wiederherstellen und Projekte
 
@@ -989,7 +998,7 @@ Platz speichern. Auch Master (Dark, Bias, Flat) werden nicht gespeichert.
 
 ### 8.4 Die Ansichten
 
-**Anzeige** über dem Basisbild zeigt ein einzelnes Bild gestreckt: Lineare Dateien (FITS, XISF) beginnen automatisch gestreckt, sodass Sie Fokus, Wolken, Nachführung und Bildausschnitt schon vor dem Stacken beurteilen; Log, Asinh und die anderen Modi gibt es auch. Nur die Ansicht: Am Stack ändert sich nichts.
+**Ansicht** über dem Basisbild zeigt ein einzelnes Bild gestreckt: Lineare Dateien (FITS, XISF) beginnen automatisch gestreckt, sodass Sie Fokus, Wolken, Nachführung und Bildausschnitt schon vor dem Stacken beurteilen; Log, Asinh und die anderen Modi gibt es auch. Nur die Ansicht: Am Stack ändert sich nichts. Über dem **Ergebnis** steht **Ansicht** zuerst auf **Wie gespeichert**: der Stack so, wie die Datei ihn enthalten wird (eine lineare Datei aufgehellt), und eine Zeile darunter sagt, was die Datei enthalten wird.
 
 - **Basisbild**: das Bild, an dem ausgerichtet wird; hier wird die
   Himmelsregion eingezeichnet. Ein Klick auf eine Datei in der Eingabeliste
@@ -1030,7 +1039,7 @@ Einstellungen, **Ergebnis speichern…** speichert erneut.
 | **Hoher Dynamikumfang** | Komprimiert helle Sterne und Lichter, statt sie zu beschneiden. |
 | **Ton** | **sRGB-Kurve** (wie eine Kamera), **MTF-Streckung** (Schwarzpunkt, Mitteltöne, Weißpunkt; automatisch oder von Hand), **Arcsinh-Streckung** (Streckfaktor; erhält die Sternfarben), **GHS-Streckung** (generalisiert hyperbolisch: Stärke, lokale Intensität, Symmetriepunkt) oder **Linear** (keine Kurve). Bei Arcsinh und GHS werden der Schwarzpunkt (und bei GHS der Symmetriepunkt) am Himmelshintergrund gemessen, außer Sie wählen **Schwarzpunkt aus dem Hintergrund** ab. |
 | **Farbraum** | sRGB oder Adobe RGB für TIFF- und JPEG-Ausgabe, mit dem passenden Farbprofil (ICC) in der Datei. |
-| **Speichern: Linear / Gestreckt** | **Linear (zur Bearbeitung)**: die Datei erhält das Licht wie gemessen (nach Hintergrundextraktion, Farbkalibrierung und Helligkeit), für den Tab Nachbearbeitung, Siril oder PixInsight; in gewöhnlichen Betrachtern wirkt es dunkel, daher FITS, XISF oder TIFF. **Gestreckt (zum Ansehen)**: die Datei erhält das Bild wie gezeigt, bereit zum Ansehen und Teilen. Solange Sie nicht wählen, erhalten FITS / XISF lineare Daten und TIFF / PNG / JPEG das gestreckte Bild. |
+| **Speichern: Linear / Gestreckt** | **Linear (zur Bearbeitung)**: die Datei erhält das Licht wie gemessen (nach Hintergrundextraktion, Farbkalibrierung und Helligkeit), für den Tab Nachbearbeitung, Siril oder PixInsight; in gewöhnlichen Betrachtern wirkt es dunkel, daher FITS, XISF oder TIFF. **Gestreckt (zum Ansehen)**: die Datei erhält das Bild wie gezeigt, bereit zum Ansehen und Teilen. Solange Sie nicht wählen, erhalten FITS / XISF lineare Daten und TIFF / PNG / JPEG das gestreckte Bild. Erhält die Datei lineare Daten, sind **Hoher Dynamikumfang**, **Ton** und **Farbraum** ausgegraut: sie formen nur eine gestreckte Datei. |
 | **Im Stitcher verwenden** | Fügt das gespeicherte Ergebnis als ein Teilbild eines Panoramas in den Reiter Panorama-Stitcher ein (siehe 8.7). |
 
 ### 8.6 Projekte
@@ -1194,12 +1203,12 @@ Farbe für sich, satterer Himmel, blassere Sterne); **Points from the
 background** setzt den Schwarzpunkt knapp unter den Hintergrund der dunkelsten
 Farbe und bei GHS den Symmetriepunkt auf den Hintergrund.
 
-**Anzeige** (über der Vorschau) ändert nur die Anzeige der Vorschau, nie das
+**Ansicht** (über der Vorschau) ändert nur die Anzeige der Vorschau, nie das
 gespeicherte Bild, wie die Anzeigemodi in Siril: **Linear (wie gespeichert)**,
 **Logarithmus**, **Quadratwurzel**, **Quadriert**, **Asinh**, **AutoStretch**,
 **Histogrammausgleich**. Nützlich, um in die Schatten zu schauen oder den
 Hintergrund zu prüfen, ohne etwas zu ändern. Solange nicht Linear gewählt
-ist, steht „view only" daneben.
+ist, steht „view only" daneben. Erhält die Datei im Nachtmodus lineare Daten (**Linear (zur Bearbeitung)** und FITS, XISF oder TIFF), sagt das eine orange Zeile unter dem Status: die Datei bekommt nur Drehen und Beschneiden, den Hintergrund, die Farbkalibrierung und den Weißabgleich, während die Vorschau das fertige Aussehen zeigt.
 
 **◐ Vergleichen** (gedrückt halten, oder B halten) zeigt den Ausgangspunkt:
 gedreht, zugeschnitten und gestreckt, sonst nichts.
@@ -1507,6 +1516,24 @@ Helligkeitsfaktoren), für Astronomie-Software, und **Gestreckt (zum Ansehen)**
 so, wie es gezeigt wird. Solange Sie nicht wählen, sind FITS und XISF linear
 und TIFF, PNG und JPEG gestreckt. Lineare Daten brauchen viele Stufen:
 speichern Sie sie als FITS, XISF oder TIFF, nicht als JPEG oder PNG. Bei JPEG und PNG wird die Wahl nicht gezeigt: sie werden immer so gespeichert, wie sie zu sehen sind.
+
+**Was Sie sehen und was gespeichert wird.** Eine lineare Datei enthält das
+Licht wie gemessen: richtig für die Weiterverarbeitung, aber in gewöhnlichen
+Betrachtern fast schwarz. Damit der Bildschirm nicht täuscht:
+
+- **Ansicht: Wie gespeichert** (Voreinstellung in Panorama und Sternstacking) zeigt, was die
+  Datei enthalten wird. Eine lineare Datei wird nur für den Bildschirm
+  aufgehellt gezeigt; die Datei bleibt linear.
+- Eine Zeile unter dem Bild sagt, was die Datei enthalten wird: das gestreckte
+  Bild oder die linearen Daten.
+- Die übrigen Einträge von **Ansicht** (die Anzeigemodi von Siril) ändern nur den
+  Bildschirm. Solange einer gewählt ist, steht der orange Hinweis **nur Ansicht**
+  daneben.
+- Erhält die Datei lineare Daten, ist ausgegraut, was nicht in ihr wäre:
+  **5 · Strecken** im Panorama, **Hoher Dynamikumfang**, **Ton** und **Farbraum** im Sternstacking. Die
+  Nachbearbeitung zeigt stattdessen eine orange Zeile, weil ihre Vorschau das
+  fertige Aussehen zeigt.
+- Um das Bild so zu speichern, wie Sie es sehen, wählen Sie **Gestreckt (zum Ansehen)**.
 
 **Farbprofil und Kameradaten.** TIFF-, PNG- und JPEG-Dateien enthalten ein
 Farbprofil (ICC), sodass Editoren und Betrachter wie darktable, GIMP oder

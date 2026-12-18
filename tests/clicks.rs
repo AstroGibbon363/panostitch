@@ -152,6 +152,10 @@ impl W {
         let dropped_files = paths.iter().map(|p| std::sync::Arc::new(Dropped(p.into())) as egui::DroppedFileHandle).collect();
         self.frame_with(egui::RawInput { dropped_files, ..Default::default() }, 0.1);
     }
+    /// Whether some text shown (a label, a control's name or value) contains `t`.
+    fn shows(&self, t: &str) -> bool {
+        self.nodes.iter().any(|(_, n)| n.label().is_some_and(|l| l.contains(t)) || n.value().is_some_and(|v| v.contains(t)))
+    }
     /// Every control shown (role, label, value), for a failing assertion or a probe.
     fn dump(&self) -> String {
         let mut out = String::new();
@@ -586,6 +590,14 @@ fn stacking_and_post_processing_by_clicks() {
     assert!(std::path::Path::new(&out).exists(), "{out} not saved: {}", w.app.stack.t_status());
     let n = w.double_click_sliders("stacking result", false);
     assert!(n > 0);
+    // What the file holds, over the result: a TIFF the stretched picture as shown.
+    assert!(w.shows("Shown as it will be saved: the stretched picture."), "{}", w.dump());
+    // A FITS name: the linear data, shown brightened; the tone controls do not apply (greyed).
+    w.app.stack.t_cfg().output = dir.path().join("night.fits").to_string_lossy().to_string();
+    w.frames(3);
+    assert!(w.shows("Shown brightened for the screen only.") && w.shows("High dynamic range, Tone and Color space below are not in it"), "{}", w.dump());
+    w.app.stack.t_cfg().output = out.clone();
+    w.frames(2);
 
     w.button("✎ Use in Post-processing");
     w.idle("to post-processing");

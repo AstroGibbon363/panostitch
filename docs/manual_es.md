@@ -168,7 +168,7 @@ macOS, `%APPDATA%\panostitch` en Windows.
 ┌──────────────────────┬──────────────────────────────────────┬─────────────────────┐
 │ [Abrir…] [Guardar…]  │ [Imagen + puntos] [Coincidencias]    │ 3 · Proyección      │
 │ Imágenes             │ [Panorámica] [+] [−] [Ajustar]       │  proyección, Focal, │
-│  Añadir Quitar ▲▼    │ Visualización, Recortar, Deshacer    │  Yaw, Pitch, Roll   │
+│  Añadir Quitar ▲▼    │ Vista, Recortar, Deshacer            │  Yaw, Pitch, Roll   │
 │  casilla de ruta     │                                      │ 4 · Componer        │
 │  lista de imágenes   │                                      │  fusión, exposición,│
 │  Referencia,Preajuste│            vista principal           │  exposición auto.,  │
@@ -681,14 +681,22 @@ lo hace visible.
 - Cambiar el estirado es instantáneo: no hay que recalcular nada.
 - La **Exposición** se aplica antes del estirado.
 
-**Modos de visualización (solo vista).** **Visualización** sobre la vista
-muestra los datos como Siril: *Lineal*, *Logaritmo*, *Raíz cuadrada*, *Al
-cuadrado*, *Asinh*, *AutoStretch* o *Ecualización del histograma*, con **Low**
-y **High**: los valores bajo Low son negros, sobre High blancos (para datos
-lineales débiles pruebe High en torno a 0,01–0,1; ↺ los restablece). *Como está
-procesada* muestra el estirado de este panel. El modo de visualización nunca
-cambia lo que se guarda. El resultado del apilado de estrellas y la pestaña
-Posprocesado tienen el mismo control.
+**Vista: lo que ve y lo que se guarda.** **Vista** sobre la vista previa
+elige cómo se muestra la panorámica en la pantalla. **Como se guarda** (por defecto)
+muestra lo que escribirá **Guardar panorámica…**: la imagen estirada o, cuando el archivo
+reciba datos lineales, esos datos aclarados solo para la pantalla. Las demás
+entradas son los modos de visualización de Siril: *Lineal*, *Logaritmo*, *Raíz
+cuadrada*, *Al cuadrado*, *Asinh*, *AutoStretch* o *Ecualización del
+histograma*, con **Low** y **High**: los valores bajo Low son negros, sobre High
+blancos (para datos lineales débiles pruebe High en torno a 0,01–0,1; ↺ los
+restablece). Solo cambian la pantalla, nunca el archivo, y a su lado queda la
+nota naranja **solo vista**; los cambios del estirado no se ven en ellos, así que
+juzgue el estirado en **Como se guarda**. En modo Noche, una línea bajo la barra de
+herramientas dice qué tendrá el archivo. Si tendrá datos lineales, **5 · Estirado** está
+en gris, porque el estirado no estaría en el archivo: elija **Estirada (para ver)** sobre
+**Guardar panorámica…** para guardarlo estirado. Vea *Lo que ve y lo que se guarda* en el
+capítulo 13. El resultado del apilado de estrellas y la pestaña
+Posprocesado tienen el mismo menú.
 
 ### 4.7 Deshacer, rehacer y proyectos
 
@@ -971,7 +979,7 @@ tampoco se guardan.
 
 ### 8.4 Las vistas
 
-**Visualización** sobre la toma base muestra una toma suelta estirada: los archivos lineales (FITS, XISF) empiezan con estirado automático, así puede juzgar el enfoque, las nubes, el seguimiento y el encuadre antes de apilar; también están Log, Asinh y los demás modos. Solo la vista: el apilado no cambia.
+**Vista** sobre la toma base muestra una toma suelta estirada: los archivos lineales (FITS, XISF) empiezan con estirado automático, así puede juzgar el enfoque, las nubes, el seguimiento y el encuadre antes de apilar; también están Log, Asinh y los demás modos. Solo la vista: el apilado no cambia. Sobre el **Resultado**, **Vista** empieza en **Como se guarda**: el apilado tal como lo tendrá el archivo (un archivo lineal se muestra aclarado), y una línea debajo dice qué tendrá el archivo.
 
 - **Toma base**: la toma a la que se alinean las demás; aquí se dibuja la
   región del cielo. Elija un archivo en la lista de un grupo para verlo.
@@ -1010,7 +1018,7 @@ ajustes, **⬇ Guardar resultado…** guarda de nuevo.
 | **Alto rango dinámico** | Comprime las estrellas brillantes y las luces en vez de recortarlas. |
 | **Tono** | **curva sRGB** (como hace una cámara), **Estirado MTF** (punto negro, medios tonos, punto blanco; automático o a mano), **Estirado arcsinh** (factor de estirado; conserva los colores de las estrellas), **Estirado GHS** (hiperbólico generalizado: intensidad, intensidad local, punto de simetría) o **Lineal** (sin curva). En arcsinh y GHS el punto negro (y en GHS el punto de simetría) se miden en el fondo del cielo salvo que desmarque **Punto negro desde el fondo**. |
 | **Espacio de color** | sRGB o Adobe RGB para la salida TIFF y JPEG, con el perfil de color correspondiente (ICC) en el archivo. |
-| **Guardar: Lineal / Estirada** | **Lineal (para procesar)**: el archivo recibe la luz tal como se midió (tras extracción de fondo, calibración de color y brillo), para la pestaña Posprocesado, Siril o PixInsight; en visores normales se ve oscura, así que use FITS, XISF o TIFF. **Estirada (para ver)**: el archivo recibe la imagen tal como se muestra, lista para ver y compartir. Mientras no elija, FITS / XISF reciben datos lineales y TIFF / PNG / JPEG la imagen estirada. |
+| **Guardar: Lineal / Estirada** | **Lineal (para procesar)**: el archivo recibe la luz tal como se midió (tras extracción de fondo, calibración de color y brillo), para la pestaña Posprocesado, Siril o PixInsight; en visores normales se ve oscura, así que use FITS, XISF o TIFF. **Estirada (para ver)**: el archivo recibe la imagen tal como se muestra, lista para ver y compartir. Mientras no elija, FITS / XISF reciben datos lineales y TIFF / PNG / JPEG la imagen estirada. Cuando el archivo recibe datos lineales, **Alto rango dinámico**, **Tono** y **Espacio de color** están en gris: solo dan forma a un archivo estirado. |
 | **⇄ Usar en la unión de panorámicas (panel)** | Añade el resultado guardado a la pestaña Unión de panorámicas, como un panel de una panorámica (ver 8.7). |
 
 ### 8.6 Proyectos
@@ -1169,12 +1177,12 @@ colores de estrellas** estira el brillo y conserva el color de cada píxel
 pálidas); **Puntos del fondo** pone el punto negro justo bajo el fondo del
 color más oscuro y, en GHS, el punto de simetría sobre el fondo.
 
-**Visualización** (sobre la vista previa) solo cambia cómo se muestra la vista
+**Vista** (sobre la vista previa) solo cambia cómo se muestra la vista
 previa, nunca la imagen guardada, como los modos de visualización de Siril:
 **Lineal (como se guarda)**, **Logaritmo**, **Raíz cuadrada**, **Al cuadrado**,
 **Asinh**, **AutoStretch**, **Ecualización del histograma**. Útil para mirar en
 las sombras o revisar el fondo sin cambiar nada. Mientras no sea Lineal se
-muestra «solo vista».
+muestra «solo vista». En modo Noche, cuando el archivo reciba datos lineales (**Lineal (para procesar)** y FITS, XISF o TIFF), una línea naranja bajo el estado lo dice: el archivo solo recibe el giro y el recorte, el fondo, la calibración de color y el balance de blancos, mientras la vista previa muestra el aspecto final.
 
 **◐ Comparar** (manténgalo pulsado, o mantenga B) muestra el punto de partida:
 girado, recortado y estirado, nada más.
@@ -1484,6 +1492,24 @@ brillo), para software de astronomía, y **Estirada (para ver)** tal como se
 muestra. Mientras no elija, FITS y XISF son lineales y TIFF, PNG y JPEG
 estirados. Los datos lineales necesitan muchos niveles: guárdelos como FITS,
 XISF o TIFF, no como JPEG o PNG. Para JPEG y PNG no se muestra la elección: se guardan siempre como se ven.
+
+**Lo que ve y lo que se guarda.** Un archivo lineal guarda la luz tal como se
+midió: adecuado para seguir procesando, pero casi negro en los visores
+corrientes. Para que la pantalla no engañe:
+
+- **Vista: Como se guarda** (por defecto en Panorámica y Apilado de estrellas) muestra lo
+  que tendrá el archivo. Un archivo lineal se muestra aclarado solo en la
+  pantalla; el archivo sigue lineal.
+- Una línea bajo la imagen dice qué tendrá el archivo: la imagen estirada o los
+  datos lineales.
+- Las demás entradas de **Vista** (los modos de visualización de Siril) solo
+  cambian la pantalla. Mientras una está elegida, la nota naranja **solo vista**
+  queda a su lado.
+- Cuando el archivo reciba datos lineales, lo que no estaría en él está en
+  gris: **5 · Estirado** en Panorámica, **Alto rango dinámico**, **Tono** y **Espacio de color** en Apilado de
+  estrellas. Posprocesado muestra en su lugar una línea naranja, porque su
+  vista previa muestra el aspecto final.
+- Para guardar la imagen tal como la ve, elija **Estirada (para ver)**.
 
 **Perfil de color y datos de la cámara.** Los archivos TIFF, PNG y JPEG
 llevan un perfil de color (ICC), así que editores y visores como darktable,

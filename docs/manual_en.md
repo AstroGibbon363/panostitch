@@ -161,7 +161,7 @@ on Linux, `~/Library/Application Support/panostitch` on macOS,
 ┌──────────────────────┬──────────────────────────────────────┬─────────────────────┐
 │ [Open…] [Save proj.] │ [Image+keypoints] [Pair matches]     │ 3 · Projection      │
 │ Images               │ [Panorama] [+] [−] [Fit] overlays    │  projection, Focal, │
-│  Add Remove Clear ▲▼ │ Display, Crop, Undo, Redo            │  Yaw, Pitch, Roll   │
+│  Add Remove Clear ▲▼ │ View, Crop, Undo, Redo               │  Yaw, Pitch, Roll   │
 │  path box            │                                      │ 4 · Compose         │
 │  image list          │                                      │  Blend, Exposure,   │
 │  Reference, Preset   │            main view                 │  Auto exposure,     │
@@ -645,13 +645,20 @@ the image looks almost black. The histogram stretch makes it visible.
 - Changing the stretch is instant: nothing has to be recomputed.
 - **Exposure** is applied before the stretch.
 
-**Display modes (view only).** **Display** above the view shows the data as
-Siril does: *Linear*, *Logarithm*, *Square root*, *Squared*, *Asinh*,
-*AutoStretch* or *Histogram equalisation*, with **Low** and **High**: values
-below Low are black, above High white (for faint linear data try High around
-0.01–0.1; ↺ resets them). *As processed* shows the stretch of this panel. The
-display mode never changes what is saved. The Star stacking result and the
-Post-processing tab have the same control.
+**View: what you see and what you save.** **View** above the view chooses how
+the panorama is shown on the screen. **As saved** (the default) shows what **Save panorama…**
+will write: the stretched picture, or, when the file will hold linear data,
+that data brightened for the screen only. The other entries are Siril's display
+modes: *Linear*, *Logarithm*, *Square root*, *Squared*, *Asinh*, *AutoStretch*
+or *Histogram equalisation*, with **Low** and **High**: values below Low are
+black, above High white (for faint linear data try High around 0.01–0.1; ↺
+resets them). They change only the screen, never the file, and an orange
+**view only** note stays next to them; stretch changes do not show in them, so go
+back to **As saved** to judge the stretch. In Night mode a line under the toolbar
+says what the file will hold. When it will hold linear data, **5 · Stretch** is greyed,
+because the stretch would not be in the file: choose **Stretched (for viewing)** above **Save panorama…** to
+save it stretched. See *What you see and what you save* in chapter 13. The Star
+stacking result and the Post-processing tab have the same menu.
 
 ### 4.7 Undo, redo and projects
 
@@ -916,7 +923,7 @@ with more free space. Masters (dark, bias, flat) are not saved either.
 
 ### 8.4 The views
 
-**Display** above the base frame shows a single frame stretched: linear files (FITS, XISF) start auto-stretched, so you can judge focus, clouds, tracking and framing before stacking; Log, Asinh and the other modes are there too. View only: nothing changes in the stack.
+**View** above the base frame shows a single frame stretched: linear files (FITS, XISF) start auto-stretched, so you can judge focus, clouds, tracking and framing before stacking; Log, Asinh and the other modes are there too. View only: nothing changes in the stack. Above the **Result**, **View** starts at **As saved**: the stack as the file will hold it (a linear file shown brightened), and a line under it says what the file will hold.
 
 - **Base image**: the frame the others are aligned to; the sky region is drawn
   here. Choose a file in a group's dropdown to see it.
@@ -953,7 +960,7 @@ Applied to the stacked result at once; **Start** saves with these settings,
 | **High dynamic range** | Compresses bright stars and lights instead of clipping them. |
 | **Tone** | **sRGB curve** (as a camera does), **MTF stretch** (black point, midtones, white point; automatic or by hand), **Arcsinh stretch** (stretch factor; keeps star colours), **GHS stretch** (generalized hyperbolic: stretch, local intensity, symmetry point) or **Linear** (no curve). For Arcsinh and GHS the black point (and GHS's symmetry point) are measured on the sky background unless you untick **Black point from the background**. |
 | **Color space** | sRGB or Adobe RGB for TIFF and JPEG output, with the matching colour profile (ICC) in the file. |
-| **Save: Linear / Stretched** | **Linear (for processing)**: the file gets the light as measured (after background extraction, colour calibration and brightness), for the Post-processing tab, Siril or PixInsight; it looks dark in ordinary viewers, so use FITS, XISF or TIFF. **Stretched (for viewing)**: the file gets the image as shown, ready to view and share. Until you choose, FITS / XISF get linear data and TIFF / PNG / JPEG the stretched image. |
+| **Save: Linear / Stretched** | **Linear (for processing)**: the file gets the light as measured (after background extraction, colour calibration and brightness), for the Post-processing tab, Siril or PixInsight; it looks dark in ordinary viewers, so use FITS, XISF or TIFF. **Stretched (for viewing)**: the file gets the image as shown, ready to view and share. Until you choose, FITS / XISF get linear data and TIFF / PNG / JPEG the stretched image. With linear data in the file, **High dynamic range**, **Tone** and **Color space** are greyed: they shape only a stretched file. |
 | **Use in the Stitcher** | Adds the saved result to the Panorama stitcher tab, as one panel of a panorama (see 8.7). |
 
 ### 8.6 Projects
@@ -1108,12 +1115,12 @@ more saturated sky, paler stars); **Points from the background** sets the
 black point just below the background of the darkest colour and, for GHS, the
 symmetry point on the background.
 
-**Display** (above the preview) only changes how the preview is shown, never
+**View** (above the preview) only changes how the preview is shown, never
 the saved image, as Siril's display modes: **Linear (as saved)**,
 **Logarithm**, **Square root**, **Squared**, **Asinh**, **AutoStretch**,
 **Histogram equalisation**. Useful to look into the shadows or check the
 background without changing anything. "view only" is shown while it is not
-Linear.
+Linear. In Night mode, when the file will hold linear data (**Linear (for processing)** and FITS, XISF or TIFF), an orange line under the status says so: the file gets only turning and cropping, the background, colour calibration and white balance, while the preview shows the finished look.
 
 **◐ Compare** (hold it, or hold B) shows the starting point: turned, cropped
 and stretched, nothing else.
@@ -1407,6 +1414,23 @@ applied), for astronomy software, and **Stretched (for viewing)** saves it as
 shown. Until you choose, FITS and XISF are linear and TIFF, PNG and JPEG
 stretched. Linear data needs many levels: use FITS, XISF or TIFF for it, not
 JPEG or PNG. For JPEG and PNG the choice is not shown: they are always saved as shown.
+
+**What you see and what you save.** A linear file holds the light as measured:
+right for further processing, but almost black in ordinary viewers. So that the
+screen does not mislead:
+
+- **View: As saved** (the default in Panorama and Star stacking) shows what the file
+  will hold. A linear file is shown brightened for the screen only; the file
+  stays linear.
+- A line under the picture says what the file will hold: the stretched picture
+  or the linear data.
+- The other **View** entries (Siril's display modes) change only the screen. An
+  orange **view only** note stays next to them as long as one is chosen.
+- When the file will hold linear data, what would not be in it is greyed:
+  **5 · Stretch** in Panorama, **High dynamic range**, **Tone** and **Color space** in Star stacking.
+  Post-processing shows an orange line instead, because its preview shows the
+  finished look.
+- To save the picture as you see it, choose **Stretched (for viewing)**.
 
 **Colour profile and camera data.** TIFF, PNG and JPEG files carry a colour
 profile (ICC), so editors and viewers such as darktable, GIMP or Lightroom show

@@ -175,7 +175,7 @@ sous macOS, `%APPDATA%\panostitch` sous Windows.
 ┌──────────────────────┬──────────────────────────────────────┬─────────────────────┐
 │ [Ouvrir…] [Enreg.…]  │ [Image + points] [Correspondances]   │ 3 · Projection      │
 │ Images               │ [Panorama] [+] [−] [Ajuster]         │  projection, Focal, │
-│  Ajouter Retirer ▲▼  │ Affichage, Recadrer, Annuler…        │  Yaw, Pitch, Roll   │
+│  Ajouter Retirer ▲▼  │ Vue, Recadrer, Annuler…              │  Yaw, Pitch, Roll   │
 │  champ de chemin     │                                      │ 4 · Composer        │
 │  liste d'images      │                                      │  fusion, exposition,│
 │  Référence,Préréglage│            vue principale            │  exposition auto,   │
@@ -697,14 +697,23 @@ L'étirement de l'histogramme le rend visible.
 - Changer l'étirement est instantané : rien n'est à recalculer.
 - L'**Exposition** est appliquée avant l'étirement.
 
-**Modes d'affichage (vue seulement).** **Affichage** au-dessus de la vue
-montre les données comme Siril : *Linéaire*, *Logarithme*, *Racine carrée*,
-*Au carré*, *Asinh*, *AutoStretch* ou *Égalisation d'histogramme*, avec **Low** et
-**High** : les valeurs sous Low sont noires, au-dessus de High blanches (pour des
-données linéaires faibles, essayez High vers 0,01–0,1 ; ↺ les réinitialise).
-*Tel que traité* montre l'étirement de ce panneau. Le mode d'affichage ne change
-jamais ce qui est enregistré. Le résultat de l'empilement d'étoiles et l'onglet
-Post-traitement ont la même commande.
+**Vue : ce que vous voyez et ce qui est enregistré.** **Vue** au-dessus de
+l'aperçu choisit comment le panorama est montré à l'écran. **Tel qu'enregistré** (par
+défaut) montre ce qu'écrira **Enregistrer le panorama…** : l'image étirée ou, quand le fichier
+recevra des données linéaires, ces données éclaircies pour l'écran seulement.
+Les autres entrées sont les modes d'affichage de Siril : *Linéaire*,
+*Logarithme*, *Racine carrée*, *Au carré*, *Asinh*, *AutoStretch* ou
+*Égalisation d'histogramme*, avec **Low** et **High** : les valeurs sous Low
+sont noires, au-dessus de High blanches (pour des données linéaires faibles,
+essayez High vers 0,01–0,1 ; ↺ les remet). Ils ne changent que l'écran, jamais
+le fichier, et la note orange **affichage seul** reste à côté ; les changements
+d'étirement n'y apparaissent pas, jugez donc l'étirement dans **Tel qu'enregistré**. En mode
+Nuit, une ligne sous la barre d'outils dit ce que contiendra le fichier. S'il
+contiendra des données linéaires, **5 · Étirement** est grisé, car l'étirement ne serait
+pas dans le fichier : choisissez **Étirée (pour la visualisation)** au-dessus de **Enregistrer le panorama…** pour
+l'enregistrer étiré. Voir *Ce que vous voyez et ce qui est enregistré* au
+chapitre 13. Le résultat de l'empilement d'étoiles et l'onglet
+Post-traitement ont le même menu.
 
 ### 4.7 Annuler, rétablir et projets
 
@@ -989,7 +998,7 @@ flat) ne sont pas enregistrés non plus.
 
 ### 8.4 Les vues
 
-**Affichage** au-dessus de l'image de base montre une image seule étirée : les fichiers linéaires (FITS, XISF) commencent étirés automatiquement, pour juger la mise au point, les nuages, le suivi et le cadrage avant l'empilement ; Log, Asinh et les autres modes sont là aussi. Affichage seulement : rien ne change dans l'empilement.
+**Vue** au-dessus de l'image de base montre une image seule étirée : les fichiers linéaires (FITS, XISF) commencent étirés automatiquement, pour juger la mise au point, les nuages, le suivi et le cadrage avant l'empilement ; Log, Asinh et les autres modes sont là aussi. Affichage seulement : rien ne change dans l'empilement. Au-dessus du **Résultat**, **Vue** commence sur **Tel qu'enregistré** : la pile telle que le fichier la contiendra (un fichier linéaire montré éclairci), et une ligne dessous dit ce que contiendra le fichier.
 
 - **Image de référence** : l'image sur laquelle les autres sont alignées ; la
   zone du ciel se dessine ici. Choisissez un fichier dans la liste d'un groupe
@@ -1030,7 +1039,7 @@ réglages, **⬇ Enregistrer le résultat…** enregistre à nouveau.
 | **Grande plage dynamique** | Comprime les étoiles brillantes et les lumières au lieu de les écrêter. |
 | **Tonalité** | **courbe sRGB** (comme un appareil photo), **Étirement MTF** (point noir, tons moyens, point blanc ; automatique ou à la main), **Étirement arcsinh** (facteur d'étirement ; garde les couleurs des étoiles), **Étirement GHS** (hyperbolique généralisé : force, intensité locale, point de symétrie) ou **Linéaire** (sans courbe). Pour arcsinh et GHS, le point noir (et le point de symétrie de GHS) sont mesurés sur le fond du ciel, sauf si vous décochez **Point noir depuis le fond**. |
 | **Espace colorimétrique** | sRGB ou Adobe RGB pour la sortie TIFF et JPEG, avec le profil couleur correspondant (ICC) dans le fichier. |
-| **Enregistrer : Linéaire / Étirée** | **Linéaire (pour traitement)** : le fichier reçoit la lumière telle que mesurée (après extraction du fond, calibration des couleurs et luminosité), pour l'onglet Post-traitement, Siril ou PixInsight ; elle paraît sombre dans les visionneuses ordinaires, d'où FITS, XISF ou TIFF. **Étirée (pour la visualisation)** : le fichier reçoit l'image telle qu'affichée, prête à être vue et partagée. Tant que vous ne choisissez pas, FITS / XISF reçoivent des données linéaires et TIFF / PNG / JPEG l'image étirée. |
+| **Enregistrer : Linéaire / Étirée** | **Linéaire (pour traitement)** : le fichier reçoit la lumière telle que mesurée (après extraction du fond, calibration des couleurs et luminosité), pour l'onglet Post-traitement, Siril ou PixInsight ; elle paraît sombre dans les visionneuses ordinaires, d'où FITS, XISF ou TIFF. **Étirée (pour la visualisation)** : le fichier reçoit l'image telle qu'affichée, prête à être vue et partagée. Tant que vous ne choisissez pas, FITS / XISF reçoivent des données linéaires et TIFF / PNG / JPEG l'image étirée. Quand le fichier reçoit des données linéaires, **Grande plage dynamique**, **Tonalité** et **Espace colorimétrique** sont grisés : ils ne façonnent qu'un fichier étiré. |
 | **⇄ Utiliser dans l'Assemblage (panneau de panorama)** | Ajoute le résultat enregistré à l'onglet Assemblage de panoramas, comme un panneau d'un panorama (voir 8.7). |
 
 ### 8.6 Projets
@@ -1195,12 +1204,12 @@ chaque couleur à part, ciel plus saturé, étoiles plus pâles) ; **Points du
 fond** place le point noir juste sous le fond de la couleur la plus sombre et,
 pour GHS, le point de symétrie sur le fond.
 
-**Affichage** (au-dessus de l'aperçu) ne change que la façon dont l'aperçu est
+**Vue** (au-dessus de l'aperçu) ne change que la façon dont l'aperçu est
 montré, jamais l'image enregistrée, comme les modes d'affichage de Siril :
 **Linéaire (tel qu'enregistré)**, **Logarithme**, **Racine carrée**, **Au carré**,
 **Asinh**, **AutoStretch**, **Égalisation d'histogramme**. Utile pour regarder
 dans les ombres ou vérifier le fond sans rien changer. « affichage seul » est
-indiqué tant que ce n'est pas Linéaire.
+indiqué tant que ce n'est pas Linéaire. En mode Nuit, quand le fichier recevra des données linéaires (**Linéaire (pour traitement)** et FITS, XISF ou TIFF), une ligne orange sous l'état le dit : le fichier ne reçoit que la rotation et le recadrage, le fond, la calibration des couleurs et la balance des blancs, tandis que l'aperçu montre l'aspect final.
 
 **◐ Comparer** (maintenez-le, ou maintenez B) montre le point de départ :
 tourné, recadré et étiré, rien de plus.
@@ -1517,6 +1526,24 @@ et **Étirée (pour la visualisation)** tel qu'affiché. Tant que vous ne
 choisissez pas, FITS et XISF sont linéaires et TIFF, PNG et JPEG étirés. Les
 données linéaires demandent beaucoup de niveaux : enregistrez-les en FITS, XISF
 ou TIFF, pas en JPEG ou PNG. Pour JPEG et PNG, le choix n'est pas proposé : ils sont toujours enregistrés tels qu'affichés.
+
+**Ce que vous voyez et ce qui est enregistré.** Un fichier linéaire contient
+la lumière telle que mesurée : bien pour la suite du traitement, mais presque
+noir dans les visionneuses ordinaires. Pour que l'écran ne trompe pas :
+
+- **Vue : Tel qu'enregistré** (par défaut dans Panorama et Empilement d'étoiles) montre ce
+  que contiendra le fichier. Un fichier linéaire est montré éclairci pour
+  l'écran seulement ; le fichier reste linéaire.
+- Une ligne sous l'image dit ce que contiendra le fichier : l'image étirée ou
+  les données linéaires.
+- Les autres entrées de **Vue** (les modes d'affichage de Siril) ne changent
+  que l'écran. Tant que l'une est choisie, la note orange **affichage seul** reste à
+  côté.
+- Quand le fichier recevra des données linéaires, ce qui n'y serait pas est
+  grisé : **5 · Étirement** dans Panorama, **Grande plage dynamique**, **Tonalité** et **Espace colorimétrique** dans
+  l'Empilement d'étoiles. Le Post-traitement montre une ligne orange à la
+  place, car son aperçu montre l'aspect final.
+- Pour enregistrer l'image telle que vous la voyez, choisissez **Étirée (pour la visualisation)**.
 
 **Profil couleur et données de l'appareil.** Les fichiers TIFF, PNG et JPEG
 contiennent un profil couleur (ICC), si bien que les éditeurs et visionneuses

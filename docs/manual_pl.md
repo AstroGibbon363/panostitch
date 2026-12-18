@@ -167,7 +167,7 @@ w Linuksie, `~/Library/Application Support/panostitch` w macOS,
 ┌──────────────────────┬──────────────────────────────────────┬─────────────────────┐
 │ [Otwórz…] [Zapisz…]  │ [Obraz + punkty] [Dopasowania par]   │ 3 · Projekcja       │
 │ Zdjęcia              │ [Panorama] [+] [−] [Dopasuj]         │  projekcja, Focal,  │
-│  Dodaj Usuń ▲▼       │ Wyświetlanie, Kadruj, Cofnij…        │  Yaw, Pitch, Roll   │
+│  Dodaj Usuń ▲▼       │ Widok, Kadruj, Cofnij…               │  Yaw, Pitch, Roll   │
 │  pole ścieżki        │                                      │ 4 · Składanie       │
 │  lista zdjęć         │                                      │  mieszanie,         │
 │  Odniesienie,        │                                      │  ekspozycja, auto-  │
@@ -668,13 +668,21 @@ widocznymi.
 - Zmiana rozciągania jest natychmiastowa: nic nie trzeba przeliczać.
 - **Ekspozycja** jest stosowana przed rozciąganiem.
 
-**Tryby wyświetlania (tylko widok).** **Wyświetlanie** nad widokiem pokazuje
-dane jak Siril: *Liniowy*, *Logarytm*, *Pierwiastek*, *Kwadrat*, *Asinh*,
-*AutoStretch* lub *Wyrównanie histogramu*, z suwakami **Low** i **High**:
-wartości poniżej Low są czarne, powyżej High białe (dla słabych danych
-liniowych spróbuj High około 0,01–0,1; ↺ je przywraca). *Jak przetworzono*
-pokazuje rozciągnięcie z tego panelu. Tryb wyświetlania nigdy nie zmienia tego,
-co się zapisuje. Wynik stackowania gwiazd i karta Obróbka mają ten sam element.
+**Widok: co widzisz i co zostanie zapisane.** **Widok** nad podglądem
+wybiera, jak panorama jest pokazana na ekranie. **Jak zostanie zapisany** (domyślnie) pokazuje
+to, co zapisze **Zapisz panoramę…**: rozciągnięty obraz albo, gdy plik dostanie dane
+liniowe, te dane rozjaśnione tylko na ekranie. Pozostałe pozycje to tryby
+wyświetlania z Sirila: *Liniowy*, *Logarytm*, *Pierwiastek*, *Kwadrat*,
+*Asinh*, *AutoStretch* lub *Wyrównanie histogramu*, z suwakami **Low** i
+**High**: wartości poniżej Low są czarne, powyżej High białe (dla słabych danych
+liniowych spróbuj High około 0,01–0,1; ↺ je przywraca). Zmieniają tylko ekran,
+nigdy plik, a obok zostaje pomarańczowa uwaga **tylko widok**; zmiany rozciągania nie
+są w nich widoczne, więc rozciąganie oceniaj w **Jak zostanie zapisany**. W trybie Nocnym linia
+pod paskiem narzędzi mówi, co będzie w pliku. Jeśli będą w nim dane liniowe,
+**5 · Rozciąganie** jest wyszarzone, bo rozciągania nie byłoby w pliku: wybierz **Rozciągnięty (do oglądania)**
+nad **Zapisz panoramę…**, by zapisać rozciągnięty. Zobacz *Co widzisz i co zostanie
+zapisane* w rozdziale 13. Wynik stackowania gwiazd i karta Obróbka końcowa
+mają to samo menu.
 
 ### 4.7 Cofanie, ponawianie i projekty
 
@@ -949,7 +957,7 @@ zapisywane.
 
 ### 8.4 Widoki
 
-**Wyświetlanie** nad klatką bazową pokazuje pojedynczą klatkę rozciągniętą: pliki liniowe (FITS, XISF) zaczynają rozciągnięte automatycznie, więc przed stackowaniem ocenisz ostrość, chmury, prowadzenie i kadr; są też Log, Asinh i pozostałe tryby. Tylko widok: w stosie nic się nie zmienia.
+**Widok** nad klatką bazową pokazuje pojedynczą klatkę rozciągniętą: pliki liniowe (FITS, XISF) zaczynają rozciągnięte automatycznie, więc przed stackowaniem ocenisz ostrość, chmury, prowadzenie i kadr; są też Log, Asinh i pozostałe tryby. Tylko widok: w stosie nic się nie zmienia. Nad **Wynik** **Widok** zaczyna od **Jak zostanie zapisany**: stos taki, jaki będzie w pliku (plik liniowy pokazany rozjaśniony), a linia pod nim mówi, co będzie w pliku.
 
 - **Klatka bazowa**: klatka, do której wyrównywane są pozostałe; tu rysuje się
   obszar nieba. Wybierz plik z listy grupy, by go zobaczyć.
@@ -987,7 +995,7 @@ ustawieniami, **⬇ Zapisz wynik…** zapisuje ponownie.
 | **Wysoki zakres dynamiki** | Kompresuje jasne gwiazdy i światła zamiast je obcinać. |
 | **Ton** | **krzywa sRGB** (jak w aparacie), **Rozciągnięcie MTF** (punkt czerni, półtony, punkt bieli; automatycznie lub ręcznie), **Rozciągnięcie arcsinh** (współczynnik rozciągania; zachowuje kolory gwiazd), **Rozciągnięcie GHS** (uogólnione hiperboliczne: siła, intensywność lokalna, punkt symetrii) lub **Liniowy** (bez krzywej). Dla arcsinh i GHS punkt czerni (a dla GHS punkt symetrii) mierzy się na tle nieba, chyba że odznaczysz **Punkt czerni z tła**. |
 | **Przestrzeń barw** | sRGB lub Adobe RGB dla wyniku TIFF i JPEG, z pasującym profilem kolorów (ICC) w pliku. |
-| **Zapisz: Liniowy / Rozciągnięty** | **Liniowy (do obróbki)**: plik dostaje światło tak, jak zostało zmierzone (po ekstrakcji tła, kalibracji kolorów i jasności), dla karty Obróbka, Siril lub PixInsight; w zwykłych przeglądarkach wygląda ciemno, więc FITS, XISF lub TIFF. **Rozciągnięty (do oglądania)**: plik dostaje obraz tak, jak jest pokazany, gotowy do oglądania i udostępniania. Dopóki nie wybierzesz, FITS / XISF dostają dane liniowe, a TIFF / PNG / JPEG obraz rozciągnięty. |
+| **Zapisz: Liniowy / Rozciągnięty** | **Liniowy (do obróbki)**: plik dostaje światło tak, jak zostało zmierzone (po ekstrakcji tła, kalibracji kolorów i jasności), dla karty Obróbka, Siril lub PixInsight; w zwykłych przeglądarkach wygląda ciemno, więc FITS, XISF lub TIFF. **Rozciągnięty (do oglądania)**: plik dostaje obraz tak, jak jest pokazany, gotowy do oglądania i udostępniania. Dopóki nie wybierzesz, FITS / XISF dostają dane liniowe, a TIFF / PNG / JPEG obraz rozciągnięty. Gdy plik dostaje dane liniowe, **Wysoki zakres dynamiki**, **Ton** i **Przestrzeń barw** są wyszarzone: kształtują tylko plik rozciągnięty. |
 | **⇄ Użyj w Łączeniu panoram (fragment panoramy)** | Dodaje zapisany wynik do karty Łączenie panoram jako jeden fragment panoramy (zob. 8.7). |
 
 ### 8.6 Projekty
@@ -1143,12 +1151,12 @@ osobno, bardziej nasycone niebo, bledsze gwiazdy); **Punkty z tła** ustawia
 punkt czerni tuż pod tłem najciemniejszego koloru, a dla GHS punkt symetrii na
 tle.
 
-**Wyświetlanie** (nad podglądem) zmienia tylko sposób pokazania podglądu, nigdy
+**Widok** (nad podglądem) zmienia tylko sposób pokazania podglądu, nigdy
 zapisany obraz, jak tryby wyświetlania w Sirilu: **Liniowy (jak zapisany)**,
 **Logarytm**, **Pierwiastek**, **Kwadrat**, **Asinh**, **AutoStretch**,
 **Wyrównanie histogramu**. Przydatne, by zajrzeć w cienie lub sprawdzić tło
 bez zmieniania czegokolwiek. „tylko widok” jest pokazane, dopóki nie jest
-Liniowy.
+Liniowy. Gdy w trybie Nocnym plik dostanie dane liniowe (**Liniowy (do obróbki)** oraz FITS, XISF lub TIFF), mówi o tym pomarańczowa linia pod stanem: plik dostaje tylko obrót i kadrowanie, tło, kalibrację kolorów i balans bieli, a podgląd pokazuje gotowy wygląd.
 
 **◐ Porównaj** (przytrzymaj go albo przytrzymaj B) pokazuje punkt wyjścia:
 obrócony, przycięty i rozciągnięty, nic więcej.
@@ -1448,6 +1456,23 @@ jasności), dla oprogramowania astronomicznego, a **Rozciągnięty (do
 oglądania)** tak, jak jest pokazana. Dopóki nie wybierzesz, FITS i XISF są
 liniowe, a TIFF, PNG i JPEG rozciągnięte. Dane liniowe potrzebują wielu
 poziomów: zapisuj je jako FITS, XISF lub TIFF, nie JPEG ani PNG. Dla JPEG i PNG wybór się nie pokazuje: zapisują się zawsze tak, jak widać.
+
+**Co widzisz i co zostanie zapisane.** Plik liniowy zawiera światło tak, jak
+zostało zmierzone: dobre do dalszej obróbki, ale w zwykłych przeglądarkach
+prawie czarne. Żeby ekran nie wprowadzał w błąd:
+
+- **Widok: Jak zostanie zapisany** (domyślnie w Panoramie i Stackowaniu gwiazd) pokazuje to, co
+  będzie w pliku. Plik liniowy jest pokazany rozjaśniony tylko na ekranie; plik
+  zostaje liniowy.
+- Linia pod obrazem mówi, co będzie w pliku: rozciągnięty obraz czy dane
+  liniowe.
+- Pozostałe pozycje **Widok** (tryby wyświetlania z Sirila) zmieniają tylko
+  ekran. Dopóki któraś jest wybrana, obok zostaje pomarańczowa uwaga **tylko widok**.
+- Gdy plik dostanie dane liniowe, wyszarzone jest to, czego by w nim nie było:
+  **5 · Rozciąganie** w Panoramie, **Wysoki zakres dynamiki**, **Ton** i **Przestrzeń barw** w Stackowaniu gwiazd.
+  Obróbka końcowa pokazuje zamiast tego pomarańczową linię, bo jej podgląd
+  pokazuje gotowy wygląd.
+- Aby zapisać obraz tak, jak go widzisz, wybierz **Rozciągnięty (do oglądania)**.
 
 **Profil kolorów i dane aparatu.** Pliki TIFF, PNG i JPEG zawierają profil
 kolorów (ICC), więc edytory i przeglądarki takie jak darktable, GIMP czy
