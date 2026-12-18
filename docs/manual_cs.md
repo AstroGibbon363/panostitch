@@ -564,7 +564,7 @@ planet, tunel, rybí oko, stereografická ani příčné projekce.
 | **Jas (výběr)** | *Pokročilé → Oprava jednoho snímku.* Jasový faktor **vybraných** snímků. |
 | **ukázat nepropojené obrázky** | *Pokročilé.* Ukáže i snímky, které se nepodařilo propojit, v řadě pod panoramou, aby je šlo umístit ručně. |
 | **Automatická expozice** | Nastaví **Expozice** podle aktuálního náhledu: typický jas na střední šedou, aniž by se přepálilo víc než nejjasnějších 0,5 % (hvězdy, lampy). |
-| **Vyrovnat** | Spočítá jasové faktory snímků tak, aby si překryvy odpovídaly. |
+| **Vyrovnat** | Udělá fotky stejně jasné a stejné barvy tam, kde se překrývají: činitele jasu a barvy pro každou fotku, spočtené ze všech spárovaných dvojic (přepálená místa a pohyblivé mraky se nepočítají). Telefony mění expozici i vyvážení bílé snímek od snímku, což je vidět jako fleky na obloze. **po párování** (zpočátku zaškrtnuté) to udělá samo po každém párování, kromě fotek noční oblohy, kde to lépe udělá **◌ Vinětace**. **↺ Jak vyfoceno** činitele zruší. |
 | **◌ Vinětace** | Změří v překryvech tmavší rohy snímků (vinětaci) spolu s jasem každého snímku a obojí odstraní: žádné pruhy na čisté modré nebo noční obloze tam, kde se snímky potkávají. Jeden průběh pro všechny snímky (jeden objektiv). Dalším kliknutím se vypne; ukládá se do projektu. **Vinětace: rohy tmavší (EV)** (Pokročilé) pod tím nastaví míru ručně, i bez měření (pak prostý pokles k rohům); **Vinětace ±** v *Opravit vybraný snímek* změní podíl jednoho snímku (−1 žádná, +1 dvojnásobná). **Přechody v každé fotce** (zapnuto) změří i vlastní přechod jasu každé fotky, jednu stranu jasnější než druhou, a odstraní ho: pro švy tam, kde obloha během focení na jedné straně zjasněla (město, svítání, Měsíc), pro odlesk nebo objektiv tmavší na jedné straně. Odstraní se jen to, v čem se fotky neshodují; přechod oblohy samotné zůstane (pro pozdější extrakci pozadí). Stavový řádek uvede největší nalezený přechod. |
 | **Vynulovat posuny** | Zruší všechna ruční posunutí. |
 | **Automatický ořez** | Ořízne panoramu na největší obdélník, který je celý pokrytý snímky, takže zmizí černé zubaté okraje. Náhled pak ukazuje oříznutý výsledek a **Uložit panorama…** ho uloží. Stavový řádek uvede, kolik panoramy zůstalo. Nejdřív narovnejte horizont (Pitch, Roll); z prohnuté panoramy zbude jen úzký pruh. |
@@ -1468,7 +1468,7 @@ políčka, aby sdílený obrázek neprozradil místo. Obě volby se pamatují.
 | **Mraky, voda nebo jiné pohyblivé věci** | Mezi snímky se mění, takže je nelze spolehlivě spárovat (snímky jen s mraky obvykle zůstanou nepropojené). Takové části foťte rychle po sobě, nebo je umístěte ručně. |
 | **Použila se špatná dvojice** (čáry všemi směry, snímky na špatném místě) | Vyberte ji v nabídce **Pár** a klikněte na **Zahodit pár**. Se zapnutým **zpřesnit** se většina takových dvojic vyřadí automaticky. |
 | **Duchové (zdvojené předměty)** | Nechte zapnuté **zpřesnit** a použijte **Blend → smart** (výchozí). Zbývající problémy pocházejí z věcí, které se mezi snímky změnily (např. svítilna rozsvícená jen na jednom snímku), nebo z **paralaxy**: blízké předměty se vůči pozadí posunou, když se fotoaparát neotáčí kolem objektivu (tzv. nodálního bodu). |
-| **Viditelné jasové skoky** | **◌ Vinětace** (pruhy na čisté obloze) nebo **Vyrovnat**, potom jednotlivé snímky dolaďte pomocí **Jas (výběr)**. |
+| **Viditelné jasové skoky** | **◌ Vinětace** (pruhy na čisté obloze) nebo **Vyrovnat**, potom jednotlivé snímky dolaďte pomocí **Jas (výběr)**. Fleky různé barvy: **Vyrovnat** (vyrovná i barvu). |
 | **Šev, kde je jedna fotka na jedné straně jasnější** | **◌ Vinětace** se zapnutými **Přechody v každé fotce**: obloha během focení zjasněla (světla města, svítání, Měsíc), nebo odlesk. |
 | **Prohnutý horizont** | Upravte **Sklon** (a **Naklonění**, je-li šikmý). |
 | **Silně roztažený horní nebo dolní okraj** | Použijte projekci **sférická**; stavový řádek ji navrhne, když panorama sahá hodně nahoru nebo dolů. |
@@ -1513,7 +1513,7 @@ panocli run pano.ppr -o pano.tif                     # projekt připravený v ok
 `--preset` day, handheld, astro, deep-sky, macro nebo scan; `--projection` kterákoli
 z [Projekcí](#6-projekce) (např. `cylindrical`, `fisheye`, `little_planet`);
 `--blend` smart, feather, seam nebo average; `--yaw`, `--pitch`, `--roll`
-ve stupních; `--auto-horizon`; `--vignetting` (s přechody v každé fotce,
+ve stupních; `--auto-horizon`; `--no-even-out` (nechat jas a barvu fotek, jak byly vyfoceny); `--vignetting` (s přechody v každé fotce,
 `--no-gradients` bez nich), nebo `--corners EV` ručně; `--crop`
 (automatický ořez); `--fill` (vyplnit prázdná místa); `--size PROCENTA`;
 `--no-solve` (bez astrometrie). `--pairs` vypíše každou dvojici snímků: spárované body, inliery a zda byla přijata, nebo proč ne. Projekt si ponechá svá párování i nastavení (zadaná volba změní jen to své); `--rematch`

@@ -576,7 +576,7 @@ poprzecznych.
 | **Jasność (zazn.)** | *Zaawansowane → Popraw jedno zdjęcie.* Współczynnik jasności **zaznaczonych** zdjęć. |
 | **pokaż niepołączone zdjęcia** | *Zaawansowane.* Pokazuje też zdjęcia, których nie udało się połączyć, w rzędzie pod panoramą, do ręcznego rozmieszczenia. |
 | **Automatyczna ekspozycja** | Ustawia **Ekspozycję** z bieżącego podglądu: typowa jasność na średnią szarość, bez przepalania więcej niż najjaśniejszych 0,5 % (gwiazdy, lampy). |
-| **Wyrównaj** | Oblicza współczynniki jasności dla każdego zdjęcia, by zakładki do siebie pasowały. |
+| **Wyrównaj** | Sprawia, że zdjęcia są równie jasne i tego samego koloru tam, gdzie się nakładają: współczynniki jasności i koloru dla każdego zdjęcia, liczone ze wszystkich dopasowanych par (przepalone miejsca i przesuwające się chmury się nie liczą). Telefony zmieniają ekspozycję i balans bieli z ujęcia na ujęcie, co widać jako niebo w plamy. **po dopasowaniu** (na początku zaznaczone) robi to samo po każdym dopasowaniu, z wyjątkiem zdjęć nocnego nieba, gdzie **◌ Winietowanie** robi to lepiej. **↺ Jak zrobione** usuwa współczynniki. |
 | **◌ Winietowanie** | Mierzy w nakładkach ciemniejsze rogi zdjęć (winietowanie) razem z jasnością każdego zdjęcia i usuwa jedno i drugie: bez pasów na czystym niebieskim lub nocnym niebie tam, gdzie zdjęcia się stykają. Jeden spadek dla wszystkich zdjęć (jeden obiektyw). Ponowne kliknięcie wyłącza; zapisuje się w projekcie. **Winietowanie: rogi ciemniejsze (EV)** (Zaawansowane) poniżej ustawia wielkość ręcznie, także bez pomiaru (wtedy prosty spadek); **Winietowanie ±** w *Popraw wybrane zdjęcie* zmienia udział jednego zdjęcia (−1 brak, +1 podwójnie). **Gradienty w każdym zdjęciu** (włączone) mierzą też własny gradient każdego zdjęcia, jedną stronę jaśniejszą od drugiej, i go usuwają: dla szwów tam, gdzie niebo pojaśniało z jednej strony podczas robienia panoramy (miasto, świt, Księżyc), dla odblasku albo obiektywu ciemniejszego z jednej strony. Usuwane jest tylko to, czym zdjęcia się różnią; własny gradient nieba zostaje (dla późniejszej ekstrakcji tła). Linia stanu podaje największy znaleziony gradient. |
 | **Resetuj przesunięcia** | Cofa wszystkie ręczne przesunięcia. |
 | **Automatyczne kadrowanie** | Przycina panoramę do największego prostokąta całkowicie pokrytego zdjęciami, więc znikają czarne, postrzępione brzegi. Podgląd pokazuje wtedy przycięty wynik, a **⬇ Zapisz panoramę…** go zapisuje. Pasek stanu podaje, ile panoramy zostaje. Najpierw wyprostuj horyzont (pochylenie, przechył); wygięta panorama zostawia tylko wąski prostokąt. |
@@ -1514,7 +1514,7 @@ udostępniony obraz nie zdradzał miejsca. Oba wybory są zapamiętywane.
 | **Chmury, woda lub inne ruchome rzeczy** | Zmieniają się między ujęciami, więc nie da się ich pewnie dopasować (klatki z samymi chmurami zwykle zostają niepołączone). Fotografuj takie części szybko jedna po drugiej albo rozmieść je ręcznie. |
 | **Używana jest zła para** (linie we wszystkich kierunkach, zdjęcia w złym miejscu) | Wybierz ją w menu **Para** i kliknij **Odrzuć parę**. Z włączonym **dopracuj** większość takich par jest odrzucana automatycznie. |
 | **Duchy (podwojone obiekty)** | Zostaw włączone **dopracuj** i użyj **Mieszanie → inteligentne** (domyślnie). Pozostałe problemy wynikają z rzeczy, które zmieniły się między ujęciami (np. latarka włączona tylko na jednym zdjęciu), albo z **paralaksy**: bliskie obiekty przesuwają się względem tła, gdy aparat nie obraca się wokół obiektywu („punkt nodalny”). |
-| **Widoczne skoki jasności** | **◌ Winietowanie** (pasy na czystym niebie) albo **Wyrównaj**, potem dostrój każde zdjęcie przez **Jasność (zazn.)**. |
+| **Widoczne skoki jasności** | **◌ Winietowanie** (pasy na czystym niebie) albo **Wyrównaj**, potem dostrój każde zdjęcie przez **Jasność (zazn.)**. Plamy innego koloru: **Wyrównaj** (wyrównuje też kolor). |
 | **Szew, gdzie jedno zdjęcie jest jaśniejsze z jednej strony** | **◌ Winietowanie** z włączonymi **Gradientami w każdym zdjęciu**: niebo pojaśniało podczas fotografowania (światła miasta, świt, Księżyc) albo odblask. |
 | **Wygięty horyzont** | Ustaw **Pochylenie (°)** (i **Przechył (°)**, jeśli jest przekrzywiony). |
 | **Mocno rozciągnięta góra lub dół** | Użyj projekcji **sferyczna**; pasek stanu ją podpowiada, gdy panorama sięga daleko w górę lub w dół. |
@@ -1559,7 +1559,7 @@ panocli run pano.ppr -o pano.tif                     # projekt przygotowany w ok
 `--preset` day, handheld, astro, deep-sky, macro lub scan; `--projection` dowolna
 z [Projekcji](#6-projekcje) (np. `cylindrical`, `fisheye`, `little_planet`);
 `--blend` smart, feather, seam lub average; `--yaw`, `--pitch`, `--roll`
-w stopniach; `--auto-horizon`; `--vignetting` (z gradientami w każdym
+w stopniach; `--auto-horizon`; `--no-even-out` (zostaw jasność i kolor zdjęć takie, jak zrobione); `--vignetting` (z gradientami w każdym
 zdjęciu, `--no-gradients` bez nich) albo `--corners EV` ręcznie; `--crop`
 (automatyczne kadrowanie); `--fill` (wypełnij puste obszary);
 `--size PROCENT`; `--no-solve` (bez astrometrii). `--pairs` wypisuje każdą parę zdjęć: dopasowane punkty, inliery i czy została przyjęta, a jeśli nie, to dlaczego. Projekt zachowuje swoje

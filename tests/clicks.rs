@@ -914,6 +914,52 @@ fn pre_edits_by_clicks() {
     assert_eq!(w2.app.stitch.t_pre_pending(), 0);
 }
 
+/// Even out (issue #8): photos of one scene with different exposure and
+/// white balance (a phone) are evened out by themselves after matching,
+/// brightness and colour; ↺ As shot takes it back, Even out redoes it, and
+/// with "after matching" unticked a new run keeps them as shot.
+#[test]
+fn even_out_by_clicks() {
+    let dir = tempfile::tempdir().unwrap();
+    let sc = scene(500, 1300, 5);
+    let k = [[1.0f32, 1.0, 1.0], [1.2, 1.0, 0.75], [0.7, 0.75, 0.9]];
+    let paths: Vec<String> = (0..3)
+        .map(|i| {
+            let p = dir.path().join(format!("phone{i}.png")).to_string_lossy().to_string();
+            let img = sc.crop(0, 500, i * 400, i * 400 + 500).map(|c| [c[0] * k[i][0], c[1] * k[i][1], c[2] * k[i][2]]);
+            panostitch::io::save_image(&p, &img, 95).unwrap();
+            p
+        })
+        .collect();
+    let mut w = W::new(vec![]);
+    w.drop_files(&paths);
+    w.idle("loading");
+    w.button("▶ Run all steps");
+    w.idle("run all");
+    assert_eq!(w.app.stitch.t_pairs_ok(), 2, "{}", w.app.stitch.t_status());
+    // After the factors, every photo shows the scene alike: gain·colour·k equal.
+    let agree = |f: &[(f64, [f64; 3])]| {
+        (0..3).all(|c| {
+            let v: Vec<f64> = (0..3).map(|i| f[i].0 * f[i].1[c] * k[i][c] as f64).collect();
+            v.iter().all(|x| (x / v[0] - 1.0).abs() < 0.04)
+        })
+    };
+    let f = w.app.stitch.t_factors();
+    assert!(agree(&f), "not evened out after matching: {f:?}\n{}", w.app.stitch.t_status());
+    w.button("↺ As shot");
+    w.frames(2);
+    assert!(w.app.stitch.t_factors().iter().all(|f| *f == (1.0, [1.0; 3])));
+    w.button("Even out");
+    w.idle("even out");
+    assert!(agree(&w.app.stitch.t_factors()), "{}", w.app.stitch.t_status());
+    w.button("↺ As shot");
+    w.frames(2);
+    assert!(!w.checkbox("after matching"), "the box was not ticked at first");
+    w.button("▶ Run all steps");
+    w.idle("run all again");
+    assert!(w.app.stitch.t_factors().iter().all(|f| *f == (1.0, [1.0; 3])), "evened out although unticked");
+}
+
 /// Ignore EXIF orientation in the Panorama tab, by its check box: a photo
 /// tagged "turn 90°" loads as stored; folders among the dropped files are
 /// left out without an error.

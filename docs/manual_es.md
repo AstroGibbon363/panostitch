@@ -587,7 +587,7 @@ transversas.
 | **Brillo (sel.)** | *Avanzado → Corregir una foto.* Factor de brillo de las imágenes **seleccionadas**. |
 | **mostrar imágenes no enlazadas** | *Avanzado.* Muestra también las imágenes que no se pudieron enlazar, en una fila bajo la panorámica, para colocarlas a mano. |
 | **Exposición automática** | Fija la **Exposición** a partir de la vista previa actual: el brillo típico a gris medio, sin recortar más del 0,5 % más brillante (estrellas, farolas). |
-| **Igualar** | Calcula factores de brillo por imagen para que los solapes coincidan. |
+| **Igualar** | Hace las fotos igual de luminosas y del mismo color donde se solapan: factores de brillo y de color por foto, calculados sobre todos los pares emparejados (las zonas quemadas y las nubes que pasan no cuentan). Los móviles cambian la exposición y el balance de blancos de una toma a otra, lo que se ve como un cielo a manchas. **tras emparejar** (marcado al principio) lo hace por sí solo tras cada emparejamiento, salvo en fotos del cielo nocturno, donde **◌ Viñeteo** lo hace mejor. **↺ Como se tomaron** quita los factores. |
 | **◌ Viñeteo** | Mide las esquinas más oscuras de las fotos (viñeteo) en los solapes, junto con el brillo de cada foto, y quita ambos: sin bandas en un cielo azul o nocturno despejado donde se unen las fotos. Una sola caída para todas las fotos (un objetivo). Otro clic lo desactiva; se guarda en el proyecto. **Viñeteo: esquinas más oscuras (EV)** (Avanzado) debajo fija la cantidad a mano, también sin medir (entonces una caída simple); **Viñeteo ±** en *Corregir la imagen elegida* cambia la parte de una foto (−1 ninguna, +1 el doble). **Degradados por foto** (activado) mide también el degradado propio de cada foto, un lado más claro que el otro, y lo quita: para costuras donde el cielo se aclaró por un lado mientras se tomaba el panorama (una ciudad, el amanecer, la luna), un destello o un objetivo más oscuro por un lado. Solo se quita lo que hace que las fotos no coincidan; el degradado propio del cielo se queda (para la extracción de fondo después). La línea de estado indica el mayor degradado encontrado. |
 | **Restablecer desplazamientos** | Deshace todos los desplazamientos manuales. |
 | **Recorte automático** | Recorta la panorámica al mayor rectángulo cubierto por completo por imágenes, así desaparecen los bordes negros e irregulares. La vista previa muestra entonces el resultado recortado, y **⬇ Guardar panorámica…** lo guarda. La línea de estado dice cuánto se conserva. Enderece antes el horizonte (cabeceo, alabeo); una panorámica curvada deja solo un rectángulo estrecho. |
@@ -1552,7 +1552,7 @@ que una imagen compartida no revele el lugar. Ambas elecciones se recuerdan.
 | **Nubes, agua u otras cosas que se mueven** | Cambian entre tomas, así que no se pueden emparejar de forma fiable (las tomas con solo nubes suelen quedar sin enlazar). Haga esas partes rápido, una tras otra, o colóquelas a mano. |
 | **Se usa un par erróneo** (líneas en todas direcciones, imágenes en el sitio equivocado) | Selecciónelo en el menú **Par** y haga clic en **Descartar par**. Con **refinar** activado, la mayoría de esos pares se descartan solos. |
 | **Fantasmas (objetos duplicados)** | Mantenga **refinar** activado y use **Fusión → inteligente** (por defecto). Los problemas restantes vienen de cosas que cambiaron entre tomas (p. ej. una linterna encendida en una sola foto), o del **paralaje**: los objetos cercanos se desplazan contra el fondo cuando la cámara no gira alrededor de su objetivo (el «punto nodal»). |
-| **Escalones de brillo visibles** | **◌ Viñeteo** (bandas en un cielo despejado) o **Igualar**, y luego afinar por imagen con **Brillo (sel.)**. |
+| **Escalones de brillo visibles** | **◌ Viñeteo** (bandas en un cielo despejado) o **Igualar**, y luego afinar por imagen con **Brillo (sel.)**. Manchas de distinto color: **Igualar** (iguala también el color). |
 | **Una costura donde una foto es más clara por un lado** | **◌ Viñeteo** con **Degradados por foto** activado: el cielo se aclaró mientras se fotografiaba (luces de una ciudad, amanecer, luna), o un destello. |
 | **Horizonte curvado** | Ajuste **Cabeceo (°)** (y **Alabeo (°)** si está inclinado). |
 | **Arriba o abajo muy estirado** | Use la proyección **esférica**; la línea de estado la sugiere cuando la panorámica llega muy arriba o abajo. |
@@ -1598,7 +1598,7 @@ panocli run pano.ppr -o pano.tif                     # un proyecto preparado en 
 `--preset` day, handheld, astro, deep-sky, macro o scan; `--projection` cualquiera de
 las [Proyecciones](#6-proyecciones) (p. ej. `cylindrical`, `fisheye`,
 `little_planet`); `--blend` smart, feather, seam o average; `--yaw`,
-`--pitch`, `--roll` en grados; `--auto-horizon`; `--vignetting` (con
+`--pitch`, `--roll` en grados; `--auto-horizon`; `--no-even-out` (dejar el brillo y el color de las fotos como se tomaron); `--vignetting` (con
 degradados por foto, `--no-gradients` sin ellos), o `--corners EV` a mano;
 `--crop` (recorte automático); `--fill` (rellenar zonas vacías);
 `--size PORCENTAJE`; `--no-solve` (sin resolución astrométrica). `--pairs` muestra cada pareja de imágenes: puntos emparejados, inliers y si se aceptó o por qué no. Un proyecto

@@ -43,6 +43,8 @@ const PANO_HELP: &str = "panocli pano IMAGES|FOLDER… [options]   (or a .ppr pr
   --rematch            a project: match again (else its saved matches are used)
   --yaw D, --pitch D, --roll D   turn the view (degrees)
   --auto-horizon       level the horizon automatically
+  --no-even-out        keep each photo's brightness and colour as shot (they are evened out
+                       where the photos overlap, except for night-sky photos)
   --vignetting         measure and take out vignetting, brightness and gradients per photo
   --no-gradients       … without the gradients per photo
   --corners EV         vignetting by hand: corners this much darker (0 = off)
@@ -471,6 +473,7 @@ fn pano(args: &[String]) -> Result<(), String> {
     // Pre-edit settings given: (ev, temperature, tint).
     let mut pre: (Option<f64>, Option<f64>, Option<f64>) = (None, None, None);
     let mut ignore_orient = false;
+    let mut even = true;
     let (mut hot, mut remove_trails) = (None, false);
     while let Some(o) = a.next() {
         match o {
@@ -502,6 +505,7 @@ fn pano(args: &[String]) -> Result<(), String> {
             "--roll" => angles[2] = Some(a.num(o)?),
             "--auto-horizon" => horizon = true,
             "--vignetting" => vignetting = true,
+            "--no-even-out" => even = false,
             "--no-gradients" => gradients = Some(false),
             "--corners" => corners = Some(a.num(o)?),
             "--crop" => crop = true,
@@ -552,6 +556,7 @@ fn pano(args: &[String]) -> Result<(), String> {
         };
         st.cli_preset(full).ok_or_else(|| format!("unknown preset {name} (day, handheld, astro, deep-sky, macro, scan)"))?;
     }
+    st.cli_auto_even(even);
     // New photos: plate solving and gradients per photo on unless turned off; a project as saved unless an option says.
     if let Some(v) = solve.or((!project).then_some(true)) {
         st.t_set_solve(v);

@@ -557,7 +557,7 @@ tunnel, fisheye, stereographic or the transverse projections.
 | **Brightness (sel.)** | *Advanced → Fix one photo.* Brightness factor of the **selected** images. |
 | **show unlinked images** | *Advanced.* Also shows images that could not be linked, in a row below the panorama, for placing by hand. |
 | **Auto exposure** | Sets **Exposure** from the current preview: typical brightness to middle grey, without clipping more than the brightest 0.5 % (stars, lamps). |
-| **Even out** | Computes per-image brightness factors that make the overlaps match. |
+| **Even out** | Makes the photos equally bright and of the same colour where they overlap: brightness and colour factors per photo, fitted over all matched pairs (burnt-out spots and moving clouds do not count). Phones change exposure and white balance from shot to shot, which shows as a patchy sky. **after matching** (ticked at first) does it by itself after every match, except for night-sky photos, where **◌ Vignetting** does it better. **↺ As shot** takes the factors away. |
 | **◌ Vignetting** | Measures the photos' darker corners (vignetting) where they overlap, together with each photo's brightness, and takes both out: no bands in a clear blue or night sky where the photos meet. One fall-off for all photos (one lens). Click again to switch it off; it is saved in the project. **Vignetting: corners darker (EV)** (Advanced) below sets the amount by hand, also without measuring (a plain fall-off then); **Vignetting ±** in *Correct selected image* changes one photo's share (−1 none, +1 twice). **Gradients per photo** (on by default) also measures each photo's own gradient, one side brighter than the other, and takes it out: for seams where the sky got brighter on one side while you shot the panorama (a town, the dawn, the moon), a flare, or a lens darker on one side. Only what makes the photos disagree is taken out; the sky's own gradient stays (for background extraction later). The status line says the largest gradient found. |
 | **Reset moves** | Undoes all manual moves. |
 | **Auto crop** | Cuts the panorama to the largest rectangle that is completely covered by images, so the black, ragged edges disappear. The preview then shows the cropped result, and **Save panorama…** saves it. The status line says how much of the panorama is kept. Straighten the horizon (Pitch, Roll) first; a bent panorama leaves only a thin rectangle. |
@@ -1472,7 +1472,7 @@ not give the place away. Both choices are remembered.
 | **Clouds, water, or other moving things** | They change between shots, so they cannot be matched reliably (frames showing only clouds usually stay unlinked). Shoot such parts quickly one after another, or place them by hand. |
 | **A wrong pair is used** (lines in all directions, images in the wrong place) | Select it in the **Pair** menu and click **Discard pair**. With **refine** on, most such pairs are rejected automatically. |
 | **Ghosting (doubled objects)** | Keep **refine** on and use **Blend → smart** (default). Remaining problems come from things that changed between shots (e.g. a torch switched on in only one photo), or from **parallax**: close objects shift against the background when the camera is not rotated around its lens (the "nodal point"). |
-| **Visible brightness steps** | **◌ Vignetting** (bands in a clear sky), or **Even out**, then fine-tune per image with **Brightness (sel.)**. |
+| **Visible brightness steps** | **◌ Vignetting** (bands in a clear sky), or **Even out**, then fine-tune per image with **Brightness (sel.)**. Patches of different colour: **Even out** (it evens the colour too). |
 | **A seam where one photo is brighter on one side** | **◌ Vignetting** with **Gradients per photo** on: the sky brightened during the shooting (town lights, dawn, moon), or a flare. |
 | **Horizon curved** | Adjust **Pitch** (and **Roll** if tilted). |
 | **Strongly stretched top or bottom** | Use the **spherical** projection; the status line suggests it when the panorama reaches far up or down. |
@@ -1518,7 +1518,7 @@ panocli run pano.ppr -o pano.tif                     # a project set up in the w
 `--preset` day, handheld, astro, deep-sky, macro or scan; `--projection` any of the
 [Projections](#6-projections) (e.g. `cylindrical`, `fisheye`, `little_planet`);
 `--blend` smart, feather, seam or average; `--yaw`, `--pitch`, `--roll` in
-degrees; `--auto-horizon`; `--vignetting` (with gradients per photo,
+degrees; `--auto-horizon`; `--no-even-out` (keep each photo's brightness and colour as shot); `--vignetting` (with gradients per photo,
 `--no-gradients` without), or `--corners EV` by hand; `--crop` (auto crop);
 `--fill` (fill empty areas); `--size PCT`; `--no-solve` (no plate solving). `--pairs` prints each pair of images: its matched points, inliers, and whether it was accepted or why not.
 A project keeps its matches and settings (an option given changes only that setting); `--rematch` matches again. The photos' camera data (EXIF) goes into the panorama: `--no-exif` leaves it out, `--gps` keeps the GPS position too (`finish` takes the same two options; the window's check boxes do not count here).

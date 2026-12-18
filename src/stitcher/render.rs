@@ -504,6 +504,9 @@ pub struct ComposeParams {
     /// Where each rendered photo gives way to the others (its removed trails,
     /// see `trails::avoid_raster`, over its full size); missing: nowhere.
     pub avoid: Vec<Option<std::sync::Arc<Gray>>>,
+    /// Each rendered photo's colour factors (red, green, blue; see `even_out`);
+    /// missing: none.
+    pub tints: Vec<[f32; 3]>,
 }
 
 /// A dab of a source mask: a disc in the photo's own pixels (1-based), adding
@@ -689,7 +692,7 @@ impl ComposeParams {
 
 impl Default for ComposeParams {
     fn default() -> Self {
-        Self { scale: 1.0, projection: Projection::Rectilinear, f: 1000.0, c: [0.0, 0.0], blend: Blend::Feather, lenses: Vec::new(), sharpness: 1.0, deghost: 0.12, levels: None, sky: None, force: None, vignette: [0.0; 3], vignette_k: Vec::new(), tilts: Vec::new(), avoid: Vec::new() }
+        Self { scale: 1.0, projection: Projection::Rectilinear, f: 1000.0, c: [0.0, 0.0], blend: Blend::Feather, lenses: Vec::new(), sharpness: 1.0, deghost: 0.12, levels: None, sky: None, force: None, vignette: [0.0; 3], vignette_k: Vec::new(), tilts: Vec::new(), avoid: Vec::new(), tints: Vec::new() }
     }
 }
 
@@ -864,7 +867,10 @@ impl<S: Sample> Sampler<'_, S> {
         if let Some(&t) = p.tilts.get(i).filter(|t| **t != [0.0; 2]) {
             v *= (-super::vignette::ln_tilt(t, ox, oy, h, w)).exp();
         }
-        let col = col.scale((self.gains[i] * v) as f32);
+        let mut col = col.scale((self.gains[i] * v) as f32);
+        if let Some(t) = p.tints.get(i) {
+            col = [col[0] * t[0], col[1] * t[1], col[2] * t[2]];
+        }
         Some((col, wt, dist))
     }
 }

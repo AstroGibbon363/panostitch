@@ -42,6 +42,9 @@ pub struct Item {
     pub feats: Option<Arc<Features>>,
     pub featkey: Option<FeatKey>,
     pub gain: f64,
+    /// Colour factors (red, green, blue) from Even out, around 1 (the
+    /// brightness is in `gain`).
+    pub colour: [f64; 3],
     /// Its own gradient, measured with the vignetting (see `stitcher::vignette::ln_tilt`).
     pub tilt: [f64; 2],
     pub offset: [f64; 2],
@@ -631,6 +634,11 @@ pub struct StitchTab {
     enl: Option<(u64, Option<(f64, f64)>)>,
     /// Day mode: Auto exposure on the first preview of JPEG / phone photos (a choice).
     auto_ev: bool,
+    /// Even out by itself after matching (see `even_out_now`).
+    auto_even: bool,
+    /// The photos' brightness and colour factors came from Even out (so a new
+    /// match may redo them), not by hand.
+    even_auto: bool,
     /// The first preview's automatic exposure or stretch was done (for these photos).
     auto_done: bool,
 }
@@ -674,6 +682,8 @@ struct Snap {
 struct ProjData {
     path: String,
     offsets: Vec<([f64; 2], f64, [f64; 2])>,
+    /// Colour factors of each record (see `Item::colour`).
+    colours: Vec<[f64; 3]>,
     corrs: Vec<Correction>,
     masks: Vec<Vec<MaskDab>>,
     trails: Vec<Vec<Trail>>,
@@ -740,7 +750,7 @@ fn describe(a: &Snap, b: &Snap) -> String {
     if a.items.iter().zip(&b.items).any(|(x, y)| x.offset != y.offset) {
         return tr("move images").into();
     }
-    if a.items.iter().zip(&b.items).any(|(x, y)| x.gain != y.gain) {
+    if a.items.iter().zip(&b.items).any(|(x, y)| x.gain != y.gain || x.colour != y.colour) {
         return tr("brightness").into();
     }
     if a.items.iter().zip(&b.items).any(|(x, y)| x.tilt != y.tilt) || a.p.tilts != b.p.tilts {
@@ -806,7 +816,7 @@ impl Default for StitchTab {
             dialog: None, tex_cache: HashMap::new(), drag: None, show: Default::default(), want_night: false,  save_format: None, selected: Default::default(), note_after: None, undo: vec![], redo: vec![], committed: None, pending: None, saved_fp: None, to_finish: vec![], disp_view: Default::default(), disp_processed: true, save_linear: None, post_after: false, crop_edit: None, cp: None, mask_edit: None, mask_tex: None, saving_to: None, last_pano: None, job_t0: None, job_is_save: false, work_secs: 0.0, save_meta: (0, 0, false), report: None,
             project: None, pending_project: None, pano_version: 0, detail: None, detail_req: None, detail_busy: false,
             rendering_view: (Projection::Cylindrical, 1.0, [0.0; 3]), horizon: None, horizon_edit: None, centre_pick: false, shown_at: None, view_grid: false, sky_grid: false,
-            pre: PreEdits::default(), pre_sel: None, pre_open: false, pre_view: None, pre_loads: Arc::new(AtomicUsize::new(0)), trails_open: false, trail_draw: false, trail_width: 8.0, trail_drag: None, enl: None, auto_ev: true, auto_done: false,
+            pre: PreEdits::default(), pre_sel: None, pre_open: false, pre_view: None, pre_loads: Arc::new(AtomicUsize::new(0)), trails_open: false, trail_draw: false, trail_width: 8.0, trail_drag: None, enl: None, auto_ev: true, auto_even: true, even_auto: false, auto_done: false,
         }
     }
 }
@@ -1013,6 +1023,41 @@ fn park_unlinked(mut g: Vec<M3>, parent: &[Option<usize>], order: &[usize], comp
 impl StitchTab {
 
     /// The photos' own gradients to take out (indexed like `vis`; none when off).
+    /// The colour factors of images `vis` for rendering (empty when all are 1).
+    fn tints_of(&self, vis: &[usize]) -> Vec<[f32; 3]> {
+        if vis.iter().all(|&i| self.items[i].colour == [1.0; 3]) {
+            return Vec::new();
+        }
+        vis.iter().map(|&i| self.items[i].colour.map(|v| v as f32)).collect()
+    }
+
+    /// Even out the photos' brightness and colour where they overlap (see
+    /// `stitcher::even_out`). Returns the status text, or None before matching.
+    fn even_out_now(&mut self) -> Option<String> {
+        let l = self.layout.as_ref()?;
+        let pairs: Vec<(usize, usize, Vec<Pt>, Vec<Pt>)> = self
+            .pairs
+            .iter()
+            .filter(|q| q.ok && q.i < self.items.len() && q.j < self.items.len())
+            .map(|q| (q.i, q.j, q.inl.iter().map(|&k| q.p1[k]).collect(), q.inl.iter().map(|&k| q.p2[k]).collect()))
+            .collect();
+        if pairs.is_empty() {
+            return None;
+        }
+        let imgs: Vec<&Img> = self.items.iter().map(|it| it.img.as_ref()).collect();
+        let c = crate::stitcher::even_out(&imgs, &pairs, l.ref_);
+        let (mut most_ev, mut most_cast) = (0.0f64, 0.0f64);
+        for (it, c) in self.items.iter_mut().zip(&c) {
+            // Brightness as luminance; the rest is colour, kept within reason.
+            let g = (0.2126 * c[0].ln() + 0.7152 * c[1].ln() + 0.0722 * c[2].ln()).exp();
+            it.gain = g.clamp(0.3, 3.0);
+            it.colour = c.map(|v| (v / g).clamp(0.5, 2.0));
+            most_ev = most_ev.max(g.log2().abs());
+            most_cast = most_cast.max(it.colour.iter().map(|v| v.log2().abs()).fold(0.0, f64::max));
+        }
+        Some(crate::trf!("Photos evened out: brightness changed by up to {} EV, colour by up to {} EV.", format!("{most_ev:.2}"), format!("{most_cast:.2}")))
+    }
+
     fn tilts_of(&self, vis: &[usize]) -> Vec<[f64; 2]> {
         if !self.p.tilts {
             return Vec::new();
@@ -1176,7 +1221,7 @@ impl StitchTab {
                     let img = if pre.is_none() || pre.hot { img } else { pre.apply(&img, io::is_astro(p)) };
                     let img = Arc::new(img);
                     let (disp, f) = disp_of(&img);
-                    Item { path: p.clone(), img, disp, f, feats: None, featkey: None, gain: 1.0, tilt: [0.0; 2], offset: [0.0; 2], native, shot: io::shot_info(p), stars: None, sky_map: None, mask: Arc::new(vec![]), solved: None, corr: Correction::default(), pre, half: opt.half, upright: opt.orient, hot_cands, sensor, hot: Arc::new(vec![]), trails: Arc::new(vec![]), trail_px: Arc::new(vec![]) }
+                    Item { path: p.clone(), img, disp, f, feats: None, featkey: None, gain: 1.0, colour: [1.0; 3], tilt: [0.0; 2], offset: [0.0; 2], native, shot: io::shot_info(p), stars: None, sky_map: None, mask: Arc::new(vec![]), solved: None, corr: Correction::default(), pre, half: opt.half, upright: opt.orient, hot_cands, sensor, hot: Arc::new(vec![]), trails: Arc::new(vec![]), trail_px: Arc::new(vec![]) }
                 });
                 if available_memory() < reserve {
                     full.store(true, std::sync::atomic::Ordering::Relaxed);
@@ -1615,6 +1660,7 @@ impl StitchTab {
         let lenses: Vec<Lens> = vis.iter().map(|&i| lens[i]).collect();
         let vig_k: Vec<f64> = vis.iter().map(|&i| (1.0 + self.items[i].corr.vig).max(0.0)).collect();
         let tilts = self.tilts_of(&vis);
+        let tints = self.tints_of(&vis);
         let full = bounds(&vis.iter().map(|&i| outlines[i].clone()).collect::<Vec<_>>());
         // While the crop frame is drawn, the whole panorama is shown.
         let crop = if self.crop_edit.is_some() { None } else { self.crop };
@@ -1629,7 +1675,7 @@ impl StitchTab {
         self.spawn(tr("Rendering preview…"), move |tx| {
             let sky = sky.map(|j| j.finish(tx));
             let refs: Vec<&Img> = imgs.iter().map(|a| a.as_ref()).collect();
-            let cp = ComposeParams { scale, projection: p.proj, f, c, blend: p.blend, lenses, sharpness: 3.0, deghost: 0.12, levels: None, sky, force, vignette: p.vignette, vignette_k: vig_k.clone(), tilts: tilts.clone(), avoid: avoid.clone() };
+            let cp = ComposeParams { scale, projection: p.proj, f, c, blend: p.blend, lenses, sharpness: 3.0, deghost: 0.12, levels: None, sky, force, vignette: p.vignette, vignette_k: vig_k.clone(), tilts: tilts.clone(), avoid: avoid.clone(), tints: tints.clone() };
             let (mut img, cov) = compose(&refs, &gv, box_, &cp, &gains, &scales, &sizes, uncropped || p.autofill);
             if p.autofill {
                 if let Some(c) = &cov {
@@ -1684,13 +1730,14 @@ impl StitchTab {
         let lenses: Vec<Lens> = vis.iter().map(|&i| lens[i]).collect();
         let vig_k: Vec<f64> = vis.iter().map(|&i| (1.0 + self.items[i].corr.vig).max(0.0)).collect();
         let tilts = self.tilts_of(&vis);
+        let tints = self.tints_of(&vis);
         let (proj, blend, vignette, tx) = (self.p.proj, self.p.blend, self.p.vignette, self.tx.clone());
         self.detail_busy = true;
         crate::sys::background(move || {
             let r = std::panic::catch_unwind(|| {
                 let sky = sky.map(|j| j.finish(&tx));
                 let refs: Vec<&Img> = imgs.iter().map(|a| a.as_ref()).collect();
-                let cp = ComposeParams { scale, projection: proj, f, c, blend, lenses, sharpness: 3.0, deghost: 0.12, levels: None, sky, force, vignette, vignette_k: vig_k.clone(), tilts: tilts.clone(), avoid: avoid.clone() };
+                let cp = ComposeParams { scale, projection: proj, f, c, blend, lenses, sharpness: 3.0, deghost: 0.12, levels: None, sky, force, vignette, vignette_k: vig_k.clone(), tilts: tilts.clone(), avoid: avoid.clone(), tints: tints.clone() };
                 compose(&refs, &gv, box_, &cp, &gains, &scales, &sizes, false).0
             });
             let _ = tx.send(match r {
@@ -1821,6 +1868,10 @@ impl StitchTab {
                 t.insert("relative".into(), super::relpath(&ap, &dir).into());
                 t.insert("offset".into(), Value::Array(vec![it.offset[0].into(), it.offset[1].into()]));
                 t.insert("gain".into(), it.gain.into());
+                if it.colour != [1.0; 3] {
+                    // Colour factors from Even out (red, green, blue).
+                    t.insert("colour".into(), Value::Array(it.colour.iter().map(|&v| v.into()).collect()));
+                }
                 if it.tilt != [0.0; 2] {
                     // Its own gradient taken out: ln brightness per half diagonal, right and down.
                     t.insert("gradient".into(), Value::Array(vec![it.tilt[0].into(), it.tilt[1].into()]));
@@ -2015,6 +2066,7 @@ impl StitchTab {
         let recs = d.get("images").and_then(|v| v.as_array()).cloned().unwrap_or_default();
         let mut paths = Vec::new();
         let mut offsets = Vec::new();
+        let mut colours = Vec::new();
         let mut corrs = Vec::new();
         let mut masks = Vec::new();
         let mut trails: Vec<Vec<Trail>> = Vec::new();
@@ -2026,6 +2078,7 @@ impl StitchTab {
             let off = r.get("offset").and_then(|v| v.as_array()).map(|a| [a.first().and_then(num).unwrap_or(0.0), a.get(1).and_then(num).unwrap_or(0.0)]).unwrap_or([0.0; 2]);
             let tilt = r.get("gradient").and_then(|v| v.as_array()).filter(|a| a.len() == 2).map(|a| [num(&a[0]).unwrap_or(0.0), num(&a[1]).unwrap_or(0.0)]).unwrap_or([0.0; 2]);
             offsets.push((off, r.get("gain").and_then(num).unwrap_or(1.0), tilt));
+            colours.push(r.get("colour").and_then(|v| v.as_array()).filter(|a| a.len() == 3).map(|a| [0, 1, 2].map(|k| num(&a[k]).filter(|v| v.is_finite() && *v > 0.0).unwrap_or(1.0))).unwrap_or([1.0; 3]));
             let rn = |k: &str| r.get(k).and_then(num).filter(|v| v.is_finite()).unwrap_or(0.0);
             corrs.push(Correction { roll: rn("turn"), k1: rn("lens_k1"), k2: rn("lens_k2"), vig: rn("vignetting") });
             trails.push(
@@ -2110,7 +2163,7 @@ impl StitchTab {
         (self.pre_sel, self.pre_view) = (None, None);
         let reference = d.get("reference").and_then(|v| v.as_integer()).filter(|&r| r > 0).map(|r| r as usize - 1);
         let crop = d.get("crop").map(|v| fv(Some(v))).filter(|c| c.len() == 4).map(|c| (c[0], c[1], c[2], c[3]));
-        Ok((paths, ProjData { path: path.to_string(), offsets, corrs, masks, trails, missing, pairs, reference, crop }))
+        Ok((paths, ProjData { path: path.to_string(), offsets, colours, corrs, masks, trails, missing, pairs, reference, crop }))
     }
 
     /// Images of an opened project, placed as saved. `items[k]` belongs to record k.
@@ -2121,6 +2174,8 @@ impl StitchTab {
         for (k, it) in items.into_iter().enumerate() {
             if let Some(mut it) = it {
                 (it.offset, it.gain, it.tilt) = pd.offsets[k];
+                it.colour = pd.colours.get(k).copied().unwrap_or([1.0; 3]);
+                self.even_auto = false;
                 it.corr = pd.corrs.get(k).copied().unwrap_or_default();
                 it.mask = Arc::new(pd.masks.get(k).cloned().unwrap_or_default());
                 newidx[k] = Some(self.items.len());
@@ -2251,6 +2306,7 @@ impl StitchTab {
         let lenses: Vec<Lens> = vis.iter().map(|&i| lens[i]).collect();
         let vig_k: Vec<f64> = vis.iter().map(|&i| (1.0 + self.items[i].corr.vig).max(0.0)).collect();
         let tilts = self.tilts_of(&vis);
+        let tints = self.tints_of(&vis);
         let box_ = self.crop.unwrap_or_else(|| bounds(&o));
         let scale = self.out_scale();
         let (w, h) = (((box_.1 - box_.0 + 1.0) * scale).round().max(1.0), ((box_.3 - box_.2 + 1.0) * scale).round().max(1.0));
@@ -2333,7 +2389,7 @@ impl StitchTab {
             }
             let refs: Vec<&Source> = srcs.iter().collect();
             let sky = sky.map(|j| j.finish(tx));
-            let cp = ComposeParams { scale, projection: p.proj, f, c, blend: p.blend, lenses, sharpness: 3.0, deghost: 0.12, levels: None, sky, force, vignette: p.vignette, vignette_k: vig_k.clone(), tilts: tilts.clone(), avoid: avoid.clone() };
+            let cp = ComposeParams { scale, projection: p.proj, f, c, blend: p.blend, lenses, sharpness: 3.0, deghost: 0.12, levels: None, sky, force, vignette: p.vignette, vignette_k: vig_k.clone(), tilts: tilts.clone(), avoid: avoid.clone(), tints: tints.clone() };
             let (wu, hu) = (w as usize, h as usize);
             let astro = io::is_astro(&out);
             // The panorama in the file's own format, filled band by band.
@@ -2481,6 +2537,7 @@ impl StitchTab {
                 Msg::DetailFailed => self.detail_busy = false,
                 Msg::Vignetting(vis, v) => {
                     self.p.vignette = v.b;
+                    self.even_auto = false;
                     for (k, &i) in vis.iter().enumerate() {
                         if let Some(it) = self.items.get_mut(i) {
                             it.gain = v.gains[k].clamp(0.3, 3.0);
@@ -2625,6 +2682,17 @@ impl StitchTab {
                     self.status = crate::trf!("{} Inspect pairs in the Pair menu, then preview.", msg);
                     if self.preview_pending {
                         self.note_after = Some(crate::trf!("Done. {}", msg));
+                    }
+                    // Even out by itself (issue #8: a patchy day sky until Even out was clicked).
+                    let as_shot = self.items.iter().all(|it| it.gain == 1.0 && it.colour == [1.0; 3]);
+                    if self.auto_even && (as_shot || self.even_auto) && self.p.vignette == [0.0; 3] && !self.looks_night() && !self.layout.as_ref().is_some_and(|l| l.sky.is_some()) {
+                        if let Some(t) = self.even_out_now() {
+                            self.even_auto = true;
+                            for s in [Some(&mut self.status), self.note_after.as_mut()].into_iter().flatten() {
+                                s.push(' ');
+                                s.push_str(&t);
+                            }
+                        }
                     }
                     if !self.preview_pending {
                         self.view = ViewKind::Pair;
@@ -3100,27 +3168,23 @@ impl StitchTab {
             if !self.show.night {
                 ui.checkbox(&mut self.auto_ev, tr("on the first preview")).on_hover_text(tr("Auto exposure by itself on the first preview of JPEG and phone photos (not RAW: their exposure is usually right). Untick to keep the photos as shot."));
             }
-            if ui.button(tr("Even out")).on_hover_text(tr("Makes the photos equally bright where they overlap: one brightness factor per photo (for photos shot at different exposures, or a changing light). Darker corners within a photo are what ◌ Vignetting takes out.")).clicked() {
-                match &self.layout {
-                    Some(l) if self.pairs.iter().any(|q| q.ok) => {
-                        let mut pts = HashMap::new();
-                        for &v in &l.order {
-                            let Some(p) = l.parent[v] else { continue };
-                            if let Some(q) = self.pairs.iter().find(|q| q.ok && ((q.i, q.j) == (p, v) || (q.i, q.j) == (v, p))) {
-                                let (a, b): (Vec<Pt>, Vec<Pt>) = (q.inl.iter().map(|&k| q.p1[k]).collect(), q.inl.iter().map(|&k| q.p2[k]).collect());
-                                pts.insert((p, v), if q.i == p { (a, b) } else { (b, a) });
-                            }
-                        }
-                        let imgs: Vec<&Img> = self.items.iter().map(|it| it.img.as_ref()).collect();
-                        let g = estimate_gains(&imgs, &l.parent, &l.order, &pts);
-                        for (it, gi) in self.items.iter_mut().zip(g.iter()) {
-                            it.gain = gi.clamp(0.3, 3.0);
-                        }
-                        self.status = format!("Brightness: {}", g.iter().enumerate().map(|(i, g)| format!("{}: {g:.2}", i + 1)).collect::<Vec<_>>().join(", "));
+            if ui.button(tr("Even out")).on_hover_text(tr("Makes the photos equally bright and of the same colour where they overlap: brightness and colour factors per photo, for photos shot at different exposures or white balance (phones change both from shot to shot) or in a changing light. Darker corners within a photo are what ◌ Vignetting takes out.")).clicked() {
+                match self.even_out_now() {
+                    Some(t) => {
+                        self.status = t;
+                        self.even_auto = true;
                         redo = true;
                     }
-                    _ => self.status = tr("Match the images first.").into(),
+                    None => self.status = tr("Match the images first.").into(),
                 }
+            }
+            ui.checkbox(&mut self.auto_even, tr("after matching")).on_hover_text(tr("Even out by itself after matching (not for night-sky photos: there ◌ Vignetting does it better). Untick to keep the photos as shot."));
+            if self.items.iter().any(|it| it.gain != 1.0 || it.colour != [1.0; 3]) && ui.small_button(tr("↺ As shot")).on_hover_text(tr("Every photo as shot: no brightness or colour factors")).clicked() {
+                for it in self.items.iter_mut() {
+                    (it.gain, it.colour) = (1.0, [1.0; 3]);
+                }
+                self.even_auto = false;
+                redo = true;
             }
             let on = self.p.vignette != [0.0; 3] || self.items.iter().any(|it| it.tilt != [0.0; 2]);
             if ui
@@ -3212,6 +3276,7 @@ impl StitchTab {
                                 for i in self.targets() {
                                     self.items[i].gain = g;
                                 }
+                                self.even_auto = false;
                                 redo = true;
                             }
                         });
@@ -5061,6 +5126,14 @@ impl StitchTab {
         self.request_preview();
     }
     /// The panorama's settings, as the left column sets them.
+    /// panocli: even out by itself after matching (see `even_out_now`).
+    pub fn cli_auto_even(&mut self, on: bool) {
+        self.auto_even = on;
+    }
+    /// The photos' brightness and colour factors (tests).
+    pub fn t_factors(&self) -> Vec<(f64, [f64; 3])> {
+        self.items.iter().map(|it| (it.gain, it.colour)).collect()
+    }
     pub fn cli_params(&mut self) -> &mut Params {
         &mut self.p
     }
@@ -5524,7 +5597,7 @@ impl StitchTab {
                 (it.feats, it.featkey, it.stars, it.sky_map) = (None, None, None, None);
             }
             if (old.ev, old.temperature, old.tint) != (pre.ev, pre.temperature, pre.tint) {
-                it.gain = 1.0;
+                (it.gain, it.colour) = (1.0, [1.0; 3]);
             }
         };
         if let Some(it) = self.items.get_mut(i) {

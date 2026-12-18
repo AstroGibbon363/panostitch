@@ -1217,38 +1217,106 @@ pub fn rotation_h(yaw: f64, pitch: f64, f: f64, c: Pt, roll: f64) -> M3 {
     k * rz * ry * rx * inv(&k)
 }
 
-/// Per-image brightness gains that make overlaps agree, propagated along the
-/// tree. `points[(p, v)]` holds the inlier points (in image p, in image v) of
-/// the pair linking image v to its parent p.
-pub fn estimate_gains(imgs: &[&Img], parent: &[Option<usize>], order: &[usize], points: &HashMap<(usize, usize), (Vec<Pt>, Vec<Pt>)>) -> Vec<f64> {
-    // Mean luminance of 7×7 patches around the points (tolerates small position errors).
-    let lum = |img: &Img, p: &[Pt]| -> f64 {
+/// Per-image colour factors (red, green, blue) that make the photos agree
+/// where they overlap: brightness and colour (a phone's white balance or
+/// exposure changing from shot to shot). `pairs` holds every accepted pair:
+/// (image i, image j, inlier points in i, the same points in j). The factors
+/// are fitted over all pairs at once (least squares on log ratios, each pair's
+/// ratio the median over its points, so a moving cloud or person does not
+/// count), and image `fixed` keeps its own (1, 1, 1). Points that are burnt out
+/// or nearly black in either photo are left out. Images not linked to `fixed`
+/// keep (1, 1, 1).
+pub fn even_out(imgs: &[&Img], pairs: &[(usize, usize, Vec<Pt>, Vec<Pt>)], fixed: usize) -> Vec<[f64; 3]> {
+    let n = imgs.len();
+    // Mean colour of the 7×7 patch around a point (tolerates small position errors).
+    let patch = |img: &Img, q: &Pt| -> Option<[f64; 3]> {
         let (h, w) = (img.h as i64, img.w as i64);
-        let mut s = 0.0;
-        let mut n = 0usize;
-        for q in p {
-            for dy in -3..=3 {
-                for dx in -3..=3 {
-                    let y = (q[1].round() as i64 + dy).clamp(1, h) - 1;
-                    let x = (q[0].round() as i64 + dx).clamp(1, w) - 1;
-                    s += luminance(img.at(y as usize, x as usize)) as f64;
-                    n += 1;
+        let (cx, cy) = (q[0].round() as i64, q[1].round() as i64);
+        if cx < 4 || cy < 4 || cx > w - 3 || cy > h - 3 {
+            return None;
+        }
+        let mut s = [0.0f64; 3];
+        for dy in -3..=3 {
+            for dx in -3..=3 {
+                let c = img.at((cy + dy - 1) as usize, (cx + dx - 1) as usize);
+                if c.iter().any(|&v| !(v.is_finite()) || v > 0.95) {
+                    return None;
+                }
+                for k in 0..3 {
+                    s[k] += c[k] as f64;
                 }
             }
         }
-        s / n.max(1) as f64
+        let s = s.map(|v| v / 49.0);
+        (s.iter().all(|&v| v > 0.004)).then_some(s)
     };
-    let mut g = vec![1.0; imgs.len()];
-    for &v in order {
-        let Some(p) = parent[v] else { continue };
-        let Some((pp, pv)) = points.get(&(p, v)) else { continue };
-        if pp.is_empty() {
-            g[v] = g[p];
+    // One equation per pair and channel: x_j − x_i = ln(colour_i / colour_j).
+    let mut eqs: Vec<(usize, usize, [f64; 3], f64)> = Vec::new();
+    for (i, j, pi, pj) in pairs {
+        let (i, j) = (*i, *j);
+        if i >= n || j >= n || i == j {
             continue;
         }
-        g[v] = g[p] * lum(imgs[p], pp) / lum(imgs[v], pv).max(1e-6);
+        let mut r: [Vec<f64>; 3] = Default::default();
+        for (a, b) in pi.iter().zip(pj) {
+            if let (Some(ca), Some(cb)) = (patch(imgs[i], a), patch(imgs[j], b)) {
+                for k in 0..3 {
+                    r[k].push((ca[k] / cb[k]).ln());
+                }
+            }
+        }
+        if r[0].len() < 5 {
+            continue;
+        }
+        let med = |v: &mut Vec<f64>| {
+            v.sort_by(|a, b| a.total_cmp(b));
+            v[v.len() / 2]
+        };
+        let m = [med(&mut r[0]), med(&mut r[1]), med(&mut r[2])];
+        eqs.push((i, j, m, (r[0].len() as f64).sqrt()));
     }
-    g
+    // Images linked to the fixed one (others stay as they are).
+    let mut linked = vec![false; n];
+    if fixed < n {
+        linked[fixed] = true;
+        let mut grew = true;
+        while grew {
+            grew = false;
+            for &(i, j, _, _) in &eqs {
+                if linked[i] != linked[j] {
+                    (linked[i], linked[j]) = (true, true);
+                    grew = true;
+                }
+            }
+        }
+    }
+    let mut out = vec![[1.0; 3]; n];
+    for k in 0..3 {
+        // Normal equations; the fixed image is held at 0 by a strong prior,
+        // a weak one keeps unlinked images at 0.
+        let mut a = nalgebra::DMatrix::<f64>::zeros(n, n);
+        let mut b = nalgebra::DVector::<f64>::zeros(n);
+        for &(i, j, m, w) in &eqs {
+            let w2 = w * w;
+            a[(i, i)] += w2;
+            a[(j, j)] += w2;
+            a[(i, j)] -= w2;
+            a[(j, i)] -= w2;
+            b[j] += w2 * m[k];
+            b[i] -= w2 * m[k];
+        }
+        for i in 0..n {
+            a[(i, i)] += if i == fixed { 1e6 } else { 1e-6 };
+        }
+        if let Some(x) = a.lu().solve(&b) {
+            for i in 0..n {
+                if linked[i] && x[i].is_finite() {
+                    out[i][k] = x[i].exp();
+                }
+            }
+        }
+    }
+    out
 }
 
 // --------------------------------------------------------------------------

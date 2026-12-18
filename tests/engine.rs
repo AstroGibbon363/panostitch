@@ -294,6 +294,56 @@ fn smooth_scene(h: usize, w: usize, seed: u64) -> Img {
 }
 
 #[test]
+fn even_out_finds_brightness_and_colour() {
+    // Three overlapping photos of one scene: the second warmer and brighter,
+    // the third darker and bluer (a phone changing exposure and white balance).
+    let sc = smooth_scene(300, 900, 11);
+    let k = [[1.0f32, 1.0, 1.0], [1.25, 1.0, 0.8], [0.7, 0.7, 0.9]];
+    let x0 = [0usize, 250, 500];
+    let mut imgs: Vec<Img> = (0..3).map(|i| sc.crop(0, 300, x0[i], x0[i] + 400).map(|c| [c[0] * k[i][0], c[1] * k[i][1], c[2] * k[i][2]])).collect();
+    // Burnt-out spots in the second photo, and a passing cloud (brighter) in
+    // part of the third: neither may pull the factors.
+    for y in 100..140 {
+        for x in 20..60 {
+            imgs[1].set(y, x, [1.0, 1.0, 1.0]);
+        }
+    }
+    for y in 0..300 {
+        for x in 0..60 {
+            let c = imgs[2].at(y, x);
+            if y < 90 {
+                imgs[2].set(y, x, [c[0] * 1.6, c[1] * 1.6, c[2] * 1.6]);
+            }
+        }
+    }
+    let mut rng = ChaCha8Rng::seed_from_u64(5);
+    let mut pair = |i: usize, j: usize| {
+        let (lo, hi) = (x0[j], x0[i] + 400);
+        let mut pi = Vec::new();
+        let mut pj = Vec::new();
+        for _ in 0..300 {
+            let x = rng.gen_range(lo + 5..hi - 5) as f64;
+            let y = rng.gen_range(5..295) as f64;
+            pi.push([x - x0[i] as f64 + 1.0, y + 1.0]);
+            pj.push([x - x0[j] as f64 + 1.0, y + 1.0]);
+        }
+        (i, j, pi, pj)
+    };
+    let pairs = vec![pair(0, 1), pair(1, 2)];
+    let refs: Vec<&Img> = imgs.iter().collect();
+    let g = st::even_out(&refs, &pairs, 0);
+    for i in 0..3 {
+        for c in 0..3 {
+            let want = 1.0 / k[i][c] as f64;
+            assert!((g[i][c] / want - 1.0).abs() < 0.02, "photo {i} channel {c}: {} instead of {want}", g[i][c]);
+        }
+    }
+    // A photo linked to nothing stays as it is.
+    let g = st::even_out(&refs, &pairs[..1], 0);
+    assert_eq!(g[2], [1.0; 3]);
+}
+
+#[test]
 fn features_match_a_shift() {
     let sc = smooth_scene(400, 900, 3);
     let a = sc.crop(0, 400, 0, 500);
