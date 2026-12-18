@@ -1540,7 +1540,7 @@ impl FinishTab {
                 })
                 .collect();
             let p = ui.painter().with_clip_rect(s.rect);
-            p.add(egui::Shape::line(pts, Stroke::new(1.5, Color32::from_rgba_unmultiplied(255, 210, 0, 200))));
+            p.add(egui::Shape::line(pts, Stroke::new(1.5, super::mark_a(super::Mark::Crop, 200))));
         }
     }
 
@@ -1632,10 +1632,10 @@ impl FinishTab {
                 p.rect_filled(part, 0.0, dim);
             }
         }
-        p.rect_stroke(r, 0.0, Stroke::new(1.5, Color32::from_rgb(255, 210, 0)), egui::StrokeKind::Middle);
+        p.rect_stroke(r, 0.0, Stroke::new(1.5, super::mark(super::Mark::Crop)), egui::StrokeKind::Middle);
         for k in 1..3 {
             let t = k as f32 / 3.0;
-            let thin = Stroke::new(0.7, Color32::from_rgba_unmultiplied(255, 210, 0, 90));
+            let thin = Stroke::new(0.7, super::mark_a(super::Mark::Crop, 90));
             p.line_segment([Pos2::new(r.left() + r.width() * t, r.top()), Pos2::new(r.left() + r.width() * t, r.bottom())], thin);
             p.line_segment([Pos2::new(r.left(), r.top() + r.height() * t), Pos2::new(r.right(), r.top() + r.height() * t)], thin);
         }

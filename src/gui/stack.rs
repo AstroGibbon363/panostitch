@@ -713,7 +713,7 @@ fn stack_report(r: &StackResult, secs: f64, calib: &str, nlights: usize) -> supe
             ("frame gradient", &mut c.frame_gradient), ("homogenize vignetting", &mut c.homogenize_vignetting),
             ("selective", &mut c.selective), ("fill gaps", &mut c.trails.1), ("reject", &mut c.reject.auto),
             ("foreground match", &mut c.foreground.match_brightness), ("half size", &mut c.raw.half),
-            ("auto brightness", &mut c.auto_brightness), ("hdr", &mut c.hdr), ("dynamic noises", &mut c.dynamic_noise),
+            ("auto brightness", &mut c.auto_brightness), ("hdr", &mut c.hdr), ("dynamic noises", &mut c.dynamic_noise), ("hot pixels", &mut c.hot_pixels),
             ("iaa", &mut c.light_pollution.iaa), ("background extraction", &mut c.bg_extraction.0),
             ("color calibration", &mut c.color_calibration), ("background fisheye", &mut c.bg_fisheye), ("colour noise", &mut c.color_noise.0),
             ("automatic stretch", &mut c.stretch.auto), ("enhance star light", &mut c.enhance_stars.0),
@@ -1709,6 +1709,10 @@ fn stack_report(r: &StackResult, secs: f64, calib: &str, nlights: usize) -> supe
                 if [0, 2, 3, 4, 5].contains(&self.group) {
                     self.filter_choice(ui, self.group);
                 }
+                // An emergency measure for frames without darks: with darks they take the hot pixels out.
+                if self.group == 0 && self.files[2].is_empty() {
+                    ui.checkbox(&mut self.cfg.hot_pixels, tr("Take out hot pixels")).on_hover_text(tr("Without dark frames, aligning the frames turns each hot pixel of the sensor into a short coloured streak. On: what sticks out at the same place in most frames (the stars move between them) is taken out of every frame before stacking. Only for frames without darks; once darks are added, they do this."));
+                }
                 match self.group {
                     // Normalisation and the frames' gradients: advanced (shown in Simple only while in use).
                     0 if !self.show.simple || self.cfg.normalize != Normalize::Off || self.cfg.frame_gradient => {
@@ -2298,7 +2302,7 @@ fn stack_report(r: &StackResult, secs: f64, calib: &str, nlights: usize) -> supe
                 let vat = |u: f64| v1 + (u - u1) * (v2 - v1) / (u2 - u1);
                 let offs: &[f64] = if mode == SkyMode::Gradient { &[0.0, self.cfg.sky.gradient] } else { &[0.0] };
                 for dv in offs {
-                    p.line_segment([s.to_screen(0.5, (vat(0.0) + dv) * h + 0.5), s.to_screen(w + 0.5, (vat(1.0) + dv) * h + 0.5)], Stroke::new(2.0, Color32::from_rgb(255, 165, 0)));
+                    p.line_segment([s.to_screen(0.5, (vat(0.0) + dv) * h + 0.5), s.to_screen(w + 0.5, (vat(1.0) + dv) * h + 0.5)], Stroke::new(2.0, super::mark(super::Mark::Horizon)));
                 }
             }
         }
@@ -2342,7 +2346,7 @@ fn stack_report(r: &StackResult, secs: f64, calib: &str, nlights: usize) -> supe
                 if let Some(fi) = r.report.iter().find(|f| &f.path == sh) {
                     let (rh, rw) = (r.image.h as f64, r.image.w as f64);
                     for st in &fi.detected {
-                        p.circle_stroke(s.to_screen((st.x - 0.5) * w / rw + 0.5, (st.y - 0.5) * h / rh + 0.5), 6.0, Stroke::new(1.2, Color32::from_rgba_unmultiplied(0, 255, 0, 220)));
+                        p.circle_stroke(s.to_screen((st.x - 0.5) * w / rw + 0.5, (st.y - 0.5) * h / rh + 0.5), 6.0, Stroke::new(1.2, super::mark_a(super::Mark::Keypoints, 220)));
                     }
                 }
             }

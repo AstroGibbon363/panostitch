@@ -711,6 +711,12 @@ struct Sampler<'a, S: Sample> {
     vmin: f64,
     /// Per image (with averaged levels): how far the output shrinks it, as a grid.
     lod: Vec<Option<LodGrid>>,
+    /// Output pixels (canvas width `wc`) where some photo shows open sky with
+    /// the stars turned to the common moment: there no photo's sample placed as
+    /// ground is used, or its stars, where they were at its own moment, would
+    /// show twice (empty: no turning sky).
+    sky_here: Vec<bool>,
+    wc: usize,
 }
 
 /// log2 of how many photo pixels one output pixel covers (across), on a coarse
@@ -796,10 +802,17 @@ impl<S: Sample> Sampler<'_, S> {
         LodGrid { x0: x0 as f64, y0: y0 as f64, nx, ny, v }
     }
 
-    /// Colour, blending weight and distance from the border (full-resolution px)
-    /// of image i at output pixel (x, y) (1-based), or None.
+    /// Whether photo i shows output pixel (x, y) as open sky with its stars
+    /// turned to the common moment (see `sky_here`).
+    fn turned_sky(&self, i: usize, x: f64, y: f64) -> bool {
+        self.sky[i].is_some() && self.place(i, x, y).is_some_and(|(_, shift)| shift.is_some())
+    }
+
+    /// The photo pixel (distortion-free, full size) that shows output pixel
+    /// (x, y), and the background shift when the stars were turned; None
+    /// outside the photo.
     #[inline]
-    fn sample(&self, i: usize, x: f64, y: f64) -> Option<(Rgb, f32, f64)> {
+    fn place(&self, i: usize, x: f64, y: f64) -> Option<((f64, f64), Option<[f32; 3]>)> {
         let p = self.p;
         let (xx, yy, zz) = proj_inverse(p.projection, ((x - 0.5) / p.scale + self.umin - 0.5) / p.f, ((y - 0.5) / p.scale + self.vmin - 0.5) / p.f)?;
         let (h, w) = self.sizes[i];
@@ -846,6 +859,26 @@ impl<S: Sample> Sampler<'_, S> {
         if !(1.0 <= ox && ox <= w as f64 && 1.0 <= oy && oy <= h as f64) {
             return None;
         }
+        Some(((ix, iy), shift))
+    }
+
+    /// Colour, blending weight and distance from the border (full-resolution px)
+    /// of image i at output pixel (x, y) (1-based), or None.
+    #[inline]
+    fn sample(&self, i: usize, x: f64, y: f64) -> Option<(Rgb, f32, f64)> {
+        let p = self.p;
+        let ((ix, iy), shift) = self.place(i, x, y)?;
+        // Placed as ground where another photo shows the turned sky: left out.
+        if shift.is_none() && !self.sky_here.is_empty() {
+            let (cx, cy) = (x.round() as usize, y.round() as usize);
+            if cx >= 1 && cy >= 1 && self.sky_here.get((cy - 1) * self.wc + cx - 1).copied().unwrap_or(false) {
+                return None;
+            }
+        }
+        let (h, w) = self.sizes[i];
+        let ci = [(w as f64 + 1.0) / 2.0, (h as f64 + 1.0) / 2.0];
+        let lens = p.lens(i);
+        let (ox, oy) = distort(ix, iy, ci, lens);
         // Feathering: weight grows with distance from the image border.
         let dist = ox.min(w as f64 - ox + 1.0).min(oy).min(h as f64 - oy + 1.0);
         let mut wt = if p.blend == Blend::Average { 1.0f32 } else { (dist as f32 / 100.0).powf(p.sharpness as f32) };
@@ -908,6 +941,23 @@ pub fn compose<S: Sample>(imgs: &[&S], g: &[M3], box_: (f64, f64, f64, f64), p: 
     compose_raw(&refs, g, box_, p, gains, scales, sizes, coverage)
 }
 
+/// `compose` for a view that should show something soon: with Smart
+/// blending, a quick feathered render first goes to `first`, then (if it
+/// returns true) the full one is made and returned; the averaged levels are
+/// made once for both. None when `first` stopped it.
+#[allow(clippy::too_many_arguments)]
+pub fn compose_quick_first<S: Sample>(imgs: &[&S], g: &[M3], box_: (f64, f64, f64, f64), p: &ComposeParams, gains: &[f64], scales: &[f64], sizes: &[(usize, usize)], first: &mut dyn FnMut(Img) -> bool) -> Option<Img> {
+    let mips = mipped(imgs, g, box_, p, gains, scales, sizes);
+    let refs: Vec<&Mip<S>> = mips.iter().collect();
+    if p.blend == Blend::Smart {
+        let quick = ComposeParams { blend: Blend::Feather, ..p.clone() };
+        if !first(compose_raw(&refs, g, box_, &quick, gains, scales, sizes, false).0) {
+            return None;
+        }
+    }
+    Some(compose_raw(&refs, g, box_, p, gains, scales, sizes, false).0)
+}
+
 /// `imgs` with as many averaged levels as the output (`box_` at `p.scale`)
 /// shrinks each of them by (none where it is not shrunk).
 #[allow(clippy::too_many_arguments)]
@@ -963,7 +1013,7 @@ fn sampler<'a, S: Sample>(imgs: &'a [&'a S], g: &[M3], box_: (f64, f64, f64, f64
             Some((inv(a.g.get(i).copied().flatten().as_ref()?) * k, a.maps.get(i).cloned().flatten()?))
         })
         .collect();
-    (Sampler { imgs, ms, sky, sizes, scales, gains, rlim2, p, umin, vmin, lod: Vec::new() }, wc, hc)
+    (Sampler { imgs, ms, sky, sizes, scales, gains, rlim2, p, umin, vmin, lod: Vec::new(), sky_here: Vec::new(), wc }, wc, hc)
 }
 
 /// `compose` with the images as given (`Mip` levels are used where they exist).
@@ -983,6 +1033,27 @@ fn compose_raw<S: Sample>(imgs: &[&S], g: &[M3], box_: (f64, f64, f64, f64), p: 
         })
         .collect();
     let s = Sampler { lod, ..s };
+    // Where any photo shows the turned sky (see `Sampler::sky_here`).
+    let sky_here = if s.sky.iter().any(|m| m.is_some()) {
+        let mut v = vec![false; hc * wc];
+        for i in 0..n {
+            if s.sky[i].is_none() {
+                continue;
+            }
+            let Some((x0, x1, y0, y1)) = outline_box(&outlines[i], umin, vmin, p.scale, wc, hc) else { continue };
+            v.par_chunks_mut(wc).enumerate().skip(y0 - 1).take(y1 - y0 + 1).for_each(|(y, row)| {
+                for x in x0..=x1 {
+                    if !row[x - 1] && s.turned_sky(i, x as f64, (y + 1) as f64) {
+                        row[x - 1] = true;
+                    }
+                }
+            });
+        }
+        v
+    } else {
+        Vec::new()
+    };
+    let s = Sampler { sky_here, ..s };
     let smart = p.blend == Blend::Smart;
     let mut acc = Img::new(hc, wc);
     let mut wsum = Gray::new(hc, wc);

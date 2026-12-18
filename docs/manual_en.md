@@ -43,6 +43,7 @@ the tab you need. In the program, **F1** opens the chapter of the tab you are in
 14. [Troubleshooting](#14-troubleshooting)
 15. [Use without the window](#15-use-without-the-window)
 16. [Files](#16-files)
+17. [Frequently asked questions](#17-frequently-asked-questions)
 
 ---
 
@@ -128,7 +129,7 @@ Post-processing look can be the start of every timelapse frame.
 |---|---|
 | **☀ Day / ★ Night** | **Day** shows only what daylight photos need (landscapes, cities, interiors, day timelapses) and hides the tools for the night sky: the Star stacking tab, plate solving and the sky grid, the display modes, stretching linear data, neutral background, star reduction, FITS / XISF and linear saving. **Night** shows everything. Hiding changes no setting: what is hidden keeps working as it was set, and a line under the controls lists such settings in use (**★ Show (Night)** switches over). Night-sky photos opened in Day mode bring a hint to switch; opening a stacking project switches to Night. **Gradients per photo** is hidden too, and JPEG and phone photos get **Auto exposure** on their first preview (untick **on the first preview** next to it to keep them as shot). |
 | **Simple** | Leaves out the advanced controls. Without it, every step has a collapsed **Advanced ▸** section with the rarely needed settings: RAW reading and the matching parameters (Panorama), the stacking options beyond composition and sky region, the crop in numbers and the curves (Post-processing), the camera move (Timelapse). Hidden values keep working. In the Panorama tab it also leaves out the pre-edit groups, **✐ Source masks**, **Reset moves**, **Gradients per photo** and **Focal (× auto)** (each comes back while in use), and in Night mode it stretches the first preview by itself. |
-| **Appearance ▾** | **☾ Dark** colours and the **◆ Modern** look (rounder, roomier controls). |
+| **Appearance ▾** | **☾ Dark** colours and the **◆ Modern** look (rounder, roomier controls). **Colours of the marks**: the colour of the horizon line, keypoints and stars, matched points, the selected photo, the crop frame, the sky grid and satellite trails, 8 to choose from each: 5 light ones for night skies, 3 dark ones for bright, overexposed pictures (a green line is hard to see on green northern lights or grass); **↺ As they were** goes back. |
 | **Tour ▾** | The short tour of the tab on show, and the welcome window. |
 | **Language** | English, Czech, German, Spanish, French or Polish; switches at once. The process log of star stacking stays in English. |
 | **? Help** (F1) | This manual, with contents, search, links and Back. F1 opens the chapter of the tab on show. |
@@ -430,6 +431,19 @@ sky). It comes from all the stars identified on the photos, so it follows the
 panorama's projection, pitch and roll; where the sky turned between the shots
 it is approximate (the corner of the view says how close it fits). It is drawn
 on the view only, not saved in the panorama.
+
+The **▾** next to it chooses what the grid shows: the **RA / Dec grid**, an
+**Altitude / azimuth grid** (circles every 10° from the horizon up, the
+directions N, NE, E …, and the azimuth lines down to 5° below the horizon;
+level the horizon first, as the altitudes are counted from it), the
+**Constellation lines** between their main stars, their **names** and
+**borders** (Western constellations, from KStars), and the **Names of stars
+and objects**; with **Catalogue names** they read α Persei, M31 and NGC 869
+instead of Mirfak, Andromeda Galaxy and h Persei Cluster. The grid is
+not drawn over the foreground (trees, hills, buildings); **Also over the
+foreground** draws it everywhere. The colours of
+the grid, the altitude / azimuth grid and the constellations are set in
+**Appearance ▾ → Colours of the marks**.
 
 **Sky coordinates in FITS.** A panorama saved as FITS (with photos found on
 the star catalogue) also carries the sky coordinates of every pixel, in the
@@ -917,6 +931,7 @@ with more free space. Masters (dark, bias, flat) are not saved either.
 | **Frame rejection** | Leaves out frames clearly worse than the typical one: clouds or dew (dimmer stars), few stars, blurred or elongated stars (focus, wind, a bumped tripod). |
 | **RAW conversion** | White balance (camera, image average, daylight), demosaicing (AHD by default; DHT or AAHD often give less colour noise at high ISO) and **half size** (4× fewer pixels, much faster). **Ignore EXIF orientation** stacks the frames as the sensor recorded them instead of turning them upright by the base frame's tag: only for a set whose tags are wrong or mixed (e.g. the camera pointed straight up), and before drawing a sky region. |
 | **Reduce dynamic noises** | Finds and removes hot pixels without dark frames. |
+| **Take out hot pixels** | Under the list of light frames, shown only while no dark frames are loaded (on by default). An emergency measure for frames without darks, bias or flats: aligning the frames turns each hot pixel into a short coloured streak. What sticks out at the same place in most frames (the stars move between them) is taken out of every frame before stacking; the log says how many. With darks it is not needed, and it is not used. `panocli stack --no-hot-pixels` turns it off. |
 | **Reduce distor. effects** | Corrects lens distortion that leaves short trails in the corners of long sequences: **Lens**, **Complex** (ultra wide-angle lenses, refraction near the horizon) or **Auto**. |
 | **Merge 4 pixels** | Adds up 2×2 pixels: brighter and less noisy, half the width and height. |
 | **Time-lapse** | Stacks every N consecutive frames into one, giving a numbered sequence of low-noise frames in a folder next to the output. |
@@ -1652,3 +1667,40 @@ Source code (to build the program yourself):
 | `src/bin/` | The programs: `panostitch` (the window), `panocli` and `panostack`. |
 | `tests/` | Tests: stacking on synthetic night scenes, stitching, post-processing, file formats, the tabs of the window (also clicked as a user would), the command line. Run them with `cargo test --release`. |
 | `examples/scripted.rs` | Using the stitcher from your own Rust code. |
+
+---
+
+## 17. Frequently asked questions
+
+**Is it free? Does it send my photos anywhere?**
+It is free and open source (GNU GPL 3 or later): no account, no ads, no subscription. It never connects to the internet; your photos stay on your computer.
+
+**Windows or macOS warns me when I start it.**
+The downloads are not signed yet (signing certificates cost money). The warning is about the missing signature, not about anything found in the program. How to start it anyway: [Starting the program](#12-starting-the-program).
+
+**Where is the Star stacking tab (or plate solving, FITS)?**
+In **☀ Day** mode the tools for the night sky are hidden. Click **★ Night** at the top right. Hiding changes no setting.
+
+**My result looks black, grey or flat.**
+Night photos and astronomy frames are *linear*: the light as measured, which looks dark until it is stretched. Click **Auto stretch** (in the Panorama tab also **Auto exposure**). A file saved as **Linear (for processing)** (FITS, XISF, TIFF) looks dark in ordinary viewers; that is normal, it is meant for further processing. For a picture to look at, save **Stretched (for viewing)**, or JPEG / PNG. **View** → **As saved** shows what the file will hold; see [Saving](#13-saving).
+
+**Some photos stay UNLINKED.**
+Check that each really overlaps a neighbour (by a third or more). Photos taken by hand or with a phone: choose the **handheld / phone / indoors** preset and **Match** again. Frames with only sky need the RAW files and **all pairs**: they are then matched by their stars. Ground close to the camera shifts between shots (parallax) and may not match at all. More in [Troubleshooting](#14-troubleshooting); as a last resort, switch on **show unlinked images** and place them with **Ctrl+drag**.
+
+**My stack shows little coloured streaks or dots.**
+Hot pixels of the sensor: aligning the frames on the stars smears each one into a short red, green or blue dash. Best: take dark frames (the same exposure, ISO and temperature, with the lens cap on) and add them. Without darks, **Take out hot pixels** (Star stacking, under the light frames) takes them out.
+
+**It is slow, or runs out of memory.**
+Turn on **half size** (Panorama: **Advanced** in the left column; Star stacking: **Half size**) before loading: 4× faster, a quarter of the memory. In the Panorama tab RAW files are read again at full size for saving. When saving needs more memory than is free, the message says which **Output size** fits.
+
+**My camera's RAW files are not read, or come out turned.**
+Try another converter in **RAW via**; for a camera the built-in decoder does not know, install LibRaw and choose **libraw**. Photos turned the wrong way (shot straight up, mixed orientation tags): **Ignore EXIF orientation**. See [RAW files](#11-raw-files).
+
+**Which format should I save?**
+To share or print: JPEG (small) or 16-bit TIFF (best quality). To go on processing in the Post-processing tab, Siril or PixInsight: FITS or XISF, **Linear (for processing)**. See [Saving](#13-saving).
+
+**Can I use it without the window?**
+Yes: `panocli` does what the tabs do from a terminal (`panocli --help`), and `panocli run` runs a project saved in the window again, e.g. on other photos. See [Use without the window](#15-use-without-the-window).
+
+**Something does not work, or you have an idea?**
+Report it on the [issue board](https://github.com/AstroGibbon363/panostitch/issues): what you did, what happened, the PanoStitch version and your system. Screenshots help; if the program closed, attach `crash.log` (see [Troubleshooting](#14-troubleshooting)). A free GitHub account is needed.

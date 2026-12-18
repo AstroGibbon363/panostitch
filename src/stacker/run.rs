@@ -216,16 +216,28 @@ fn stack_one(cfg: &StackConfig, preview: bool, progress: Progress, loader: Optio
     // Mono frames (a mono camera, or one filter of it) keep one channel: a third of the memory and time.
     let mono = is_mono(&img0);
     let store = FrameStore::with_channels(h, w, cand.len(), if mono { 1 } else { 3 }, &dir)?;
+    // What sticks out of each frame at the sensor's place (see `hot_pixels`):
+    // an emergency measure for frames without darks, which do it properly.
+    let hot_on = cfg.hot_pixels && cfg.darks.is_empty();
+    // What sticks out of each frame at the sensor's place.
+    let hot_cands: std::sync::Mutex<Vec<(usize, Vec<crate::timelapse::temporal::HotCand>, Option<f32>)>> = std::sync::Mutex::new(Vec::new());
     let measure = |fi: &mut FrameInfo, k: usize, mut img: Img| -> Result<(), String> {
         if (img.h, img.w) != (h, w) {
             return Err(format!("{} is {}×{}, the base image {}×{}.", basename(&fi.path), img.w, img.h, w, h));
         }
+
         if cfg.frame_gradient {
             remove_frame_gradient(&mut img, &wt);
         }
         fi.detected = detect_stars(&img, &wt);
         let good: Vec<&Star> = fi.detected.iter().filter(|s| s.peak < 0.9).take(30).collect(); // bright, unsaturated
         fi.stars = fi.detected.len();
+        if hot_on {
+            let c = crate::timelapse::temporal::hot_candidates_above(&img, 0.0);
+            let st: Vec<(f64, f64)> = fi.detected.iter().filter(|s| s.peak < 0.9).take(40).map(|s| (s.x, s.y)).collect();
+            let sp = crate::timelapse::temporal::star_spread(&img, &st);
+            hot_cands.lock().unwrap_or_else(|p| p.into_inner()).push((k, c, sp));
+        }
         fi.fwhm = if good.is_empty() { f64::NAN } else { median_f64(good.iter().map(|s| s.fwhm)) };
         fi.elong = if good.is_empty() { f64::NAN } else { median_f64(good.iter().map(|s| s.elong)) };
         let step = img.step_for(100_000);
@@ -318,6 +330,43 @@ fn stack_one(cfg: &StackConfig, preview: bool, progress: Progress, loader: Optio
         infos[i] = fi;
     }
     progress(&format!("Loaded {ncand} frames."))?; // may cancel
+    // Hot pixels: what stayed put over the frames, taken out of every frame.
+    let hot_note = if hot_on {
+        let mut c = hot_cands.into_inner().unwrap_or_else(|p| p.into_inner());
+        c.sort_by_key(|e| e.0);
+        let lists: Vec<Vec<crate::timelapse::temporal::HotCand>> = c.iter().map(|e| e.1.clone()).collect();
+        let mut sp: Vec<f32> = c.iter().filter_map(|e| e.2).collect();
+        // All sky, and the frames drifted (by 2 px or more from the base, in
+        // most of them): a star cannot stay on one sensor pixel in half the
+        // frames, so whatever did is the sensor's, however much demosaicing
+        // spread it. Otherwise (a foreground, a still camera) only what is far
+        // sharper than the stars: a lamp in the landscape stays.
+        let drifted = aligned && matches!(cfg.sky.mode, SkyMode::None | SkyMode::All) && {
+            let corners = [(1.0, 1.0), (w as f64, 1.0), (1.0, h as f64), (w as f64, h as f64)];
+            let moved = cand
+                .iter()
+                .filter(|&&i| i != base_i && infos[i].status != Status::Failed)
+                .filter(|&&i| corners.iter().all(|&(x, y)| {
+                    let (fx, fy) = crate::stitcher::apply_h(&infos[i].t, x, y);
+                    (fx - x).hypot(fy - y) >= 2.0
+                }))
+                .count();
+            moved as f64 >= 0.6 * cand.len() as f64
+        };
+        let star = if drifted { Some(f32::INFINITY) } else if sp.is_empty() { None } else { Some(crate::image::median(&mut sp)) };
+        // With drift, a quarter of the frames is enough: noise does not come
+        // back to one pixel that often, and warm pixels rise clearly above it
+        // only in some frames.
+        let hot = crate::timelapse::temporal::hot_map_with(&lists, if drifted { 0.25 } else { 0.5 }, star);
+        if !hot.is_empty() {
+            use rayon::prelude::*;
+            let ks: Vec<usize> = c.iter().map(|e| e.0).collect();
+            ks.par_iter().for_each(|&k| store.fix_hot(k, &hot));
+        }
+        if lists.len() < 3 { ", hot pixels: too few frames to find them".to_string() } else { format!(", {} hot pixels taken out", hot.len()) }
+    } else {
+        String::new()
+    };
     {
         let b = &mut infos[base_i];
         b.matched = b.stars;
@@ -334,7 +383,7 @@ fn stack_one(cfg: &StackConfig, preview: bool, progress: Progress, loader: Optio
             "Loaded, calibrated and measured {ncand} {}frames{}{}{}; {h}×{w} px; base: {bstars} stars, FWHM {bfwhm:.1} px; frames kept {}",
             if mono { "mono " } else { "" },
             if aligned { format!(", aligned to {}", basename(&infos[base_i].path)) } else { String::new() },
-            if cfg.dynamic_noise { ", dynamic hot pixels replaced" } else { "" },
+            if cfg.dynamic_noise { ", dynamic hot pixels replaced" } else { "" }.to_string() + &hot_note,
             if cfg.merge4 { ", 2×2 pixels merged" } else { "" },
             store.place()
         ),

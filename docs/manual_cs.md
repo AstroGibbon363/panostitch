@@ -49,6 +49,7 @@ nahoře; tato příručka je v programu i pod tlačítkem **? Nápověda** (F1).
 14. [Řešení problémů](#14-řešení-problémů)
 15. [Použití bez okna](#15-použití-bez-okna)
 16. [Soubory](#16-soubory)
+17. [Časté otázky](#17-časté-otázky)
 
 ---
 
@@ -137,7 +138,7 @@ timelapse.
 |---|---|
 | **☀ Den / ★ Noc** | **Den** ukazuje jen to, co potřebují denní fotky (krajiny, města, interiéry, denní timelapse), a skryje nástroje pro noční oblohu: kartu Skládání hvězd, astrometrii (plate solving) a mřížku oblohy, režimy zobrazení, roztažení lineárních dat, neutrální pozadí, zmenšení hvězd, FITS / XISF a lineární ukládání. **Noc** ukazuje vše. Skrytím se žádné nastavení nemění: co je skryté, funguje dál, jak bylo nastaveno, a řádek pod ovládáním vypíše taková použitá nastavení (**★ Ukázat (Noc)** přepne). Snímky noční oblohy otevřené v režimu Den nabídnou přepnutí; otevření projektu skládání hvězd přepne na Noc. Skryje se i **Přechody v každé fotce** a fotky JPEG a z telefonu dostanou při prvním náhledu **Automatická expozice** (odškrtněte vedle **při prvním náhledu**, chcete-li je nechat, jak byly vyfoceny). |
 | **Jednoduchý** | Vynechá pokročilé ovládání. Bez něj má každý krok sbalenou sekci **Pokročilé ▸** s málokdy potřebným nastavením: čtení RAW a parametry párování (Panorama), volby skládání hvězd kromě kompozice a oblasti oblohy, ořez v číslech a křivky (Dodatečné úpravy), pohyb kamery (Timelapse). Skryté hodnoty platí dál. Na kartě Panorama vynechá také skupiny předúprav, **✐ Masky snímků**, **Vynulovat posuny**, **Přechody v každé fotce** a **Ohnisko (× auto)** (každé se ukáže, dokud se používá) a v Nočním režimu první náhled sám roztáhne. |
-| **Vzhled ▾** | **☾ Tmavý** vzhled a **◆ Moderní** vzhled (oblejší, vzdušnější ovládání). |
+| **Vzhled ▾** | **☾ Tmavý** vzhled a **◆ Moderní** vzhled (oblejší, vzdušnější ovládání). **Barvy značek**: barva čáry obzoru, klíčových bodů a hvězd, spárovaných bodů, vybrané fotky, rámečku ořezu, mřížky oblohy a stop satelitů, u každé 8 na výběr: 5 světlých pro noční oblohu, 3 tmavé pro světlé, přeexponované snímky (zelená čára je na zelené polární záři nebo trávě špatně vidět); **↺ Jak byly** je vrátí. |
 | **Průvodce ▾** | Krátký průvodce zobrazenou kartou a uvítací okno. |
 | **Jazyk** | Angličtina, čeština, němčina, španělština, francouzština nebo polština; přepne hned. Protokol skládání hvězd zůstává anglicky. |
 | **? Nápověda** (F1) | Tato příručka s obsahem, hledáním, odkazy a tlačítkem Zpět. F1 otevře kapitolu zobrazené karty. |
@@ -438,6 +439,16 @@ tam, kde fotky ukazují oblohu). Vychází ze všech hvězd identifikovaných na
 snímcích, takže sleduje projekci, sklon i naklonění panoramy; kde se obloha
 mezi snímky pootočila, je jen přibližná (roh náhledu uvádí, jak přesně sedí).
 Kreslí se jen v náhledu, do uložené panoramy se nedostane.
+
+Šipka **▾** vedle tlačítka vybírá, co mřížka ukazuje: **Mřížka RA / Dec**,
+**Mřížka výška / azimut** (kružnice po 10° od obzoru nahoru, směry S, SV, V …
+a čáry azimutu až 5° pod obzor; nejdřív narovnejte obzor, výšky se počítají od
+něj), **Obrazce souhvězdí** (čáry mezi jejich hlavními hvězdami), **Názvy
+souhvězdí**, **Hranice souhvězdí** (západní souhvězdí, z KStars) a **Názvy
+hvězd a objektů**; s volbou **Katalogové názvy** se místo Mirfak, Galaxie
+v Andromedě a h Persei ukáže α Persei, M31 a NGC 869. Přes popředí (stromy, kopce, budovy) se mřížka nekreslí;
+**I přes popředí** ji kreslí všude. Barvy mřížky, mřížky výška / azimut
+a souhvězdí se nastavují ve **Vzhled ▾ → Barvy značek**.
 
 **Souřadnice oblohy ve FITS.** Panorama uložená jako FITS (se snímky
 nalezenými v katalogu hvězd) nese i nebeské souřadnice každého pixelu, ve
@@ -924,6 +935,7 @@ bias, flat) se neukládají.
 | **Vyřazování snímků** | Vynechá snímky zřetelně horší než typický: mraky nebo rosa (slabší hvězdy), málo hvězd, rozmazané nebo protáhlé hvězdy (zaostření, vítr, ťuknutí do stativu). |
 | **Převod RAW** | Vyvážení bílé (fotoaparát, průměr snímku, denní světlo), demozaikování (výchozí AHD; DHT nebo AAHD mají při vysokém ISO často méně barevného šumu) a **poloviční velikost** (4× méně pixelů, mnohem rychlejší). **Ignorovat orientaci z EXIF** složí snímky tak, jak je zaznamenal snímač, místo otočení podle značky základního snímku: jen pro sadu se špatnými nebo smíšenými značkami (např. fotoaparát mířil přímo nahoru), a před nakreslením oblasti oblohy. |
 | **Omezit dynamický šum** | Najde a odstraní horké pixely i bez tmavých snímků. |
+| **Odstranit horké pixely** | Pod seznamem světlých snímků, jen dokud nejsou načtené žádné darky (zapnuto). Nouzové řešení pro snímky bez darků, biasů a flatů: zarovnání snímků udělá z každého horkého pixelu krátkou barevnou čárku. Co vyčnívá na stejném místě ve většině snímků (hvězdy se mezi nimi posouvají), se před skládáním ze všech snímků odstraní; záznam uvede kolik. S darky to potřeba není a nepoužije se. `panocli stack --no-hot-pixels` to vypne. |
 | **Omezit zkreslení** | Opraví zkreslení objektivu, které v rozích dlouhých sérií zanechává krátké stopy: **Objektiv**, **Složitá** (ultraširokoúhlé objektivy, refrakce u horizontu) nebo **Automaticky**. |
 | **Sloučit 4 pixely** | Sečte 2×2 pixely: jasnější a méně zašuměné, poloviční šířka i výška. |
 | **Timelapse** | Složí vždy N po sobě jdoucích snímků do jednoho; vznikne očíslovaná řada snímků s nízkým šumem ve složce vedle výstupu. |
@@ -1648,3 +1660,40 @@ Zdrojový kód (pro vlastní sestavení programu):
 | `src/bin/` | Programy: `panostitch` (okno), `panocli` a `panostack`. |
 | `tests/` | Testy: skládání na umělých nočních scénách, spojování, dodatečné úpravy, formáty souborů, karty okna (také proklikané jako uživatel) a příkazová řádka. Spustíte je příkazem `cargo test --release`. |
 | `examples/scripted.rs` | Použití spojování z vlastního kódu v Rustu. |
+
+---
+
+## 17. Časté otázky
+
+**Je zdarma? Posílá moje fotky někam?**
+Je zdarma a s otevřeným kódem (GNU GPL 3 nebo novější): bez účtu, bez reklam, bez předplatného. Nikdy se nepřipojuje k internetu; fotky zůstávají ve vašem počítači.
+
+**Windows nebo macOS při spuštění varuje.**
+Stažené soubory zatím nejsou podepsané (podpisové certifikáty stojí peníze). Varování se týká chybějícího podpisu, ne něčeho nalezeného v programu. Jak ho přesto spustit: [Spuštění programu](#12-spuštění-programu).
+
+**Kde je karta Skládání hvězd (nebo určení polohy na obloze, FITS)?**
+V režimu **☀ Den** jsou nástroje pro noční oblohu skryté. Klikněte vpravo nahoře na **★ Noc**. Skrytí nemění žádné nastavení.
+
+**Výsledek je černý, šedý nebo mdlý.**
+Noční fotky a astronomické snímky jsou *lineární*: světlo tak, jak bylo naměřeno, a dokud se neroztáhne, vypadá tmavě. Klikněte na **Automatické roztažení** (v kartě Panorama také **Automatická expozice**). Soubor uložený jako **Lineární (ke zpracování)** (FITS, XISF, TIFF) vypadá v běžných prohlížečích tmavě; to je v pořádku, je určený k dalšímu zpracování. Obrázek k prohlížení uložte jako **Roztažené (k prohlížení)** nebo JPEG / PNG. **Pohled** → **Jak se uloží** ukáže, co soubor bude obsahovat; viz [Ukládání](#13-ukládání).
+
+**Některé fotky zůstávají UNLINKED.**
+Zkontrolujte, že se každá opravdu překrývá se sousední (o třetinu nebo víc). Fotky z ruky nebo z mobilu: zvolte předvolbu **z ruky / mobil / interiér** a znovu **Spárovat**. Snímky jen s oblohou potřebují soubory RAW a **všechny páry**: pak se spárují podle hvězd. Zem blízko fotoaparátu se mezi snímky posouvá (paralaxa) a spárovat se nemusí vůbec. Víc v [Řešení problémů](#14-řešení-problémů); jako poslední možnost zapněte **ukázat nepropojené obrázky** a umístěte je pomocí **Ctrl+tažení**.
+
+**Ve složeném snímku jsou malé barevné čárky nebo tečky.**
+Horké pixely snímače: zarovnání snímků podle hvězd z každého udělá krátkou červenou, zelenou nebo modrou čárku. Nejlepší je nafotit darky (stejná expozice, ISO a teplota, s krytkou na objektivu) a přidat je. Bez darků je odstraní **Odstranit horké pixely** (Skládání hvězd, pod světlými snímky).
+
+**Je to pomalé, nebo dochází paměť.**
+Před načtením zapněte **poloviční velikost** (Panorama: **Pokročilé** v levém sloupci; Skládání hvězd: **Poloviční velikost**): 4× rychlejší, čtvrtina paměti. V kartě Panorama se soubory RAW pro uložení načtou znovu v plné velikosti. Když uložení potřebuje víc paměti, než je volné, hlášení řekne, která **Výstupní velikost** se vejde.
+
+**Soubory RAW z mého fotoaparátu se nenačtou, nebo jsou otočené.**
+Zkuste jiný převodník v **RAW přes**; pro fotoaparát, který vestavěný dekodér nezná, nainstalujte LibRaw a zvolte **libraw**. Fotky otočené špatně (focené přímo vzhůru, smíšené značky orientace): **Ignorovat orientaci z EXIF**. Viz [Soubory RAW](#11-soubory-raw).
+
+**Do jakého formátu ukládat?**
+Ke sdílení nebo tisku: JPEG (malý) nebo 16bitový TIFF (nejlepší kvalita). K dalšímu zpracování v kartě Dodatečné úpravy, v Sirilu nebo PixInsightu: FITS nebo XISF, **Lineární (ke zpracování)**. Viz [Ukládání](#13-ukládání).
+
+**Dá se používat bez okna?**
+Ano: `panocli` dělá z terminálu to, co karty (`panocli --help`), a `panocli run` znovu spustí projekt uložený v okně, třeba na jiných fotkách. Viz [Použití bez okna](#15-použití-bez-okna).
+
+**Něco nefunguje, nebo máte nápad?**
+Nahlaste to na [stránce s hlášeními (issues)](https://github.com/AstroGibbon363/panostitch/issues): co jste dělal, co se stalo, verzi PanoStitch a svůj systém. Pomůžou snímky obrazovky; pokud se program zavřel, přiložte `crash.log` (viz [Řešení problémů](#14-řešení-problémů)). Je potřeba bezplatný účet na GitHubu.

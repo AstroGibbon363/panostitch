@@ -346,6 +346,32 @@ pub fn sky_map(img: &Img) -> super::SkyMap {
 /// trees, poles and the like that rise into it (clearly darker than the sky
 /// around them), and kept a margin away from all of them.
 pub fn sky_mask(img: &Img) -> crate::image::Bits {
+    let fg = ground_mask(img);
+    let (h, w, fg) = (fg.h, fg.w, fg.v);
+    // Open sky: at least `r` pixels from any foreground (silhouette edges are soft
+    // and thin twigs are missed; near them the photo is better left as shot).
+    let r = (w / 50).max(2);
+    let grow = |m: &[bool], horizontal: bool| -> Vec<bool> {
+        (0..h * w)
+            .map(|k| {
+                let (y, x) = (k / w, k % w);
+                if horizontal {
+                    (x.saturating_sub(r)..(x + r + 1).min(w)).any(|xx| m[y * w + xx])
+                } else {
+                    (y.saturating_sub(r)..(y + r + 1).min(h)).any(|yy| m[yy * w + x])
+                }
+            })
+            .collect()
+    };
+    let near = grow(&grow(&fg, true), false);
+    crate::image::Bits { w, h, v: near.iter().map(|&n| !n).collect() }
+}
+
+/// Where a night photo shows the foreground (true), at a quarter of its
+/// resolution: below the horizon (`detect_sky`), and the silhouettes of trees,
+/// poles and the like that rise into the sky (clearly darker than the sky
+/// around them).
+pub fn ground_mask(img: &Img) -> crate::image::Bits {
     let (region, _) = crate::stacker::detect_sky(img, 128, None, 0.0);
     let l = crate::image::blur(&crate::image::resize(&img.luminance(), 0.25), 1.0);
     let (h, w) = (l.h, l.w);
@@ -386,21 +412,5 @@ pub fn sky_mask(img: &Img) -> crate::image::Bits {
             !inr(y, x) || (b.is_finite() && l.at(y, x) < 0.7 * b)
         })
         .collect();
-    // Open sky: at least `r` pixels from any foreground (silhouette edges are soft
-    // and thin twigs are missed; near them the photo is better left as shot).
-    let r = (w / 50).max(2);
-    let grow = |m: &[bool], horizontal: bool| -> Vec<bool> {
-        (0..h * w)
-            .map(|k| {
-                let (y, x) = (k / w, k % w);
-                if horizontal {
-                    (x.saturating_sub(r)..(x + r + 1).min(w)).any(|xx| m[y * w + xx])
-                } else {
-                    (y.saturating_sub(r)..(y + r + 1).min(h)).any(|yy| m[yy * w + x])
-                }
-            })
-            .collect()
-    };
-    let near = grow(&grow(&fg, true), false);
-    crate::image::Bits { w, h, v: near.iter().map(|&n| !n).collect() }
+    crate::image::Bits { w, h, v: fg }
 }

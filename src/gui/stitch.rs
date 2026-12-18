@@ -366,8 +366,12 @@ pub fn look(a: &Img, gain: f64, p: &Params) -> Img {
 enum Msg {
     Status(String),
     Loaded(Vec<Option<Item>>, Vec<String>),
-    Detail(u64, Img, (f64, f64, f64, f64), f64),
+    /// A sharper render of part of the view: key, image, box, scale, the
+    /// preview it belongs to, and whether it is the last of its renders (a
+    /// quick one comes first).
+    Detail(u64, Img, (f64, f64, f64, f64), f64, u64, bool),
     DetailFailed,
+    GridSky(u64, Option<(Bits, (f64, f64, f64, f64), f64)>),
     Detected(Vec<(usize, Arc<Features>, FeatKey)>),
     Matched { feats: Vec<(usize, Arc<Features>, FeatKey)>, stars: Vec<(usize, Arc<Vec<Pt>>)>, solved: Vec<(usize, Solved)>, pairs: Vec<PairRes>, layout: Option<Placement>, msg: String },
     Preview(Img, (f64, f64, f64, f64), f64, Vec<Vec<Pt>>, Option<Bits>),
@@ -600,6 +604,10 @@ pub struct StitchTab {
     detail: Option<Detail>,
     detail_req: Option<(u64, std::time::Instant)>,
     detail_busy: bool,
+    /// Set when the view moved on during a detail render: its full pass is skipped.
+    detail_moved: Arc<std::sync::atomic::AtomicBool>,
+    /// The key of the detail being rendered.
+    detail_inflight: Option<u64>,
     /// The view of the preview being rendered (see `Preview::view`).
     rendering_view: (Projection, f64, [f64; 3]),
     /// The horizon found by Auto horizon or marked by hand, drawn on the panorama.
@@ -614,6 +622,14 @@ pub struct StitchTab {
     view_grid: bool,
     /// Show the sky's coordinates (RA / Dec grid and names) on the panorama.
     sky_grid: bool,
+    /// What the sky grid shows.
+    grid: GridOpts,
+    /// The open sky of the preview (for the grid), and whether it is being made.
+    grid_sky: Option<GridSky>,
+    grid_sky_busy: bool,
+    /// The sky's fit to the shown preview (`pano_version`, `sky_mapping()`),
+    /// made once per preview rather than in every frame.
+    grid_fit: Option<(u64, Option<(M3, f64, usize)>)>,
     /// Pre-edits of the photos, and the group being edited (None: all photos).
     pre: PreEdits,
     pre_sel: Option<usize>,
@@ -657,8 +673,39 @@ struct PreView {
     img: Option<(u64, Arc<Img>)>,
 }
 
-struct Detail {
+/// What the sky grid shows.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct GridOpts {
+    eq: bool,
+    altaz: bool,
+    figures: bool,
+    const_names: bool,
+    borders: bool,
+    labels: bool,
+    /// Catalogue names (α Persei, M31) instead of proper names (Mirfak, Andromeda Galaxy).
+    catalogue: bool,
+    /// Also over the foreground (else only where the photos show the sky).
+    ground: bool,
+}
+
+impl Default for GridOpts {
+    fn default() -> Self {
+        GridOpts { eq: true, altaz: false, figures: true, const_names: true, borders: false, labels: true, catalogue: false, ground: false }
+    }
+}
+
+/// Where a preview shows open sky, at a reduced size of it.
+struct GridSky {
+    /// The preview it belongs to (`pano_version`).
     key: u64,
+    mask: Bits,
+    box_: (f64, f64, f64, f64),
+    scale: f64,
+}
+
+struct Detail {
+    /// The preview it was rendered for (`pano_version`).
+    ver: u64,
     tex: egui::TextureHandle,
     tex_key: (u64, u64, u64, u64),
     img: Img,
@@ -814,8 +861,8 @@ impl Default for StitchTab {
             overlays: true, view: ViewKind::Image, vstate: View::default(), pano: None, crop: None,
             status: tr("Add images to begin (any order).").into(), pathbox: String::new(), tx, rx, busy: false, preview_pending: false,
             dialog: None, tex_cache: HashMap::new(), drag: None, show: Default::default(), want_night: false,  save_format: None, selected: Default::default(), note_after: None, undo: vec![], redo: vec![], committed: None, pending: None, saved_fp: None, to_finish: vec![], disp_view: Default::default(), disp_processed: true, save_linear: None, post_after: false, crop_edit: None, cp: None, mask_edit: None, mask_tex: None, saving_to: None, last_pano: None, job_t0: None, job_is_save: false, work_secs: 0.0, save_meta: (0, 0, false), report: None,
-            project: None, pending_project: None, pano_version: 0, detail: None, detail_req: None, detail_busy: false,
-            rendering_view: (Projection::Cylindrical, 1.0, [0.0; 3]), horizon: None, horizon_edit: None, centre_pick: false, shown_at: None, view_grid: false, sky_grid: false,
+            project: None, pending_project: None, pano_version: 0, detail: None, detail_req: None, detail_busy: false, detail_moved: Default::default(), detail_inflight: None,
+            rendering_view: (Projection::Cylindrical, 1.0, [0.0; 3]), horizon: None, horizon_edit: None, centre_pick: false, shown_at: None, view_grid: false, sky_grid: false, grid: GridOpts::default(), grid_sky: None, grid_sky_busy: false, grid_fit: None,
             pre: PreEdits::default(), pre_sel: None, pre_open: false, pre_view: None, pre_loads: Arc::new(AtomicUsize::new(0)), trails_open: false, trail_draw: false, trail_width: 8.0, trail_drag: None, enl: None, auto_ev: true, auto_even: true, even_auto: false, auto_done: false,
         }
     }
@@ -1720,6 +1767,45 @@ impl StitchTab {
         job.g.iter().any(|x| x.is_some()).then_some(job)
     }
 
+    /// Where the preview shows open sky, for the sky grid (in the background):
+    /// each photo's foreground (ground, trees, buildings) found on its screen
+    /// copy, put together as the photos are.
+    fn request_grid_sky(&mut self) {
+        let (Some((f, c, g, vis, lens)), Some(pv)) = (self.geometry(), &self.pano) else { return };
+        let key = self.pano_version;
+        let (box_, scale) = (pv.box_, (pv.scale * 0.5).min(600.0 / (pv.box_.1 - pv.box_.0 + 1.0).max(pv.box_.3 - pv.box_.2 + 1.0)));
+        let disp: Vec<(Arc<Img>, f64, (usize, usize))> = vis.iter().map(|&i| (self.items[i].disp.clone(), self.items[i].f, (self.items[i].img.h, self.items[i].img.w))).collect();
+        let gv: Vec<M3> = vis.iter().map(|&i| g[i]).collect();
+        let lenses: Vec<Lens> = vis.iter().map(|&i| lens[i]).collect();
+        let proj = self.p.proj;
+        let tx = self.tx.clone();
+        self.grid_sky_busy = true;
+        crate::sys::background(move || {
+            let r = std::panic::catch_unwind(|| {
+                use rayon::prelude::*;
+                // 1 where a photo shows sky, 0 on its foreground, at a quarter of its screen copy.
+                let masks: Vec<(Img, f64)> = disp
+                    .par_iter()
+                    .map(|(d, fd, _)| {
+                        let fg = crate::stitcher::stars::ground_mask(d);
+                        let m = Img::from_fn(fg.h, fg.w, |y, x| if fg.v[y * fg.w + x] { [0.0; 3] } else { [1.0; 3] });
+                        let k = *fd * fg.w as f64 / d.w as f64;
+                        (m, k)
+                    })
+                    .collect();
+                let refs: Vec<&Img> = masks.iter().map(|m| &m.0).collect();
+                let scales: Vec<f64> = masks.iter().map(|m| m.1).collect();
+                let sizes: Vec<(usize, usize)> = disp.iter().map(|d| d.2).collect();
+                let n = refs.len();
+                let cp = ComposeParams { scale, projection: proj, f, c, blend: Blend::Feather, lenses, sharpness: 3.0, deghost: 0.0, levels: None, sky: None, force: None, vignette: [0.0; 3], vignette_k: vec![1.0; n], tilts: vec![[0.0; 2]; n], avoid: vec![None; n], tints: vec![[1.0; 3]; n] };
+                let (img, _) = compose(&refs, &gv, box_, &cp, &vec![1.0; n], &scales, &sizes, false);
+                let mask = Bits::from_fn(img.h, img.w, |y, x| img.at(y, x)[0] > 0.5);
+                (mask, box_, scale)
+            });
+            let _ = tx.send(Msg::GridSky(key, r.ok()));
+        });
+    }
+
     /// Re-render the visible part of the panorama at screen resolution (in the background).
     fn render_detail(&mut self, key: u64, box_: (f64, f64, f64, f64), scale: f64) {
         let Some((f, c, g, vis, lens)) = self.geometry() else { return };
@@ -1731,19 +1817,33 @@ impl StitchTab {
         let vig_k: Vec<f64> = vis.iter().map(|&i| (1.0 + self.items[i].corr.vig).max(0.0)).collect();
         let tilts = self.tilts_of(&vis);
         let tints = self.tints_of(&vis);
-        let (proj, blend, vignette, tx) = (self.p.proj, self.p.blend, self.p.vignette, self.tx.clone());
+        let (proj, blend, vignette, tx, ver) = (self.p.proj, self.p.blend, self.p.vignette, self.tx.clone(), self.pano_version);
         self.detail_busy = true;
+        self.detail_inflight = Some(key);
+        let moved = self.detail_moved.clone();
+        moved.store(false, std::sync::atomic::Ordering::Relaxed);
         crate::sys::background(move || {
-            let r = std::panic::catch_unwind(|| {
+            let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
                 let sky = sky.map(|j| j.finish(&tx));
                 let refs: Vec<&Img> = imgs.iter().map(|a| a.as_ref()).collect();
                 let cp = ComposeParams { scale, projection: proj, f, c, blend, lenses, sharpness: 3.0, deghost: 0.12, levels: None, sky, force, vignette, vignette_k: vig_k.clone(), tilts: tilts.clone(), avoid: avoid.clone(), tints: tints.clone() };
-                compose(&refs, &gv, box_, &cp, &gains, &scales, &sizes, false).0
-            });
-            let _ = tx.send(match r {
-                Ok(img) => Msg::Detail(key, img, box_, scale),
-                Err(_) => Msg::DetailFailed,
-            });
+                // A quick render first, so the view is sharp soon; the full
+                // blend after it, unless the view has moved on meanwhile.
+                compose_quick_first(&refs, &gv, box_, &cp, &gains, &scales, &sizes, &mut |quick| {
+                    let more = !moved.load(std::sync::atomic::Ordering::Relaxed);
+                    let _ = tx.send(Msg::Detail(key, quick, box_, scale, ver, !more));
+                    more
+                })
+            }));
+            match r {
+                Ok(Some(img)) => {
+                    let _ = tx.send(Msg::Detail(key, img, box_, scale, ver, true));
+                }
+                Ok(None) => {}
+                Err(_) => {
+                    let _ = tx.send(Msg::DetailFailed);
+                }
+            }
         });
     }
 
@@ -2526,15 +2626,33 @@ impl StitchTab {
                     self.status = s;
                     self.busy = false;
                 }
-                Msg::Detail(key, img, box_, scale) => {
-                    self.detail_busy = false;
-                    if self.pano.is_some() {
+                Msg::Detail(key, img, box_, scale, ver, last) => {
+                    if last {
+                        self.detail_busy = false;
+                        self.detail_inflight = None;
+                    }
+                    if self.pano.is_some() && ver == self.pano_version {
                         let tex = texture(ctx, "detail", &self.shown_img(&img, 1.0, self.pano.as_ref().map(|p| &p.img)));
                         let tk = (self.p.black.to_bits(), self.p.mid.to_bits(), self.p.white.to_bits(), self.disp_key());
-                        self.detail = Some(Detail { key, tex, tex_key: tk, img, box_, scale });
+                        self.detail = Some(Detail { ver, tex, tex_key: tk, img, box_, scale });
+                        if self.detail_req.is_some_and(|r| r.0 == key) {
+                            self.detail_req = None;
+                        }
                     }
                 }
-                Msg::DetailFailed => self.detail_busy = false,
+                Msg::DetailFailed => {
+                    self.detail_busy = false;
+                    self.detail_inflight = None;
+                }
+                Msg::GridSky(key, m) => {
+                    self.grid_sky_busy = false;
+                    if let Some((mask, box_, scale)) = m {
+                        self.grid_sky = Some(GridSky { key, mask, box_, scale });
+                    } else {
+                        // Could not be made: show the grid everywhere rather than ask again.
+                        self.grid_sky = Some(GridSky { key, mask: Bits::from_fn(1, 1, |_, _| true), box_: (0.0, 0.0, 0.0, 0.0), scale: 0.0 });
+                    }
+                }
                 Msg::Vignetting(vis, v) => {
                     self.p.vignette = v.b;
                     self.even_auto = false;
@@ -3130,7 +3248,7 @@ impl StitchTab {
         ui.horizontal_wrapped(|ui| {
             let ok = horizon::supported(self.p.proj);
             let off = tr("Not for this projection: it bends every level line. For rectilinear, cylindrical, spherical, Mercator, Hammer and Mollweide.");
-            if ui.add_enabled(ok, egui::Button::new(tr("⟷ Auto horizon"))).on_hover_text(tr("Find the horizon in the preview, smooth it with a curve of the 4th order (trees and hills count less) and set pitch and roll so that it is straight; yaw stays. The green line shows the horizon found.")).on_disabled_hover_text(off).clicked() {
+            if ui.add_enabled(ok, egui::Button::new(tr("⟷ Auto horizon"))).on_hover_text(tr("Find the horizon in the preview, smooth it with a curve of the 4th order (trees and hills count less) and set pitch and roll so that it is straight; yaw stays. A line shows the horizon found.")).on_disabled_hover_text(off).clicked() {
                 redo |= self.auto_horizon();
             }
             if ui.add_enabled(ok, egui::Button::selectable(self.horizon_edit.is_some(), tr("✎ Horizon by hand"))).on_hover_text(tr("Click points along the horizon on the panorama: 2 make a straight line (they set the roll), 4 or more a curve for a horizon that bends. Then ✔ Level horizon sets pitch and roll so that it is straight.")).on_disabled_hover_text(off).clicked() {
@@ -4031,7 +4149,7 @@ impl StitchTab {
     /// The horizon: the curve through the points being marked, or the one found
     /// (turned with the current view, so a levelled horizon shows straight).
     fn draw_horizon(&self, p: &egui::Painter, s: &super::Shown) {
-        let green = Color32::from_rgb(90, 230, 90);
+        let green = super::mark(super::Mark::Horizon);
         let poly = |pts: &[Pt], width: f32| {
             // Break the line where it jumps (across the ±180° seam): a step far
             // longer than the typical one.
@@ -4108,16 +4226,20 @@ impl StitchTab {
         Some((r, spread, n))
     }
 
-    /// The RA / Dec grid with numbers and the names of bright objects, over the panorama.
+    /// The sky grid over the panorama: RA / Dec and altitude / azimuth lines
+    /// with their numbers, the constellations, and the names of bright objects
+    /// (see `GridOpts`). Off the foreground unless asked otherwise.
     fn draw_sky_grid(&self, p: &egui::Painter, s: &super::Shown) {
-        let (Some((r, spread, n)), Some(l), Some(pv)) = (self.sky_mapping(), &self.layout, &self.pano) else { return };
+        type V = nalgebra::Vector3<f64>;
+        let (Some(&(r, spread, n)), Some(l), Some(pv)) = (self.grid_fit.as_ref().and_then(|f| f.1.as_ref()), &self.layout, &self.pano) else { return };
+        let o = self.grid;
         let (proj, f) = (self.p.proj, l.f * self.p.focal);
-        // Only over the panorama itself; names only where a photo shows the sky.
+        // Only over the panorama itself.
         let b = pv.box_;
         let (u1, v1) = (pv.img.w as f64 / pv.scale + b.0 - 0.5, pv.img.h as f64 / pv.scale + b.2 - 0.5);
         let pano_rect = egui::Rect::from_min_max(s.to_screen(b.0 - 0.5, b.2 - 0.5), s.to_screen(u1, v1));
         let p = &p.with_clip_rect(s.rect.intersect(pano_rect));
-        let shown = |uv: Pt| -> bool {
+        let covered = |uv: Pt| -> bool {
             let (x, y) = (((uv[0] - b.0 + 0.5) * pv.scale).floor(), ((uv[1] - b.2 + 0.5) * pv.scale).floor());
             if x < 0.0 || y < 0.0 || x >= pv.img.w as f64 || y >= pv.img.h as f64 {
                 return false;
@@ -4127,119 +4249,250 @@ impl StitchTab {
                 _ => true,
             }
         };
-        let to_uv = |d: &nalgebra::Vector3<f64>| -> Option<Pt> {
-            let q = r * d;
-            let (a, b) = proj_forward(proj, q[0], q[1], q[2]);
-            (a.is_finite() && b.is_finite()).then_some([a * f, b * f])
+        // The open sky of this preview (None: not known yet, or the foreground is welcome).
+        let open = if o.ground { None } else { self.grid_sky.as_ref().filter(|m| m.key == self.pano_version) };
+        let in_sky = |uv: Pt| -> bool {
+            let Some(m) = open else { return true };
+            let (x, y) = (((uv[0] - m.box_.0 + 0.5) * m.scale).floor(), ((uv[1] - m.box_.2 + 0.5) * m.scale).floor());
+            x >= 0.0 && y >= 0.0 && (x as usize) < m.mask.w && (y as usize) < m.mask.h && m.mask.v[y as usize * m.mask.w + x as usize]
+        };
+        // Up is the panorama's (levelled) vertical; north where the celestial pole is.
+        let up = V::new(0.0, -1.0, 0.0);
+        let pole = r * V::new(0.0, 0.0, 1.0);
+        let north = (pole - up * pole.dot(&up)).try_normalize(1e-6);
+        let alt_of = |q: &V| q.normalize().dot(&up).clamp(-1.0, 1.0).asin().to_degrees();
+        // The view as a cone of directions (centre, cosine of its radius plus
+        // a margin): what is outside it is not on screen and skipped.
+        let (x0, x1, y0, y1) = s.visible();
+        let mut seen: Vec<V> = Vec::with_capacity(17 * 17);
+        for a in 0..=16 {
+            for bb in 0..=16 {
+                let (u, v) = (x0 + (x1 - x0) * a as f64 / 16.0, y0 + (y1 - y0) * bb as f64 / 16.0);
+                if let Some((x, y, z)) = proj_inverse(proj, u / f, v / f) {
+                    seen.push(V::new(x, y, z).normalize());
+                }
+            }
+        }
+        if seen.is_empty() {
+            return;
+        }
+        let mid = seen.iter().sum::<V>().try_normalize(1e-9).unwrap_or(seen[0]);
+        let radius = seen.iter().map(|d| d.dot(&mid).clamp(-1.0, 1.0).acos()).fold(0.0, f64::max) + 3f64.to_radians();
+        let cone = if radius >= std::f64::consts::PI { -2.0 } else { radius.cos() };
+        // Pano direction → (view position, whether it is drawn there).
+        let low = if o.ground { -90.0 } else { -5.0 };
+        let place = |q: &V| -> Option<(Pt, bool)> {
+            if q.normalize().dot(&mid) < cone {
+                return None;
+            }
+            let (a, bb) = proj_forward(proj, q[0], q[1], q[2]);
+            if !(a.is_finite() && bb.is_finite()) {
+                return None;
+            }
+            let uv = [a * f, bb * f];
+            Some((uv, covered(uv) && alt_of(q) >= low && in_sky(uv)))
         };
         let rect = s.rect.intersect(pano_rect);
         let px_per_deg = s.zoom as f64 * f * std::f64::consts::PI / 180.0;
-        // The part of the sky in view: RA / Dec of a grid of points over it.
-        let (x0, x1, y0, y1) = s.visible();
-        let (mut dmin, mut dmax, mut ras) = (90.0f64, -90.0f64, Vec::new());
-        for a in 0..=16 {
-            for b in 0..=16 {
-                let (u, v) = (x0 + (x1 - x0) * a as f64 / 16.0, y0 + (y1 - y0) * b as f64 / 16.0);
-                let Some((x, y, z)) = proj_inverse(proj, u / f, v / f) else { continue };
-                let (ra, dec) = solve::radec(&(r.transpose() * nalgebra::Vector3::new(x, y, z).normalize()));
-                dmin = dmin.min(dec);
-                dmax = dmax.max(dec);
-                ras.push(ra);
-            }
-        }
-        if ras.is_empty() {
-            return;
-        }
-        ras.sort_by(f64::total_cmp);
-        // RA range: the circle minus its largest gap (all of it around a pole).
-        let mut gap = (ras[0] + 360.0 - ras[ras.len() - 1], ras[ras.len() - 1]);
-        for w in ras.windows(2) {
-            if w[1] - w[0] > gap.0 {
-                gap = (w[1] - w[0], w[0]);
-            }
-        }
-        let pole = dmax > 80.0 || dmin < -80.0;
-        let (ra0, ra_span) = if pole || gap.0 < 30.0 { (0.0, 360.0) } else { (gap.1 + gap.0, 360.0 - gap.0) };
-        let (dmin, dmax) = ((dmin - 1.0).max(-89.9), (dmax + 1.0).min(89.9));
-        let dstep = sky_grid::grid_step(90.0 / px_per_deg);
-        let rstep = sky_grid::ra_step(90.0 / px_per_deg / dmin.abs().max(dmax.abs()).to_radians().cos().max(0.1));
-        let grid = Color32::from_rgba_unmultiplied(120, 190, 255, 150);
-        let text = Color32::from_rgb(150, 205, 255);
         let font = egui::FontId::proportional(13.0);
         let seam = 0.5 * std::f64::consts::PI * f;
-        // A line through sky points: drawn in pieces (broken at the seam or where not shown);
-        // returns its point in view nearest the left or top edge, for the number.
-        let line = |pts: Vec<nalgebra::Vector3<f64>>, left: bool| -> Option<Pos2> {
+        // A line through panorama directions, drawn where it may be (the edge
+        // of the sky found by bisection); returns its point in view nearest
+        // the left, top or bottom edge, for its number.
+        #[derive(Clone, Copy, PartialEq)]
+        enum Pick {
+            Left,
+            Top,
+            Bottom,
+        }
+        let line = |pts: &[V], stroke: Stroke, pick: Pick| -> Option<Pos2> {
             let mut best: Option<Pos2> = None;
             let mut seg: Vec<Pos2> = Vec::new();
-            let mut prev: Option<Pt> = None;
-            for d in &pts {
-                let q = to_uv(d);
-                if let (Some(a), Some(b)) = (prev, q) {
-                    if (a[0] - b[0]).abs() > seam || (a[1] - b[1]).abs() > seam {
-                        if seg.len() > 1 {
-                            p.line(std::mem::take(&mut seg), Stroke::new(1.0, grid));
+            let flush = |seg: &mut Vec<Pos2>| {
+                if seg.len() > 1 {
+                    p.line(std::mem::take(seg), stroke);
+                }
+                seg.clear();
+            };
+            let mut prev: Option<(V, Pt, bool)> = None;
+            for d in pts {
+                let cur = place(d).map(|(uv, ok)| (*d, uv, ok));
+                if let (Some(a), Some(c)) = (prev, cur) {
+                    if (a.1[0] - c.1[0]).abs() > seam || (a.1[1] - c.1[1]).abs() > seam {
+                        flush(&mut seg);
+                    } else if a.2 != c.2 {
+                        // The edge between them: bisect along the arc.
+                        let (mut lo, mut hi) = (a.0, c.0);
+                        for _ in 0..8 {
+                            let mid = (lo.normalize() + hi.normalize()).normalize();
+                            match place(&mid) {
+                                Some((_, ok)) if ok == a.2 => lo = mid,
+                                _ => hi = mid,
+                            }
                         }
-                        seg.clear();
+                        if let Some((uv, _)) = place(&lo) {
+                            let sp = s.to_screen(uv[0], uv[1]);
+                            if a.2 {
+                                seg.push(sp);
+                                flush(&mut seg);
+                            } else {
+                                seg.push(sp);
+                            }
+                        }
                     }
                 }
-                match q {
-                    Some(uv) => {
+                match cur {
+                    Some((_, uv, true)) => {
                         let sp = s.to_screen(uv[0], uv[1]);
-                        if rect.shrink(4.0).contains(sp) && best.is_none_or(|b| if left { sp.x < b.x } else { sp.y < b.y }) {
+                        let better = |bp: Pos2| match pick {
+                            Pick::Left => sp.x < bp.x,
+                            Pick::Top => sp.y < bp.y,
+                            Pick::Bottom => sp.y > bp.y,
+                        };
+                        if rect.shrink(4.0).contains(sp) && best.is_none_or(better) {
                             best = Some(sp);
                         }
                         seg.push(sp);
                     }
-                    None => {
-                        if seg.len() > 1 {
-                            p.line(std::mem::take(&mut seg), Stroke::new(1.0, grid));
-                        }
-                        seg.clear();
-                    }
+                    _ => flush(&mut seg),
                 }
-                prev = q;
+                prev = cur;
             }
-            if seg.len() > 1 {
-                p.line(seg, Stroke::new(1.0, grid));
-            }
+            flush(&mut seg);
             best
         };
-        // Declination lines (with their numbers at the left) …
-        let mut dec = (dmin / dstep).ceil() * dstep;
-        while dec <= dmax {
-            let pts = (0..=240).map(|k| solve::direction(ra0 + ra_span * k as f64 / 240.0, dec)).collect();
-            if let Some(at) = line(pts, true) {
-                p.text(at + egui::vec2(3.0, -2.0), egui::Align2::LEFT_BOTTOM, sky_grid::dec_text(dec), font.clone(), text);
-            }
-            dec += dstep;
+        let sky = |d: V| r * d;
+        // An arc (sky directions) worth drawing: some of it may be in view.
+        let near = |a: &V, b: &V| {
+            let (a, b) = (r * a, r * b);
+            let half = 0.5 * a.dot(&b).clamp(-1.0, 1.0).acos();
+            cone < -1.0 || (a + b).try_normalize(1e-9).is_none_or(|m| m.dot(&mid).clamp(-1.0, 1.0).acos() <= radius + half)
+        };
+        // Points along curves about 6 px apart (0.1° … 2°).
+        let step = (6.0 / px_per_deg).clamp(0.1, 2.0);
+        // The part of the sky in view: RA / Dec of the points above.
+        let (mut dmin, mut dmax, mut ras) = (90.0f64, -90.0f64, Vec::new());
+        for d in &seen {
+            let (ra, dec) = solve::radec(&(r.transpose() * d));
+            dmin = dmin.min(dec);
+            dmax = dmax.max(dec);
+            ras.push(ra);
         }
-        // … and right ascension lines (numbers at the top).
-        let first = (ra0 / rstep).ceil() * rstep;
-        let mut ra = first;
-        while ra <= ra0 + ra_span + 1e-9 && ra < first + 360.0 - 1e-9 {
-            let pts = (0..=180).map(|k| solve::direction(ra, dmin + (dmax - dmin) * k as f64 / 180.0)).collect();
-            if let Some(at) = line(pts, false) {
-                p.text(at + egui::vec2(3.0, 2.0), egui::Align2::LEFT_TOP, sky_grid::ra_text(ra), font.clone(), text);
+        let text = super::mark(super::Mark::SkyGrid);
+        if o.eq {
+            ras.sort_by(f64::total_cmp);
+            // RA range: the circle minus its largest gap (all of it around a pole).
+            let mut gap = (ras[0] + 360.0 - ras[ras.len() - 1], ras[ras.len() - 1]);
+            for w in ras.windows(2) {
+                if w[1] - w[0] > gap.0 {
+                    gap = (w[1] - w[0], w[0]);
+                }
             }
-            ra += rstep;
+            let pole_in = dmax > 80.0 || dmin < -80.0;
+            let (ra0, ra_span) = if pole_in || gap.0 < 30.0 { (0.0, 360.0) } else { (gap.1 + gap.0, 360.0 - gap.0) };
+            let (dmin, dmax) = ((dmin - 1.0).max(-89.9), (dmax + 1.0).min(89.9));
+            let dstep = sky_grid::grid_step(90.0 / px_per_deg);
+            let rstep = sky_grid::ra_step(90.0 / px_per_deg / dmin.abs().max(dmax.abs()).to_radians().cos().max(0.1));
+            let stroke = Stroke::new(1.0, super::mark_a(super::Mark::SkyGrid, 150));
+            // Declination lines (with their numbers at the left) …
+            let mut dec = (dmin / dstep).ceil() * dstep;
+            while dec <= dmax {
+                let pts: Vec<V> = (0..=240).map(|k| sky(solve::direction(ra0 + ra_span * k as f64 / 240.0, dec))).collect();
+                if let Some(at) = line(&pts, stroke, Pick::Left) {
+                    p.text(at + egui::vec2(3.0, -2.0), egui::Align2::LEFT_BOTTOM, sky_grid::dec_text(dec), font.clone(), text);
+                }
+                dec += dstep;
+            }
+            // … and right ascension lines (numbers at the top).
+            let first = (ra0 / rstep).ceil() * rstep;
+            let mut ra = first;
+            while ra <= ra0 + ra_span + 1e-9 && ra < first + 360.0 - 1e-9 {
+                let pts: Vec<V> = (0..=180).map(|k| sky(solve::direction(ra, dmin + (dmax - dmin) * k as f64 / 180.0))).collect();
+                if let Some(at) = line(&pts, stroke, Pick::Top) {
+                    p.text(at + egui::vec2(3.0, 2.0), egui::Align2::LEFT_TOP, sky_grid::ra_text(ra), font.clone(), text);
+                }
+                ra += rstep;
+            }
+        }
+        // Altitude / azimuth, from 5° below the horizon up.
+        if let (true, Some(north)) = (o.altaz, north) {
+            let east = north.cross(&up);
+            let dir = |alt: f64, az: f64| {
+                let (al, a) = (alt.to_radians(), az.to_radians());
+                (north * a.cos() + east * a.sin()) * al.cos() + up * al.sin()
+            };
+            let col = super::mark(super::Mark::AltAz);
+            let thin = Stroke::new(1.0, super::mark_a(super::Mark::AltAz, 150));
+            let astep = sky_grid::grid_step(90.0 / px_per_deg).max(1.0);
+            let zstep = sky_grid::grid_step(90.0 / px_per_deg).max(1.0);
+            let mut alt = 0.0;
+            while alt < 90.0 - 1e-9 {
+                let m = (360.0 / step).ceil() as usize;
+                let pts: Vec<V> = (0..=m).map(|k| dir(alt, k as f64 * 360.0 / m as f64)).collect();
+                let stroke = if alt == 0.0 { Stroke::new(2.0, col) } else { thin };
+                if let Some(at) = line(&pts, stroke, Pick::Left) {
+                    p.text(at + egui::vec2(3.0, -2.0), egui::Align2::LEFT_BOTTOM, format!("{alt:.0}°"), font.clone(), col);
+                }
+                alt += astep;
+            }
+            let mut az = 0.0;
+            while az < 360.0 - 1e-9 {
+                let top = 90.0 - astep;
+                let m = ((top + 5.0) / step).ceil().max(2.0) as usize;
+                let pts: Vec<V> = (0..=m).map(|k| dir(-5.0 + (top + 5.0) * k as f64 / m as f64, az)).collect();
+                if let Some(at) = line(&pts, thin, Pick::Bottom) {
+                    p.text(at + egui::vec2(3.0, -3.0), egui::Align2::LEFT_BOTTOM, sky_grid::az_compass(az).map(|c| tr(c).to_string()).unwrap_or_else(|| format!("{az:.0}°")), egui::FontId::proportional(if az % 90.0 == 0.0 { 16.0 } else { 13.0 }), col);
+                }
+                az += zstep;
+            }
+        }
+        // The constellations: figures, borders, names.
+        let cons = sky_grid::constellations();
+        if o.figures {
+            let stroke = Stroke::new(1.6, super::mark_a(super::Mark::Constellations, 200));
+            for (a, bb) in cons.lines.iter().filter(|(a, bb)| near(a, bb)) {
+                let pts: Vec<V> = sky_grid::arc(a, bb, step).into_iter().map(sky).collect();
+                line(&pts, stroke, Pick::Left);
+            }
+        }
+        if o.borders {
+            let stroke = Stroke::new(1.0, super::mark_a(super::Mark::Constellations, 90));
+            for (_, pts) in &cons.borders {
+                for w in pts.windows(2).chain(std::iter::once([pts[pts.len() - 1], pts[0]].as_slice())).filter(|w| near(&w[0], &w[1])) {
+                    let seg: Vec<V> = sky_grid::arc(&w[0], &w[1], step).into_iter().map(sky).collect();
+                    line(&seg, stroke, Pick::Left);
+                }
+            }
+        }
+        if o.const_names {
+            let big = egui::FontId::proportional(16.0);
+            for (_, name, d) in &cons.names {
+                if let Some((uv, true)) = place(&sky(*d)) {
+                    let sp = s.to_screen(uv[0], uv[1]);
+                    if rect.contains(sp) {
+                        p.text(sp, egui::Align2::CENTER_CENTER, name.to_uppercase(), big.clone(), super::mark_a(super::Mark::Constellations, 220));
+                    }
+                }
+            }
         }
         // Names: more of them as the view zooms in.
-        let star_mag = if px_per_deg < 4.0 { 1.5 } else if px_per_deg < 12.0 { 2.5 } else { 3.5 };
-        let dso_mag = if px_per_deg < 4.0 { 4.5 } else if px_per_deg < 12.0 { 6.0 } else { 99.0 };
-        for lb in sky_grid::labels() {
-            if lb.mag > if lb.star { star_mag } else { dso_mag } {
-                continue;
+        if o.labels {
+            let star_mag = if px_per_deg < 4.0 { 1.5 } else if px_per_deg < 12.0 { 2.5 } else { 3.5 };
+            let dso_mag = if px_per_deg < 4.0 { 4.5 } else if px_per_deg < 12.0 { 6.0 } else { 99.0 };
+            for lb in sky_grid::labels() {
+                if lb.mag > if lb.star { star_mag } else { dso_mag } {
+                    continue;
+                }
+                let Some((uv, true)) = place(&sky(lb.dir)) else { continue };
+                let sp = s.to_screen(uv[0], uv[1]);
+                if !rect.contains(sp) {
+                    continue;
+                }
+                let col = if lb.star { Color32::from_rgb(255, 215, 90) } else { Color32::from_rgb(130, 235, 150) };
+                let rad = (lb.size / 2.0 * px_per_deg).max(if lb.star { 9.0 } else { 11.0 }) as f32;
+                p.circle_stroke(sp, rad, Stroke::new(1.3, col));
+                p.text(sp + egui::vec2(rad * 0.75 + 3.0, -rad * 0.75), egui::Align2::LEFT_BOTTOM, if o.catalogue { &lb.cat } else { &lb.name }, font.clone(), col);
             }
-            let Some(uv) = to_uv(&lb.dir) else { continue };
-            let sp = s.to_screen(uv[0], uv[1]);
-            if !rect.contains(sp) || !shown(uv) {
-                continue;
-            }
-            let col = if lb.star { Color32::from_rgb(255, 215, 90) } else { Color32::from_rgb(130, 235, 150) };
-            let rad = (lb.size / 2.0 * px_per_deg).max(if lb.star { 9.0 } else { 11.0 }) as f32;
-            p.circle_stroke(sp, rad, Stroke::new(1.3, col));
-            p.text(sp + egui::vec2(rad * 0.75 + 3.0, -rad * 0.75), egui::Align2::LEFT_BOTTOM, &lb.name, font.clone(), col);
         }
         p.with_clip_rect(s.rect).text(s.rect.left_bottom() + egui::vec2(6.0, -6.0), egui::Align2::LEFT_BOTTOM, crate::trf!("Sky grid from {} photo(s) found on the star catalogue, within about {}°", n, format!("{:.1}", spread.max(0.05))), font, text);
     }
@@ -4558,8 +4811,9 @@ impl StitchTab {
                 p.rect_filled(part, 0.0, dim);
             }
         }
-        p.rect_stroke(r, 0.0, Stroke::new(2.0, Color32::from_rgb(255, 210, 0)), egui::StrokeKind::Middle);
-        p.text(r.left_top() + egui::vec2(6.0, 6.0), egui::Align2::LEFT_TOP, format!("{:.0} × {:.0} px", f.1 - f.0 + 1.0, f.3 - f.2 + 1.0), egui::FontId::proportional(16.0), Color32::from_rgb(255, 210, 0));
+        let col = super::mark(super::Mark::Crop);
+        p.rect_stroke(r, 0.0, Stroke::new(2.0, col), egui::StrokeKind::Middle);
+        p.text(r.left_top() + egui::vec2(6.0, 6.0), egui::Align2::LEFT_TOP, format!("{:.0} × {:.0} px", f.1 - f.0 + 1.0, f.3 - f.2 + 1.0), egui::FontId::proportional(16.0), col);
     }
 
     fn center(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
@@ -4597,6 +4851,31 @@ impl StitchTab {
                 .clicked()
             {
                 self.sky_grid = !self.sky_grid;
+            }
+            if self.sky_grid && solved {
+                let before = self.grid;
+                ui.menu_button("▾", |ui| {
+                    let g = &mut self.grid;
+                    ui.checkbox(&mut g.eq, tr("RA / Dec grid"));
+                    ui.checkbox(&mut g.altaz, tr("Altitude / azimuth grid")).on_hover_text(tr("Altitude above the horizon and azimuth (N, E, S, W), down to 5° below the horizon. Up comes from the levelled panorama and north from the celestial pole, so level the horizon first (Auto horizon or ✎ Horizon by hand); a hilly horizon puts 0° a little off."));
+                    ui.checkbox(&mut g.figures, tr("Constellation lines"));
+                    ui.checkbox(&mut g.const_names, tr("Constellation names"));
+                    ui.checkbox(&mut g.borders, tr("Constellation borders"));
+                    ui.checkbox(&mut g.labels, tr("Names of stars and objects"));
+                    ui.add_enabled_ui(g.labels, |ui| {
+                        ui.horizontal(|ui| {
+                            ui.add_space(18.0);
+                            ui.checkbox(&mut g.catalogue, tr("Catalogue names")).on_hover_text(tr("α Persei instead of Mirfak, M31 instead of Andromeda Galaxy, NGC 869 instead of h Persei Cluster."));
+                        });
+                    });
+                    ui.separator();
+                    ui.checkbox(&mut g.ground, tr("Also over the foreground")).on_hover_text(tr("Off: the grid, lines and names stop where the photos show the ground, trees or buildings."));
+                })
+                .response
+                .on_hover_text(tr("What the sky grid shows"));
+                if self.grid != before {
+                    ui.ctx().request_repaint();
+                }
             }
             ui.separator();
             super::view_stretch_ui(ui, "pano_disp", &mut self.disp_view, Some(&mut self.disp_processed));
@@ -4751,7 +5030,7 @@ impl StitchTab {
             let p = ui.painter().with_clip_rect(s.rect);
             let at = |q: Pt| s.to_screen(q[0] + 0.5, q[1] + 0.5);
             for t in it.trails.iter() {
-                let col = if t.on { Color32::from_rgba_unmultiplied(60, 255, 120, 150) } else { Color32::from_rgba_unmultiplied(200, 200, 200, 110) };
+                let col = if t.on { super::mark_a(super::Mark::Trails, 150) } else { Color32::from_rgba_unmultiplied(200, 200, 200, 110) };
                 p.line_segment([at(t.a), at(t.b)], Stroke::new((t.width as f32 * s.zoom).max(1.5), col));
             }
             if drawing {
@@ -4786,7 +5065,7 @@ impl StitchTab {
             if let Some(f) = &it.feats {
                 let p = ui.painter().with_clip_rect(s.rect);
                 for q in &f.pts {
-                    p.circle_stroke(s.to_screen(q[0], q[1]), 4.0, Stroke::new(1.2, Color32::YELLOW));
+                    p.circle_stroke(s.to_screen(q[0], q[1]), 4.0, Stroke::new(1.2, super::mark(super::Mark::Keypoints)));
                 }
             }
             // Stars identified on the catalogue.
@@ -4817,11 +5096,13 @@ impl StitchTab {
         let p = ui.painter().with_clip_rect(s.rect);
         let mut isin = vec![false; q.p1.len()];
         q.inl.iter().for_each(|&k| isin[k] = true);
+        // Outliers red, or grey when the matched points are dark red themselves.
+        let outlier = if super::mark(super::Mark::Matches) == super::MARK_COLOURS[5].1 { Color32::from_rgba_unmultiplied(200, 200, 200, 150) } else { Color32::from_rgba_unmultiplied(255, 0, 0, 150) };
         for k in 0..q.p1.len() {
             if !isin[k] && !self.show_outliers {
                 continue;
             }
-            let col = if isin[k] { Color32::from_rgba_unmultiplied(0, 255, 0, 220) } else { Color32::from_rgba_unmultiplied(255, 0, 0, 150) };
+            let col = if isin[k] { super::mark_a(super::Mark::Matches, 220) } else { outlier };
             p.line_segment([s.to_screen(q.p1[k][0], q.p1[k][1]), s.to_screen(q.p2[k][0] + xo, q.p2[k][1])], Stroke::new(1.0, col));
         }
     }
@@ -4865,21 +5146,30 @@ impl StitchTab {
         let need = (s.zoom as f64 * ctx.pixels_per_point() as f64).min(1.0);
         if need > 1.25 * pscale {
             let (x0, x1, y0, y1) = s.visible();
-            let bx = (x0.floor().max(b.0), x1.ceil().min(b.1), y0.floor().max(b.2), y1.ceil().min(b.3));
-            if bx.1 > bx.0 && bx.3 > bx.2 {
+            let seen = (x0.floor().max(b.0), x1.ceil().min(b.1), y0.floor().max(b.2), y1.ceil().min(b.3));
+            // The sharp render shown still serves while it covers the view
+            // sharply enough (panning, zooming out a little): no new render.
+            let serves = |d: &Detail| d.ver == self.pano_version && d.scale >= 0.8 * need && d.scale <= 2.0 * need && d.box_.0 <= seen.0 && d.box_.1 >= seen.1 && d.box_.2 <= seen.2 && d.box_.3 >= seen.3;
+            if seen.1 > seen.0 && seen.3 > seen.2 && !self.detail.as_ref().is_some_and(serves) {
+                // A margin around the view, so that small moves need none.
+                let (mx, my) = (0.1 * (seen.1 - seen.0), 0.1 * (seen.3 - seen.2));
+                let bx = ((seen.0 - mx).floor().max(b.0), (seen.1 + mx).ceil().min(b.1), (seen.2 - my).floor().max(b.2), (seen.3 + my).ceil().min(b.3));
                 let key = hash_of(&format!("{bx:?}{need}{}", self.pano_version));
-                if self.detail.as_ref().map(|d| d.key) != Some(key) {
-                    match self.detail_req {
-                        Some((k, t)) if k == key => {
-                            if t.elapsed() > std::time::Duration::from_millis(350) && !self.detail_busy {
-                                self.detail_req = None;
-                                self.render_detail(key, bx, need);
-                            }
+                match self.detail_req {
+                    // Being rendered (its quick pass may be shown already).
+                    _ if self.detail_inflight == Some(key) => {}
+                    Some((k, t)) if k == key => {
+                        if t.elapsed() > std::time::Duration::from_millis(150) && !self.detail_busy {
+                            self.detail_req = None;
+                            self.render_detail(key, bx, need);
                         }
-                        _ => self.detail_req = Some((key, std::time::Instant::now())),
                     }
-                    ctx.request_repaint_after(std::time::Duration::from_millis(120));
+                    _ => {
+                        self.detail_req = Some((key, std::time::Instant::now()));
+                        self.detail_moved.store(true, std::sync::atomic::Ordering::Relaxed);
+                    }
                 }
+                ctx.request_repaint_after(std::time::Duration::from_millis(50));
             }
         } else {
             self.detail = None;
@@ -4914,7 +5204,7 @@ impl StitchTab {
                 if o.is_empty() {
                     continue;
                 }
-                let col = if i == self.sel { Color32::from_rgb(255, 165, 0) } else if self.selected.contains(&i) { Color32::from_rgb(0, 191, 255) } else if i == refi { Color32::from_rgb(0, 255, 255) } else { Color32::from_rgba_unmultiplied(255, 255, 255, 180) };
+                let col = if i == self.sel { super::mark(super::Mark::Selected) } else if self.selected.contains(&i) { Color32::from_rgb(0, 191, 255) } else if i == refi { Color32::from_rgb(0, 255, 255) } else { Color32::from_rgba_unmultiplied(255, 255, 255, 180) };
                 let mut pts: Vec<Pos2> = o.iter().filter(|q| q[0].is_finite()).map(|q| s.to_screen(q[0], q[1])).collect();
                 if let Some(&f0) = pts.first() {
                     pts.push(f0);
@@ -4929,6 +5219,12 @@ impl StitchTab {
             self.draw_horizon(&p, &s);
         }
         if self.sky_grid && self.show.night {
+            if !self.grid.ground && !self.grid_sky_busy && self.grid_sky.as_ref().map(|m| m.key) != Some(self.pano_version) {
+                self.request_grid_sky();
+            }
+            if self.grid_fit.as_ref().map(|f| f.0) != Some(self.pano_version) {
+                self.grid_fit = Some((self.pano_version, self.sky_mapping()));
+            }
             self.draw_sky_grid(&p, &s);
         }
         if self.view_grid {
@@ -5000,7 +5296,7 @@ impl StitchTab {
                 if let Some(&f0) = pts.first() {
                     pts.push(f0);
                 }
-                p.line(pts, Stroke::new(3.0, Color32::from_rgb(255, 165, 0)));
+                p.line(pts, Stroke::new(3.0, super::mark(super::Mark::Selected)));
                 if s.resp.drag_stopped() || !ui.input(|i| i.pointer.primary_down()) {
                     self.items[k].offset = [off0[0] + x - start.0, off0[1] + y - start.1];
                     self.drag = None;
@@ -5350,6 +5646,9 @@ impl StitchTab {
     pub fn t_preview_px(&mut self, px: usize) {
         self.p.prev_px = px;
         self.request_preview();
+    }
+    pub fn t_detail_pending(&self) -> bool {
+        self.detail_req.is_some() || self.detail_busy
     }
     pub fn t_detail(&self) -> bool {
         self.detail.is_some()

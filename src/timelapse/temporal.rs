@@ -126,12 +126,19 @@ pub struct HotCand {
 /// Pixels that stick out of this frame: the brightest of their 3 × 3 block and
 /// clearly brighter than every pixel two away. Stars do so too, but they move.
 pub fn hot_candidates(img: &Img) -> Vec<HotCand> {
+    hot_candidates_above(img, 0.02)
+}
+
+/// As `hot_candidates`, sticking out by at least `floor` (and 5 × the noise).
+/// Linear astro frames need a floor of 0: their sky lies far below 0.02, and
+/// so do the warm pixels that turn into streaks in a stack.
+pub fn hot_candidates_above(img: &Img, floor: f32) -> Vec<HotCand> {
     let (w, h) = (img.w, img.h);
     if w < 5 || h < 5 {
         return Vec::new();
     }
     let l: Vec<f32> = img.px.par_iter().map(|&c| luminance(c)).collect();
-    let thr = (5.0 * noise(img)).max(0.02);
+    let thr = (5.0 * noise(img)).max(floor).max(1e-6);
     (2..h - 2)
         .into_par_iter()
         .flat_map_iter(|y| {
@@ -198,6 +205,40 @@ pub fn hot_map(cands: &[Vec<HotCand>]) -> Vec<u32> {
 
 /// As `hot_map`, found in at least `frac` of the frames (and 3).
 pub fn hot_map_frac(cands: &[Vec<HotCand>], frac: f64) -> Vec<u32> {
+    hot_map_with(cands, frac, None)
+}
+
+/// The median spread of stars at the given positions (continuous pixel
+/// coordinates, x · y), each measured at its brightest pixel; None without
+/// enough stars.
+pub fn star_spread(img: &Img, stars: &[(f64, f64)]) -> Option<f32> {
+    let l = |y: usize, x: usize| luminance(img.at(y, x));
+    let mut v: Vec<f32> = stars
+        .iter()
+        .filter_map(|&(x, y)| {
+            let (cx, cy) = (x.floor() as i64, y.floor() as i64);
+            let mut best: Option<(f32, usize, usize)> = None;
+            for yy in cy - 2..=cy + 2 {
+                for xx in cx - 2..=cx + 2 {
+                    if yy < 2 || xx < 2 || yy + 2 >= img.h as i64 || xx + 2 >= img.w as i64 {
+                        continue;
+                    }
+                    let q = l(yy as usize, xx as usize);
+                    if best.is_none_or(|b| q > b.0) {
+                        best = Some((q, yy as usize, xx as usize));
+                    }
+                }
+            }
+            best.map(|(_, y, x)| spread(img, y, x))
+        })
+        .collect();
+    (v.len() >= 5).then(|| crate::image::median(&mut v))
+}
+
+/// As `hot_map_frac`, with the stars' spread measured on the stars themselves
+/// (`star`, see `star_spread`) instead of taken from what was found only once
+/// (which is mostly noise in faint linear frames).
+pub fn hot_map_with(cands: &[Vec<HotCand>], frac: f64, star: Option<f32>) -> Vec<u32> {
     let n = cands.len();
     if n < 3 {
         return Vec::new();
@@ -215,7 +256,7 @@ pub fn hot_map_frac(cands: &[Vec<HotCand>], frac: f64) -> Vec<u32> {
     // The stars (found once: they move) show how much the optics spread a point of light.
     let mut stars: Vec<f32> = seen.values().filter(|e| e.0 == 1).map(|e| e.1).collect();
     // Too few stars to tell (clouds, a test): as sharp stars.
-    let star = if stars.len() >= 15 { crate::image::median(&mut stars) } else { 0.5 };
+    let star = star.unwrap_or_else(|| if stars.len() >= 15 { crate::image::median(&mut stars) } else { 0.5 });
     let mut v: Vec<u32> = seen
         .into_iter()
         .filter(|&(_, (k, s))| k >= need && s / k as f32 <= HOT_SPREAD * star)

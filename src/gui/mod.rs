@@ -420,6 +420,97 @@ pub struct Prefs {
     /// The tabs whose tour was shown (bit per `tour::TourTab`).
     pub tours_seen: u8,
     pub lang: i18n::Lang,
+    /// The colour of each kind of mark drawn over the pictures (index into
+    /// `MARK_COLOURS`, in the order of `Mark::ALL`).
+    pub marks: [u8; Mark::N],
+}
+
+/// A kind of mark drawn over the pictures, in a colour the user can change
+/// (a green horizon is hard to see on green northern lights or grass).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Mark {
+    Horizon,
+    Keypoints,
+    Matches,
+    Selected,
+    Crop,
+    SkyGrid,
+    AltAz,
+    Constellations,
+    Trails,
+}
+
+impl Mark {
+    pub const N: usize = 9;
+    pub const ALL: [Mark; Mark::N] = [Mark::Horizon, Mark::Keypoints, Mark::Matches, Mark::Selected, Mark::Crop, Mark::SkyGrid, Mark::AltAz, Mark::Constellations, Mark::Trails];
+    pub fn name(self) -> &'static str {
+        match self {
+            Mark::Horizon => "Horizon line",
+            Mark::Keypoints => "Keypoints and stars",
+            Mark::Matches => "Matched points",
+            Mark::Selected => "Selected photo",
+            Mark::Crop => "Crop frame",
+            Mark::SkyGrid => "Sky grid",
+            Mark::AltAz => "Altitude / azimuth grid",
+            Mark::Constellations => "Constellations",
+            Mark::Trails => "Satellite trails",
+        }
+    }
+    fn key(self) -> &'static str {
+        match self {
+            Mark::Horizon => "horizon",
+            Mark::Keypoints => "keypoints",
+            Mark::Matches => "matches",
+            Mark::Selected => "selected",
+            Mark::Crop => "crop",
+            Mark::SkyGrid => "sky_grid",
+            Mark::AltAz => "altaz_grid",
+            Mark::Constellations => "constellations",
+            Mark::Trails => "trails",
+        }
+    }
+    /// The colour it has until changed (index into `MARK_COLOURS`).
+    pub fn default_colour(self) -> u8 {
+        match self {
+            Mark::Horizon | Mark::Matches | Mark::Trails => 0,
+            Mark::Keypoints | Mark::Crop => 1,
+            Mark::Selected | Mark::AltAz => 2,
+            Mark::SkyGrid => 4,
+            Mark::Constellations => 3,
+        }
+    }
+    pub fn defaults() -> [u8; Mark::N] {
+        Mark::ALL.map(|m| m.default_colour())
+    }
+}
+
+/// The colours a mark can have: name and colour. The first five are light
+/// (for night skies and dark pictures), the last three dark (for bright ones:
+/// a day sky, an overexposed picture).
+pub const MARK_COLOURS: [(&str, Color32); 8] = [
+    ("Green", Color32::from_rgb(60, 200, 60)),
+    ("Yellow", Color32::from_rgb(225, 185, 0)),
+    ("Orange", Color32::from_rgb(235, 125, 0)),
+    ("Magenta", Color32::from_rgb(210, 55, 210)),
+    ("Cyan", Color32::from_rgb(20, 185, 210)),
+    ("Dark red", Color32::from_rgb(150, 15, 15)),
+    ("Dark blue", Color32::from_rgb(20, 45, 165)),
+    ("Black", Color32::from_rgb(15, 15, 15)),
+];
+/// How many of `MARK_COLOURS` are the light ones.
+pub const LIGHT_MARKS: usize = 5;
+
+static MARKS: [std::sync::atomic::AtomicU8; Mark::N] = [const { std::sync::atomic::AtomicU8::new(u8::MAX) }; Mark::N];
+
+/// The colour chosen for a kind of mark.
+pub fn mark(m: Mark) -> Color32 {
+    let i = MARKS[m as usize].load(std::sync::atomic::Ordering::Relaxed);
+    MARK_COLOURS[if (i as usize) < MARK_COLOURS.len() { i } else { m.default_colour() } as usize].1
+}
+/// The colour chosen for a kind of mark, with transparency (alpha 0–255).
+pub fn mark_a(m: Mark, alpha: u8) -> Color32 {
+    let c = mark(m);
+    Color32::from_rgba_unmultiplied(c.r(), c.g(), c.b(), alpha)
 }
 
 /// Which controls a tab shows. Hiding a control never changes its setting:
@@ -473,6 +564,9 @@ pub fn hidden_note(ui: &mut egui::Ui, show: Show, in_use: &[&str]) -> bool {
 }
 
 pub fn apply_style(ctx: &egui::Context, p: Prefs) {
+    for (k, &c) in p.marks.iter().enumerate() {
+        MARKS[k].store(c, std::sync::atomic::Ordering::Relaxed);
+    }
     // Pin egui's theme to the choice: otherwise it follows the system's theme, and
     // the colours set here (only on the active theme) were not the ones shown at start.
     let theme = if p.dark { egui::Theme::Dark } else { egui::Theme::Light };
@@ -854,6 +948,10 @@ impl App {
                     ui.menu_button(tr("Appearance ▾"), |ui| {
                         ui.checkbox(&mut self.prefs.dark, tr("☾ Dark"));
                         ui.checkbox(&mut self.prefs.modern, tr("◆ Modern"));
+                        // Stays open while colours are chosen, until a click outside it.
+                        egui::containers::menu::SubMenuButton::new(tr("Colours of the marks"))
+                            .config(egui::containers::menu::MenuConfig::new().close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside))
+                            .ui(ui, |ui| marks_ui(ui, &mut self.prefs.marks));
                     });
                     if self.prefs != before {
                         apply_style(&ctx, self.prefs);
@@ -1073,6 +1171,39 @@ impl App {
     }
 }
 
+/// The colour of each kind of mark: a row of colour swatches per kind.
+fn marks_ui(ui: &mut egui::Ui, marks: &mut [u8; Mark::N]) {
+    ui.weak(tr("Light colours for night skies and dark pictures, dark ones (on the right) for bright pictures."));
+    egui::Grid::new("marks").num_columns(2).spacing([12.0, 6.0]).show(ui, |ui| {
+        for (k, m) in Mark::ALL.iter().enumerate() {
+            ui.label(tr(m.name()));
+            ui.horizontal(|ui| {
+                for (i, (name, col)) in MARK_COLOURS.iter().enumerate() {
+                    if i == LIGHT_MARKS {
+                        ui.add_space(8.0); // the dark ones apart
+                    }
+                    let on = marks[k] as usize == i;
+                    let (r, resp) = ui.allocate_exact_size(egui::vec2(18.0, 18.0), egui::Sense::click());
+                    let label = format!("{}: {}", tr(m.name()), tr(name));
+                    resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::RadioButton, true, on, &label));
+                    let resp = resp.on_hover_text(tr(name));
+                    ui.painter().rect_filled(r.shrink(2.0), 3.0, *col);
+                    if on {
+                        ui.painter().rect_stroke(r, 3.0, egui::Stroke::new(2.0, ui.visuals().strong_text_color()), egui::StrokeKind::Inside);
+                    }
+                    if resp.clicked() {
+                        marks[k] = i as u8;
+                    }
+                }
+            });
+            ui.end_row();
+        }
+    });
+    if *marks != Mark::defaults() && ui.button(tr("↺ As they were")).clicked() {
+        *marks = Mark::defaults();
+    }
+}
+
 /// Folder for the program's settings.
 pub fn config_dir() -> std::path::PathBuf {
     // PANOSTITCH_CONFIG points elsewhere (tests, a portable copy).
@@ -1094,15 +1225,26 @@ fn load_prefs() -> Prefs {
     KEEP_EXIF.store(on("keep_exif"), std::sync::atomic::Ordering::Relaxed);
     KEEP_GPS.store(b("keep_gps"), std::sync::atomic::Ordering::Relaxed);
     KELVIN.store(b("kelvin"), std::sync::atomic::Ordering::Relaxed);
-    Prefs { dark: b("dark"), modern: b("modern"), simple: b("simple"), night: on("night"), welcome: on("welcome"), tours: on("tours"), tours_seen: t.get("tours_seen").and_then(|v| v.as_integer()).unwrap_or(0) as u8, lang }
+    let marks = t.get("marks").and_then(|v| v.as_table());
+    let marks = Mark::ALL.map(|m| marks.and_then(|t| t.get(m.key())).and_then(|v| v.as_str()).and_then(|n| MARK_COLOURS.iter().position(|c| c.0.eq_ignore_ascii_case(n))).map(|i| i as u8).unwrap_or(m.default_colour()));
+    Prefs { dark: b("dark"), modern: b("modern"), simple: b("simple"), night: on("night"), welcome: on("welcome"), tours: on("tours"), tours_seen: t.get("tours_seen").and_then(|v| v.as_integer()).unwrap_or(0) as u8, lang, marks }
 }
+/// The marks' colours for ui.toml (by name, so the file is readable).
+fn marks_toml(marks: &[u8; Mark::N]) -> String {
+    let mut s = String::from("\n[marks]\n");
+    for (m, &c) in Mark::ALL.iter().zip(marks) {
+        s += &format!("{} = \"{}\"\n", m.key(), MARK_COLOURS[(c as usize).min(MARK_COLOURS.len() - 1)].0.to_lowercase());
+    }
+    s
+}
+
 fn save_prefs(p: Prefs) {
     if headless() {
         return;
     }
     let dir = config_dir();
     let _ = std::fs::create_dir_all(&dir);
-    let _ = std::fs::write(dir.join("ui.toml"), format!("dark = {}\nmodern = {}\nsimple = {}\nnight = {}\nwelcome = {}\ntours = {}\ntours_seen = {}\nlang = \"{}\"\nkeep_exif = {}\nkeep_gps = {}\nkelvin = {}\n", p.dark, p.modern, p.simple, p.night, p.welcome, p.tours, p.tours_seen, p.lang.code(), keep_exif(), keep_gps(), kelvin()));
+    let _ = std::fs::write(dir.join("ui.toml"), format!("dark = {}\nmodern = {}\nsimple = {}\nnight = {}\nwelcome = {}\ntours = {}\ntours_seen = {}\nlang = \"{}\"\nkeep_exif = {}\nkeep_gps = {}\nkelvin = {}\n", p.dark, p.modern, p.simple, p.night, p.welcome, p.tours, p.tours_seen, p.lang.code(), keep_exif(), keep_gps(), kelvin()) + &marks_toml(&p.marks));
 }
 
 /// Whether saved images keep the camera data (EXIF) of their source photo
@@ -1326,7 +1468,7 @@ mod style_tests {
     fn the_chosen_look_wins_over_the_system_theme() {
         for (dark, system) in [(true, egui::Theme::Light), (false, egui::Theme::Dark)] {
             let ctx = egui::Context::default();
-            let p = Prefs { dark, modern: true, simple: false, night: true, welcome: false, tours: false, tours_seen: 0, lang: i18n::Lang::En };
+            let p = Prefs { dark, modern: true, simple: false, night: true, welcome: false, tours: false, tours_seen: 0, lang: i18n::Lang::En, marks: Mark::defaults() };
             apply_style(&ctx, p);
             for _ in 0..2 {
                 let input = egui::RawInput { system_theme: Some(system), ..Default::default() };

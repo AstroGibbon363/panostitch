@@ -48,6 +48,7 @@ este manual también está dentro del programa, en **? Ayuda** (F1).
 14. [Solución de problemas](#14-solución-de-problemas)
 15. [Uso sin la ventana](#15-uso-sin-la-ventana)
 16. [Archivos](#16-archivos)
+17. [Preguntas frecuentes](#17-preguntas-frecuentes)
 
 ---
 
@@ -134,7 +135,7 @@ del timelapse.
 |---|---|
 | **☀ Día / ★ Noche** | **Día** muestra solo lo que necesitan las fotos diurnas (paisajes, ciudades, interiores, timelapses de día) y oculta las herramientas para el cielo nocturno: la pestaña Apilado de estrellas, la astrometría (plate solving) y la cuadrícula celeste, los modos de visualización, el estirado de datos lineales, el fondo neutro, la reducción de estrellas, FITS / XISF y el guardado lineal. **Noche** lo muestra todo. Ocultar no cambia ningún ajuste: lo oculto sigue funcionando como estaba, y una línea bajo los controles lista esos ajustes en uso (**★ Mostrar (Noche)** cambia de modo). Las fotos del cielo nocturno abiertas en modo Día ofrecen cambiar; abrir un proyecto de apilado pasa a Noche. También se oculta **Degradados por foto**, y las fotos JPEG y de móvil reciben **Exposición automática** en su primera vista previa (desmarque **en la primera vista previa** al lado para dejarlas como se tomaron). |
 | **Simple** | Omite los controles avanzados. Sin él, cada paso tiene una sección plegada **Avanzado ▸** con los ajustes que rara vez se necesitan: la lectura de RAW y los parámetros de emparejado (Panorámica), las opciones de apilado aparte de composición y región del cielo, el recorte en números y las curvas (Posprocesado), el movimiento de cámara (Timelapse). Los valores ocultos siguen valiendo. En la pestaña Panorama también omite los grupos de preedición, **✐ Máscaras de imagen**, **Restablecer desplazamientos**, **Degradados por foto** y **Focal (× auto)** (cada uno vuelve mientras se usa), y en modo Noche estira por sí solo la primera vista previa. |
-| **Apariencia ▾** | **☾ Oscuro**: colores oscuros; **◆ Moderno**: controles más redondeados y espaciosos. |
+| **Apariencia ▾** | **☾ Oscuro**: colores oscuros; **◆ Moderno**: controles más redondeados y espaciosos. **Colores de las marcas**: el color de la línea del horizonte, los puntos clave y estrellas, los puntos emparejados, la foto seleccionada, el marco de recorte, la cuadrícula celeste y las estelas de satélites, 8 a elegir para cada uno: 5 claros para el cielo nocturno, 3 oscuros para imágenes claras o sobreexpuestas (una línea verde se ve mal sobre una aurora verde o hierba); **↺ Como estaban** los restablece. |
 | **Recorrido ▾** | El recorrido breve de la pestaña mostrada y la ventana de bienvenida. |
 | **Idioma** | Inglés, checo, alemán, español, francés o polaco; cambia al instante. El registro del proceso de apilado sigue en inglés. |
 | **? Ayuda** (F1) | Este manual, con índice, búsqueda, enlaces y Atrás. F1 abre el capítulo de la pestaña mostrada. |
@@ -450,6 +451,19 @@ estrellas identificadas en las fotos, así que sigue la proyección, el cabeceo 
 el alabeo de la panorámica; donde el cielo giró entre tomas es aproximada (la
 esquina de la vista indica su precisión). Solo se dibuja en la vista, no se
 guarda.
+
+La **▾** de al lado elige lo que muestra la cuadrícula: la **Cuadrícula AR /
+Dec**, una **Cuadrícula altura / acimut** (círculos cada 10° desde el horizonte
+hacia arriba, las direcciones N, NE, E … y las líneas de acimut hasta 5° bajo
+el horizonte; nivele primero el horizonte, las alturas se cuentan desde él),
+las **Líneas de las constelaciones** entre sus estrellas principales, los
+**Nombres de las constelaciones**, los **Límites de las constelaciones**
+(constelaciones occidentales, de KStars) y los **Nombres de estrellas y
+objetos**; con **Nombres de catálogo** se ven α Persei, M31 y NGC 869 en
+lugar de Mirfak, la galaxia de Andrómeda y el cúmulo h Persei. La cuadrícula no se dibuja sobre el primer plano (árboles, colinas,
+edificios); **También sobre el primer plano** la dibuja en todas partes. Los
+colores de la cuadrícula, de la cuadrícula altura / acimut y de las
+constelaciones se eligen en **Apariencia ▾ → Colores de las marcas**.
 
 **Coordenadas celestes en FITS.** Un panorama guardado como FITS (con fotos
 encontradas en el catálogo de estrellas) lleva también las coordenadas
@@ -973,6 +987,7 @@ tampoco se guardan.
 | **Descarte de tomas** | Deja fuera las tomas claramente peores que la típica: nubes o rocío (estrellas más débiles), pocas estrellas, estrellas borrosas o alargadas (enfoque, viento, trípode golpeado). |
 | **Conversión RAW** | Balance de blancos (cámara, media de la imagen, luz de día), interpolación cromática (AHD por defecto; DHT o AAHD suelen dar menos ruido de color a ISO alto) y **Medio tamaño** (4× menos píxeles, mucho más rápido). **Ignorar la orientación EXIF** apila los fotogramas tal como los registró el sensor en lugar de girarlos según la etiqueta del fotograma base: solo para un conjunto con etiquetas erróneas o mezcladas (p. ej. la cámara apuntando hacia arriba), y antes de dibujar una región de cielo. |
 | **Reducir ruido dinámico** | Encuentra y quita píxeles calientes sin darks. |
+| **Quitar los píxeles calientes** | Bajo la lista de tomas de luz, solo mientras no haya darks cargados (activado por defecto). Una medida de emergencia para tomas sin darks, bias ni flats: al alinear las tomas cada píxel caliente se convierte en un pequeño trazo de color. Lo que destaca en el mismo lugar en la mayoría de las tomas (las estrellas se mueven entre ellas) se quita de cada toma antes de apilar; el registro dice cuántos. Con darks no hace falta y no se usa. `panocli stack --no-hot-pixels` lo desactiva. |
 | **Reducir efectos de distorsión** | Corrige la distorsión del objetivo que deja trazas cortas en las esquinas de secuencias largas: **Objetivo**, **Compleja** (gran angulares extremos, refracción cerca del horizonte) o **Auto**. |
 | **Unir 4 píxeles** | Suma píxeles de 2×2: más brillo y menos ruido, mitad de ancho y alto. |
 | **Timelapse** | Apila cada N tomas consecutivas en una, dando una secuencia numerada de tomas con poco ruido en una carpeta junto a la salida. |
@@ -1737,3 +1752,40 @@ Código fuente (para compilar el programa usted mismo):
 | `src/bin/` | Los programas: `panostitch` (la ventana), `panocli` y `panostack`. |
 | `tests/` | Pruebas: apilado sobre escenas nocturnas sintéticas, unión, posprocesado, formatos de archivo, las pestañas de la ventana (también pulsadas como lo haría un usuario) y la línea de comandos. Ejecútelas con `cargo test --release`. |
 | `examples/scripted.rs` | Usar la unión desde su propio código Rust. |
+
+---
+
+## 17. Preguntas frecuentes
+
+**¿Es gratis? ¿Envía mis fotos a algún sitio?**
+Es gratis y de código abierto (GNU GPL 3 o posterior): sin cuenta, sin anuncios, sin suscripción. Nunca se conecta a Internet; sus fotos se quedan en su ordenador.
+
+**Windows o macOS avisa al iniciarlo.**
+Las descargas aún no están firmadas (los certificados de firma cuestan dinero). El aviso se refiere a la firma que falta, no a algo encontrado en el programa. Cómo iniciarlo de todos modos: [Iniciar el programa](#12-iniciar-el-programa).
+
+**¿Dónde está la pestaña Apilado de estrellas (o la astrometría, FITS)?**
+En el modo **☀ Día** las herramientas para el cielo nocturno están ocultas. Haga clic en **★ Noche** arriba a la derecha. Ocultar no cambia ningún ajuste.
+
+**Mi resultado sale negro, gris o apagado.**
+Las fotos nocturnas y las tomas astronómicas son *lineales*: la luz tal como se midió, que se ve oscura hasta que se estira. Haga clic en **Estirado automático** (en la pestaña Panorama también **Exposición automática**). Un archivo guardado como **Lineal (para procesar)** (FITS, XISF, TIFF) se ve oscuro en los visores normales; es normal, está pensado para seguir procesándolo. Para una imagen que mirar, guarde **Estirada (para ver)**, o JPEG / PNG. **Vista** → **Como se guarda** muestra lo que contendrá el archivo; vea [Guardar](#13-guardar).
+
+**Algunas fotos se quedan UNLINKED.**
+Compruebe que cada una se solapa de verdad con una vecina (un tercio o más). Fotos a mano o con el móvil: elija el preajuste **a mano / móvil / interiores** y otra vez **Emparejar**. Las tomas solo de cielo necesitan los archivos RAW y **todos los pares**: así se emparejan por sus estrellas. El suelo cercano a la cámara se desplaza entre tomas (paralaje) y puede no emparejarse en absoluto. Más en [Solución de problemas](#14-solución-de-problemas); como último recurso, active **mostrar imágenes no enlazadas** y colóquelas con **Ctrl+arrastrar**.
+
+**Mi apilado muestra pequeños trazos o puntos de color.**
+Los píxeles calientes del sensor: al alinear las tomas por las estrellas, cada uno se estira en un trazo corto rojo, verde o azul. Lo mejor: tomar darks (misma exposición, ISO y temperatura, con la tapa puesta) y añadirlos. Sin darks, **Quitar los píxeles calientes** (Apilado de estrellas, bajo las tomas de luz) los quita.
+
+**Va lento o se queda sin memoria.**
+Active **RAW a medio tamaño** antes de cargar (Panorama: **Avanzado** en la columna izquierda; Apilado de estrellas: **Medio tamaño**): 4× más rápido, una cuarta parte de la memoria. En la pestaña Panorama los RAW se vuelven a leer a tamaño completo para guardar. Cuando guardar necesita más memoria de la libre, el mensaje dice qué **Tamaño de salida** cabe.
+
+**Los RAW de mi cámara no se leen, o salen girados.**
+Pruebe otro conversor en **RAW con**; para una cámara que el decodificador integrado no conoce, instale LibRaw y elija **libraw**. Fotos giradas mal (tomadas hacia arriba, etiquetas de orientación mezcladas): **Ignorar la orientación EXIF**. Vea [Archivos RAW](#11-archivos-raw).
+
+**¿En qué formato guardo?**
+Para compartir o imprimir: JPEG (pequeño) o TIFF de 16 bits (la mejor calidad). Para seguir procesando en la pestaña Posprocesado, Siril o PixInsight: FITS o XISF, **Lineal (para procesar)**. Vea [Guardar](#13-guardar).
+
+**¿Se puede usar sin la ventana?**
+Sí: `panocli` hace desde un terminal lo que hacen las pestañas (`panocli --help`), y `panocli run` vuelve a ejecutar un proyecto guardado en la ventana, por ejemplo con otras fotos. Vea [Uso sin la ventana](#15-uso-sin-la-ventana).
+
+**¿Algo no funciona, o tiene una idea?**
+Avise en la [página de incidencias (issues)](https://github.com/AstroGibbon363/panostitch/issues): qué hizo, qué pasó, la versión de PanoStitch y su sistema. Las capturas de pantalla ayudan; si el programa se cerró, adjunte `crash.log` (vea [Solución de problemas](#14-solución-de-problemas)). Hace falta una cuenta gratuita de GitHub.

@@ -105,7 +105,8 @@ const STACK_HELP: &str = "panocli stack LIGHT_FRAMES_OR_FOLDER… [options]   (t
   --colorcal          basic colour calibration (neutral sky, white stars)
   --color-noise S     reduce colour noise with strength S (5–100)
   --stretch           automatic histogram stretch instead of the sRGB curve
-  --hdr, --no-auto-brightness, --linear (no tone curve), --adobe, --merge4, --dynamic-noise
+  --hdr, --no-auto-brightness, --linear (no tone curve), --adobe, --merge4, --dynamic-noise,
+                      --no-hot-pixels (keep pixels that stick out at the same place in most frames)
 
  Filters (mono cameras, narrowband): read from the FITS FILTER keyword or the file name.
   --no-filters        stack all lights together, whatever their filter
@@ -829,6 +830,7 @@ fn stack_args(args: &[String], cfg: sk::StackConfig) -> Result<StackArgs, String
             "--linear" => p.cfg.tone = sk::Tone::Linear,
             "--merge4" => p.cfg.merge4 = true,
             "--dynamic-noise" => p.cfg.dynamic_noise = true,
+            "--no-hot-pixels" => p.cfg.hot_pixels = false,
             "--no-filters" => p.filters = false,
             "--filter" => {
                 let v = a.value(o)?;

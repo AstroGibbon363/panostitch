@@ -70,9 +70,17 @@ pub fn find(img: &Img) -> Vec<Trail> {
     let sigma = crate::image::median_mad(&sample).1.max(1e-6);
     // Stars clipped: a trail is long, a star is not; together they must not add up.
     let r: Vec<f32> = r0.iter().map(|v| v.clamp(-5.0 * sigma, 5.0 * sigma)).collect();
+    // Open sky also by its stars: the horizon search alone takes grass, a
+    // field or a road for sky in photos of the ground (a panorama's lower
+    // rows), and their texture has lines. Where no stars show, no trails.
+    let stars = super::solve::sky_mask(&small);
+    if !stars.any() {
+        return Vec::new();
+    }
     let allowed = |y: usize, x: usize| -> bool {
         let (sy, sx) = (y * sky.h / h, x * sky.w / w);
-        (sy.saturating_sub(1)..=(sy + 1).min(sky.h - 1)).all(|yy| (sx.saturating_sub(1)..=(sx + 1).min(sky.w - 1)).all(|xx| sky.at(yy, xx)))
+        let star_sky = stars.at((y * stars.h / h).min(stars.h - 1), (x * stars.w / w).min(stars.w - 1));
+        star_sky && (sy.saturating_sub(1)..=(sy + 1).min(sky.h - 1)).all(|yy| (sx.saturating_sub(1)..=(sx + 1).min(sky.w - 1)).all(|xx| sky.at(yy, xx)))
     };
     // Nothing near what is clearly darker than the sky around it either: the
     // sky between treetops, beside a trunk or a wire (their edges are lines).
@@ -131,7 +139,7 @@ pub fn find(img: &Img) -> Vec<Trail> {
             let sd = (side.iter().map(|v| (v - base).powi(2)).sum::<f32>() / 11.0).sqrt().max(1e-9);
             let step = (sl.iter().sum::<f32>() - sr.iter().sum::<f32>()).abs() / 6.0;
             let rise = peak - base;
-            peak > 0.0 && low > -0.6 * peak && rise > 4.0 * sd && step < 0.35 * rise
+            peak > 0.0 && low > -0.6 * peak && rise > 4.0 * sd && step < 0.35 * rise && !beside_dark(&l.px, h, w, a, b, sigma)
         })
         .map(|(a, b)| {
             let wd = width_of(&r0, h, w, a, b, sigma);
@@ -367,6 +375,35 @@ fn join_collinear(mut v: Vec<(Pt, Pt)>, off: f64, gap: f64) -> Vec<(Pt, Pt)> {
             return v;
         }
     }
+}
+
+/// Something clearly darker than the sky lies along the line, within 15 px:
+/// the silhouette of a branch, a trunk or a wire, whose straight edge against
+/// a bright sky looks like a line. A trail crosses open sky, where nothing is
+/// far darker than the sky beside it (stars are brighter, not darker).
+fn beside_dark(l: &[f32], h: usize, w: usize, a: Pt, b: Pt, sigma: f32) -> bool {
+    let t = Trail { a, b, width: 0.0, on: true, manual: false };
+    let (u, n) = t.frame();
+    let len = t.length();
+    let mut v: Vec<f32> = Vec::new();
+    for k in 0..=len.ceil() as usize {
+        for d in -15i64..=15 {
+            let (x, y) = (a[0] + k as f64 * u[0] + d as f64 * n[0], a[1] + k as f64 * u[1] + d as f64 * n[1]);
+            if x >= 0.0 && y >= 0.0 && (x as usize) < w && (y as usize) < h {
+                v.push(l[y as usize * w + x as usize]);
+            }
+        }
+    }
+    if v.len() < 100 {
+        return true;
+    }
+    let mut s = v.clone();
+    s.sort_by(|p, q| p.total_cmp(q));
+    // The sky's level: the brighter part of the band (a silhouette may fill
+    // most of it; the trail itself is narrow).
+    let sky = s[s.len() * 3 / 4];
+    let dark = v.iter().filter(|&&x| x < sky - 8.0 * sigma).count();
+    dark as f64 > 0.02 * v.len() as f64
 }
 
 /// Width of a trail (px at the working size): where its profile across stays

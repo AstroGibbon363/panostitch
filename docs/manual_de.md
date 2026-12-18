@@ -50,6 +50,7 @@ auch unter **? Hilfe** (F1).
 14. [Fehlerbehebung](#14-fehlerbehebung)
 15. [Verwendung ohne Fenster](#15-verwendung-ohne-fenster)
 16. [Dateien](#16-dateien)
+17. [Häufige Fragen](#17-häufige-fragen)
 
 ---
 
@@ -140,7 +141,7 @@ der Ausgangspunkt jedes Zeitraffer-Bildes sein.
 |---|---|
 | **☀ Tag / ★ Nacht** | **Tag** zeigt nur, was Tagesfotos brauchen (Landschaften, Städte, Innenräume, Tages-Zeitraffer), und blendet die Werkzeuge für den Nachthimmel aus: den Reiter Sterne stacken, die astrometrische Lösung (Plate Solving) und das Himmelsgitter, die Anzeigemodi, das Strecken linearer Daten, neutralen Hintergrund, Sternverkleinerung, FITS / XISF und lineares Speichern. **Nacht** zeigt alles. Das Ausblenden ändert keine Einstellung: Ausgeblendetes wirkt weiter wie eingestellt, und eine Zeile unter den Reglern nennt solche benutzten Einstellungen (**★ Zeigen (Nacht)** schaltet um). Nachthimmelfotos, die im Tag-Modus geöffnet werden, bringen einen Hinweis zum Umschalten; ein geöffnetes Stacking-Projekt schaltet auf Nacht. Auch **Verläufe je Foto** ist verborgen, und JPEG- und Handyfotos bekommen bei ihrer ersten Vorschau **Automatische Belichtung** (wählen Sie daneben **bei der ersten Vorschau** ab, um sie wie aufgenommen zu lassen). |
 | **Einfach** | Lässt die erweiterten Regler weg. Ohne es hat jeder Schritt einen zugeklappten Abschnitt **Erweitert ▸** mit den selten gebrauchten Einstellungen: RAW-Lesen und Zuordnungsparameter (Panorama), die Stacking-Optionen außer Komposition und Himmelsregion, der Zuschnitt in Zahlen und die Kurven (Nachbearbeitung), die Kamerafahrt (Zeitraffer). Ausgeblendete Werte wirken weiter. Im Tab Panorama lässt er auch die Gruppen der Vorbearbeitung, **✐ Quellbild-Masken**, **Verschiebungen zurücksetzen**, **Verläufe je Foto** und **Brennweite (× auto)** weg (jedes kommt zurück, solange es benutzt wird), und im Nachtmodus streckt er die erste Vorschau von selbst. |
-| **Aussehen ▾** | **☾ Dunkel**e Farben und das **◆ Modern**e Aussehen (rundere, luftigere Bedienelemente). |
+| **Aussehen ▾** | **☾ Dunkel**e Farben und das **◆ Modern**e Aussehen (rundere, luftigere Bedienelemente). **Farben der Markierungen**: die Farbe der Horizontlinie, der Schlüsselpunkte und Sterne, der zugeordneten Punkte, des ausgewählten Fotos, des Zuschnittrahmens, des Himmelsgitters und der Satellitenspuren, je 8 zur Wahl: 5 helle für den Nachthimmel, 3 dunkle für helle, überbelichtete Bilder (eine grüne Linie ist auf grünem Polarlicht oder Gras schwer zu sehen); **↺ Wie zuvor** setzt sie zurück. |
 | **Rundgang ▾** | Der kurze Rundgang durch den angezeigten Reiter und das Willkommensfenster. |
 | **Sprache** | Englisch, Tschechisch, Deutsch, Spanisch, Französisch oder Polnisch; wechselt sofort. Das Prozessprotokoll des Stackings bleibt englisch. |
 | **? Hilfe** (F1) | Dieses Handbuch, mit Inhalt, Suche, Links und Zurück. F1 öffnet das Kapitel des angezeigten Reiters. |
@@ -459,6 +460,18 @@ Es beruht auf allen auf den Fotos identifizierten Sternen und folgt daher
 Projektion, Neigung und Rollen des Panoramas; wo sich der Himmel zwischen den
 Aufnahmen gedreht hat, ist es ungefähr (die Ecke der Ansicht nennt die
 Genauigkeit). Es wird nur in der Ansicht gezeichnet, nicht gespeichert.
+
+Das **▾** daneben wählt, was das Gitter zeigt: das **RA-/Dec-Gitter**, ein
+**Höhe-/Azimut-Gitter** (Kreise alle 10° vom Horizont aufwärts, die Richtungen
+N, NO, O … und die Azimutlinien bis 5° unter den Horizont; richten Sie zuerst
+den Horizont aus, die Höhen werden von ihm aus gezählt), die
+**Sternbildlinien** zwischen ihren Hauptsternen, die **Namen der Sternbilder**,
+die **Grenzen der Sternbilder** (westliche Sternbilder, aus KStars) und die
+**Namen von Sternen und Objekten**; mit **Katalognamen** heißen sie
+α Persei, M31 und NGC 869 statt Mirfak, Andromedagalaxie und h-Persei-Haufen. Über dem Vordergrund (Bäume, Hügel,
+Gebäude) wird das Gitter nicht gezeichnet; **Auch über dem Vordergrund**
+zeichnet es überall. Die Farben des Gitters, des Höhe-/Azimut-Gitters und der
+Sternbilder stellen Sie unter **Aussehen ▾ → Farben der Markierungen** ein.
 
 **Himmelskoordinaten in FITS.** Ein als FITS gespeichertes Panorama (mit
 Bildern, die im Sternkatalog gefunden wurden) enthält auch die
@@ -992,6 +1005,7 @@ Platz speichern. Auch Master (Dark, Bias, Flat) werden nicht gespeichert.
 | **Aussortieren** | Lässt Aufnahmen weg, die deutlich schlechter als die typische sind: Wolken oder Tau (schwächere Sterne), wenige Sterne, unscharfe oder längliche Sterne (Fokus, Wind, angestoßenes Stativ). |
 | **RAW-Konvertierung** | Weißabgleich (Kamera, Bilddurchschnitt, Tageslicht), Demosaicing (Vorgabe AHD; DHT oder AAHD haben bei hoher ISO oft weniger Farbrauschen) und **halbe Größe** (4× weniger Pixel, viel schneller). **EXIF-Ausrichtung ignorieren** stackt die Bilder so, wie der Sensor sie aufgenommen hat, statt sie nach der Marke des Basisbilds aufzurichten: nur für einen Satz mit falschen oder gemischten Marken (z. B. Kamera senkrecht nach oben) und vor dem Zeichnen einer Himmelsregion. |
 | **Dynamisches Rauschen mindern** | Findet und entfernt Hotpixel auch ohne Dunkelbilder. |
+| **Hotpixel entfernen** | Unter der Liste der Light-Bilder, nur solange keine Darks geladen sind (standardmäßig an). Eine Notlösung für Bilder ohne Darks, Bias und Flats: Das Ausrichten macht aus jedem Hotpixel einen kurzen farbigen Strich. Was in den meisten Bildern an derselben Stelle heraussticht (die Sterne wandern dazwischen), wird vor dem Stacken aus jedem Bild entfernt; das Protokoll nennt die Anzahl. Mit Darks ist es nicht nötig und wird nicht verwendet. `panocli stack --no-hot-pixels` schaltet es aus. |
 | **Verzeichnungseffekte mindern** | Korrigiert Objektivverzeichnung, die in den Ecken langer Serien kurze Spuren hinterlässt: **Objektiv**, **Komplex** (Ultraweitwinkel, Refraktion am Horizont) oder **Auto**. |
 | **4 Pixel zusammenfassen** | Addiert 2×2 Pixel: heller und rauschärmer, halbe Breite und Höhe. |
 | **Zeitraffer** | Stackt jeweils N aufeinanderfolgende Aufnahmen zu einer; ergibt eine nummerierte Folge rauscharmer Bilder in einem Ordner neben der Ausgabe. |
@@ -1759,3 +1773,40 @@ Quellcode (um das Programm selbst zu bauen):
 | `src/bin/` | Die Programme: `panostitch` (das Fenster), `panocli` und `panostack`. |
 | `tests/` | Tests: Stacken mit künstlichen Nachtszenen, Zusammenfügen, Nachbearbeitung, Dateiformate, die Tabs des Fensters (auch wie von einem Benutzer angeklickt) und die Kommandozeile. Ausführen mit `cargo test --release`. |
 | `examples/scripted.rs` | Das Zusammenfügen aus eigenem Rust-Code verwenden. |
+
+---
+
+## 17. Häufige Fragen
+
+**Ist es kostenlos? Schickt es meine Fotos irgendwohin?**
+Es ist kostenlos und quelloffen (GNU GPL 3 oder neuer): ohne Konto, ohne Werbung, ohne Abo. Es verbindet sich nie mit dem Internet; Ihre Fotos bleiben auf Ihrem Computer.
+
+**Windows oder macOS warnt beim Start.**
+Die Downloads sind noch nicht signiert (Signaturzertifikate kosten Geld). Die Warnung betrifft die fehlende Signatur, nicht etwas, das im Programm gefunden wurde. Wie Sie es trotzdem starten: [Programm starten](#12-programm-starten).
+
+**Wo ist der Tab Sterne stacken (oder die Astrometrie, FITS)?**
+Im Modus **☀ Tag** sind die Werkzeuge für den Nachthimmel ausgeblendet. Klicken Sie oben rechts auf **★ Nacht**. Das Ausblenden ändert keine Einstellung.
+
+**Mein Ergebnis ist schwarz, grau oder flau.**
+Nachtfotos und Astro-Aufnahmen sind *linear*: das Licht, wie es gemessen wurde, und das sieht dunkel aus, bis es gestreckt wird. Klicken Sie auf **Automatisch strecken** (im Tab Panorama auch **Automatische Belichtung**). Eine Datei, gespeichert als **Linear (zur Bearbeitung)** (FITS, XISF, TIFF), sieht in gewöhnlichen Bildbetrachtern dunkel aus; das ist normal, sie ist für die Weiterbearbeitung gedacht. Für ein Bild zum Ansehen speichern Sie **Gestreckt (zum Ansehen)** oder JPEG / PNG. **Ansicht** → **Wie gespeichert** zeigt, was die Datei enthalten wird; siehe [Speichern](#13-speichern).
+
+**Einige Fotos bleiben UNLINKED.**
+Prüfen Sie, ob sich jedes wirklich mit einem Nachbarn überlappt (um ein Drittel oder mehr). Fotos aus der Hand oder vom Handy: Wählen Sie die Vorgabe **aus der Hand / Handy / innen** und dann erneut **Zuordnen**. Bilder nur mit Himmel brauchen die RAW-Dateien und **alle Paare**: Dann werden sie anhand ihrer Sterne zugeordnet. Boden nahe der Kamera verschiebt sich zwischen den Aufnahmen (Parallaxe) und passt womöglich gar nicht. Mehr unter [Fehlerbehebung](#14-fehlerbehebung); als letzter Ausweg **nicht verbundene Bilder zeigen** einschalten und die Bilder mit **Strg+Ziehen** platzieren.
+
+**Mein Stack zeigt kleine farbige Striche oder Punkte.**
+Hotpixel des Sensors: Das Ausrichten der Bilder an den Sternen zieht jedes zu einem kurzen roten, grünen oder blauen Strich. Am besten nehmen Sie Darks auf (gleiche Belichtung, ISO und Temperatur, mit Objektivdeckel) und fügen sie hinzu. Ohne Darks entfernt sie **Hotpixel entfernen** (Sterne stacken, unter den Light-Bildern).
+
+**Es ist langsam oder der Speicher reicht nicht.**
+Schalten Sie vor dem Laden **halbe Größe** ein (Panorama: **Erweitert** in der linken Spalte; Sterne stacken: **Halbe Größe**): 4× schneller, ein Viertel des Speichers. Im Tab Panorama werden RAW-Dateien zum Speichern erneut in voller Größe gelesen. Braucht das Speichern mehr Speicher als frei ist, nennt die Meldung die passende **Ausgabegröße**.
+
+**Die RAW-Dateien meiner Kamera werden nicht gelesen oder sind gedreht.**
+Versuchen Sie einen anderen Konverter unter **RAW über**; für eine Kamera, die der eingebaute Decoder nicht kennt, installieren Sie LibRaw und wählen **libraw**. Falsch gedrehte Fotos (senkrecht nach oben aufgenommen, gemischte Ausrichtungs-Tags): **EXIF-Ausrichtung ignorieren**. Siehe [RAW-Dateien](#11-raw-dateien).
+
+**In welchem Format soll ich speichern?**
+Zum Teilen oder Drucken: JPEG (klein) oder 16-Bit-TIFF (beste Qualität). Zur Weiterbearbeitung im Tab Nachbearbeitung, in Siril oder PixInsight: FITS oder XISF, **Linear (zur Bearbeitung)**. Siehe [Speichern](#13-speichern).
+
+**Geht es auch ohne Fenster?**
+Ja: `panocli` erledigt im Terminal, was die Tabs tun (`panocli --help`), und `panocli run` führt ein im Fenster gespeichertes Projekt erneut aus, etwa mit anderen Fotos. Siehe [Verwendung ohne Fenster](#15-verwendung-ohne-fenster).
+
+**Etwas funktioniert nicht, oder Sie haben eine Idee?**
+Melden Sie es auf der [Issue-Seite](https://github.com/AstroGibbon363/panostitch/issues): was Sie getan haben, was passiert ist, die PanoStitch-Version und Ihr System. Screenshots helfen; wenn sich das Programm geschlossen hat, hängen Sie `crash.log` an (siehe [Fehlerbehebung](#14-fehlerbehebung)). Ein kostenloses GitHub-Konto ist nötig.

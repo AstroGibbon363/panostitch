@@ -169,6 +169,10 @@ pub struct StackConfig {
     pub auto_brightness: bool,
     pub hdr: bool,
     pub dynamic_noise: bool,
+    /// Take out the sensor's hot pixels: what sticks out at the same place in
+    /// at least half of the frames (stars move between them), before stacking.
+    /// Without darks, aligned frames turn each hot pixel into a short streak.
+    pub hot_pixels: bool,
     pub merge4: bool,
     pub color_space: ColorSpace,
     pub tone: Tone,
@@ -353,6 +357,7 @@ impl Default for StackConfig {
             auto_brightness: true,
             hdr: false,
             dynamic_noise: false,
+            hot_pixels: true,
             merge4: false,
             color_space: ColorSpace::Srgb,
             tone: Tone::SrgbCurve,
@@ -737,6 +742,39 @@ impl FrameStore {
         }
         [crate::image::h2f(s[i]), crate::image::h2f(s[i + 1]), crate::image::h2f(s[i + 2])]
     }
+    /// Take hot pixels (y · w + x) out of frame `k`: each with its 3 × 3 block
+    /// (demosaicing spreads it) replaced by the median of the ring two pixels
+    /// away, per colour. From any thread, one thread per frame (as `store_shared`).
+    pub fn fix_hot(&self, k: usize, hot: &[u32]) {
+        let (w, h, ch) = (self.w, self.h, self.ch);
+        assert!(k < self.k);
+        let off = k * h * w * ch;
+        // SAFETY: the range of frame k lies inside the buffer and only this thread writes it.
+        let frame = unsafe { std::slice::from_raw_parts_mut(self.ptr.add(off), h * w * ch) };
+        for &p in hot {
+            let (y, x) = (p as usize / w.max(1), p as usize % w.max(1));
+            if y < 2 || x < 2 || y + 2 >= h || x + 2 >= w {
+                continue;
+            }
+            for c in 0..ch {
+                let mut ring: Vec<f32> = Vec::with_capacity(16);
+                for yy in y - 2..=y + 2 {
+                    for xx in x - 2..=x + 2 {
+                        if yy.abs_diff(y) == 2 || xx.abs_diff(x) == 2 {
+                            ring.push(crate::image::h2f(frame[(yy * w + xx) * ch + c]));
+                        }
+                    }
+                }
+                let m = crate::image::f2h(crate::image::median(&mut ring));
+                for yy in y - 1..=y + 1 {
+                    for xx in x - 1..=x + 1 {
+                        frame[(yy * w + xx) * ch + c] = m;
+                    }
+                }
+            }
+        }
+    }
+
     /// Store `img` as frame `k`.
     pub fn store(&mut self, k: usize, img: &Img) {
         self.store_shared(k, img);

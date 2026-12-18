@@ -48,6 +48,7 @@ jest też w programie pod **? Pomoc** (F1).
 14. [Rozwiązywanie problemów](#14-rozwiązywanie-problemów)
 15. [Użycie bez okna](#15-użycie-bez-okna)
 16. [Pliki](#16-pliki)
+17. [Częste pytania](#17-częste-pytania)
 
 ---
 
@@ -134,7 +135,7 @@ punktem wyjścia każdej klatki timelapse.
 |---|---|
 | **☀ Dzień / ★ Noc** | **Dzień** pokazuje tylko to, czego potrzebują zdjęcia dzienne (krajobrazy, miasta, wnętrza, dzienne timelapse), i ukrywa narzędzia do nocnego nieba: kartę Stackowanie gwiazd, astrometrię (plate solving) i siatkę nieba, tryby wyświetlania, rozciąganie danych liniowych, neutralne tło, zmniejszanie gwiazd, FITS / XISF i zapis liniowy. **Noc** pokazuje wszystko. Ukrycie nie zmienia żadnego ustawienia: to, co ukryte, działa dalej tak, jak ustawiono, a wiersz pod kontrolkami wymienia takie używane ustawienia (**★ Pokaż (Noc)** przełącza). Zdjęcia nocnego nieba otwarte w trybie Dzień proponują przełączenie; otwarcie projektu stackowania przełącza na Noc. Ukryte jest też **Gradienty w każdym zdjęciu**, a zdjęcia JPEG i z telefonu dostają **Automatyczna ekspozycja** przy pierwszym podglądzie (odznacz obok **przy pierwszym podglądzie**, by zostawić je takie, jak zrobione). |
 | **Prosty** | Pomija zaawansowane kontrolki. Bez niego każdy krok ma zwiniętą sekcję **Zaawansowane ▸** z rzadko potrzebnymi ustawieniami: odczyt RAW i parametry dopasowania (Panorama), opcje stackowania poza kompozycją i obszarem nieba, kadrowanie w liczbach i krzywe (Obróbka), ruch kamery (Timelapse). Ukryte wartości dalej działają. Na karcie Panorama pomija też grupy wstępnej edycji, **✐ Maski zdjęć**, **Resetuj przesunięcia**, **Gradienty w każdym zdjęciu** i **Ogniskowa (× auto)** (każde wraca, gdy jest używane), a w trybie Nocnym sam rozciąga pierwszy podgląd. |
-| **Wygląd ▾** | **☾ Ciemny**: ciemne kolory; **◆ Nowoczesny**: bardziej zaokrąglone, przestronniejsze kontrolki. |
+| **Wygląd ▾** | **☾ Ciemny**: ciemne kolory; **◆ Nowoczesny**: bardziej zaokrąglone, przestronniejsze kontrolki. **Kolory oznaczeń**: kolor linii horyzontu, punktów kluczowych i gwiazd, dopasowanych punktów, zaznaczonego zdjęcia, ramki kadrowania, siatki nieba i śladów satelitów, po 8 do wyboru: 5 jasnych do nocnego nieba, 3 ciemne do jasnych, prześwietlonych zdjęć (zieloną linię słabo widać na zielonej zorzy lub trawie); **↺ Jak były** je przywraca. |
 | **Przewodnik ▾** | Krótki przewodnik po pokazanej karcie i okno powitalne. |
 | **Język** | Angielski, czeski, niemiecki, hiszpański, francuski lub polski; zmienia się od razu. Dziennik procesu stackowania zostaje po angielsku. |
 | **? Pomoc** (F1) | Ten podręcznik, ze spisem treści, wyszukiwaniem, linkami i Wstecz. F1 otwiera rozdział pokazanej karty. |
@@ -442,6 +443,18 @@ pokazuje niebo). Opiera się na wszystkich gwiazdach zidentyfikowanych na
 zdjęciach, więc podąża za odwzorowaniem, pochyleniem i przechyłem panoramy;
 tam, gdzie niebo obróciło się między ujęciami, jest przybliżona (róg podglądu
 podaje dokładność). Jest rysowana tylko w podglądzie, nie zapisuje się.
+
+**▾** obok wybiera, co pokazuje siatka: **Siatka RA / Dec**, **Siatka
+wysokość / azymut** (okręgi co 10° od horyzontu w górę, kierunki N, NE, E …
+i linie azymutu do 5° pod horyzontem; najpierw wyrównaj horyzont, wysokości
+liczone są od niego), **Linie gwiazdozbiorów** między ich głównymi gwiazdami,
+**Nazwy gwiazdozbiorów**, **Granice gwiazdozbiorów** (gwiazdozbiory zachodnie,
+z KStars) oraz **Nazwy gwiazd i obiektów**;
+z **Nazwami katalogowymi** zamiast Mirfak, Galaktyki Andromedy i gromady
+h Persei pojawia się α Persei, M31 i NGC 869. Siatka nie jest rysowana na
+pierwszym planie (drzewa, wzgórza, budynki); **Także na pierwszym planie**
+rysuje ją wszędzie. Kolory siatki, siatki wysokość / azymut i gwiazdozbiorów
+ustawia się w **Wygląd ▾ → Kolory oznaczeń**.
 
 **Współrzędne nieba w FITS.** Panorama zapisana jako FITS (ze zdjęciami
 znalezionymi w katalogu gwiazd) zawiera też współrzędne niebieskie każdego
@@ -951,6 +964,7 @@ zapisywane.
 | **Odrzucanie klatek** | Pomija klatki wyraźnie gorsze od typowej: chmury lub rosa (słabsze gwiazdy), mało gwiazd, rozmyte lub wydłużone gwiazdy (ostrość, wiatr, potrącony statyw). |
 | **Konwersja RAW** | Balans bieli (z aparatu, średnia obrazu, światło dzienne), demozaikowanie (domyślnie AHD; DHT lub AAHD często dają mniej szumu kolorowego przy wysokim ISO) i **Połowa rozmiaru** (4× mniej pikseli, dużo szybciej). **Ignoruj orientację EXIF** składa klatki tak, jak zapisała je matryca, zamiast obracać je według znacznika klatki bazowej: tylko dla zestawu ze złymi lub mieszanymi znacznikami (np. aparat skierowany prosto w górę), i przed narysowaniem obszaru nieba. |
 | **Redukuj szum dynamiczny** | Znajduje i usuwa gorące piksele bez darków. |
+| **Usuń gorące piksele** | Pod listą klatek light, tylko dopóki nie wczytano darków (domyślnie włączone). Rozwiązanie awaryjne dla klatek bez darków, biasów i flatów: wyrównanie klatek zamienia każdy gorący piksel w krótką kolorową kreskę. To, co odstaje w tym samym miejscu na większości klatek (gwiazdy przesuwają się między nimi), zostaje usunięte z każdej klatki przed składaniem; dziennik podaje ile. Z darkami nie jest to potrzebne i nie jest używane. `panocli stack --no-hot-pixels` to wyłącza. |
 | **Redukuj efekty dystorsji** | Koryguje dystorsję obiektywu, która zostawia krótkie ślady w rogach długich serii: **Obiektyw**, **Złożona** (ultraszerokie kąty, refrakcja przy horyzoncie) lub **Auto**. |
 | **Połącz 4 piksele** | Sumuje piksele 2×2: jaśniej i mniej szumu, połowa szerokości i wysokości. |
 | **Timelapse** | Stackuje każde N kolejnych klatek w jedną, dając numerowaną sekwencję klatek o niskim szumie w folderze obok wyniku. |
@@ -1697,3 +1711,40 @@ Kod źródłowy (by samemu zbudować program):
 | `src/bin/` | Programy: `panostitch` (okno), `panocli` i `panostack`. |
 | `tests/` | Testy: stackowanie na syntetycznych scenach nocnych, łączenie, obróbka, formaty plików, karty okna (także klikane tak jak przez użytkownika) i wiersz poleceń. Uruchom je przez `cargo test --release`. |
 | `examples/scripted.rs` | Używanie łączenia z własnego kodu w Rust. |
+
+---
+
+## 17. Częste pytania
+
+**Czy jest darmowy? Czy wysyła gdzieś moje zdjęcia?**
+Jest darmowy i otwarty (GNU GPL 3 lub nowsza): bez konta, bez reklam, bez subskrypcji. Nigdy nie łączy się z internetem; zdjęcia zostają na twoim komputerze.
+
+**Windows lub macOS ostrzega przy uruchamianiu.**
+Pliki do pobrania nie są jeszcze podpisane (certyfikaty podpisu kosztują). Ostrzeżenie dotyczy braku podpisu, a nie czegoś znalezionego w programie. Jak mimo to go uruchomić: [Uruchamianie programu](#12-uruchamianie-programu).
+
+**Gdzie jest karta Stackowanie gwiazd (albo astrometria, FITS)?**
+W trybie **☀ Dzień** narzędzia do nocnego nieba są ukryte. Kliknij **★ Noc** w prawym górnym rogu. Ukrycie nie zmienia żadnego ustawienia.
+
+**Wynik jest czarny, szary albo mdły.**
+Zdjęcia nocne i klatki astronomiczne są *liniowe*: światło takie, jak zostało zmierzone, które wygląda ciemno, dopóki się go nie rozciągnie. Kliknij **Automatyczne rozciągnięcie** (w karcie Panorama także **Automatyczna ekspozycja**). Plik zapisany jako **Liniowy (do obróbki)** (FITS, XISF, TIFF) wygląda ciemno w zwykłych przeglądarkach; to normalne, jest przeznaczony do dalszej obróbki. Obraz do oglądania zapisz jako **Rozciągnięty (do oglądania)** albo JPEG / PNG. **Widok** → **Jak zostanie zapisany** pokazuje, co znajdzie się w pliku; zobacz [Zapisywanie](#13-zapisywanie).
+
+**Niektóre zdjęcia zostają UNLINKED.**
+Sprawdź, czy każde naprawdę zachodzi na sąsiednie (o jedną trzecią lub więcej). Zdjęcia z ręki lub z telefonu: wybierz ustawienie **z ręki / telefon / wnętrza** i ponownie **Dopasuj**. Klatki z samym niebem potrzebują plików RAW i **wszystkie pary**: wtedy są dopasowywane po gwiazdach. Ziemia blisko aparatu przesuwa się między ujęciami (paralaksa) i może się wcale nie dopasować. Więcej w [Rozwiązywaniu problemów](#14-rozwiązywanie-problemów); w ostateczności włącz **pokaż niepołączone zdjęcia** i umieść je przez **Ctrl+przeciągnij**.
+
+**Na stacku są małe kolorowe kreski lub kropki.**
+Gorące piksele matrycy: wyrównanie klatek do gwiazd rozciąga każdy w krótką czerwoną, zieloną lub niebieską kreskę. Najlepiej zrób darki (ta sama ekspozycja, ISO i temperatura, z zakrytym obiektywem) i dodaj je. Bez darków usuwa je **Usuń gorące piksele** (Stackowanie gwiazd, pod klatkami light).
+
+**Działa wolno albo brakuje pamięci.**
+Przed wczytaniem włącz **RAW w połowie rozmiaru** (Panorama: **Zaawansowane** w lewej kolumnie; Stackowanie gwiazd: **Połowa rozmiaru**): 4× szybciej, ćwierć pamięci. W karcie Panorama pliki RAW są do zapisu wczytywane ponownie w pełnym rozmiarze. Gdy zapis potrzebuje więcej pamięci, niż jest wolnej, komunikat podaje, który **Rozmiar wyniku** się zmieści.
+
+**Pliki RAW z mojego aparatu się nie wczytują albo są obrócone.**
+Spróbuj innego konwertera w **RAW przez**; dla aparatu, którego wbudowany dekoder nie zna, zainstaluj LibRaw i wybierz **libraw**. Zdjęcia obrócone źle (robione pionowo w górę, pomieszane znaczniki orientacji): **Ignoruj orientację EXIF**. Zobacz [Pliki RAW](#11-pliki-raw).
+
+**W jakim formacie zapisać?**
+Do udostępnienia lub druku: JPEG (mały) albo 16-bitowy TIFF (najlepsza jakość). Do dalszej obróbki w karcie Obróbka, Sirilu lub PixInsighcie: FITS albo XISF, **Liniowy (do obróbki)**. Zobacz [Zapisywanie](#13-zapisywanie).
+
+**Czy da się go używać bez okna?**
+Tak: `panocli` robi z terminala to, co karty (`panocli --help`), a `panocli run` ponownie uruchamia projekt zapisany w oknie, np. na innych zdjęciach. Zobacz [Użycie bez okna](#15-użycie-bez-okna).
+
+**Coś nie działa albo masz pomysł?**
+Zgłoś to na [stronie zgłoszeń (issues)](https://github.com/AstroGibbon363/panostitch/issues): co zrobiłeś, co się stało, wersję PanoStitch i swój system. Zrzuty ekranu pomagają; jeśli program się zamknął, dołącz `crash.log` (zobacz [Rozwiązywanie problemów](#14-rozwiązywanie-problemów)). Potrzebne jest darmowe konto GitHub.

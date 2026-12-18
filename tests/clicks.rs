@@ -387,6 +387,8 @@ fn narrowband_stacking_by_clicks() {
 
     w.combo("choose…", "Narrowband / mono (telescope)");
     assert!(w.app.stack.t_status().starts_with("Preset"), "{}", w.app.stack.t_status());
+    // With darks the hot-pixel switch is not offered: the darks do that.
+    assert!(!w.shows("Take out hot pixels"), "{}", w.dump());
     // Where to save: the path is typed in the real window.
     w.app.stack.t_cfg().output = dir.path().join("nebula.fits").to_string_lossy().to_string();
     w.frames(2);
@@ -914,6 +916,29 @@ fn pre_edits_by_clicks() {
     assert_eq!(w2.app.stitch.t_pre_pending(), 0);
 }
 
+/// The colours of the marks, from Appearance ▾: a swatch clicked changes the
+/// colour the horizon is drawn in, and ↺ As they were takes it back.
+#[test]
+fn mark_colours_by_clicks() {
+    use panostitch::gui::{mark, Mark, MARK_COLOURS};
+    let mut w = W::new(vec![]);
+    assert_eq!(mark(Mark::Horizon), MARK_COLOURS[0].1);
+    // The top bar sits at the window's very edge: click it where it is.
+    for b in ["Appearance ▾", "Colours of the marks"] {
+        let r = w.find_button(b).unwrap_or_else(|| panic!("no {b}:\n{}", w.dump()));
+        w.click(r.center());
+    }
+    let r = w.nodes.iter().find(|(_, n)| n.label() == Some("Horizon line: Dark blue")).and_then(|(_, n)| rect_of(n));
+    let r = r.unwrap_or_else(|| panic!("no swatch:\n{}", w.dump()));
+    w.click(r.center());
+    w.frames(2);
+    assert_eq!(mark(Mark::Horizon), MARK_COLOURS[6].1, "the horizon colour did not change");
+    assert_eq!(mark(Mark::Crop), MARK_COLOURS[1].1, "another mark changed too");
+    w.button("↺ As they were");
+    w.frames(2);
+    assert_eq!(mark(Mark::Horizon), MARK_COLOURS[0].1);
+}
+
 /// Even out (issue #8): photos of one scene with different exposure and
 /// white balance (a phone) are evened out by themselves after matching,
 /// brightness and colour; ↺ As shot takes it back, Even out redoes it, and
@@ -1004,6 +1029,17 @@ fn satellite_trails_by_clicks() {
     let sky = |seed: u64, trail: bool| {
         let mut rng = ChaCha8Rng::seed_from_u64(seed);
         let noise: Vec<f32> = (0..h * w).map(|_| rng.gen_range(-0.02f32..0.02)).collect();
+        // Stars: trails are looked for only where there are stars (never on the foreground).
+        let mut stars = vec![0f32; h * w];
+        for _ in 0..2000 {
+            let (sy, sx) = (rng.gen_range(3..h - 3), rng.gen_range(3..w - 3));
+            let a = if (sy as i64 - 190).abs() < 6 && (sx as i64 - 300).abs() < 6 { 0.0 } else { rng.gen_range(0.1f32..0.5) };
+            for dy in -2i64..=2 {
+                for dx in -2i64..=2 {
+                    stars[(sy as i64 + dy) as usize * w + (sx as i64 + dx) as usize] += a * (-((dy * dy + dx * dx) as f32) / 1.2).exp();
+                }
+            }
+        }
         Img::from_fn(h, w, |y, x| {
             let (xf, yf) = (x as f64 + 0.5, y as f64 + 0.5);
             // (50, 80) → (550, 300), 3 px wide.
@@ -1012,7 +1048,7 @@ fn satellite_trails_by_clicks() {
             let t = ((xf - 50.0) * dx + (yf - 80.0) * dy) / l;
             let d = (-(xf - 50.0) * dy + (yf - 80.0) * dx) / l;
             let tr = if trail && (0.0..=l).contains(&t) { 0.08 * (-(d * d) / 2.0).exp() as f32 } else { 0.0 };
-            let v = 0.1 + noise[y * w + x] + tr;
+            let v = 0.1 + noise[y * w + x] + stars[y * w + x] + tr;
             [v, v, v]
         })
     };

@@ -663,6 +663,51 @@ fn sky_alignment_moves_only_the_stars() {
 }
 
 #[test]
+fn turned_sky_shows_each_star_once() {
+    // Two photos of the same stars; the second one's sky map calls the left
+    // half ground (a safety margin near trees, a misjudged frame). There the
+    // first photo shows the stars turned to the common moment; the second
+    // one's stars, where they were at its own moment, must not be added: each
+    // star once (the doubled Andromeda of the Konice panorama).
+    let (h, w) = (200usize, 300usize);
+    let mut img = Img::from_fn(h, w, |_, j| { let v = 0.2 + 0.3 * j as f32 / w as f32; [v, v, v] });
+    for k in 0..40 {
+        let (y, x) = (10 + (k * 37) % 180, 10 + (k * 53) % 280);
+        for (dy, dx) in (0..3).flat_map(|a| (0..3).map(move |b| (a, b))) {
+            img.px[(y + dy) * w + x + dx] = [1.0; 3];
+        }
+    }
+    let c = [(w as f64 + 1.0) / 2.0, (h as f64 + 1.0) / 2.0];
+    let cp = st::ComposeParams { projection: st::Projection::Rectilinear, f: 500.0, c, blend: st::Blend::Average, ..Default::default() };
+    let id = st::M3::identity();
+    let box_ = st::bounds(&[st::outline(&id, h, w, cp.projection, cp.f, c, cp.lens(0), 24)]);
+    let (plain, _) = st::compose(&[&img], &[id], box_, &cp, &[1.0], &[1.0], &[(h, w)], false);
+    let shift = st::translation(8.0, 0.0);
+    let bg = blur(&panostitch::image::resize(&img, 1.0 / 16.0), 1.0);
+    let open = st::SkyMap { open: Bits { w: w / 4, h: h / 4, v: vec![true; (w / 4) * (h / 4)] }, bg: bg.clone() };
+    let half = st::SkyMap { open: Bits::from_fn(h / 4, w / 4, |_, x| x >= w / 8), bg };
+    let sky = st::SkyAlign { g: vec![Some(shift), Some(shift)], maps: vec![Some(std::sync::Arc::new(open)), Some(std::sync::Arc::new(half))] };
+    let cp2 = st::ComposeParams { sky: Some(std::sync::Arc::new(sky)), ..cp };
+    let (two, _) = st::compose(&[&img, &img], &[id, id], box_, &cp2, &[1.0, 1.0], &[1.0, 1.0], &[(h, w), (h, w)], false);
+    let stars: Vec<(usize, usize)> = (0..plain.h * plain.w).filter(|&k| luminance(plain.px[k]) > 0.9).map(|k| (k / plain.w, k % plain.w)).collect();
+    let left: Vec<&(usize, usize)> = stars.iter().filter(|p| p.1 + 12 < plain.w / 2 && p.1 > 12).collect();
+    assert!(left.len() > 20, "{} star pixels on the left", left.len());
+    let (mut moved, mut ghosts) = (0, 0);
+    for &&(y, x) in &left {
+        // Turned: the star 8 px to the right at full strength …
+        if luminance(two.at(y, x + 8)) > 0.9 {
+            moved += 1;
+        }
+        // … and nothing left where it was (unless another star is there).
+        if luminance(two.at(y, x)) > 0.4 && luminance(plain.at(y, x.saturating_sub(8))) < 0.9 {
+            ghosts += 1;
+        }
+    }
+    assert!(moved as f64 > 0.95 * left.len() as f64, "{moved} of {} star pixels turned", left.len());
+    assert_eq!(ghosts, 0, "stars shown twice");
+}
+
+#[test]
 fn capture_times_and_zoom_groups() {
     let t = |s: &str| io::raw::exif_seconds(s).unwrap();
     assert_eq!(t("2026:11:14 22:08:30") - t("2026:11:14 21:08:30"), 3600.0);
@@ -1314,6 +1359,11 @@ fn sky_grid_mapping_and_names() {
     assert!((ra - 279.23).abs() < 0.1 && (dec - 38.78).abs() < 0.1, "Vega at {ra}, {dec}");
     let m31 = l.iter().find(|x| x.name.starts_with("M31 ")).expect("M31");
     assert!(m31.size > 2.0, "M31 {}°", m31.size);
+    // Catalogue names next to the proper ones; every label has one.
+    assert_eq!((vega.cat.as_str(), m31.cat.as_str()), ("α Lyrae", "M31"));
+    assert_eq!(l.iter().find(|x| x.name == "Mirfak").map(|x| x.cat.as_str()), Some("α Persei"));
+    assert_eq!(l.iter().find(|x| x.name == "h Persei Cluster").map(|x| x.cat.as_str()), Some("NGC 869"));
+    assert!(l.iter().all(|x| !x.cat.is_empty()));
     // The rotation from pairs of sky and panorama directions, with a little noise.
     let r = rot([0.2, 0.9, -0.4], 73.0);
     let mut rng = ChaCha8Rng::seed_from_u64(3);
@@ -2083,7 +2133,7 @@ fn satellite_trails_found_and_removed() {
     let corr = blur(&white, 0.8);
     let k = 0.01 / (corr.px.iter().map(|v| (v * v) as f64).sum::<f64>() / corr.px.len() as f64).sqrt() as f32;
     let horizon = 750.0;
-    let stars: Vec<(f64, f64, f32)> = (0..400).map(|_| (rng.gen_range(0.0..w as f64), rng.gen_range(0.0..horizon), rng.gen_range(0.03..0.4))).collect();
+    let stars: Vec<(f64, f64, f32)> = (0..1200).map(|_| (rng.gen_range(0.0..w as f64), rng.gen_range(0.0..horizon), rng.gen_range(0.03..0.4))).collect();
     // The trail: (200, 150) → (1300, 500), 1.2 × the noise, about 3 px wide.
     let (a, b) = ([200.0, 150.0], [1300.0, 500.0]);
     let len = ((b[0] - a[0]) as f64).hypot(b[1] - a[1]);
@@ -2232,4 +2282,56 @@ fn pre_edit_changed_in_memory_as_read_again() {
     assert!(reedit(&bright.apply(&orig, false), &bright, &PreEdit::default(), false).is_none());
     // Hot pixels switched: read again.
     assert!(reedit(&orig, &PreEdit::default(), &PreEdit { hot: true, ..Default::default() }, false).is_none());
+}
+
+#[test]
+fn hot_pixels_taken_out_without_darks() {
+    // Stars turning ~2.4 px per frame over a sensor with fixed, debayered-looking hot pixels:
+    // aligned, each hot pixel becomes a short streak unless it is taken out first.
+    let sc = scene(300, 3);
+    let spots: Vec<(usize, usize)> = (0..40).map(|i| (12 + (i * 37) % 120, 20 + (i * 53) % 380)).collect();
+    let imgs: Vec<Img> = (0..8)
+        .map(|k| {
+            let mut img = frame(&sc, k, 0.004, 0.0, 300 + k as u64, 1.0, 1.1);
+            for &(y, x) in &spots {
+                for dy in 0..3 {
+                    for dx in 0..3 {
+                        // A bright centre with a coloured fringe, like a hot pixel after demosaicing.
+                        let p = &mut img[(y + dy - 1, x + dx - 1)];
+                        if dy == 1 && dx == 1 {
+                            p.iter_mut().for_each(|v| *v += 0.5);
+                        } else {
+                            p[(dy + dx) % 3] += 0.2;
+                        }
+                    }
+                }
+            }
+            img
+        })
+        .collect();
+    let stacked = |on: bool| {
+        let (mut cfg, lookup, _dir) = memstack(imgs.clone());
+        cfg.hot_pixels = on;
+        let r = run(&cfg, &lookup);
+        (r.linear, r.log)
+    };
+    let (off, _) = stacked(false);
+    let (on, log) = stacked(true);
+    assert!(log.iter().any(|l| l.contains("hot pixels taken out")), "{log:?}");
+    // The streaks' light near the spots (the sky's top part, no ground): the excess over the median.
+    let excess = |img: &Img| -> f64 {
+        let mut e = 0.0;
+        for &(y, x) in &spots {
+            for yy in y.saturating_sub(12)..(y + 12).min(140) {
+                for xx in x.saturating_sub(12)..(x + 12).min(W) {
+                    e += img[(yy, xx)].iter().map(|&v| v as f64).sum::<f64>();
+                }
+            }
+        }
+        e
+    };
+    let (eoff, eon) = (excess(&off), excess(&on));
+    let injected = spots.len() as f64 * (1.5 + 8.0 * 0.2);
+    eprintln!("hot pixels: off {eoff:.2}, on {eon:.2}, injected per frame {injected:.2}");
+    assert!(eoff - eon > 0.5 * injected, "the streaks stayed: off {eoff:.2}, on {eon:.2}");
 }

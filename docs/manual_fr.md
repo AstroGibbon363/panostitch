@@ -49,6 +49,7 @@ manuel se trouve aussi dans le programme, sous **? Aide** (F1).
 14. [Dépannage](#14-dépannage)
 15. [Utilisation sans la fenêtre](#15-utilisation-sans-la-fenêtre)
 16. [Fichiers](#16-fichiers)
+17. [Questions fréquentes](#17-questions-fréquentes)
 
 ---
 
@@ -140,7 +141,7 @@ le point de départ de chaque image du timelapse.
 |---|---|
 | **☀ Jour / ★ Nuit** | **Jour** ne montre que ce dont les photos de jour ont besoin (paysages, villes, intérieurs, timelapses de jour) et masque les outils pour le ciel nocturne : l'onglet Empilement d'étoiles, la résolution astrométrique (plate solving) et la grille du ciel, les modes d'affichage, l'étirement des données linéaires, le fond neutre, la réduction des étoiles, FITS / XISF et l'enregistrement linéaire. **Nuit** montre tout. Masquer ne change aucun réglage : ce qui est masqué continue de fonctionner comme réglé, et une ligne sous les commandes liste ces réglages utilisés (**★ Afficher (Nuit)** bascule). Des photos du ciel nocturne ouvertes en mode Jour proposent de basculer ; ouvrir un projet d'empilement passe en Nuit. **Dégradés par photo** est masqué aussi, et les photos JPEG et de téléphone reçoivent **Exposition automatique** à leur premier aperçu (décochez **au premier aperçu** à côté pour les garder telles que prises). |
 | **Simple** | Omet les commandes avancées. Sans lui, chaque étape a une section repliée **Avancé ▸** avec les réglages rarement utiles : la lecture des RAW et les paramètres d'appariement (Panorama), les options d'empilement hors composition et zone du ciel, le recadrage en chiffres et les courbes (Post-traitement), le mouvement de caméra (Timelapse). Les valeurs masquées restent actives. Dans l'onglet Panorama, il omet aussi les groupes de pré-retouche, **✐ Masques d'image**, **Réinitialiser les décalages**, **Dégradés par photo** et **Focale (× auto)** (chacun revient tant qu'il sert), et en mode Nuit il étire de lui-même le premier aperçu. |
-| **Apparence ▾** | **☾ Sombre** : couleurs sombres ; **◆ Moderne** : commandes plus arrondies et plus aérées. |
+| **Apparence ▾** | **☾ Sombre** : couleurs sombres ; **◆ Moderne** : commandes plus arrondies et plus aérées. **Couleurs des repères** : la couleur de la ligne d'horizon, des points clés et étoiles, des points appariés, de la photo sélectionnée, du cadre de recadrage, de la grille du ciel et des traces de satellites, 8 au choix pour chacun : 5 claires pour le ciel nocturne, 3 foncées pour les images claires ou surexposées (une ligne verte se voit mal sur une aurore verte ou de l'herbe) ; **↺ Comme avant** les remet. |
 | **Visite ▾** | La courte visite de l'onglet affiché et la fenêtre d'accueil. |
 | **Langue** | Anglais, tchèque, allemand, espagnol, français ou polonais ; change aussitôt. Le journal du processus d'empilement reste en anglais. |
 | **? Aide** (F1) | Ce manuel, avec sommaire, recherche, liens et Retour. F1 ouvre le chapitre de l'onglet affiché. |
@@ -465,6 +466,20 @@ sur toutes les étoiles identifiées sur les photos et suit donc la projection,
 le tangage et le roulis du panorama ; là où le ciel a tourné entre les prises,
 elle est approximative (le coin de la vue indique sa précision). Elle n'est
 dessinée que dans la vue, pas enregistrée.
+
+Le **▾** à côté choisit ce que la grille montre : la **Grille AD / Déc**, une
+**Grille hauteur / azimut** (des cercles tous les 10° depuis l'horizon, les
+directions N, NE, E … et les lignes d'azimut jusqu'à 5° sous l'horizon ;
+redressez d'abord l'horizon, les hauteurs sont comptées depuis lui), les
+**Lignes des constellations** entre leurs étoiles principales, les **Noms des
+constellations**, les **Limites des constellations** (constellations
+occidentales, de KStars) et les **Noms des étoiles et des objets** ;
+avec **Noms de catalogue**, α Persei, M31 et NGC 869 remplacent Mirfak, la
+galaxie d'Andromède et l'amas h Persei. La grille
+n'est pas dessinée sur le premier plan (arbres, collines, bâtiments) ;
+**Aussi sur le premier plan** la dessine partout. Les couleurs de la grille, de
+la grille hauteur / azimut et des constellations se règlent dans
+**Apparence ▾ → Couleurs des repères**.
 
 **Coordonnées célestes dans le FITS.** Un panorama enregistré en FITS (avec
 des photos trouvées dans le catalogue d'étoiles) porte aussi les coordonnées
@@ -992,6 +1007,7 @@ flat) ne sont pas enregistrés non plus.
 | **Rejet des images** | Écarte les images nettement moins bonnes que la typique : nuages ou rosée (étoiles plus faibles), peu d'étoiles, étoiles floues ou allongées (mise au point, vent, trépied heurté). |
 | **Conversion RAW** | Balance des blancs (appareil, moyenne de l'image, lumière du jour), dématriçage (AHD par défaut ; DHT ou AAHD donnent souvent moins de bruit chromatique à ISO élevé) et **Demi-taille** (4× moins de pixels, bien plus rapide). **Ignorer l'orientation EXIF** empile les images telles que le capteur les a enregistrées au lieu de les redresser selon la balise de l'image de base : seulement pour une série aux balises erronées ou mélangées (p. ex. appareil pointé droit vers le haut), et avant de dessiner une région de ciel. |
 | **Réduire le bruit dynamique** | Trouve et enlève les pixels chauds sans darks. |
+| **Retirer les pixels chauds** | Sous la liste des images de lumière, affiché seulement tant qu'aucun dark n'est chargé (activé par défaut). Une solution de secours pour des images sans darks, offsets ni flats : l'alignement transforme chaque pixel chaud en un petit trait coloré. Ce qui ressort au même endroit dans la plupart des images (les étoiles se déplacent entre elles) est retiré de chaque image avant l'empilement ; le journal dit combien. Avec des darks, ce n'est pas nécessaire et ce n'est pas utilisé. `panocli stack --no-hot-pixels` le désactive. |
 | **Réduire les effets de distorsion** | Corrige la distorsion de l'objectif qui laisse de courts filés dans les coins des longues séquences : **Objectif**, **Complexe** (ultra grands-angles, réfraction près de l'horizon) ou **Auto**. |
 | **Fusionner 4 pixels** | Additionne les pixels par 2×2 : plus lumineux et moins bruité, moitié moins large et haut. |
 | **Timelapse** | Empile chaque groupe de N images consécutives en une, ce qui donne une séquence numérotée d'images peu bruitées dans un dossier à côté de la sortie. |
@@ -1775,3 +1791,40 @@ Code source (pour compiler le programme vous-même) :
 | `src/bin/` | Les programmes : `panostitch` (la fenêtre), `panocli` et `panostack`. |
 | `tests/` | Tests : empilement sur des scènes nocturnes synthétiques, assemblage, post-traitement, formats de fichier, les onglets de la fenêtre (aussi cliqués comme le ferait un utilisateur) et la ligne de commande. Lancez-les avec `cargo test --release`. |
 | `examples/scripted.rs` | Utiliser l'assemblage depuis votre propre code Rust. |
+
+---
+
+## 17. Questions fréquentes
+
+**Est-ce gratuit ? Envoie-t-il mes photos quelque part ?**
+C'est gratuit et open source (GNU GPL 3 ou ultérieure) : sans compte, sans publicité, sans abonnement. Il ne se connecte jamais à Internet ; vos photos restent sur votre ordinateur.
+
+**Windows ou macOS affiche un avertissement au lancement.**
+Les téléchargements ne sont pas encore signés (les certificats de signature coûtent de l'argent). L'avertissement concerne la signature absente, pas quelque chose trouvé dans le programme. Comment le lancer quand même : [Lancer le programme](#12-lancer-le-programme).
+
+**Où est l'onglet Empilement d'étoiles (ou l'astrométrie, le FITS) ?**
+En mode **☀ Jour**, les outils pour le ciel nocturne sont masqués. Cliquez sur **★ Nuit** en haut à droite. Masquer ne change aucun réglage.
+
+**Mon résultat est noir, gris ou terne.**
+Les photos de nuit et les images astronomiques sont *linéaires* : la lumière telle que mesurée, qui paraît sombre tant qu'elle n'est pas étirée. Cliquez sur **Étirement automatique** (dans l'onglet Panorama, aussi **Exposition automatique**). Un fichier enregistré en **Linéaire (pour traitement)** (FITS, XISF, TIFF) paraît sombre dans les visionneuses ordinaires ; c'est normal, il est destiné à la suite du traitement. Pour une image à regarder, enregistrez en **Étirée (pour la visualisation)**, ou en JPEG / PNG. **Vue** → **Tel qu'enregistré** montre ce que contiendra le fichier ; voir [Enregistrer](#13-enregistrer).
+
+**Certaines photos restent UNLINKED.**
+Vérifiez que chacune recouvre vraiment une voisine (d'un tiers ou plus). Photos prises à main levée ou au téléphone : choisissez le préréglage **à main levée / téléphone / intérieur** puis à nouveau **Apparier**. Les images ne montrant que le ciel demandent les fichiers RAW et **toutes les paires** : elles sont alors appariées par leurs étoiles. Le sol proche de l'appareil se décale entre les prises (parallaxe) et peut ne pas s'apparier du tout. Plus dans [Dépannage](#14-dépannage) ; en dernier recours, activez **montrer les images non reliées** et placez-les avec **Ctrl+glisser**.
+
+**Mon empilement montre de petits traits ou points colorés.**
+Les pixels chauds du capteur : aligner les images sur les étoiles étire chacun en un petit trait rouge, vert ou bleu. Le mieux : prendre des darks (même pose, ISO et température, bouchon sur l'objectif) et les ajouter. Sans darks, **Retirer les pixels chauds** (Empilement d'étoiles, sous les images de lumière) les retire.
+
+**C'est lent, ou la mémoire manque.**
+Activez **RAW en demi-taille** avant le chargement (Panorama : **Avancé** dans la colonne de gauche ; Empilement d'étoiles : **Demi-taille**) : 4× plus rapide, un quart de la mémoire. Dans l'onglet Panorama, les RAW sont relus en pleine taille pour l'enregistrement. Quand l'enregistrement demande plus de mémoire que libre, le message indique quelle **Taille de sortie** convient.
+
+**Les RAW de mon appareil ne sont pas lus, ou sortent tournés.**
+Essayez un autre convertisseur dans **RAW via** ; pour un appareil que le décodeur intégré ne connaît pas, installez LibRaw et choisissez **libraw**. Photos mal tournées (prises vers le zénith, balises d'orientation mélangées) : **Ignorer l'orientation EXIF**. Voir [Fichiers RAW](#11-fichiers-raw).
+
+**Dans quel format enregistrer ?**
+Pour partager ou imprimer : JPEG (léger) ou TIFF 16 bits (meilleure qualité). Pour continuer le traitement dans l'onglet Post-traitement, Siril ou PixInsight : FITS ou XISF, **Linéaire (pour traitement)**. Voir [Enregistrer](#13-enregistrer).
+
+**Peut-on l'utiliser sans la fenêtre ?**
+Oui : `panocli` fait depuis un terminal ce que font les onglets (`panocli --help`), et `panocli run` relance un projet enregistré dans la fenêtre, par exemple sur d'autres photos. Voir [Utilisation sans la fenêtre](#15-utilisation-sans-la-fenêtre).
+
+**Quelque chose ne marche pas, ou vous avez une idée ?**
+Signalez-le sur la [page des tickets (issues)](https://github.com/AstroGibbon363/panostitch/issues) : ce que vous avez fait, ce qui s'est passé, la version de PanoStitch et votre système. Les captures d'écran aident ; si le programme s'est fermé, joignez `crash.log` (voir [Dépannage](#14-dépannage)). Un compte GitHub gratuit est nécessaire.

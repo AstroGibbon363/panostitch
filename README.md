@@ -146,4 +146,7 @@ Tycho-2 stars to magnitude 8, ESA) is made from the star data of KStars
 (`assets/stars/labels.tsv`, made by `tools/make_sky_labels.py`) come from
 KStars' star names and from OpenNGC by Mattia Verga
 (https://github.com/mattiaverga/OpenNGC, CC-BY-SA-4.0): the Messier objects
-and other bright deep-sky objects, with their positions and sizes.
+and other bright deep-sky objects, with their positions and sizes. The constellation lines, names and
+borders (`assets/stars/constellations.tsv`, made by
+`tools/make_constellations.py`) come from KStars (GPL-2.0-or-later), its
+Western sky culture.
