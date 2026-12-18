@@ -1122,3 +1122,35 @@ fn damaged_files_and_tiny_images() {
         assert_eq!(panostitch::finish::output_size(w, h, &p), (out.w, out.h), "{w}×{h} {p:?}");
     }
 }
+
+#[test]
+fn shrinking_averages_the_noise() {
+    // A photo of pure noise rendered at a fraction of its size: each output
+    // pixel must be the mean of the photo pixels it covers (noise down by the
+    // shrinking factor), not one picked point (noise left as it was).
+    let (h, w) = (600usize, 900usize);
+    let mut seed = 12345u64;
+    let mut rnd = move || {
+        seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+        ((seed >> 33) as f32 / (1u64 << 31) as f32) - 0.5
+    };
+    let noise: Vec<f32> = (0..h * w).map(|_| rnd()).collect();
+    let img = Img::from_fn(h, w, |y, x| { let v = 0.5 + 0.2 * noise[y * w + x]; [v, v, v] });
+    let sd = |im: &Img| -> f64 {
+        let v: Vec<f64> = im.px.iter().map(|p| p[0] as f64).collect();
+        let m = v.iter().sum::<f64>() / v.len() as f64;
+        (v.iter().map(|x| (x - m).powi(2)).sum::<f64>() / v.len() as f64).sqrt()
+    };
+    let s0 = sd(&img);
+    let c = [(w as f64 + 1.0) / 2.0, (h as f64 + 1.0) / 2.0];
+    for scale in [0.5, 0.29] {
+        let cp = st::ComposeParams { projection: st::Projection::Rectilinear, f: 5000.0, c, blend: st::Blend::Average, scale, ..Default::default() };
+        let box_ = st::bounds(&[st::outline(&st::M3::identity(), h, w, cp.projection, cp.f, c, cp.lens, 24)]);
+        let (out, _) = st::compose(&[&img], &[st::M3::identity()], box_, &cp, &[1.0], &[1.0], &[(h, w)], false);
+        let inner = out.crop(4, out.h - 4, 4, out.w - 4);
+        let r = sd(&inner) / s0;
+        eprintln!("scale {scale}: noise {r:.3} of the photo's (ideal {scale})");
+        assert!(r < 1.25 * scale, "scale {scale}: noise {r:.3} of the photo's, should be about {scale}");
+        assert!((inner.px.iter().map(|p| p[0] as f64).sum::<f64>() / inner.px.len() as f64 - 0.5).abs() < 0.01, "brightness kept");
+    }
+}

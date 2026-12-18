@@ -197,8 +197,8 @@ impl TimelapseTab {
     }
 
     fn extras(&self) -> tl::ProjectExtras {
-        let (fisheye, sky_radius) = self.mask.circle_state();
-        tl::ProjectExtras { use_finish: self.use_finish, fisheye, sky_radius }
+        let (fisheye, sky_radius, circle_edge) = self.mask.circle_state();
+        tl::ProjectExtras { use_finish: self.use_finish, fisheye, sky_radius, circle_edge }
     }
 
     /// Everything a project keeps, as one number.
@@ -266,7 +266,7 @@ impl TimelapseTab {
                 let local = std::mem::take(&mut s.local);
                 self.s = s;
                 self.mask.set_local(local);
-                self.mask.set_circle(o.extras.fisheye, o.extras.sky_radius);
+                self.mask.set_circle(o.extras.fisheye, o.extras.sky_radius, o.extras.circle_edge);
                 self.use_finish = o.extras.use_finish;
                 self.selected = (!self.s.frames.is_empty()).then_some(0);
                 self.shown = None;

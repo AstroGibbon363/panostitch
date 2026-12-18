@@ -7,7 +7,7 @@
 
 use super::{inv, kmat, Pt, M3};
 type V3 = nalgebra::Vector3<f64>;
-use crate::image::{bilinear, blur, luminance, Bits, Gray, Image, Img, Px, Rgb, Sample};
+use crate::image::{bilinear, blur, luminance, Bits, Gray, Image, Img, Mip, Px, Rgb, Sample};
 use rayon::prelude::*;
 use std::collections::HashMap;
 use std::f64::consts::PI;
@@ -485,9 +485,93 @@ struct Sampler<'a, S: Sample> {
     p: &'a ComposeParams,
     umin: f64,
     vmin: f64,
+    /// Per image (with averaged levels): how far the output shrinks it, as a grid.
+    lod: Vec<Option<LodGrid>>,
+}
+
+/// log2 of how many photo pixels one output pixel covers (across), on a coarse
+/// grid of output pixels; NaN where the photo is not seen.
+struct LodGrid {
+    x0: f64,
+    y0: f64,
+    nx: usize,
+    ny: usize,
+    v: Vec<f32>,
+}
+
+/// Output pixels between the points of a `LodGrid` (the shrinking changes slowly).
+const LOD_STEP: f64 = 16.0;
+
+impl LodGrid {
+    /// Bilinear between the grid points around (x, y); 0 where nothing is known.
+    #[inline]
+    fn at(&self, x: f64, y: f64) -> f32 {
+        let gx = ((x - self.x0) / LOD_STEP).clamp(0.0, (self.nx - 1) as f64);
+        let gy = ((y - self.y0) / LOD_STEP).clamp(0.0, (self.ny - 1) as f64);
+        let (ix, iy) = ((gx as usize).min(self.nx.saturating_sub(2)), (gy as usize).min(self.ny.saturating_sub(2)));
+        let (ix1, iy1) = ((ix + 1).min(self.nx - 1), (iy + 1).min(self.ny - 1));
+        let (tx, ty) = ((gx - ix as f64) as f32, (gy - iy as f64) as f32);
+        let c = [(iy, ix, (1.0 - tx) * (1.0 - ty)), (iy, ix1, tx * (1.0 - ty)), (iy1, ix, (1.0 - tx) * ty), (iy1, ix1, tx * ty)];
+        let (mut sum, mut wsum, mut max) = (0f32, 0f32, 0f32);
+        for (r, q, w) in c {
+            let v = self.v[r * self.nx + q];
+            if v.is_finite() {
+                sum += v * w;
+                wsum += w;
+                max = max.max(v);
+            }
+        }
+        if wsum > 0.5 {
+            sum / wsum
+        } else {
+            max
+        }
+    }
 }
 
 impl<S: Sample> Sampler<'_, S> {
+    /// Where output pixel (x, y) (1-based) samples photo i: 1-based pixel
+    /// position in `imgs[i]` (as placed by the ground; the turning sky only shifts it).
+    fn src_px(&self, i: usize, x: f64, y: f64) -> Option<(f64, f64)> {
+        let p = self.p;
+        let (xx, yy, zz) = proj_inverse(p.projection, ((x - 0.5) / p.scale + self.umin - 0.5) / p.f, ((y - 0.5) / p.scale + self.vmin - 0.5) / p.f)?;
+        let m = &self.ms[i];
+        let sw = m[(2, 0)] * xx + m[(2, 1)] * yy + m[(2, 2)] * zz;
+        if sw <= 0.0 {
+            return None;
+        }
+        let (ix, iy) = ((m[(0, 0)] * xx + m[(0, 1)] * yy + m[(0, 2)] * zz) / sw, (m[(1, 0)] * xx + m[(1, 1)] * yy + m[(1, 2)] * zz) / sw);
+        let (h, w) = self.sizes[i];
+        let ci = [(w as f64 + 1.0) / 2.0, (h as f64 + 1.0) / 2.0];
+        let (ox, oy) = distort(ix, iy, ci, p.lens);
+        let s = self.scales[i];
+        Some(((ox - 0.5) * s + 0.5, (oy - 0.5) * s + 0.5))
+    }
+
+    /// log2 of the photo pixels one output pixel at (x, y) covers (the larger
+    /// of the two directions, so nothing aliases), or None outside the photo.
+    fn lod_at(&self, i: usize, x: f64, y: f64) -> Option<f32> {
+        let (h, w) = self.imgs[i].dims();
+        let (a, b) = self.src_px(i, x, y)?;
+        if !(a > -0.5 * w as f64 && a < 1.5 * w as f64 && b > -0.5 * h as f64 && b < 1.5 * h as f64) {
+            return None;
+        }
+        let (ax, bx) = self.src_px(i, x + 1.0, y).or_else(|| self.src_px(i, x - 1.0, y).map(|(u, v)| (2.0 * a - u, 2.0 * b - v)))?;
+        let (ay, by) = self.src_px(i, x, y + 1.0).or_else(|| self.src_px(i, x, y - 1.0).map(|(u, v)| (2.0 * a - u, 2.0 * b - v)))?;
+        let fx = ((ax - a).powi(2) + (bx - b).powi(2)).sqrt();
+        let fy = ((ay - a).powi(2) + (by - b).powi(2)).sqrt();
+        let f = fx.max(fy);
+        f.is_finite().then(|| f.max(1e-9).log2() as f32)
+    }
+
+    /// The `LodGrid` of photo i over the output pixels (x0..=x1, y0..=y1).
+    fn lod_grid(&self, i: usize, (x0, x1, y0, y1): (usize, usize, usize, usize), step: f64) -> LodGrid {
+        let nx = ((x1 - x0) as f64 / step).ceil() as usize + 1;
+        let ny = ((y1 - y0) as f64 / step).ceil() as usize + 1;
+        let v: Vec<f32> = (0..nx * ny).into_par_iter().map(|k| self.lod_at(i, x0 as f64 + (k % nx) as f64 * step, y0 as f64 + (k / nx) as f64 * step).unwrap_or(f32::NAN)).collect();
+        LodGrid { x0: x0 as f64, y0: y0 as f64, nx, ny, v }
+    }
+
     /// Colour, blending weight and distance from the border (full-resolution px)
     /// of image i at output pixel (x, y) (1-based), or None.
     #[inline]
@@ -541,7 +625,10 @@ impl<S: Sample> Sampler<'_, S> {
         let dist = ox.min(w as f64 - ox + 1.0).min(oy).min(h as f64 - oy + 1.0);
         let wt = if p.blend == Blend::Average { 1.0f32 } else { (dist as f32 / 100.0).powf(p.sharpness as f32) };
         let s = self.scales[i];
-        let mut col = self.imgs[i].sample_at((oy - 0.5) * s + 0.5, (ox - 0.5) * s + 0.5);
+        let mut col = match &self.lod[i] {
+            Some(gr) => self.imgs[i].sample_lod((oy - 0.5) * s + 0.5, (ox - 0.5) * s + 0.5, gr.at(x, y)),
+            None => self.imgs[i].sample_at((oy - 0.5) * s + 0.5, (ox - 0.5) * s + 0.5),
+        };
         if let Some(d) = shift {
             col = [(col[0] + d[0]).max(0.0), (col[1] + d[1]).max(0.0), (col[2] + d[2]).max(0.0)];
         }
@@ -573,8 +660,41 @@ fn outline_box(o: &[Pt], umin: f64, vmin: f64, scale: f64, wc: usize, hc: usize)
 /// - `g[i]`: maps (distortion-free) full-resolution pixels of image i into the reference plane
 /// - `imgs[i]`: the pixels to sample, which may be image i resized by `scales[i]`; `sizes[i]` the full size (h, w)
 /// - `coverage`: also return the mask of the output pixels any photo covers
+///
+/// Where the output shrinks a photo, it is averaged down first (see [`Mip`]),
+/// not point-sampled: a smaller panorama gets the lower noise it should.
 #[allow(clippy::too_many_arguments)]
 pub fn compose<S: Sample>(imgs: &[&S], g: &[M3], box_: (f64, f64, f64, f64), p: &ComposeParams, gains: &[f64], scales: &[f64], sizes: &[(usize, usize)], coverage: bool) -> (Img, Option<Bits>) {
+    let mips = mipped(imgs, g, box_, p, gains, scales, sizes);
+    let refs: Vec<&Mip<S>> = mips.iter().collect();
+    compose_raw(&refs, g, box_, p, gains, scales, sizes, coverage)
+}
+
+/// `imgs` with as many averaged levels as the output (`box_` at `p.scale`)
+/// shrinks each of them by (none where it is not shrunk).
+#[allow(clippy::too_many_arguments)]
+fn mipped<'a, S: Sample>(imgs: &[&'a S], g: &[M3], box_: (f64, f64, f64, f64), p: &ComposeParams, gains: &[f64], scales: &[f64], sizes: &[(usize, usize)]) -> Vec<Mip<'a, S>> {
+    let (s, wc, hc) = sampler(imgs, g, box_, p, gains, scales, sizes);
+    let need: Vec<usize> = (0..imgs.len())
+        .map(|i| {
+            let o = outline(&g[i], sizes[i].0, sizes[i].1, p.projection, p.f, p.c, p.lens, 24);
+            let Some(bx) = outline_box(&o, s.umin, s.vmin, p.scale, wc, hc) else { return 0 };
+            let gr = s.lod_grid(i, bx, 32.0);
+            let max = gr.v.iter().copied().filter(|v| v.is_finite()).fold(0f32, f32::max);
+            // A little shrinking (up to ~1.2×) costs nothing worth averaging for.
+            if max > 0.25 {
+                (max.ceil() as usize).min(12)
+            } else {
+                0
+            }
+        })
+        .collect();
+    imgs.par_iter().zip(need.par_iter()).map(|(im, &n)| Mip::new(*im, n)).collect()
+}
+
+/// The sampler of `compose` (without the shrinking grids), and the output size.
+#[allow(clippy::too_many_arguments)]
+fn sampler<'a, S: Sample>(imgs: &'a [&'a S], g: &[M3], box_: (f64, f64, f64, f64), p: &'a ComposeParams, gains: &'a [f64], scales: &'a [f64], sizes: &'a [(usize, usize)]) -> (Sampler<'a, S>, usize, usize) {
     let (umin, umax, vmin, vmax) = box_;
     let wc = (((umax - umin + 1.0) * p.scale).round() as usize).max(1);
     let hc = (((vmax - vmin + 1.0) * p.scale).round() as usize).max(1);
@@ -603,15 +723,32 @@ pub fn compose<S: Sample>(imgs: &[&S], g: &[M3], box_: (f64, f64, f64, f64), p: 
             Some((inv(a.g.get(i).copied().flatten().as_ref()?) * k, a.maps.get(i).cloned().flatten()?))
         })
         .collect();
-    let s = Sampler { imgs, ms, sky, sizes, scales, gains, rlim2, p, umin, vmin };
+    (Sampler { imgs, ms, sky, sizes, scales, gains, rlim2, p, umin, vmin, lod: Vec::new() }, wc, hc)
+}
+
+/// `compose` with the images as given (`Mip` levels are used where they exist).
+#[allow(clippy::too_many_arguments)]
+fn compose_raw<S: Sample>(imgs: &[&S], g: &[M3], box_: (f64, f64, f64, f64), p: &ComposeParams, gains: &[f64], scales: &[f64], sizes: &[(usize, usize)], coverage: bool) -> (Img, Option<Bits>) {
+    let (s, wc, hc) = sampler(imgs, g, box_, p, gains, scales, sizes);
+    let (umin, vmin) = (s.umin, s.vmin);
     let n = imgs.len();
+    let outlines: Vec<Vec<Pt>> = (0..n).map(|i| outline(&g[i], sizes[i].0, sizes[i].1, p.projection, p.f, p.c, p.lens, 24)).collect();
+    let lod: Vec<Option<LodGrid>> = (0..n)
+        .map(|i| {
+            if imgs[i].mip_levels() == 0 {
+                return None;
+            }
+            let bx = outline_box(&outlines[i], umin, vmin, p.scale, wc, hc)?;
+            Some(s.lod_grid(i, bx, LOD_STEP))
+        })
+        .collect();
+    let s = Sampler { lod, ..s };
     let smart = p.blend == Blend::Smart;
     let mut acc = Img::new(hc, wc);
     let mut wsum = Gray::new(hc, wc);
     let mut best = if smart { Img::new(hc, wc) } else { Img::new(0, 0) };
     let mut bestw = if smart { Gray::new(hc, wc) } else { Gray::new(0, 0) };
     let mut besti: Vec<i32> = vec![0; if smart { hc * wc } else { 0 }];
-    let outlines: Vec<Vec<Pt>> = (0..n).map(|i| outline(&g[i], sizes[i].0, sizes[i].1, p.projection, p.f, p.c, p.lens, 24)).collect();
     for i in 0..n {
         let Some((x0, x1, y0, y1)) = outline_box(&outlines[i], umin, vmin, p.scale, wc, hc) else { continue };
         let rows = acc.px.par_chunks_mut(wc).zip(wsum.px.par_chunks_mut(wc)).enumerate().skip(y0 - 1).take(y1 - y0 + 1);
@@ -745,6 +882,10 @@ pub fn compose_bands<S: Sample>(
     let wc = (((umax - umin + 1.0) * p.scale).round() as usize).max(1);
     let hc = (((vmax - vmin + 1.0) * p.scale).round() as usize).max(1);
     let smart = p.blend == Blend::Smart;
+    // Averaged levels once for all bands.
+    let mips = mipped(imgs, g, box_, p, gains, scales, sizes);
+    let imgs: Vec<&Mip<S>> = mips.iter().collect();
+    let imgs = imgs.as_slice();
     let mut p2 = p.clone();
     // Bands and margins in steps of the coarsest pyramid level, so the levels line up across bands.
     let unit = 128;
@@ -762,7 +903,7 @@ pub fn compose_bands<S: Sample>(
         let (a, b) = (y0.saturating_sub(pad), (y0 + n + pad).min(hc));
         let top = vmin + a as f64 / p.scale;
         let sub = (umin, umax, top, top + (b - a) as f64 / p.scale - 1.0);
-        let (img, _) = compose(imgs, g, sub, &p2, gains, scales, sizes, false);
+        let (img, _) = compose_raw(imgs, g, sub, &p2, gains, scales, sizes, false);
         if img.h != b - a || img.w != wc {
             return Err(format!("internal error: band of {}×{} px, expected {wc}×{}", img.w, img.h, b - a));
         }

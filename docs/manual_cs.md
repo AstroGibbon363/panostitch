@@ -187,8 +187,7 @@ Linuxu, `~/Library/Application Support/panostitch` na macOS,
 - **Uprostřed:** náhled (**Obrázek + body**, **Shody párů**, **Panorama**)
   s přiblížením, **překryvy**, **✂ Ořez**, zpět a znovu.
 - **Pravý sloupec:** krok 3 (projekce), krok 4 (skládání) a krok 5 (roztažení;
-  v režimu Noc bez Jednoduchého), pak formát, výstupní velikost, náhled a
-  uložení.
+  v režimu Noc), pak formát, výstupní velikost, náhled a uložení.
 - **Červený stavový řádek** (pod náhledem): co program dělá, výsledky a chybová
   hlášení.
 
@@ -455,7 +454,7 @@ nehýbe; celou panoramu posunete pomocí Pitch a Roll.
 
 ### 4.6 Krok 5: Roztažení histogramu (Stretch)
 
-Tento krok se ukazuje v režimu Noc, když je **Jednoduchý** vypnutý.
+Tento krok se ukazuje v režimu Noc (i se zapnutým **Jednoduchým**).
 
 Astronomické snímky (a tmavé převody RAW) jsou obvykle **lineární**: zajímavé
 detaily leží v nejtmavších několika procentech rozsahu jasu a snímek vypadá
@@ -832,11 +831,11 @@ Kroky běží vždy v tomto pořadí, vlevo shora dolů:
 |---|---|
 | **Otočit a oříznout** | ⟲ ⟳ otočení o 90°, **Zrcadlit** (zrcadlení), **Otočit** o libovolný úhel (jemné u 0°, jako Yaw/Pitch/Roll ve spojování), **Odříznout prázdné rohy** (odříznout prázdné rohy po otočení), ořez z každé strany nebo na tvar (3:2, 4:3, 16:9, 4:5, 1:1, 2:1). |
 | **Roztažení** (lineární data) | Nejdřív **Extrakce pozadí** a **Kalibrace barev** (obojí volitelné, na lineárních datech), potom metoda roztažení (viz níže). |
-| **Vyvážení bílé** | Na lineárním světle, před roztažením. **◎ Vzorek šedé**, potom táhněte obdélník přes něco, co má být neutrální (pozadí oblohy, mrak): podle něj se nastaví násobitele barev. **Neutrální pozadí** udělá tmavší polovinu šedou. **Teplota** a **Odstín** doladí. Hotové snímky se kvůli tomu vyjmou z křivky sRGB a pak do ní vrátí, takže vyvážení sedí v každém jasu. |
+| **Vyvážení bílé** | Na lineárním světle, před roztažením. **◎ Vzorek šedé**, potom táhněte obdélník přes něco, co má být neutrální (pozadí oblohy, mrak): podle něj se nastaví násobitele barev. **Neutrální pozadí** udělá tmavší polovinu šedou. **Teplota** a **Odstín** (−100 … 100) opraví nádech od slabého po silný: teplota sleduje barvy světla od 2 000 K (sodíkové lampy, na −100) po 25 000 K (na 100). Zaškrtnutím **K** ji nastavíte v kelvinech: barva světla, na kterou se snímek opraví, např. 3200 K zneutralizuje světlo žárovek a 6500 K nic nemění (volba platí pro všechny karty). Hotové snímky se kvůli tomu vyjmou z křivky sRGB a pak do ní vrátí, takže vyvážení sedí v každém jasu. |
 | **Světlo** | **Expozice** (EV), **Kontrast**, **Světla** (kolem 75 %), **Středy** (50 %), **Stíny** (25 %), **Bílé** a **Černé** (krajní body), jako ve fotoeditorech. |
 | **Křivky** | Jedna křivka pro všechny barvy (**RGB**) a po jedné pro **Červená**, **Zelená**, **Modrá**. Kliknutím přidáte bod, tažením ho posunete, pravým tlačítkem odeberete. Histogram za křivkou je histogram toho, co do ní vstupuje. • označuje změněné křivky. |
 | **Barvy** | **Sytost** (0 = černobílé) a **Živost** (mdlé barvy víc než sytré). |
-| **Detaily** | **Redukce šumu** (vyhladí plochá místa, zachová hrany a hvězdy), **Barevný šum**, **Zmenšení hvězd** (menší hvězdy), **Doostřit** a jeho poloměr. Poloměry jsou v pixelech celého snímku, takže náhled odpovídá uloženému výsledku. |
+| **Detaily** | **Redukce šumu** (vyhladí plochá místa, zachová hrany a hvězdy), **Barevný šum**, **Zmenšení hvězd** (menší hvězdy), **Doostřit** (0–5) a jeho poloměr (0,5–10 px). Poloměry jsou v pixelech celého snímku, takže náhled odpovídá uloženému výsledku. |
 | **Obloha a popředí** | Vlastní vzhled pro oblohu a pro popředí, navíc ke všemu výše, přes masku (viz níže). |
 
 **Metody roztažení:**
@@ -882,13 +881,21 @@ několika snímkům stejný vzhled, např. dílům panoramy.
 
 **Obloha a popředí** (obloha a popředí; na začátku zavřené): krajina pod
 hvězdami často potřebuje obě části upravit jinak, např. méně šumu a menší
-hvězdy na obloze, světlejší a teplejší popředí. Masku namalujte pomocí
-**✎ Malovat** (levé tlačítko = obloha, pravé = popředí, kolečko myši = velikost
-štětce) nebo ji nechte najít **◎ Rozpoznat oblohu** (obloha nahoře; opravte ji
-štětcem; pro kruhové rybí oko **◯ Kruh fisheye**, kapitola 10); **Celá obloha**, **Invertovat** a **Vymazat** začnou znovu. Pak zvolte
-**Obloha** nebo **Popředí** a nastavte jejich světla, teplotu, barvy a
-detail. **Měkký okraj** prolne oba vzhledy na hranici; **Ukázat masku** obarví
-oblohu modře a popředí oranžově (při malování vždy). Maska leží na samotném
+hvězdy na obloze, světlejší a teplejší popředí. Maska funguje jako maska vrstvy
+v GIMPu nebo Photoshopu: každé místo může být cokoli od popředí (0) přes šedou
+(oba vzhledy smíchané) po oblohu (1). Namalujte ji pomocí **✎ Malovat** (levé
+tlačítko = k obloze, pravé = k popředí, kolečko myši = velikost štětce) nebo ji
+nechte najít **◎ Rozpoznat oblohu** (obloha nahoře; opravte ji štětcem; pro
+kruhové rybí oko **◯ Kruh fisheye**, kapitola 10); **Celá obloha**,
+**Invertovat** a **Vymazat** začnou znovu. Štětec má **velikost**, **měkkost**
+(jaká část poloměru slábne: 0 = tvrdý okraj, 100 = měkký už od středu; vnitřní
+kruh obrysu ukazuje tvrdé jádro) a **sílu** (jak daleko jeden tah masku posune:
+při 50 % udělá tah z popředí napůl oblohu; opakované přejetí v jednom tahu se
+nesčítá, nový tah ano). Měkkými, slabými tahy prolnete vzhledy tam, kde obloha
+a krajina přecházejí pozvolna, např. záře nad obzorem. Pak zvolte **Obloha**
+nebo **Popředí** a nastavte jejich světla, teplotu, barvy a detail. **Ukázat
+masku** obarví oblohu modře, popředí oranžově a šedé mezi nimi (při malování
+vždy). Maska leží na samotném
 snímku, takže při otočení nebo ořezu zůstane na místě. Uložený soubor dostane
 stejné úpravy; • za názvem oddílu ukazuje, že se používají.
 
@@ -955,14 +962,14 @@ snímek ukazuje vzhled (**Ukázat vzhled**; vypnuto = snímek tak, jak je).
 Odstranění blikání a pohyb kamery jsou vidět jen ve videu.
 
 **Maska:** jako v Dodatečných úpravách (kapitola 9): **✎ Malovat**,
-**◎ Rozpoznat oblohu**, **Celá obloha**, **Invertovat**, **Vymazat**, **Měkký okraj**,
-**Ukázat masku**. Jedna maska platí pro všechny snímky, protože na stativu se
+**◎ Rozpoznat oblohu**, **Celá obloha**, **Invertovat**, **Vymazat**, velikost,
+měkkost a síla štětce, **Ukázat masku**. Jedna maska platí pro všechny snímky, protože na stativu se
 popředí nehýbe.
 
 Pro celooblohový timelapse s kruhovým rybím okem namířeným nahoru najde
 **◯ Kruh fisheye** osvětlený obrazový kruh a oblohou udělá kotouč uprostřed;
 prstenec kolem (obzor, stromy, světla) je popředí. **Kruh oblohy** nastaví,
-kolik poloměru kruhu je obloha, a velká hodnota **Měkký okraj** (až 25 %) udělá
+kolik poloměru kruhu je obloha, a **Okraj kruhu** (% jeho poloměru) udělá
 z hranice radiální přechod. Zbytek opravte štětcem, např. dalekohled nebo
 člověka, který zasahuje do oblohy.
 
@@ -1084,7 +1091,7 @@ v % plného rozlišení fotoaparátu; řádek pod ním ukazuje velikost v pixele
 (po náhledu). Tlačítka ¼, ½, full a 2× jsou rychlá volba. 100 % zachová
 všechen detail; soubory RAW načtené s **poloviční velikost** se při ukládání načtou
 znovu v plné velikosti, takže to trvá déle a potřebuje víc paměti. 50 % nebo
-25 % dají rychle menší soubor, nad 100 % se zvětšuje (bez nového detailu).
+25 % dají rychle menší soubor, nad 100 % se zvětšuje (bez nového detailu). Pod 100 % je každý pixel panoramy průměrem pixelů snímku, které pokrývá, takže menší panorama má i méně šumu, není jen menší. Mercator nebo válcové zobrazení ale oblohu směrem nahoru zvětšuje: vysoko jsou snímky i při 25–50 % ve své velikosti nebo větší, takže tam obloha hladší nebude.
 
 Pod velikostí je odhad, kolik paměti uložení potřebuje a jak velký může být
 soubor, vedle volného místa. Když se nevejde, zbarví se oranžově (⚠); po

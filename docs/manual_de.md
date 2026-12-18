@@ -192,8 +192,8 @@ unter Linux, `~/Library/Application Support/panostitch` unter macOS,
   mit Zoom, **Überlagerungen**, **✂ Zuschnitt**, Rückgängig und
   Wiederholen.
 - **Rechte Spalte:** Schritt 3 (Projektion), Schritt 4 (Zusammensetzen) und
-  Schritt 5 (Streckung; im Nacht-Modus ohne Einfach), dann Format,
-  Ausgabegröße, Vorschau und Speichern.
+  Schritt 5 (Streckung; im Nacht-Modus), dann Format, Ausgabegröße, Vorschau
+  und Speichern.
 - **Rote Statuszeile** (unter der Ansicht): was das Programm tut, Ergebnisse und
   Fehlermeldungen.
 
@@ -479,7 +479,7 @@ nicht; das ganze Panorama verschieben Sie mit Pitch und Roll.
 
 ### 4.6 Schritt 5: Histogramm-Streckung (Stretch)
 
-Dieser Schritt erscheint im Nacht-Modus, wenn **Einfach** aus ist.
+Dieser Schritt erscheint im Nacht-Modus (auch mit **Einfach**).
 
 Astronomische Bilder (und dunkle RAW-Umwandlungen) sind meist **linear**: Die
 interessanten Details liegen in den dunkelsten paar Prozent des
@@ -888,11 +888,11 @@ Die Schritte laufen immer in dieser Reihenfolge, links von oben nach unten:
 |---|---|
 | **Drehen und beschneiden** | ⟲ ⟳ Vierteldrehungen, **Spiegeln**, **Drehen** um einen beliebigen Winkel (fein um 0°, wie Yaw/Pitch/Roll im Stitcher), **Leere Ecken abschneiden** (leere Ecken nach dem Drehen abschneiden), von jeder Seite zuschneiden oder auf ein Format (3:2, 4:3, 16:9, 4:5, 1:1, 2:1). |
 | **Strecken** (lineare Daten) | Zuerst **Hintergrundextraktion** und **Farbkalibrierung** (beide optional, auf den linearen Daten), dann die Streckmethode (siehe unten). |
-| **Weißabgleich** | Auf linearem Licht, vor der Streckung. **◎ Grau messen**, dann ein Rechteck über etwas ziehen, das neutral sein soll (Himmelshintergrund, eine Wolke): Danach werden die Farbfaktoren gesetzt. **Neutraler Hintergrund** macht die dunklere Hälfte grau. **Temperatur** und **Tönung** zur Feinabstimmung. Fertige Bilder werden dafür aus ihrer sRGB-Kurve genommen und zurückgesetzt, sodass der Abgleich bei jeder Helligkeit stimmt. |
+| **Weißabgleich** | Auf linearem Licht, vor der Streckung. **◎ Grau messen**, dann ein Rechteck über etwas ziehen, das neutral sein soll (Himmelshintergrund, eine Wolke): Danach werden die Farbfaktoren gesetzt. **Neutraler Hintergrund** macht die dunklere Hälfte grau. **Temperatur** und **Tönung** (−100 … 100) beheben leichte bis schwere Farbstiche: Die Temperatur folgt den Lichtfarben von 2.000 K (Natriumdampflampen, bei −100) bis 25.000 K (bei 100). Mit **K** stellen Sie sie in Kelvin ein: die Farbe des Lichts, auf die das Bild korrigiert wird, z. B. macht 3200 K Glühlampenlicht neutral und 6500 K ändert nichts (die Wahl gilt für alle Reiter). Fertige Bilder werden dafür aus ihrer sRGB-Kurve genommen und zurückgesetzt, sodass der Abgleich bei jeder Helligkeit stimmt. |
 | **Licht** | **Belichtung** (EV), **Kontrast**, **Lichter** (um 75 %), **Mitteltöne** (50 %), **Tiefen** (25 %), **Weiß** und **Schwarz** (die Endpunkte), wie in Fotoprogrammen. |
 | **Kurven** | Eine Kurve für alle Farben (**RGB**) und je eine für **Rot**, **Grün**, **Blau**. Klicken fügt einen Punkt hinzu, Ziehen verschiebt ihn, Rechtsklick entfernt ihn. Das Histogramm hinter der Kurve zeigt, was in sie hineingeht. • markiert geänderte Kurven. |
 | **Farbe** | **Sättigung** (0 = schwarzweiß) und **Dynamik** (blasse Farben mehr als kräftige). |
-| **Details** | **Rauschminderung** (glättet flache Bereiche, erhält Kanten und Sterne), **Farbrauschen**, **Sternreduktion** (kleinere Sterne), **Schärfen** und sein Radius. Radien sind in Pixeln des ganzen Bildes, daher entspricht die Vorschau dem gespeicherten Ergebnis. |
+| **Details** | **Rauschminderung** (glättet flache Bereiche, erhält Kanten und Sterne), **Farbrauschen**, **Sternreduktion** (kleinere Sterne), **Schärfen** (0–5) und sein Radius (0,5–10 px). Radien sind in Pixeln des ganzen Bildes, daher entspricht die Vorschau dem gespeicherten Ergebnis. |
 | **Himmel und Vordergrund** | Eigene Looks für Himmel und Vordergrund, zusätzlich zu allem oben, über eine Maske (siehe unten). |
 
 **Streckmethoden:**
@@ -941,14 +941,23 @@ mehreren Bildern denselben Look, z. B. den Teilen eines Panoramas.
 **Himmel und Vordergrund** (Himmel und Vordergrund; anfangs zugeklappt): Eine
 Landschaft unter den Sternen braucht oft für beide Teile Verschiedenes, z. B.
 weniger Rauschen und kleinere Sterne am Himmel, einen helleren, wärmeren
-Vordergrund. Die Maske mit **✎ Malen** malen (linke Taste = Himmel, rechte
-Taste = Vordergrund, Mausrad = Pinselgröße) oder von **◎ Himmel erkennen** finden
-lassen (Himmel oben; mit dem Pinsel korrigieren; für ein Zirkular-Fisheye
-**◯ Fisheye-Kreis**, Kapitel 10); **Ganzer Himmel**, **Umkehren** und
-**Leeren** fangen neu an. Dann **Himmel** oder **Vordergrund** wählen und Licht,
-Temperatur, Farbe und Detail einstellen. **Weiche Kante** lässt die beiden Looks
-an der Grenze ineinander übergehen; **Maske zeigen** tönt den Himmel blau und
-den Vordergrund orange (beim Malen immer). Die Maske liegt auf dem Bild
+Vordergrund. Die Maske arbeitet wie eine Ebenenmaske in GIMP oder Photoshop:
+Jede Stelle kann alles sein, von Vordergrund (0) über Grau (beide Looks
+gemischt) bis Himmel (1). Mit **✎ Malen** malen (linke Taste = Richtung
+Himmel, rechte Taste = Richtung Vordergrund, Mausrad = Pinselgröße) oder von
+**◎ Himmel erkennen** finden lassen (Himmel oben; mit dem Pinsel korrigieren;
+für ein Zirkular-Fisheye **◯ Fisheye-Kreis**, Kapitel 10); **Ganzer Himmel**,
+**Umkehren** und **Leeren** fangen neu an. Der Pinsel hat eine **Größe**, eine
+**Weichheit** (wie viel vom Radius ausblendet: 0 = harter Rand, 100 = weich
+schon ab der Mitte; der innere Kreis des Umrisses zeigt den harten Kern) und
+eine **Stärke** (wie weit ein Strich die Maske verschiebt: bei 50 % macht ein
+Strich aus Vordergrund halb Himmel; dieselbe Stelle im selben Strich nochmals
+zu überstreichen addiert sich nicht, ein neuer Strich schon). Weiche, schwache
+Striche mischen die Looks dort, wo Himmel und Land allmählich ineinander
+übergehen, z. B. ein Leuchten über dem Horizont. Dann **Himmel** oder
+**Vordergrund** wählen und Licht, Temperatur, Farbe und Detail einstellen.
+**Maske zeigen** tönt den Himmel blau, den Vordergrund orange und das Grau
+dazwischen gemischt (beim Malen immer). Die Maske liegt auf dem Bild
 selbst und bleibt daher beim Drehen oder Zuschneiden an ihrem Platz. Die
 gespeicherte Datei bekommt dieselben Looks; ein • hinter dem Namen des
 Abschnitts zeigt, dass sie verwendet werden.
@@ -1020,15 +1029,15 @@ geänderte Teile. Das gewählte Bild zeigt den Look (**Look zeigen**; aus =
 das Bild, wie es ist). Entflackern und Kamerabewegung sieht man nur im Video.
 
 **Maske:** wie in der Nachbearbeitung (Kapitel 9): **✎ Malen**,
-**◎ Himmel erkennen**, **Ganzer Himmel**, **Umkehren**, **Leeren**, **Weiche Kante**,
-**Maske zeigen**. Eine Maske gilt für alle Bilder, denn auf dem Stativ bewegt
+**◎ Himmel erkennen**, **Ganzer Himmel**, **Umkehren**, **Leeren**, Größe,
+Weichheit und Stärke des Pinsels, **Maske zeigen**. Eine Maske gilt für alle Bilder, denn auf dem Stativ bewegt
 sich der Vordergrund nicht.
 
 Für einen Allsky-Zeitraffer mit einem nach oben gerichteten
 Zirkular-Fisheye findet **◯ Fisheye-Kreis** den hellen Bildkreis und macht
 den Himmel zu einer Scheibe in seiner Mitte; der Ring außen (Horizont, Bäume,
 Lichter) ist Vordergrund. **Himmelskreis** legt fest, wie viel des Kreisradius
-Himmel ist, und ein großer **Weiche Kante** (bis 25 %) macht die Grenze zu einem
+Himmel ist, und **Kreisrand** (% seines Radius) macht die Grenze zu einem
 radialen Verlauf. Den Rest mit dem Pinsel korrigieren, z. B. ein Teleskop oder
 eine Person, die in den Himmel ragt.
 
@@ -1153,7 +1162,7 @@ darunter zeigt die Größe in Pixeln (nach einer Vorschau). ¼, ½, full und 2×
 sind Schnellwahlen. 100 % behält alle Details; mit **halbe Größe** geladene
 RAW-Dateien werden beim Speichern erneut in voller Größe gelesen, das braucht
 mehr Zeit und Speicher. 50 % oder 25 % ergeben schnell eine kleinere Datei,
-über 100 % wird vergrößert (ohne neue Details).
+über 100 % wird vergrößert (ohne neue Details). Unter 100 % ist jedes Pixel des Panoramas der Mittelwert der Fotopixel, die es abdeckt: ein kleineres Panorama rauscht also auch weniger, statt nur kleiner zu sein. Eine Mercator- oder Zylinderansicht vergrößert den Himmel aber nach oben hin: weit oben werden die Fotos auch bei 25–50 % in ihrer eigenen Größe oder größer gezeigt, dort wird der Himmel also nicht glatter.
 
 Darunter zeigt eine Schätzung, wie viel Speicher das Speichern braucht und wie
 groß die Datei werden kann, neben dem freien Platz. Passt es nicht, wird sie

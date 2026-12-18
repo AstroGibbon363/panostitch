@@ -186,8 +186,8 @@ macOS, `%APPDATA%\panostitch` en Windows.
   **Panorámica**) con zoom, **superposiciones**, **✂ Recortar**, deshacer
   y rehacer.
 - **Columna derecha:** el paso 3 (proyección), el paso 4 (componer) y el paso 5
-  (estirado; en modo Noche sin Simple), luego el formato, el tamaño de salida,
-  la vista previa y el guardado.
+  (estirado; en modo Noche), luego el formato, el tamaño de salida, la vista
+  previa y el guardado.
 - **Línea de estado roja** (bajo la vista): qué está haciendo el programa,
   resultados y mensajes de error.
 
@@ -466,7 +466,7 @@ mover todo.
 
 ### 4.6 Paso 5: estirado
 
-Este paso se muestra en modo Noche con **Simple** desactivado.
+Este paso se muestra en modo Noche (también con **Simple** activado).
 
 Las imágenes astronómicas (y los revelados RAW oscuros) suelen ser
 **lineales**: el detalle interesante está en el pequeño porcentaje más oscuro
@@ -868,11 +868,11 @@ Los pasos siempre se ejecutan en este orden, de arriba abajo a la izquierda:
 |---|---|
 | **Girar y recortar** | ⟲ ⟳ cuartos de vuelta, **Espejo**, **Girar (°)** con cualquier ángulo (fino cerca de 0°, como guiñada/cabeceo/alabeo en la unión), **Quitar las esquinas vacías** tras girar, recorte por cada lado o recorte a una forma (3:2, 4:3, 16:9, 4:5, 1:1, 2:1). |
 | **Estirado** (datos lineales) | Primero **Extracción de fondo** y **Calibración de color** (ambas opcionales, sobre los datos lineales), luego el método de estirado (abajo). |
-| **Balance de blancos** | Sobre luz lineal, antes del estirado. **◎ Muestrear gris** y luego arrastre un rectángulo sobre algo que deba ser neutro (fondo del cielo, una nube): los multiplicadores de color se fijan a partir de ello. **Fondo neutro** vuelve gris la mitad más oscura. **Temperatura** y **Matiz** afinan. A las imágenes terminadas se les quita su curva sRGB para esto y se les devuelve, así el balance es correcto en todos los brillos. |
+| **Balance de blancos** | Sobre luz lineal, antes del estirado. **◎ Muestrear gris** y luego arrastre un rectángulo sobre algo que deba ser neutro (fondo del cielo, una nube): los multiplicadores de color se fijan a partir de ello. **Fondo neutro** vuelve gris la mitad más oscura. **Temperatura** y **Matiz** (−100 … 100) corrigen dominantes de leves a severas: la temperatura sigue los colores de la luz desde 2000 K (farolas de sodio, en −100) hasta 25 000 K (en 100). Marque **K** para ajustarla en kelvin: el color de la luz para la que se corrige la imagen, p. ej. 3200 K neutraliza la luz de bombillas incandescentes y 6500 K no cambia nada (la elección vale para todas las pestañas). A las imágenes terminadas se les quita su curva sRGB para esto y se les devuelve, así el balance es correcto en todos los brillos. |
 | **Luz** | **Exposición (EV)**, **Contraste**, **Luces** (en torno al 75 %), **Medios tonos** (50 %), **Sombras** (25 %), **Blancos** y **Negros** (los extremos), como en los editores de fotos. |
 | **Curvas** | Una curva para todos los colores (**RGB**) y una para cada uno: **Rojo**, **Verde**, **Azul**. Clic para añadir un punto, arrastrar para moverlo, clic derecho para quitarlo. El histograma tras la curva es de lo que entra en ella. Un • marca las curvas que cambió. |
 | **Color** | **Saturación** (0 = blanco y negro) e **Intensidad** (los colores apagados más que los fuertes). |
-| **Detalle** | **Reducción de ruido** (suaviza zonas lisas, conserva bordes y estrellas), **Ruido de color**, **Reducción de estrellas** (estrellas más pequeñas), **Enfocar** y su radio. Los radios están en píxeles de la imagen completa, así la vista previa coincide con el resultado guardado. |
+| **Detalle** | **Reducción de ruido** (suaviza zonas lisas, conserva bordes y estrellas), **Ruido de color**, **Reducción de estrellas** (estrellas más pequeñas), **Enfocar** (0–5) y su radio (0,5–10 px). Los radios están en píxeles de la imagen completa, así la vista previa coincide con el resultado guardado. |
 | **Cielo y primer plano** | Aspectos propios para el cielo y el primer plano, encima de todo lo anterior, mediante una máscara (ver abajo). |
 
 **Métodos de estirado:**
@@ -921,15 +921,24 @@ de una panorámica.
 
 **Cielo y primer plano** (cerrado al principio): un paisaje bajo las estrellas
 suele necesitar tratar los dos de forma distinta, p. ej. menos ruido y
-estrellas más pequeñas en el cielo, un primer plano más claro y cálido. Pinte
-la máscara con **✎ Pintar** (botón izquierdo = cielo, derecho = primer plano,
-rueda = tamaño del pincel) o deje que **◎ Detectar cielo** la encuentre (cielo
-arriba; corríjala con el pincel; para un ojo de pez circular use **◯ Círculo
-de ojo de pez**, capítulo 10), con **Todo cielo**, **Invertir** y **Vaciar**
-para empezar de nuevo. Luego elija **Cielo** o **Primer plano** y ajuste su
-luz, temperatura, color y detalle. **Borde suave** funde los dos aspectos en
-el borde; **Mostrar máscara** tiñe el cielo de azul y el primer plano de
-naranja (siempre visible al pintar). La máscara está sobre la propia imagen,
+estrellas más pequeñas en el cielo, un primer plano más claro y cálido. La
+máscara funciona como una máscara de capa en GIMP o Photoshop: cada punto
+puede ser cualquier cosa desde primer plano (0), pasando por gris (los dos
+aspectos mezclados), hasta cielo (1). Píntela con **✎ Pintar** (botón
+izquierdo = hacia cielo, derecho = hacia primer plano, rueda = tamaño del
+pincel) o deje que **◎ Detectar cielo** la encuentre (cielo arriba; corríjala
+con el pincel; para un ojo de pez circular use **◯ Círculo de ojo de pez**,
+capítulo 10), con **Todo cielo**, **Invertir** y **Vaciar** para empezar de
+nuevo. El pincel tiene **tamaño**, **suavidad** (qué parte de su radio se
+desvanece: 0 = borde duro, 100 = suave desde el centro; el círculo interior
+del contorno muestra el núcleo duro) y **fuerza** (cuánto mueve un trazo la
+máscara: al 50 % un trazo deja el primer plano medio cielo; repasar el mismo
+sitio en un mismo trazo no se suma, un trazo nuevo sí). Con trazos suaves y
+débiles se mezclan los aspectos donde cielo y tierra se unen poco a poco,
+p. ej. un resplandor sobre el horizonte. Luego elija **Cielo** o **Primer
+plano** y ajuste su luz, temperatura, color y detalle. **Mostrar máscara**
+tiñe el cielo de azul, el primer plano de naranja y los grises intermedios
+mezclados (siempre visible al pintar). La máscara está sobre la propia imagen,
 así se queda en su sitio al girar o recortar. El archivo guardado recibe los
 mismos aspectos; un • tras el nombre de la sección indica que están en uso.
 
@@ -1002,16 +1011,16 @@ marca las partes que cambió. La toma seleccionada muestra el aspecto
 el movimiento de cámara solo se ven en el vídeo.
 
 **Máscara:** como en Posprocesado (capítulo 9): **✎ Pintar**, **◎ Detectar
-cielo**, **Todo cielo**, **Invertir**, **Vaciar**, **Borde suave**, **Mostrar
-máscara**. Una máscara sirve para todas las tomas, porque en trípode el primer
+cielo**, **Todo cielo**, **Invertir**, **Vaciar**, el tamaño, la suavidad y la
+fuerza del pincel, **Mostrar máscara**. Una máscara sirve para todas las tomas, porque en trípode el primer
 plano no se mueve.
 
 Para un timelapse de todo el cielo con un ojo de pez circular apuntando
 arriba, **◯ Círculo de ojo de pez** encuentra el círculo de imagen iluminado y
 hace del cielo un disco en su centro; el anillo de fuera (horizonte, árboles,
 luces) es primer plano. **Círculo del cielo** fija qué parte del radio del
-círculo es cielo, y un **Borde suave** grande (hasta el 25 %) convierte el
-borde en un degradado radial. Corrija el resto con el pincel, p. ej. un
+círculo es cielo, y **Borde del círculo** (% de su radio) convierte el borde
+en un degradado radial. Corrija el resto con el pincel, p. ej. un
 telescopio o una persona que entre en el cielo.
 
 **Vídeo:**
@@ -1135,7 +1144,7 @@ debajo muestra el tamaño en píxeles (tras una vista previa). Los botones ¼, �
 completo y 2× son atajos. El 100 % conserva todo el detalle; los RAW cargados
 con **RAW a medio tamaño** se vuelven a leer a tamaño completo al guardar, lo
 que lleva más tiempo y memoria. El 50 % o el 25 % dan un archivo más pequeño
-rápidamente; por encima del 100 % se amplía (sin detalle nuevo).
+rápidamente; por encima del 100 % se amplía (sin detalle nuevo). Por debajo del 100 %, cada píxel de la panorámica es la media de los píxeles de las fotos que cubre, así que una panorámica más pequeña también tiene menos ruido, no solo es más pequeña. Pero una vista Mercator o cilíndrica amplía el cielo hacia arriba: en lo alto las fotos se muestran a su tamaño o mayores incluso al 25–50 %, así que allí el cielo no queda más suave.
 
 Bajo el tamaño, una estimación muestra cuánta memoria necesita el guardado y
 cuánto puede ocupar el archivo, junto a lo que hay libre. Se vuelve naranja

@@ -317,7 +317,7 @@ impl Look {
         let base = base.filter(|b| *b != FinishParams::default());
         let encoded = base.as_ref().is_none_or(|b| b.stretch == finish::StretchMode::Off);
         let look = finish::look_used(&s.look).then(|| finish::look_part(&s.look));
-        let local = s.local.used().then(|| (s.local.clone(), finish::soft_mask(&s.local.mask, s.local.feather)));
+        let local = s.local.used().then(|| (s.local.clone(), s.local.mask.to_gray()));
         Self { base, look, local, encoded }
     }
 }
@@ -855,11 +855,13 @@ pub struct ProjectExtras {
     pub fisheye: Option<(f64, f64, f64)>,
     /// The sky's share of the circle's radius, in percent.
     pub sky_radius: f64,
+    /// The sky circle's soft edge, in percent of its radius.
+    pub circle_edge: f64,
 }
 
 impl Default for ProjectExtras {
     fn default() -> Self {
-        Self { use_finish: false, fisheye: None, sky_radius: 85.0 }
+        Self { use_finish: false, fisheye: None, sky_radius: 85.0, circle_edge: 6.0 }
     }
 }
 
@@ -906,8 +908,11 @@ struct ProjectFile {
     quality: u32,
     bounce: bool,
     hold_last: f64,
-    soft_edge: f64,
+    /// Projects before the greyscale mask: the on / off `mask` got this soft edge (fraction of the width).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    soft_edge: Option<f64>,
     sky_circle: f64,
+    circle_edge: f64,
     #[serde(skip_serializing_if = "Option::is_none")]
     fisheye: Option<[f64; 3]>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -916,13 +921,17 @@ struct ProjectFile {
     look: FinishParams,
     sky: FinishParams,
     ground: FinishParams,
+    /// The on / off mask of older projects (see `soft_edge`).
     #[serde(skip_serializing_if = "Option::is_none")]
     mask: Option<MaskRuns>,
+    /// The greyscale mask: runs of value (0 … 255) and count.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    mask_grey: Option<MaskRuns>,
 }
 
 impl Default for ProjectFile {
     fn default() -> Self {
-        let (s, x, l) = (Settings::default(), ProjectExtras::default(), Local::default());
+        let (s, x) = (Settings::default(), ProjectExtras::default());
         Self {
             format: PROJECT_FORMAT.into(),
             version: 1,
@@ -944,8 +953,9 @@ impl Default for ProjectFile {
             quality: s.quality,
             bounce: s.bounce,
             hold_last: s.hold_last,
-            soft_edge: l.feather,
+            soft_edge: None,
             sky_circle: x.sky_radius,
+            circle_edge: x.circle_edge,
             fisheye: None,
             output: None,
             frames: Vec::new(),
@@ -953,6 +963,7 @@ impl Default for ProjectFile {
             sky: FinishParams::default(),
             ground: FinishParams::default(),
             mask: None,
+            mask_grey: None,
         }
     }
 }
@@ -983,15 +994,15 @@ pub fn project_text(s: &Settings, x: &ProjectExtras, dir: &Path) -> Result<Strin
         quality: s.quality,
         bounce: s.bounce,
         hold_last: s.hold_last,
-        soft_edge: s.local.feather,
         sky_circle: x.sky_radius,
+        circle_edge: x.circle_edge,
         fisheye: x.fisheye.map(|(a, b, c)| [a, b, c]),
         output: (!s.out.trim().is_empty()).then(|| fref(s.out.trim())),
         frames: s.frames.iter().map(|p| fref(p)).collect(),
         look: s.look.clone(),
         sky: s.local.sky.clone(),
         ground: s.local.ground.clone(),
-        mask: m.any().then(|| MaskRuns { size: [m.h, m.w], runs: m.to_runs() }),
+        mask_grey: m.any().then(|| MaskRuns { size: [m.h, m.w], runs: m.to_runs() }),
         ..Default::default()
     };
     toml::to_string(&f).map_err(|e| e.to_string())
@@ -1048,9 +1059,11 @@ pub fn open_project(path: &str) -> Result<Opened, String> {
     let decoder = io::RawDecoder::from_name(&f.raw_via)
         .filter(|d| *d == io::RawDecoder::Auto || io::available_raw_decoders().contains(d))
         .unwrap_or(io::RawDecoder::Builtin);
-    let mask = match &f.mask {
-        Some(m) if m.size[0] > 0 && m.size[1] > 0 => crate::image::Bits::from_runs(&m.runs, m.size[0], m.size[1]),
-        _ => crate::image::Bits::new(0, 0),
+    let mask = match (&f.mask_grey, &f.mask) {
+        (Some(m), _) if m.size[0] > 0 && m.size[1] > 0 => finish::Mask::from_runs(&m.runs, m.size[0], m.size[1]).unwrap_or_default(),
+        // An older project: an on / off mask with a soft edge of its own.
+        (None, Some(m)) if m.size[0] > 0 && m.size[1] > 0 => finish::Mask::from_bits(&crate::image::Bits::from_runs(&m.runs, m.size[0], m.size[1]), f.soft_edge.unwrap_or(0.02).clamp(0.0, 0.25)),
+        _ => finish::Mask::default(),
     };
     let settings = Settings {
         frames,
@@ -1061,7 +1074,7 @@ pub fn open_project(path: &str) -> Result<Opened, String> {
         deflicker_regions: f.deflicker_regions,
         base: None,
         look: f.look,
-        local: Local { mask, feather: f.soft_edge.clamp(0.0, 0.25), sky: f.sky, ground: f.ground },
+        local: Local { mask, sky: f.sky, ground: f.ground },
         zoom: f.zoom.clamp(0.0, 30.0),
         pan: f.slider_move.clamp(0.0, 20.0),
         pan_dir: f.direction,
@@ -1075,6 +1088,6 @@ pub fn open_project(path: &str) -> Result<Opened, String> {
         hold_last: f.hold_last.clamp(0.0, 5.0),
         out,
     };
-    let extras = ProjectExtras { use_finish: f.use_post_processing_look, fisheye: f.fisheye.map(|a| (a[0], a[1], a[2])), sky_radius: f.sky_circle.clamp(30.0, 100.0) };
+    let extras = ProjectExtras { use_finish: f.use_post_processing_look, fisheye: f.fisheye.map(|a| (a[0], a[1], a[2])), sky_radius: f.sky_circle.clamp(30.0, 100.0), circle_edge: f.circle_edge.clamp(0.0, 50.0) };
     Ok(Opened { settings, extras, missing })
 }

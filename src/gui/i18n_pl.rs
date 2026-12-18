@@ -1120,4 +1120,13 @@ pub const T: &[(&str, &str)] = &[
     ("Drag slowly for fine changes, click and type, or double-click for 0°", "Przeciągaj powoli dla drobnych zmian, kliknij i wpisz albo kliknij dwukrotnie dla 0°"),
     ("No samples to show yet: run Quick preview or Start.", "Brak jeszcze próbek do pokazania: uruchom szybki podgląd lub Start."),
     ("The samples of the reference filter (Hα, else L); each filter gets its own.", "Próbki filtra odniesienia (Hα, inaczej L); każdy filtr ma własne."),
+    ("Cooler (blue) ← → warmer (yellow). In kelvin: the colour of the light the picture is corrected for, e.g. 3200 K makes tungsten light neutral, 6500 K changes nothing", "Chłodniej (niebieski) ← → cieplej (żółty). W kelwinach: barwa światła, do której obraz jest korygowany, np. 3200 K neutralizuje światło żarówek, 6500 K niczego nie zmienia"),
+    ("Temperature in kelvin", "Temperatura w kelwinach"),
+    ("Brush softness (%)", "Miękkość pędzla (%)"),
+    ("Brush strength (%)", "Siła pędzla (%)"),
+    ("Circle edge (% radius)", "Krawędź koła (% promienia)"),
+    ("How far one stroke moves the mask towards sky or foreground. Below 100 % the mask gets values in between, so the two looks mix there. Going over the same place again in one stroke does not add up; a new stroke does", "Jak daleko jedno pociągnięcie przesuwa maskę w stronę nieba lub pierwszego planu. Poniżej 100 % maska dostaje wartości pośrednie, więc oba wyglądy się tam mieszają. Ponowne przejście po tym samym miejscu w jednym pociągnięciu się nie sumuje; nowe pociągnięcie tak"),
+    ("How gradually the sky circle turns into foreground: 0 = a sharp edge, large values a radial gradient. Changing it redraws the mask (brush corrections are lost)", "Jak stopniowo koło nieba przechodzi w pierwszy plan: 0 = ostra krawędź, duże wartości = gradient promienisty. Zmiana przerysowuje maskę (poprawki pędzlem przepadają)"),
+    ("How much of the brush's radius fades out: 0 = a hard edge, 100 = soft all the way from the middle", "Jaka część promienia pędzla zanika: 0 = twarda krawędź, 100 = miękko od samego środka"),
+    ("Image circle found. Sky = the inner {} % of its radius; the ring outside (horizon, trees) is foreground. Adjust “Sky circle”, raise “Circle edge” for a gradual change, and correct the rest with the brush.", "Znaleziono koło obrazu. Niebo = wewnętrzne {} % jego promienia; pierścień na zewnątrz (horyzont, drzewa) to pierwszy plan. Dostosuj „Koło nieba”, zwiększ „Krawędź koła” dla stopniowego przejścia i popraw resztę pędzlem."),
 ];

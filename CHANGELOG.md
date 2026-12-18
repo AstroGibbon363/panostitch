@@ -1,5 +1,17 @@
 # Changes
 
+## v0.4.8
+
+Released 2026-12-18. The sky / foreground mask as a real greyscale mask with a soft brush; smaller panoramas averaged down properly (less noise); Temperature, Tint and Sharpen that go far enough; Stretch back in the Panorama tab's Simple mode.
+
+- **The sky / foreground mask works like a layer mask in GIMP or Photoshop:** every spot can be anything from foreground through grey (both looks mixed) to sky, and the brush has a **size**, a **softness** (the outer part of its radius that fades out; the outline shows the hard core) and a **strength** (how far one stroke moves the mask; going over the same place again in one stroke does not add up, a new stroke does). The global **Soft edge** slider is gone: it blurred the whole mask's border, not the brush, which was confusing. Presets and Timelapse projects saved before open as they looked (the old soft edge becomes grey in the mask). The fisheye sky circle has **Circle edge** (% of its radius) for a radial gradient. Post-processing and Timelapse.
+- **Temperature and Tint go far enough for badly coloured pictures:** both run −100 … 100. The temperature now follows the colours of real light (black body), from 2,000 K (sodium street lights) to 25,000 K; the old ends (a quarter more red or blue) could not neutralise tungsten or sodium light. Tint goes about five times as far. Tick **K** next to the slider to set the temperature in kelvin, the colour of the light the picture is corrected for (3200 K for tungsten, 6500 K = no change); the choice is kept.
+- **Sharpen** goes to 5 (was 2), its radius to 10 px (was 5).
+- **Panorama tab: 5 · Stretch is back in Simple mode** (Night mode): it was left out with the advanced settings, but a night panorama needs it.
+- **Sky and foreground no longer closes by itself** when its name changes (the • that marks it in use): the section folded up after the first change.
+- **A smaller panorama is also less noisy:** below 100 %, each output pixel is now the average of the photo pixels it covers (averaged copies at ½, ¼, … of each photo, chosen per spot, as the projection shrinks some parts more than others). Before, it took one interpolated point, so shrinking to 25–50 % left the noise as it was. At equal sharpness the noise drops by up to half where the photos are shrunk most; stars stay as sharp. (A Mercator or cylindrical view enlarges the sky towards the top, so there the photos are not shrunk and nothing changes.)
+- Manual: chapters 4.6, 9, 10 and 13 in all six languages.
+
 ## v0.4.7
 
 Released 2026-12-12. Saved images carry their colour profile and the camera's data; the file type in plain sight; fixes from a review of the whole program.

@@ -130,6 +130,14 @@ impl W {
         n.1.toggled() == Some(egui::accesskit::Toggled::True)
     }
     /// Drop files on the window, as from a file manager.
+    /// Open the collapsed section titled `label` (a click on its header).
+    fn section(&mut self, label: &str) {
+        let n = self.nodes.iter().find(|(_, n)| n.role() == Role::DisclosureTriangle && n.label() == Some(label)).map(|(_, n)| (rect_of(n), n.is_expanded()));
+        let (r, open) = n.unwrap_or_else(|| panic!("no section {label:?}"));
+        if open != Some(true) {
+            self.click(r.expect("section shown").center());
+        }
+    }
     fn drop_files(&mut self, paths: &[String]) {
         let dropped_files = paths.iter().map(|p| std::sync::Arc::new(Dropped(p.into())) as egui::DroppedFileHandle).collect();
         self.frame_with(egui::RawInput { dropped_files, ..Default::default() }, 0.1);
@@ -421,6 +429,47 @@ fn stacking_and_post_processing_by_clicks() {
     w.button("↶ Undo");
     w.idle("undo");
     assert_eq!(w.app.finish.t_shown().map(|(a, b)| a > b), Some(lw > lh), "undo did not turn it back");
+
+    // The sky brush at half strength: one stroke that goes back over itself
+    // makes the mask half sky (it does not add up within a stroke); a second
+    // stroke goes half of the rest of the way.
+    w.section("Sky and foreground");
+    w.frames(2);
+    w.button("✎ Paint");
+    w.app.finish.t_brush(5.0, 0.0, 50.0);
+    w.frames(2);
+    let top = |w: &mut W| w.app.finish.t_local().mask.cells().iter().copied().max().unwrap_or(0);
+    assert_eq!(top(&mut w), 0, "the mask starts empty");
+    let view = w.app.finish.t_view_rect().expect("the image is shown");
+    let c = view.center();
+    let stroke = |w: &mut W| {
+        w.frame(vec![egui::Event::PointerMoved(c)], 0.5);
+        w.press(c, egui::PointerButton::Primary, true, 0.05);
+        for dx in [10.0, 20.0, 10.0, 0.0, 10.0] {
+            w.frame(vec![egui::Event::PointerMoved(c + egui::vec2(dx, 0.0))], 0.05);
+        }
+        w.press(c, egui::PointerButton::Primary, false, 0.05);
+        w.frames(2);
+    };
+    stroke(&mut w);
+    let one = top(&mut w);
+    assert!((126..=129).contains(&one), "one stroke at 50 %: {one} of 255");
+    stroke(&mut w);
+    let two = top(&mut w);
+    assert!((189..=193).contains(&two), "two strokes at 50 %: {two} of 255");
+    // A soft brush: grey between the painted middle and the untouched rest.
+    w.app.finish.t_brush(5.0, 100.0, 100.0);
+    w.button("Clear");
+    stroke(&mut w);
+    let m = &w.app.finish.t_local().mask;
+    let greys = m.cells().iter().filter(|&&v| v > 10 && v < 245).count();
+    assert!(greys > 20 && m.cells().iter().any(|&v| v > 245), "soft brush: {greys} grey cells");
+    // A look in use puts a • after the section's name: the section stays open (it folded up).
+    w.app.finish.t_local().sky.exposure = -0.5;
+    w.frames(3);
+    assert!(w.find_button("✎ Paint").is_some(), "the Sky and foreground section closed when its name changed");
+    w.app.finish.t_local().sky.exposure = 0.0;
+    w.frames(2);
 }
 
 /// Timelapse by clicks: frames dropped on the window, Strong deflicker, play

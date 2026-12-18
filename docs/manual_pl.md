@@ -185,8 +185,7 @@ w Linuksie, `~/Library/Application Support/panostitch` w macOS,
 - **Środek:** widok (**Obraz + punkty**, **Dopasowania par**, **Panorama**)
   z powiększeniem, **nakładkami**, **✂ Kadruj**, cofnij i ponów.
 - **Prawa kolumna:** krok 3 (projekcja), krok 4 (składanie) i krok 5
-  (rozciąganie; w trybie Noc bez Prostego), potem format, rozmiar wyniku,
-  podgląd i zapis.
+  (rozciąganie; w trybie Noc), potem format, rozmiar wyniku, podgląd i zapis.
 - **Czerwony wiersz stanu** (pod widokiem): co program robi, wyniki i
   komunikaty o błędach.
 
@@ -462,7 +461,7 @@ i przechyłu.
 
 ### 4.6 Krok 5: rozciąganie
 
-Ten krok jest widoczny w trybie Noc przy wyłączonym **Prostym**.
+Ten krok jest widoczny w trybie Noc (także przy włączonym **Prostym**).
 
 Zdjęcia astronomiczne (i ciemne wywołania RAW) są zwykle **liniowe**:
 interesujące szczegóły leżą w kilku najciemniejszych procentach zakresu
@@ -851,11 +850,11 @@ Kroki zawsze wykonywane są w tej kolejności, od góry do dołu po lewej:
 |---|---|
 | **Obrót i kadrowanie** | ⟲ ⟳ obroty o ćwierć, **Odbicie lustrzane**, **Obrót (°)** o dowolny kąt (dokładnie przy 0°, jak odchylenie/pochylenie/przechył w łączeniu), **Odetnij puste narożniki** po obrocie, przycinanie z każdej strony lub do kształtu (3:2, 4:3, 16:9, 4:5, 1:1, 2:1). |
 | **Rozciąganie** (dane liniowe) | Najpierw **Ekstrakcja tła** i **Kalibracja kolorów** (obie opcjonalne, na danych liniowych), potem metoda rozciągania (niżej). |
-| **Balans bieli** | Na liniowym świetle, przed rozciąganiem. **◎ Próbka szarości**, potem przeciągnij prostokąt na czymś, co powinno być neutralne (tło nieba, chmura): z tego ustawiane są mnożniki kolorów. **Neutralne tło** czyni ciemniejszą połowę szarą. **Temperatura** i **Odcień** dostrajają. Gotowe obrazy są do tego wyjmowane z krzywej sRGB i potem do niej wracają, więc balans jest właściwy przy każdej jasności. |
+| **Balans bieli** | Na liniowym świetle, przed rozciąganiem. **◎ Próbka szarości**, potem przeciągnij prostokąt na czymś, co powinno być neutralne (tło nieba, chmura): z tego ustawiane są mnożniki kolorów. **Neutralne tło** czyni ciemniejszą połowę szarą. **Temperatura** i **Odcień** (−100 … 100) usuwają zafarby od lekkich po silne: temperatura podąża za barwami światła od 2000 K (lampy sodowe, przy −100) do 25 000 K (przy 100). Zaznacz **K**, by ustawiać ją w kelwinach: barwa światła, do której obraz jest korygowany, np. 3200 K neutralizuje światło żarówek, a 6500 K niczego nie zmienia (wybór obowiązuje we wszystkich kartach). Gotowe obrazy są do tego wyjmowane z krzywej sRGB i potem do niej wracają, więc balans jest właściwy przy każdej jasności. |
 | **Światło** | **Ekspozycja (EV)**, **Kontrast**, **Światła** (około 75 %), **Półtony** (50 %), **Cienie** (25 %), **Biele** i **Czernie** (punkty końcowe), jak w edytorach zdjęć. |
 | **Krzywe** | Jedna krzywa dla wszystkich kolorów (**RGB**) i po jednej dla **Czerwony**, **Zielony**, **Niebieski**. Kliknij, by dodać punkt, przeciągnij, by go przesunąć, prawy przycisk, by usunąć. Histogram za krzywą dotyczy tego, co do niej wchodzi. • oznacza zmienione krzywe. |
 | **Kolor** | **Nasycenie** (0 = czarno-białe) i **Jaskrawość** (matowe kolory bardziej niż mocne). |
-| **Szczegóły** | **Redukcja szumu** (wygładza płaskie obszary, zachowuje krawędzie i gwiazdy), **Szum kolorowy**, **Redukcja gwiazd** (mniejsze gwiazdy), **Wyostrz** i jego promień. Promienie są w pikselach pełnego obrazu, więc podgląd odpowiada zapisanemu wynikowi. |
+| **Szczegóły** | **Redukcja szumu** (wygładza płaskie obszary, zachowuje krawędzie i gwiazdy), **Szum kolorowy**, **Redukcja gwiazd** (mniejsze gwiazdy), **Wyostrz** (0–5) i jego promień (0,5–10 px). Promienie są w pikselach pełnego obrazu, więc podgląd odpowiada zapisanemu wynikowi. |
 | **Niebo i pierwszy plan** | Osobny wygląd nieba i pierwszego planu, na dodatek do wszystkiego powyżej, przez maskę (zob. niżej). |
 
 **Metody rozciągania:**
@@ -903,15 +902,24 @@ lewej) daje kilku obrazom ten sam wygląd, np. fragmentom panoramy.
 
 **Niebo i pierwszy plan** (na początku zwinięte): krajobraz pod gwiazdami
 często wymaga innego potraktowania obu części, np. mniej szumu i mniejszych
-gwiazd na niebie, jaśniejszego i cieplejszego pierwszego planu. Namaluj maskę
-przez **✎ Maluj** (lewy przycisk = niebo, prawy = pierwszy plan, kółko myszy =
-rozmiar pędzla) albo pozwól **◎ Wykryj niebo** ją znaleźć (niebo u góry; popraw
-ją pędzlem; dla okrągłego rybiego oka użyj **◯ Koło rybiego oka**, rozdział
-10), z **Całe niebo**, **Odwróć** i **Wyczyść**, by zacząć od nowa. Potem wybierz
-**Niebo** lub **Pierwszy plan** i ustaw jego światło, temperaturę, kolor i
-szczegóły. **Miękka krawędź** łączy oba wyglądy na granicy; **Pokaż maskę**
-barwi niebo na niebiesko, a pierwszy plan na pomarańczowo (zawsze widoczne
-przy malowaniu). Maska leży na samym obrazie, więc zostaje na miejscu przy
+gwiazd na niebie, jaśniejszego i cieplejszego pierwszego planu. Maska działa
+jak maska warstwy w GIMP-ie lub Photoshopie: każde miejsce może być czymkolwiek
+od pierwszego planu (0) przez szarość (oba wyglądy zmieszane) po niebo (1).
+Namaluj ją przez **✎ Maluj** (lewy przycisk = w stronę nieba, prawy = w stronę
+pierwszego planu, kółko myszy = rozmiar pędzla) albo pozwól **◎ Wykryj niebo**
+ją znaleźć (niebo u góry; popraw ją pędzlem; dla okrągłego rybiego oka użyj
+**◯ Koło rybiego oka**, rozdział 10), z **Całe niebo**, **Odwróć** i
+**Wyczyść**, by zacząć od nowa. Pędzel ma **rozmiar**, **miękkość** (jaka
+część promienia zanika: 0 = twarda krawędź, 100 = miękko od samego środka;
+wewnętrzne koło obrysu pokazuje twardy rdzeń) i **siłę** (jak daleko jedno
+pociągnięcie przesuwa maskę: przy 50 % pociągnięcie robi z pierwszego planu
+pół nieba; ponowne przejście w tym samym pociągnięciu się nie sumuje, nowe
+pociągnięcie tak). Miękkimi, słabymi pociągnięciami zmieszasz wyglądy tam,
+gdzie niebo i ląd przechodzą w siebie stopniowo, np. poświata nad horyzontem.
+Potem wybierz **Niebo** lub **Pierwszy plan** i ustaw jego światło,
+temperaturę, kolor i szczegóły. **Pokaż maskę** barwi niebo na niebiesko,
+pierwszy plan na pomarańczowo, a szarości pomiędzy mieszanką obu (zawsze
+widoczne przy malowaniu). Maska leży na samym obrazie, więc zostaje na miejscu przy
 obrocie lub kadrowaniu. Zapisany plik dostaje ten sam wygląd; • za nazwą
 sekcji pokazuje, że jest w użyciu.
 
@@ -980,15 +988,16 @@ klatka pokazuje wygląd (**Pokaż wygląd**; wyłączone pokazuje klatkę bez zm
 Deflicker i ruch kamery widać tylko w wideo.
 
 **Maska:** jak w Obróbce (rozdział 9): **✎ Maluj**, **◎ Wykryj niebo**,
-**Całe niebo**, **Odwróć**, **Wyczyść**, **Miękka krawędź**, **Pokaż maskę**.
+**Całe niebo**, **Odwróć**, **Wyczyść**, rozmiar, miękkość i siła pędzla,
+**Pokaż maskę**.
 Jedna maska służy wszystkim klatkom, bo na statywie pierwszy plan się nie
 rusza.
 
 Dla timelapse całego nieba z okrągłym rybim okiem skierowanym w górę
 **◯ Koło rybiego oka** znajduje oświetlone koło obrazu i robi z nieba dysk w
 jego środku; pierścień wokół (horyzont, drzewa, światła) to pierwszy plan.
-**Koło nieba** ustala, jaka część promienia koła jest niebem, a duża **Miękka
-krawędź** (do 25 %) zamienia granicę w gradient promienisty. Resztę popraw
+**Koło nieba** ustala, jaka część promienia koła jest niebem, a **Krawędź
+koła** (% jego promienia) zamienia granicę w gradient promienisty. Resztę popraw
 pędzlem, np. teleskop lub osobę wchodzącą w niebo.
 
 **Wideo:**
@@ -1110,7 +1119,7 @@ w % pełnej rozdzielczości aparatu; wiersz pod nim pokazuje rozmiar w pikselach
 wszystkie szczegóły; pliki RAW wczytane z **RAW w połowie rozmiaru** są przy
 zapisie odczytywane ponownie w pełnym rozmiarze, co wymaga więcej czasu i
 pamięci. 50 % lub 25 % szybko dają mniejszy plik; powyżej 100 % powiększa (bez
-nowych szczegółów).
+nowych szczegółów). Poniżej 100 % każdy piksel panoramy jest średnią pikseli zdjęć, które pokrywa, więc mniejsza panorama ma też mniej szumu, a nie jest tylko mniejsza. Widok Mercatora lub walcowy powiększa jednak niebo ku górze: wysoko zdjęcia są pokazane w swoim rozmiarze lub większe nawet przy 25–50 %, więc niebo nie staje się tam gładsze.
 
 Pod rozmiarem szacunek pokazuje, ile pamięci potrzebuje zapis i jak duży może
 być plik, obok tego, co jest wolne. Zmienia się na pomarańczowo (⚠), gdy się

@@ -182,13 +182,13 @@ fn source_point_undoes_geometry() {
 fn sky_and_foreground_looks() {
     use panostitch::finish::Local;
     let img = Image::filled(60, 90, [0.4f32; 3]);
-    let mut local = Local { mask: Local::empty_mask(90, 60), feather: 0.0, ..Local::default() };
+    let mut local = Local { mask: Local::empty_mask(90, 60), ..Local::default() };
     assert!(!local.used(), "no look yet");
     // Sky: the top half of the source image, made darker; the foreground brighter.
     let (mh, mw) = (local.mask.h, local.mask.w);
     for y in 0..mh / 2 {
         for x in 0..mw {
-            local.mask.set(y, x, true);
+            local.mask.set(y, x, 1.0);
         }
     }
     local.sky.exposure = -1.0;
@@ -202,11 +202,15 @@ fn sky_and_foreground_looks() {
     let p = FinishParams { quarter: 2, ..FinishParams::default() };
     let turned = fin::with_local(fin::geometry(&img, &p), 90, 60, &p, &local, 1.0);
     assert!(turned.at(55, 45)[0] < 0.3 && turned.at(5, 45)[0] > 0.45, "mask did not turn with the image");
-    // A soft edge blends: the middle row is between the two.
-    local.feather = 0.1;
-    let soft = fin::with_local(img, 90, 60, &FinishParams::default(), &local, 1.0);
-    let mid = soft.at(30, 45)[0];
-    assert!(mid > out.at(5, 45)[0] + 0.02 && mid < out.at(55, 45)[0] - 0.02, "edge not soft: {mid}");
+    // A grey mask blends: half-grey rows get half of each look.
+    for y in 0..mh {
+        for x in 0..mw {
+            local.mask.set(y, x, if y < mh / 2 { 1.0 } else { 0.5 });
+        }
+    }
+    let grey = fin::with_local(img, 90, 60, &FinishParams::default(), &local, 1.0);
+    let mid = grey.at(55, 45)[0];
+    assert!(mid > out.at(5, 45)[0] + 0.02 && mid < out.at(55, 45)[0] - 0.02, "grey not in between: {mid}");
 }
 
 #[test]
@@ -218,8 +222,12 @@ fn fisheye_circle_found() {
     });
     let (cx, cy, r) = fin::fisheye_circle(&img).expect("circle");
     assert!((cx * 160.0 - 82.0).abs() < 3.0 && (cy * 160.0 - 60.0).abs() < 3.0 && (r * 160.0 - 50.0).abs() < 3.0, "{cx} {cy} {r}");
-    let m = fin::circle_mask(120, 160, 160, 120, cx, cy, r * 0.5);
-    assert!(m.at(60, 82) && !m.at(60, 30) && !m.at(5, 5));
+    let m = fin::circle_mask(120, 160, 160, 120, cx, cy, r * 0.5, 0.0);
+    assert!(m.at(60, 82) == 1.0 && m.at(60, 30) == 0.0 && m.at(5, 5) == 0.0);
+    // A soft edge: grey around the rim, a gradient from inside out.
+    let soft = fin::circle_mask(120, 160, 160, 120, cx, cy, r * 0.5, 0.5);
+    let rim = soft.at(60, (82.0 + 25.0) as usize);
+    assert!(soft.at(60, 82) == 1.0 && rim > 0.2 && rim < 0.8 && soft.at(5, 5) == 0.0, "rim {rim}");
     // An ordinary frame (no dark corners): no circle.
     assert!(fin::fisheye_circle(&Image::filled(120, 160, [0.1f32; 3])).is_none());
 }
@@ -244,4 +252,59 @@ fn white_balance_survives_per_colour_auto_stretch() {
         assert!(g(magenta) < g(r0) * 0.9, "unlinked={unlinked}: magenta tint had no effect: G {:.3} → {:.3}", g(r0), g(magenta));
         assert!(rb(sampled) > rb(r0) * 1.15, "unlinked={unlinked}: sampled white balance had no effect: R/B {:.3} → {:.3}", rb(r0), rb(sampled));
     }
+}
+
+/// Temperature, tint and sharpening go far enough to fix a badly coloured
+/// picture: a grey lit by tungsten (3200 K) light comes out grey again at
+/// 3200 K, the scales map to their sliders and back, and the ends are strong.
+#[test]
+fn strong_white_balance_and_sharpening() {
+    // The slider scales: 0 = no change, the ends = the ends of the kelvin scale.
+    assert_eq!(fin::temperature_from_slider(0.0), 0.0);
+    assert!((fin::temperature_kelvin(fin::temperature_from_slider(-100.0)) - fin::KELVIN_RANGE.0).abs() < 1.0);
+    assert!((fin::temperature_kelvin(fin::temperature_from_slider(100.0)) - fin::KELVIN_RANGE.1).abs() < 5.0);
+    assert!((fin::temperature_kelvin(0.0) - fin::NEUTRAL_KELVIN).abs() < 0.01);
+    for s in [-100.0, -37.0, 0.0, 12.5, 100.0] {
+        assert!((fin::temperature_to_slider(fin::temperature_from_slider(s)) - s).abs() < 1e-9, "{s}");
+        assert!((fin::tint_to_slider(fin::tint_from_slider(s)) - s).abs() < 1e-9, "{s}");
+    }
+    for k in [2000.0, 3200.0, 5500.0, 6500.0, 10000.0, 25000.0] {
+        assert!((fin::temperature_kelvin(fin::temperature_from_kelvin(k)) - k).abs() < 0.5, "{k}");
+    }
+    // Way beyond the ends: clamped, not wrapped.
+    assert!(fin::temperature_kelvin(-100.0) >= fin::KELVIN_RANGE.0 - 0.5 && fin::temperature_kelvin(100.0) <= fin::KELVIN_RANGE.1 + 0.5);
+
+    // A grey under 3200 K tungsten light (linear [0.30, 0.164, 0.059]), finished (sRGB, no stretch).
+    let tungsten = Image::filled(20, 30, [0.584f32, 0.443, 0.268]);
+    let base = FinishParams { stretch: StretchMode::Off, ..FinishParams::default() };
+    let rb = |p: &FinishParams| {
+        let o = fin::process(&tungsten, p, 1.0, &mut Measured::default());
+        let c = o.at(10, 15);
+        c[0] / c[2]
+    };
+    let cast = rb(&base);
+    let fixed = rb(&FinishParams { temperature: fin::temperature_from_kelvin(3200.0), ..base.clone() });
+    assert!(cast > 2.0, "{cast}");
+    assert!((fixed - 1.0).abs() < 0.1, "3200 K did not take the cast out: R/B {cast:.2} → {fixed:.2}");
+    // The old ends (±1) were far weaker than the new ones.
+    let old_end = rb(&FinishParams { temperature: -1.0, ..base.clone() });
+    let new_end = rb(&FinishParams { temperature: fin::temperature_from_slider(-100.0), ..base.clone() });
+    assert!(new_end < old_end * 0.3, "cool end not stronger: {old_end:.2} → {new_end:.2}");
+    // Tint: a strong green cast (green twice red and blue in linear light),
+    // beyond the old end (+1), taken out well before the new end.
+    let green = Image::filled(20, 30, [0.4f32, 0.55, 0.4]);
+    let g = |p: &FinishParams| {
+        let c = fin::process(&green, p, 1.0, &mut Measured::default()).at(10, 15);
+        c[1] / c[0]
+    };
+    assert!(g(&FinishParams { tint: 1.0, ..base.clone() }) > 1.15, "the old end already fixed it");
+    assert!(g(&FinishParams { tint: fin::tint_from_slider(100.0), ..base.clone() }) < 0.9, "the magenta end does not take out a strong green cast");
+
+    // Sharpening at the new top (5) brings out an edge more than the old top (2).
+    let edge = Image::from_fn(40, 40, |_, x| if x < 20 { [0.3f32; 3] } else { [0.5; 3] });
+    let over = |a: f64| {
+        let o = fin::process(&edge, &FinishParams { sharpen: a, sharpen_radius: 2.0, ..base.clone() }, 1.0, &mut Measured::default());
+        o.at(20, 21)[0] - o.at(20, 30)[0]
+    };
+    assert!(over(5.0) > over(2.0) * 2.0, "sharpen 5 not much stronger than 2: {} vs {}", over(5.0), over(2.0));
 }

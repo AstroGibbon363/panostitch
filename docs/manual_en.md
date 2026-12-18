@@ -178,8 +178,7 @@ on Linux, `~/Library/Application Support/panostitch` on macOS,
 - **Middle:** the view (**Image + keypoints**, **Pair matches**, **Panorama**)
   with zoom, **overlays**, **✂ Crop**, undo and redo.
 - **Right column:** step 3 (projection), step 4 (compose) and step 5 (stretch;
-  Night mode without Simple), then the format, the output size, the preview and
-  saving.
+  Night mode), then the format, the output size, the preview and saving.
 - **Red status line** (under the view): what the program is doing, results and
   error messages.
 
@@ -445,7 +444,7 @@ reference image does not move; use Pitch and Roll to move everything.
 
 ### 4.6 Step 5: Stretch
 
-This step is shown in Night mode with **Simple** off.
+This step is shown in Night mode (with **Simple** on too).
 
 Astronomical images (and dark RAW renderings) are usually **linear**: the
 interesting detail sits in the darkest few percent of the brightness range and
@@ -823,11 +822,11 @@ The steps always run in this order, top to bottom on the left:
 |---|---|
 | **Turn and crop** | ⟲ ⟳ quarter turns, **Mirror**, **Rotate** by any angle (fine near 0°, as Yaw/Pitch/Roll in the stitcher), **Cut away the empty corners** after rotating, crop from each side, or crop to a shape (3:2, 4:3, 16:9, 4:5, 1:1, 2:1). |
 | **Stretch** (linear data) | **Background extraction** and **Colour calibration** first (both optional, on the linear data), then the stretch method (below). |
-| **White balance** | On linear light, before the stretch. **◎ Sample grey**, then drag a rectangle over something that should be neutral (sky background, a cloud): the colour multipliers are set from it. **Neutral background** makes the darker half grey. **Temperature** and **Tint** fine-tune. Finished images are taken out of their sRGB curve for this and put back, so the balance is right at every brightness. |
+| **White balance** | On linear light, before the stretch. **◎ Sample grey**, then drag a rectangle over something that should be neutral (sky background, a cloud): the colour multipliers are set from it. **Neutral background** makes the darker half grey. **Temperature** and **Tint** (−100 … 100) fix casts from slight to severe: the temperature follows the colours of light from 2,000 K (sodium street lights, at −100) to 25,000 K (at 100). Tick **K** to set it in kelvin instead: the colour of the light the picture is corrected for, e.g. 3200 K makes tungsten light neutral and 6500 K changes nothing (the choice is kept for every tab). Finished images are taken out of their sRGB curve for this and put back, so the balance is right at every brightness. |
 | **Light** | **Exposure** (EV), **Contrast**, **Highlights** (around 75 %), **Midtones** (50 %), **Shadows** (25 %), **Whites** and **Blacks** (the end points), as in photo editors. |
 | **Curves** | One curve for all colours (**RGB**) and one each for **Red**, **Green**, **Blue**. Click to add a point, drag to move it, right-click to remove it. The histogram behind the curve is of what goes into it. A • marks the curves you changed. |
 | **Colour** | **Saturation** (0 = black and white) and **Vibrance** (dull colours more than strong ones). |
-| **Detail** | **Noise reduction** (smooths flat areas, keeps edges and stars), **Colour noise**, **Star reduction** (smaller stars), **Sharpen** and its radius. Radii are in pixels of the full image, so the preview matches the saved result. |
+| **Detail** | **Noise reduction** (smooths flat areas, keeps edges and stars), **Colour noise**, **Star reduction** (smaller stars), **Sharpen** (0–5) and its radius (0.5–10 px). Radii are in pixels of the full image, so the preview matches the saved result. |
 | **Sky and foreground** | Looks of their own for the sky and the foreground, on top of everything above, through a mask (see below). |
 
 **Stretch methods:**
@@ -875,16 +874,24 @@ same look, e.g. the panels of a panorama.
 
 **Sky and foreground** (closed at first): a landscape under the stars often
 needs the two treated differently, e.g. less noise and smaller stars in the
-sky, a brighter and warmer foreground. Paint the mask with **✎ Paint** (left
-button = sky, right button = foreground, mouse wheel = brush size) or let
-**◎ Detect sky** find it (sky at the top; correct it with the brush; for a
-circular fisheye use **◯ Fisheye circle**, chapter 10), with
-**All sky**, **Invert** and **Clear** to start over. Then choose **Sky** or
-**Foreground** and set its light, temperature, colour and detail. **Soft
-edge** blends the two looks at the border; **Show mask** tints the sky blue
-and the foreground orange (always shown while painting). The mask lies on
-the image itself, so it stays in place when you turn or crop. The saved file
-gets the same looks; a • after the section's name shows that they are in use.
+sky, a brighter and warmer foreground. The mask works like a layer mask in
+GIMP or Photoshop: every spot can be anything from foreground (0) through
+grey (both looks mixed) to sky (1). Paint it with **✎ Paint** (left button =
+towards sky, right button = towards foreground, mouse wheel = brush size) or
+let **◎ Detect sky** find it (sky at the top; correct it with the brush; for
+a circular fisheye use **◯ Fisheye circle**, chapter 10), with **All sky**,
+**Invert** and **Clear** to start over. The brush has a **size**, a
+**softness** (how much of its radius fades out: 0 = a hard edge, 100 = soft
+from the middle; the inner circle of the outline shows the hard core) and a
+**strength** (how far one stroke moves the mask: at 50 % a stroke makes
+foreground half sky; going over the same place again in one stroke does not
+add up, a new stroke does). Soft, weak strokes blend the looks where sky and
+land meet gradually, e.g. a glow on the horizon. Then choose **Sky** or
+**Foreground** and set its light, temperature, colour and detail. **Show
+mask** tints the sky blue and the foreground orange, the greys in between
+(always shown while painting). The mask lies on the image itself, so it
+stays in place when you turn or crop. The saved file gets the same looks; a
+• after the section's name shows that they are in use.
 
 **↶ Undo** and **↷ Redo** (Ctrl+Z, Ctrl+Y or Ctrl+Shift+Z) step back and
 forward through the changes; a slider drag or a brush stroke counts as one
@@ -950,14 +957,15 @@ selected frame shows the look (**Show the look**; off shows the frame as it
 is). Deflicker and the camera move show only in the video.
 
 **Mask:** as in Post-processing (chapter 9): **✎ Paint**, **◎ Detect sky**,
-**All sky**, **Invert**, **Clear**, **Soft edge**, **Show mask**. One mask
+**All sky**, **Invert**, **Clear**, the brush's size, softness and strength,
+**Show mask**. One mask
 serves every frame, because on a tripod the foreground does not move.
 
 For an all-sky timelapse with a circular fisheye pointing up, **◯ Fisheye
 circle** finds the lit image circle and makes the sky a disc in its middle;
 the ring outside it (horizon, trees, lights) is foreground. **Sky circle**
-sets how much of the circle's radius is sky, and a large **Soft edge** (up to
-25 %) turns the border into a radial gradient. Correct the rest with the
+sets how much of the circle's radius is sky, and **Circle edge** (% of its
+radius) turns the border into a radial gradient. Correct the rest with the
 brush, e.g. a telescope or a person reaching into the sky.
 
 **Video:**
@@ -1078,7 +1086,7 @@ the chosen one.
 pixels (after a preview). The buttons ¼, ½, full and 2× are quick choices.
 100 % keeps all the detail; RAW files loaded with **half size** are read again
 at full size while saving, so this needs more time and memory. 50 % or 25 %
-give a smaller file quickly, above 100 % enlarges (no new detail).
+give a smaller file quickly, above 100 % enlarges (no new detail). Below 100 %, each pixel of the panorama is the average of the photo pixels it covers, so a smaller panorama is also less noisy, not only smaller. A Mercator or cylindrical view enlarges the sky towards the top, though: high up the photos are shown at their own size or larger even at 25–50 %, so the sky there gets no smoother.
 
 Below the size, an estimate shows how much memory saving needs and how big
 the file can get, next to what is free. It turns orange (⚠) when it does not

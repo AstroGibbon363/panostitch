@@ -193,8 +193,8 @@ sous macOS, `%APPDATA%\panostitch` sous Windows.
   **Panorama**) avec le zoom, les **superpositions**, **✂ Recadrer**,
   annuler et rétablir.
 - **Colonne de droite :** l'étape 3 (projection), l'étape 4 (composer) et
-  l'étape 5 (étirement ; en mode Nuit sans Simple), puis le format, la taille de
-  sortie, l'aperçu et l'enregistrement.
+  l'étape 5 (étirement ; en mode Nuit), puis le format, la taille de sortie,
+  l'aperçu et l'enregistrement.
 - **Ligne d'état rouge** (sous la vue) : ce que fait le programme, les résultats
   et les messages d'erreur.
 
@@ -477,7 +477,7 @@ le roulis pour tout déplacer.
 
 ### 4.6 Étape 5 : étirement
 
-Cette étape est affichée en mode Nuit quand **Simple** est désactivé.
+Cette étape est affichée en mode Nuit (aussi avec **Simple** activé).
 
 Les images astronomiques (et les rendus RAW sombres) sont en général
 **linéaires** : le détail intéressant se trouve dans les quelques pour cent
@@ -884,11 +884,11 @@ Les étapes s'exécutent toujours dans cet ordre, de haut en bas à gauche :
 |---|---|
 | **Rotation et recadrage** | ⟲ ⟳ quarts de tour, **Miroir**, **Rotation (°)** de n'importe quel angle (fin près de 0°, comme lacet/tangage/roulis dans l'assemblage), **Supprimer les coins vides** après la rotation, recadrage de chaque côté ou recadrage à une forme (3:2, 4:3, 16:9, 4:5, 1:1, 2:1). |
 | **Étirement** (données linéaires) | D'abord **Extraction du fond** et **Calibration des couleurs** (toutes deux facultatives, sur les données linéaires), puis la méthode d'étirement (ci-dessous). |
-| **Balance des blancs** | Sur la lumière linéaire, avant l'étirement. **◎ Mesurer le gris**, puis tracez un rectangle sur quelque chose qui doit être neutre (fond du ciel, un nuage) : les multiplicateurs de couleur en sont déduits. **Fond neutre** rend gris la moitié la plus sombre. **Température** et **Teinte** affinent. Les images finies sont sorties de leur courbe sRGB pour cela puis y sont remises, la balance est donc juste à toutes les luminosités. |
+| **Balance des blancs** | Sur la lumière linéaire, avant l'étirement. **◎ Mesurer le gris**, puis tracez un rectangle sur quelque chose qui doit être neutre (fond du ciel, un nuage) : les multiplicateurs de couleur en sont déduits. **Fond neutre** rend gris la moitié la plus sombre. **Température** et **Teinte** (−100 … 100) corrigent les dominantes, des légères aux fortes : la température suit les couleurs de la lumière de 2 000 K (lampes au sodium, à −100) à 25 000 K (à 100). Cochez **K** pour la régler en kelvins : la couleur de la lumière pour laquelle l'image est corrigée, p. ex. 3200 K neutralise la lumière des lampes à incandescence et 6500 K ne change rien (le choix vaut pour tous les onglets). Les images finies sont sorties de leur courbe sRGB pour cela puis y sont remises, la balance est donc juste à toutes les luminosités. |
 | **Lumière** | **Exposition (EV)**, **Contraste**, **Hautes lumières** (vers 75 %), **Tons moyens** (50 %), **Ombres** (25 %), **Blancs** et **Noirs** (les extrémités), comme dans les éditeurs photo. |
 | **Courbes** | Une courbe pour toutes les couleurs (**RVB**) et une pour chacune : **Rouge**, **Vert**, **Bleu**. Cliquez pour ajouter un point, faites-le glisser pour le déplacer, clic droit pour le retirer. L'histogramme derrière la courbe est celui de ce qui y entre. Un • marque les courbes modifiées. |
 | **Couleur** | **Saturation** (0 = noir et blanc) et **Vibrance** (les couleurs ternes plus que les vives). |
-| **Détail** | **Réduction du bruit** (lisse les zones unies, garde contours et étoiles), **Bruit chromatique**, **Réduction des étoiles** (étoiles plus petites), **Netteté** et son rayon. Les rayons sont en pixels de l'image entière, l'aperçu correspond donc au résultat enregistré. |
+| **Détail** | **Réduction du bruit** (lisse les zones unies, garde contours et étoiles), **Bruit chromatique**, **Réduction des étoiles** (étoiles plus petites), **Netteté** (0–5) et son rayon (0,5–10 px). Les rayons sont en pixels de l'image entière, l'aperçu correspond donc au résultat enregistré. |
 | **Ciel et premier plan** | Des rendus propres au ciel et au premier plan, en plus de tout ce qui précède, à travers un masque (voir plus bas). |
 
 **Méthodes d'étirement :**
@@ -938,15 +938,24 @@ images, p. ex. les panneaux d'un panorama.
 **Ciel et premier plan** (fermé au départ) : un paysage sous les étoiles
 demande souvent de traiter les deux différemment, p. ex. moins de bruit et des
 étoiles plus petites dans le ciel, un premier plan plus clair et plus chaud.
-Peignez le masque avec **✎ Peindre** (bouton gauche = ciel, bouton droit =
-premier plan, molette = taille du pinceau) ou laissez **◎ Détecter le ciel** le
-trouver (ciel en haut ; corrigez-le au pinceau ; pour un fisheye circulaire,
-utilisez **◯ Cercle fisheye**, chapitre 10), avec **Tout le ciel**,
-**Inverser** et **Vider** pour recommencer. Choisissez ensuite **Ciel** ou
-**Premier plan** et réglez sa lumière, sa température, sa couleur et son
-détail. **Bord doux** fond les deux rendus à la frontière ; **Montrer le
-masque** teinte le ciel en bleu et le premier plan en orange (toujours affiché
-en peignant). Le masque est posé sur l'image elle-même, il reste donc en place
+Le masque fonctionne comme un masque de calque dans GIMP ou Photoshop : chaque
+point peut aller du premier plan (0) au ciel (1) en passant par le gris (les
+deux rendus mélangés). Peignez-le avec **✎ Peindre** (bouton gauche = vers le
+ciel, bouton droit = vers le premier plan, molette = taille du pinceau) ou
+laissez **◎ Détecter le ciel** le trouver (ciel en haut ; corrigez-le au
+pinceau ; pour un fisheye circulaire, utilisez **◯ Cercle fisheye**, chapitre
+10), avec **Tout le ciel**, **Inverser** et **Vider** pour recommencer. Le
+pinceau a une **taille**, une **douceur** (la part de son rayon qui s'estompe :
+0 = bord dur, 100 = doux dès le centre ; le cercle intérieur du contour montre
+le cœur dur) et une **force** (jusqu'où un trait déplace le masque : à 50 %, un
+trait rend le premier plan à moitié ciel ; repasser au même endroit dans un
+même trait ne s'additionne pas, un nouveau trait si). Des traits doux et
+faibles mélangent les rendus là où ciel et terre se rejoignent
+progressivement, p. ex. une lueur sur l'horizon. Choisissez ensuite **Ciel**
+ou **Premier plan** et réglez sa lumière, sa température, sa couleur et son
+détail. **Montrer le masque** teinte le ciel en bleu, le premier plan en
+orange et les gris entre les deux en mélange (toujours affiché en
+peignant). Le masque est posé sur l'image elle-même, il reste donc en place
 quand vous tournez ou recadrez. Le fichier enregistré reçoit les mêmes rendus ;
 un • après le nom de la section indique qu'ils sont utilisés.
 
@@ -1021,15 +1030,15 @@ rendu** ; désactivé, l'image est montrée telle quelle). L'anti-scintillement 
 le mouvement de caméra n'apparaissent que dans la vidéo.
 
 **Masque :** comme dans Post-traitement (chapitre 9) : **✎ Peindre**,
-**◎ Détecter le ciel**, **Tout le ciel**, **Inverser**, **Vider**, **Bord doux**,
-**Montrer le masque**. Un seul masque sert à toutes les images, car sur
+**◎ Détecter le ciel**, **Tout le ciel**, **Inverser**, **Vider**, la taille, la
+douceur et la force du pinceau, **Montrer le masque**. Un seul masque sert à toutes les images, car sur
 trépied le premier plan ne bouge pas.
 
 Pour un timelapse du ciel entier avec un fisheye circulaire pointé vers le
 haut, **◯ Cercle fisheye** trouve le cercle image éclairé et fait du ciel un
 disque en son milieu ; l'anneau autour (horizon, arbres, lumières) est le
 premier plan. **Cercle du ciel** règle quelle part du rayon du cercle est le
-ciel, et un grand **Bord doux** (jusqu'à 25 %) fait de la frontière un dégradé
+ciel, et **Bord du cercle** (% de son rayon) fait de la frontière un dégradé
 radial. Corrigez le reste au pinceau, p. ex. un télescope ou une personne qui
 entre dans le ciel.
 
@@ -1155,7 +1164,7 @@ dessous indique la taille en pixels (après un aperçu). Les boutons ¼, ½,
 complet et 2× sont des raccourcis. 100 % garde tout le détail ; les RAW chargés
 avec **RAW en demi-taille** sont relus en taille réelle à l'enregistrement, ce
 qui demande plus de temps et de mémoire. 50 % ou 25 % donnent vite un fichier
-plus petit ; au-delà de 100 %, on agrandit (sans nouveau détail).
+plus petit ; au-delà de 100 %, on agrandit (sans nouveau détail). Sous 100 %, chaque pixel du panorama est la moyenne des pixels des photos qu'il couvre : un panorama plus petit est donc aussi moins bruité, pas seulement plus petit. Une vue Mercator ou cylindrique agrandit toutefois le ciel vers le haut : en haut, les photos sont montrées à leur taille ou plus grandes même à 25–50 %, le ciel n'y devient donc pas plus lisse.
 
 Sous la taille, une estimation indique la mémoire nécessaire à
 l'enregistrement et la taille possible du fichier, à côté de ce qui est libre.

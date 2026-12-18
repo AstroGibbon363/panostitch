@@ -165,18 +165,17 @@ fn project_round_trip() {
     let night = dir.path().join("night");
     std::fs::create_dir(&night).unwrap();
     let fr = frames(&night, 3);
-    let mut mask = panostitch::image::Bits::new(40, 60);
+    let mut mask = panostitch::finish::Mask::new(40, 60);
     for c in 0..60 {
         for r in 0..(5 + c / 6) {
-            mask.set(r, c, true);
+            mask.set(r, c, if r % 3 == 0 { 0.4 } else { 1.0 });
         }
     }
     let mut s = Settings { frames: fr.clone(), pan: 6.0, pan_dir: Pan::Up, zoom: 3.0, format: Format::Gif, fps: 30, deflicker: Deflicker::Strong, out: night.join("v.gif").to_string_lossy().to_string(), ..Settings::default() };
     s.look.exposure = 0.3;
     s.local.mask = mask.clone();
     s.local.sky.saturation = 1.4;
-    s.local.feather = 0.12;
-    let x = tl::ProjectExtras { use_finish: true, fisheye: Some((0.5, 0.33, 0.3)), sky_radius: 90.0 };
+    let x = tl::ProjectExtras { use_finish: true, fisheye: Some((0.5, 0.33, 0.3)), sky_radius: 90.0, circle_edge: 12.0 };
     let p = tl::save_project(&night.join("a").to_string_lossy(), &s, &x).unwrap();
     assert!(p.ends_with("a.tlproj"));
     let o = tl::open_project(&p).unwrap();
@@ -184,9 +183,29 @@ fn project_round_trip() {
     assert_eq!(o.extras, x);
     let r = &o.settings;
     assert_eq!((r.frames.clone(), r.pan, r.pan_dir, r.zoom, r.format, r.fps, r.deflicker), (fr.clone(), 6.0, Pan::Up, 3.0, Format::Gif, 30, Deflicker::Strong));
-    assert_eq!((r.look.exposure, r.local.sky.saturation, r.local.feather), (0.3, 1.4, 0.12));
+    assert_eq!((r.look.exposure, r.local.sky.saturation), (0.3, 1.4));
     assert_eq!(r.local.mask, mask);
     assert_eq!(r.out, s.out);
+
+    // A project from before the greyscale mask: an on / off mask with a soft edge of its own.
+    let text = std::fs::read_to_string(&p).unwrap();
+    let mut t: toml::Table = text.parse().unwrap();
+    assert!(t.contains_key("mask_grey") && !t.contains_key("mask") && !t.contains_key("soft_edge"), "{text}");
+    t.remove("mask_grey");
+    let bits = panostitch::image::Bits::from_fn(40, 60, |r, _| r < 20);
+    let mut old = toml::Table::new();
+    old.insert("size".into(), toml::Value::Array(vec![40.into(), 60.into()]));
+    old.insert("runs".into(), toml::Value::Array(bits.to_runs().into_iter().map(toml::Value::from).collect()));
+    t.insert("mask".into(), toml::Value::Table(old));
+    t.insert("soft_edge".into(), 0.1.into());
+    let old_p = night.join("old.tlproj");
+    std::fs::write(&old_p, toml::to_string(&t).unwrap()).unwrap();
+    let m = tl::open_project(&old_p.to_string_lossy()).unwrap().settings.local.mask;
+    assert_eq!((m.h, m.w), (40, 60));
+    assert!(m.at(2, 30) > 0.95 && m.at(37, 30) < 0.05, "old mask lost: {} {}", m.at(2, 30), m.at(37, 30));
+    let edge = m.at(20, 30);
+    assert!(edge > 0.2 && edge < 0.8, "the old soft edge became no grey: {edge}");
+    std::fs::remove_file(&old_p).unwrap();
 
     // The folder moved: frames are found next to the project; a deleted one is reported.
     let moved = dir.path().join("moved");

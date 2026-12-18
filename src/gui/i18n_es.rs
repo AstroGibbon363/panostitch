@@ -1120,4 +1120,13 @@ pub const T: &[(&str, &str)] = &[
     ("Drag slowly for fine changes, click and type, or double-click for 0°", "Arrastre despacio para cambios finos, haga clic y escriba, o doble clic para 0°"),
     ("No samples to show yet: run Quick preview or Start.", "Aún no hay muestras que mostrar: ejecute la vista previa rápida o Iniciar."),
     ("The samples of the reference filter (Hα, else L); each filter gets its own.", "Las muestras del filtro de referencia (Hα, si no L); cada filtro tiene las suyas."),
+    ("Cooler (blue) ← → warmer (yellow). In kelvin: the colour of the light the picture is corrected for, e.g. 3200 K makes tungsten light neutral, 6500 K changes nothing", "Más frío (azul) ← → más cálido (amarillo). En kelvin: el color de la luz para la que se corrige la imagen, p. ej. 3200 K neutraliza la luz de bombillas incandescentes, 6500 K no cambia nada"),
+    ("Temperature in kelvin", "Temperatura en kelvin"),
+    ("Brush softness (%)", "Suavidad del pincel (%)"),
+    ("Brush strength (%)", "Fuerza del pincel (%)"),
+    ("Circle edge (% radius)", "Borde del círculo (% radio)"),
+    ("How far one stroke moves the mask towards sky or foreground. Below 100 % the mask gets values in between, so the two looks mix there. Going over the same place again in one stroke does not add up; a new stroke does", "Cuánto mueve un trazo la máscara hacia el cielo o el primer plano. Por debajo del 100 % la máscara toma valores intermedios y allí se mezclan ambos aspectos. Repasar el mismo sitio en un mismo trazo no se suma; un trazo nuevo sí"),
+    ("How gradually the sky circle turns into foreground: 0 = a sharp edge, large values a radial gradient. Changing it redraws the mask (brush corrections are lost)", "Lo gradual que el círculo del cielo pasa a primer plano: 0 = borde nítido, valores altos = degradado radial. Cambiarlo redibuja la máscara (se pierden las correcciones con pincel)"),
+    ("How much of the brush's radius fades out: 0 = a hard edge, 100 = soft all the way from the middle", "Qué parte del radio del pincel se desvanece: 0 = borde duro, 100 = suave desde el centro"),
+    ("Image circle found. Sky = the inner {} % of its radius; the ring outside (horizon, trees) is foreground. Adjust “Sky circle”, raise “Circle edge” for a gradual change, and correct the rest with the brush.", "Círculo de imagen encontrado. Cielo = el {} % interior de su radio; el anillo exterior (horizonte, árboles) es primer plano. Ajuste «Círculo del cielo», suba «Borde del círculo» para una transición gradual y corrija el resto con el pincel."),
 ];

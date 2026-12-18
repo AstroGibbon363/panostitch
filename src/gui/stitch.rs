@@ -270,7 +270,7 @@ impl SaveNeeds {
         if self.mem > free {
             // The largest output size that fits: without reading the RAWs again (up to their loaded size), or with.
             let area = self.w0 * self.h0 * self.per_px;
-            let fit_loaded = (free.max(0.0) / area).sqrt().min(1.0) / self.nat * 100.0;
+            let fit_loaded = ((free - self.reread).max(0.0) / area).sqrt().min(1.0) / self.nat * 100.0;
             let fit_full = ((free - self.reread).max(0.0) / area).sqrt() / self.nat * 100.0;
             let best = if fit_full > 100.0 / self.nat { fit_full } else { fit_loaded };
             let pct = (best / 5.0).floor() * 5.0;
@@ -1492,8 +1492,10 @@ impl StitchTab {
         let scale = self.out_scale();
         let nat = self.layout.as_ref().and_then(|l| self.items.get(l.ref_)).map(|it| it.native).unwrap_or(1.0);
         let (w0, h0) = (box_.1 - box_.0 + 1.0, box_.3 - box_.2 + 1.0);
-        // Photos read again at full size are kept in half precision (6 bytes per pixel).
-        let reread = if scale > 1.0 { self.visible().iter().map(|&i| &self.items[i]).filter(|it| it.native > 1.0).map(|it| (it.img.w * it.img.h) as f64 * it.native.powi(2) * 6.0).sum() } else { 0.0 };
+        // Photos read again at full size are kept in half precision (6 bytes per
+        // pixel). Shrunk photos also get averaged smaller copies (a third more,
+        // in half precision).
+        let reread: f64 = self.visible().iter().map(|&i| &self.items[i]).map(|it| if scale > 1.0 && it.native > 1.0 { (it.img.w * it.img.h) as f64 * it.native.powi(2) * 6.0 * 1.34 } else { (it.img.w * it.img.h) as f64 * 6.0 * 0.34 }).sum();
         let (w, h) = ((w0 * scale).round().max(1.0), (h0 * scale).round().max(1.0));
         // The panorama is kept in the file's own format and rendered in bands of
         // at least BAND_MIN rows (the smart blend keeps several layers per pixel).
@@ -2234,7 +2236,7 @@ impl StitchTab {
         });
         }
         // Stretching linear data: for the night sky (daylight photos: Auto exposure).
-        if !simple && self.show.night {
+        if self.show.night {
         ui.separator();
         ui.heading(tr("5 · Stretch"));
         // The histogram of what is shown, without copying it (the Auto stretch button copies once).

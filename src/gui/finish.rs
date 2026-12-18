@@ -63,7 +63,6 @@ struct Preset {
     look: FinishParams,
     sky: FinishParams,
     ground: FinishParams,
-    feather: f64,
 }
 
 /// Which part of the crop frame a drag moves.
@@ -511,7 +510,6 @@ impl FinishTab {
             look: FinishParams { quarter: geo.quarter, flip_h: geo.flip_h, angle: geo.angle, auto_crop: geo.auto_crop, crop: geo.crop, long_edge: geo.long_edge, jpeg_quality: geo.jpeg_quality, ..self.p.clone() },
             sky: self.mask.local.sky.clone(),
             ground: self.mask.local.ground.clone(),
-            feather: self.mask.local.feather,
         };
         let r = toml::to_string(&pr).map_err(|e| e.to_string()).and_then(|t| {
             let dir = presets_dir();
@@ -533,7 +531,7 @@ impl FinishTab {
                 let c = &self.p;
                 self.p = FinishParams { quarter: c.quarter, flip_h: c.flip_h, angle: c.angle, auto_crop: c.auto_crop, crop: c.crop, long_edge: c.long_edge, jpeg_quality: c.jpeg_quality, ..pr.look };
                 let mut l = self.mask.local.clone();
-                (l.sky, l.ground, l.feather) = (pr.sky, pr.ground, pr.feather);
+                (l.sky, l.ground) = (pr.sky, pr.ground);
                 self.mask.set_local(l);
                 self.status = crate::trf!("Preset “{}” applied (Ctrl+Z undoes it).", name);
             }
@@ -845,7 +843,7 @@ impl FinishTab {
         });
 
         let edited = if self.mask.local.used() { " •" } else { "" };
-        section(ui, &crate::trf!("Sky and foreground{}", edited), false, |ui| self.local_ui(ui));
+        section_id(ui, "fin_local", &crate::trf!("Sky and foreground{}", edited), false, |ui| self.local_ui(ui));
 
         if super::hidden_note(ui, show, &self.night_in_use()) {
             self.want_night = true;
@@ -1329,7 +1327,7 @@ fn change_label(a: &Snap, b: &Snap) -> String {
     if (p.long_edge, p.jpeg_quality) != (q.long_edge, q.jpeg_quality) {
         v.push("size");
     }
-    if a.1.mask != b.1.mask || a.1.feather != b.1.feather {
+    if a.1.mask != b.1.mask {
         v.push("mask");
     }
     if a.1.sky != b.1.sky {
@@ -1387,20 +1385,53 @@ pub(crate) fn detail_controls(ui: &mut egui::Ui, p: &mut FinishParams, id: &str,
         if show.night {
             slider(ui, tr("Star reduction"), &mut p.star_reduce, FinishParams::default().star_reduce, 0.0..=1.0, tr("Makes stars smaller so the Milky Way or nebula stands out"));
         }
-        slider(ui, tr("Sharpen"), &mut p.sharpen, FinishParams::default().sharpen, 0.0..=2.0, tr("Unsharp mask; check at 1:1 zoom"));
+        slider(ui, tr("Sharpen"), &mut p.sharpen, FinishParams::default().sharpen, 0.0..=5.0, tr("Unsharp mask; check at 1:1 zoom"));
         if !simple {
             ui.label(tr("Sharpen radius (px)"));
-            super::dflt(ui.add(egui::Slider::new(&mut p.sharpen_radius, 0.5..=5.0).step_by(0.1)), &mut p.sharpen_radius, FinishParams::default().sharpen_radius);
+            super::dflt(ui.add(egui::Slider::new(&mut p.sharpen_radius, 0.5..=10.0).logarithmic(true).step_by(0.1)), &mut p.sharpen_radius, FinishParams::default().sharpen_radius);
             ui.end_row();
         }
     });
 }
 
-/// Temperature and tint sliders.
+/// Temperature and tint sliders: −100 … 100, or the temperature in kelvin
+/// (a check box, one choice for every tab).
 pub(crate) fn temperature_controls(ui: &mut egui::Ui, p: &mut FinishParams, id: &str) {
     egui::Grid::new(id).num_columns(2).show(ui, |ui| {
-        slider(ui, tr("Temperature"), &mut p.temperature, FinishParams::default().temperature, -1.0..=1.0, tr("Cooler (blue) ← → warmer (yellow)"));
-        slider(ui, tr("Tint"), &mut p.tint, FinishParams::default().tint, -1.0..=1.0, tr("Greener ← → more magenta"));
+        let tip = tr("Cooler (blue) ← → warmer (yellow). In kelvin: the colour of the light the picture is corrected for, e.g. 3200 K makes tungsten light neutral, 6500 K changes nothing");
+        ui.label(tr("Temperature")).on_hover_text(tip);
+        ui.horizontal(|ui| {
+            let mut k = super::kelvin();
+            let r = if k {
+                let mut v = finish::temperature_kelvin(p.temperature).round();
+                let r = ui.add(egui::Slider::new(&mut v, finish::KELVIN_RANGE.0..=finish::KELVIN_RANGE.1).logarithmic(true).step_by(10.0).suffix(" K"));
+                if r.changed() {
+                    p.temperature = finish::temperature_from_kelvin(v);
+                }
+                r
+            } else {
+                let mut v = (finish::temperature_to_slider(p.temperature) * 10.0).round() / 10.0;
+                let r = ui.add(egui::Slider::new(&mut v, -100.0..=100.0).step_by(1.0).max_decimals(1));
+                if r.changed() {
+                    p.temperature = finish::temperature_from_slider(v);
+                }
+                r
+            };
+            super::dflt(r, &mut p.temperature, FinishParams::default().temperature).on_hover_text(tip);
+            if ui.checkbox(&mut k, "K").on_hover_text(tr("Temperature in kelvin")).changed() {
+                super::set_kelvin(k);
+            }
+        });
+        ui.end_row();
+        let tip = tr("Greener ← → more magenta");
+        ui.label(tr("Tint")).on_hover_text(tip);
+        let mut v = (finish::tint_to_slider(p.tint) * 10.0).round() / 10.0;
+        let r = ui.add(egui::Slider::new(&mut v, -100.0..=100.0).step_by(1.0).max_decimals(1));
+        if r.changed() {
+            p.tint = finish::tint_from_slider(v);
+        }
+        super::dflt(r, &mut p.tint, FinishParams::default().tint).on_hover_text(tip);
+        ui.end_row();
     });
 }
 
@@ -1415,6 +1446,12 @@ pub(crate) fn colour_controls(ui: &mut egui::Ui, p: &mut FinishParams, id: &str)
 /// A collapsible group of controls.
 pub(crate) fn section(ui: &mut egui::Ui, title: &str, open: bool, add: impl FnOnce(&mut egui::Ui)) {
     egui::CollapsingHeader::new(egui::RichText::new(title).strong()).default_open(open).show(ui, add);
+}
+
+/// A section whose title changes (e.g. a • when in use): `id` keeps it open or
+/// closed across the change (egui would take it for another section).
+pub(crate) fn section_id(ui: &mut egui::Ui, id: &str, title: &str, open: bool, add: impl FnOnce(&mut egui::Ui)) {
+    egui::CollapsingHeader::new(egui::RichText::new(title).strong()).id_salt(id).default_open(open).show(ui, add);
 }
 
 /// A labelled slider (row of a grid), double-click the value to type it.
@@ -1553,6 +1590,14 @@ impl FinishTab {
             let (src, geo, out) = ((px.w, px.h), s.params.clone(), (s.result.w, s.result.h));
             self.mask.paint(x, y, src, &geo, out, sky);
         }
+    }
+    /// Brush size (% width), softness and strength (%).
+    pub fn t_brush(&mut self, size: f64, softness: f64, strength: f64) {
+        (self.mask.brush, self.mask.softness, self.mask.strength) = (size, softness, strength);
+    }
+    /// The image on the screen (points).
+    pub fn t_view_rect(&self) -> Option<egui::Rect> {
+        self.mask.view
     }
     pub fn t_step(&mut self, redo: bool) {
         self.step(redo);
