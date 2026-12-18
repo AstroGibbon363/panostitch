@@ -2,6 +2,8 @@
 # Pushing a tag such as v0.3.1 also publishes a GitHub release with one zip
 # per system (the programs, the manuals and the licenses). A tag with a
 # suffix such as v0.4.0-beta1 becomes a pre-release.
+# Every push to the development branch (v0.5) that passes the tests also
+# updates the "nightly" pre-release: the newest build, one zip per system.
 # macOS has its own job: GitHub's Mac machines can keep a job waiting for a
 # long time, so the release is published without waiting for it and the macOS
 # zip is added to it once it is built (release-macos).
@@ -181,3 +183,59 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh release upload "$GITHUB_REF_NAME" dist/*.zip --repo "$GITHUB_REPOSITORY" --clobber
+
+  nightly:
+    # The development branch; change it when the next one starts.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/v0.5'
+    needs: build
+    runs-on: ubuntu-latest
+    concurrency:
+      group: nightly
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Update the nightly release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Fixed names (panostitch-nightly-linux-x86_64.zip …), so each build replaces the last.
+          branch=${GITHUB_REF_NAME//\//-}
+          for f in dist/*.zip; do mv "$f" "${f/$branch/nightly}"; done
+          date=$(date -u +%Y-%m-%d)
+          {
+            echo "The newest development build of PanoStitch: commit [${GITHUB_SHA::7}](https://github.com/$GITHUB_REPOSITORY/commit/$GITHUB_SHA) on the $GITHUB_REF_NAME branch, built $date."
+            echo
+            echo "It has passed the same automatic tests as a release, but has not been tried by hand yet, so it may have bugs. For everyday use, take the latest stable release. What has changed since: the \"in development\" section of [CHANGELOG.md](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/CHANGELOG.md)."
+          } > notes.md
+          title="PanoStitch nightly ($GITHUB_REF_NAME, $date)"
+          git tag -f nightly "$GITHUB_SHA"
+          git push -f origin refs/tags/nightly
+          # Edited in place rather than made again, so watchers are not notified of every build.
+          if gh release view nightly --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            gh release upload nightly dist/*.zip --repo "$GITHUB_REPOSITORY" --clobber
+            gh release edit nightly --repo "$GITHUB_REPOSITORY" --title "$title" --notes-file notes.md --prerelease --latest=false
+          else
+            gh release create nightly dist/*.zip --repo "$GITHUB_REPOSITORY" --title "$title" --notes-file notes.md --prerelease --latest=false
+          fi
+
+  nightly-macos:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/v0.5'
+    needs: [nightly, macos]
+    runs-on: ubuntu-latest
+    concurrency:
+      group: nightly
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: macos
+          path: dist
+      - name: Add the macOS zip to the nightly release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          branch=${GITHUB_REF_NAME//\//-}
+          for f in dist/*.zip; do mv "$f" "${f/$branch/nightly}"; done
+          gh release upload nightly dist/*.zip --repo "$GITHUB_REPOSITORY" --clobber
