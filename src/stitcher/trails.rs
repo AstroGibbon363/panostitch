@@ -88,6 +88,40 @@ pub fn find(img: &Img) -> Vec<Trail> {
     let lm = Gray::from_vec(h, w, l.px.iter().zip(&m.px).map(|(a, b)| a * b).collect());
     let (bl, bm) = (blur(&lm, 25.0), blur(&m, 25.0));
     let dark = Gray::from_vec(h, w, (0..h * w).map(|p| if bm.px[p] > 0.05 && l.px[p] < bl.px[p] / bm.px[p] - 6.0 * sigma { 1.0 } else { 0.0 }).collect());
+    // Also against the sky's level taken from the brighter part of the
+    // surroundings (per 32-px cell its upper quartile, then the brightest of
+    // the cells around): a tree crown that the sky region takes in, larger
+    // than the average above, pulls that average down to its own level.
+    let dark = {
+        const C: usize = 32;
+        let (ch, cw) = (h.div_ceil(C), w.div_ceil(C));
+        let q: Vec<f32> = (0..ch * cw)
+            .into_par_iter()
+            .map(|c| {
+                let (cy, cx) = (c / cw, c % cw);
+                let mut v: Vec<f32> = (cy * C..((cy + 1) * C).min(h)).flat_map(|y| (cx * C..((cx + 1) * C).min(w)).map(move |x| y * w + x)).filter(|&p| m.px[p] > 0.5).map(|p| l.px[p]).collect();
+                if v.len() < C * C / 4 {
+                    return f32::NAN;
+                }
+                let k = v.len() * 3 / 4;
+                *v.select_nth_unstable_by(k, |a, b| a.total_cmp(b)).1
+            })
+            .collect();
+        let level = |y: usize, x: usize| -> f32 {
+            let (cy, cx) = (y / C, x / C);
+            let mut best = f32::NAN;
+            for yy in cy.saturating_sub(1)..=(cy + 1).min(ch - 1) {
+                for xx in cx.saturating_sub(1)..=(cx + 1).min(cw - 1) {
+                    let v = q[yy * cw + xx];
+                    if v.is_finite() && !(v <= best) {
+                        best = v;
+                    }
+                }
+            }
+            best
+        };
+        Gray::from_vec(h, w, (0..h * w).map(|p| { let s = level(p / w, p % w); if dark.px[p] > 0.5 || (m.px[p] > 0.5 && s.is_finite() && l.px[p] < s - 6.0 * sigma) { 1.0 } else { 0.0 } }).collect())
+    };
     let near_dark = blur(&dark, 3.0);
     let rs = Gray::from_vec(h, w, (0..h * w).map(|p| if m.px[p] > 0.5 && near_dark.px[p] < 0.003 { r[p] } else { f32::NAN }).collect());
     // Whole lines (long trails), and lines within overlapping tiles (short ones: meteors).
@@ -110,37 +144,53 @@ pub fn find(img: &Img) -> Vec<Trail> {
     }
     // Pieces of one line (an aircraft's dashes, a trail crossing a bright star)
     // joined; pieces inside a longer one's band (a line crossing it at a slant) dropped.
-    let mut merged = join_collinear(found, 3.0, 200.0 / k as f64);
-    merged.sort_by(|p, q| seg_len(q).total_cmp(&seg_len(p)));
+    let join = |found: Vec<(Pt, Pt)>| -> Vec<(Pt, Pt)> {
+        let mut merged = join_collinear(found, 3.0, 200.0 / k as f64);
+        merged.sort_by(|p, q| seg_len(q).total_cmp(&seg_len(p)));
+        let mut kept: Vec<(Pt, Pt)> = Vec::new();
+        for sg in merged {
+            if !kept.iter().any(|big| inside(big, &sg, 4.0)) {
+                kept.push(sg);
+            }
+        }
+        kept
+    };
+    let trail_like = |&(a, b): &(Pt, Pt)| -> bool {
+        if ((b[0] - a[0]).powi(2) + (b[1] - a[1]).powi(2)).sqrt() < LINE {
+            return false;
+        }
+        // Bright on even sky. A dark line (a tree trunk, a wire) or the edge
+        // of something dark leaves a bright fringe after the filter too, but
+        // with a darker core or side beside it.
+        let p = profile(&r0, h, w, a, b);
+        let peak = p[10..=14].iter().fold(f32::MIN, |m, &v| m.max(v));
+        let low = p.iter().fold(f32::MAX, |m, &v| m.min(v));
+        // A narrow peak over the same sky on both sides (not a step in
+        // brightness, as along the horizon's glow or a lit edge).
+        let (sl, sr) = (&p[0..6], &p[19..25]);
+        let side: Vec<f32> = sl.iter().chain(sr).copied().collect();
+        let base = side.iter().sum::<f32>() / 12.0;
+        let sd = (side.iter().map(|v| (v - base).powi(2)).sum::<f32>() / 11.0).sqrt().max(1e-9);
+        let step = (sl.iter().sum::<f32>() - sr.iter().sum::<f32>()).abs() / 6.0;
+        let rise = peak - base;
+        peak > 0.0 && low > -0.6 * peak && rise > 4.0 * sd && step < 0.35 * rise && !beside_dark(&l.px, h, w, a, b, sigma) && !band_share(&dark, a, b, 8.0, 0.03)
+    };
+    let mut good: Vec<(Pt, Pt)> = join(found).into_iter().filter(trail_like).collect();
+    // Short bright trails (a satellite's flare, a meteor): summed along a whole
+    // line across the sky they drown in the noise of the rest of it. Checked
+    // on their own: joined to a line found there, which may run on past the
+    // trail into empty sky, they would fail with it.
+    good.extend(join(streaks(&r0, &rs, sigma)).into_iter().filter(trail_like));
+    // One trail found by both searches: the longer kept. (Their directions
+    // may differ by a few degrees: a short piece's is less certain.)
+    good.sort_by(|p, q| seg_len(q).total_cmp(&seg_len(p)));
     let mut kept: Vec<(Pt, Pt)> = Vec::new();
-    for sg in merged {
-        if !kept.iter().any(|big| inside(big, &sg, 4.0)) {
+    for sg in good {
+        if !kept.iter().any(|big| near_line(big, &sg, 4.0, 12.0)) {
             kept.push(sg);
         }
     }
-    let merged = kept;
-    merged
-        .into_iter()
-        .filter(|&(a, b)| {
-            if ((b[0] - a[0]).powi(2) + (b[1] - a[1]).powi(2)).sqrt() < LINE {
-                return false;
-            }
-            // Bright on even sky. A dark line (a tree trunk, a wire) or the edge
-            // of something dark leaves a bright fringe after the filter too, but
-            // with a darker core or side beside it.
-            let p = profile(&r0, h, w, a, b);
-            let peak = p[10..=14].iter().fold(f32::MIN, |m, &v| m.max(v));
-            let low = p.iter().fold(f32::MAX, |m, &v| m.min(v));
-            // A narrow peak over the same sky on both sides (not a step in
-            // brightness, as along the horizon's glow or a lit edge).
-            let (sl, sr) = (&p[0..6], &p[19..25]);
-            let side: Vec<f32> = sl.iter().chain(sr).copied().collect();
-            let base = side.iter().sum::<f32>() / 12.0;
-            let sd = (side.iter().map(|v| (v - base).powi(2)).sum::<f32>() / 11.0).sqrt().max(1e-9);
-            let step = (sl.iter().sum::<f32>() - sr.iter().sum::<f32>()).abs() / 6.0;
-            let rise = peak - base;
-            peak > 0.0 && low > -0.6 * peak && rise > 4.0 * sd && step < 0.35 * rise && !beside_dark(&l.px, h, w, a, b, sigma)
-        })
+    kept.into_iter()
         .map(|(a, b)| {
             let wd = width_of(&r0, h, w, a, b, sigma);
             Trail { a: [a[0] * k as f64, a[1] * k as f64], b: [b[0] * k as f64, b[1] * k as f64], width: (wd * k as f64).clamp(4.0, 60.0), on: true, manual: false }
@@ -231,6 +281,75 @@ fn radon_peaks(r: &Gray, y0: usize, x0: usize, y1: usize, x1: usize, size: f64) 
             (th, rho)
         })
         .collect()
+}
+
+/// Short bright trails: pixels well above the sky (`r`, the sky minus its
+/// background; only where `allowed` is not NaN) that join into a long, thin
+/// shape. A star is round; two stars side by side are not long and thin.
+/// A thin trail is brighter in some pixels than in others (it crosses them
+/// at a slant), so a shape starts at 4σ and grows through 2σ.
+fn streaks(r: &[f32], allowed: &Gray, sigma: f32) -> Vec<(Pt, Pt)> {
+    let (h, w) = (allowed.h, allowed.w);
+    let (seed, thr) = (4.0 * sigma, 2.0 * sigma);
+    let mut seen = vec![false; h * w];
+    let mut out = Vec::new();
+    let mut stack: Vec<usize> = Vec::new();
+    let mut comp: Vec<usize> = Vec::new();
+    for p0 in 0..h * w {
+        if seen[p0] || r[p0] <= seed || !allowed.px[p0].is_finite() {
+            continue;
+        }
+        // The connected bright pixels (8 neighbours).
+        comp.clear();
+        stack.push(p0);
+        seen[p0] = true;
+        while let Some(p) = stack.pop() {
+            comp.push(p);
+            let (y, x) = (p / w, p % w);
+            for yy in y.saturating_sub(1)..=(y + 1).min(h - 1) {
+                for xx in x.saturating_sub(1)..=(x + 1).min(w - 1) {
+                    let q = yy * w + xx;
+                    if !seen[q] && r[q] > thr && allowed.px[q].is_finite() {
+                        seen[q] = true;
+                        stack.push(q);
+                    }
+                }
+            }
+            if comp.len() > 20_000 {
+                break; // a bright area, not a trail
+            }
+        }
+        if comp.len() < 12 || comp.len() > 20_000 {
+            stack.clear();
+            continue;
+        }
+        // Its shape: the spread along and across its main direction.
+        let n = comp.len() as f64;
+        let (mx, my) = comp.iter().fold((0.0, 0.0), |(sx, sy), &p| (sx + (p % w) as f64 + 0.5, sy + (p / w) as f64 + 0.5));
+        let (mx, my) = (mx / n, my / n);
+        let (mut sxx, mut syy, mut sxy) = (0.0, 0.0, 0.0);
+        for &p in &comp {
+            let (dx, dy) = ((p % w) as f64 + 0.5 - mx, (p / w) as f64 + 0.5 - my);
+            sxx += dx * dx;
+            syy += dy * dy;
+            sxy += dx * dy;
+        }
+        let (sxx, syy, sxy) = (sxx / n, syy / n, sxy / n);
+        let tr = sxx + syy;
+        let det = sxx * syy - sxy * sxy;
+        let disc = (tr * tr / 4.0 - det).max(0.0).sqrt();
+        let (l1, l2) = (tr / 2.0 + disc, (tr / 2.0 - disc).max(0.0));
+        let ang = 0.5 * (2.0 * sxy).atan2(sxx - syy);
+        let u = [ang.cos(), ang.sin()];
+        let along: Vec<f64> = comp.iter().map(|&p| ((p % w) as f64 + 0.5 - mx) * u[0] + ((p / w) as f64 + 0.5 - my) * u[1]).collect();
+        let (t0, t1) = along.iter().fold((f64::MAX, f64::MIN), |(lo, hi), &t| (lo.min(t), hi.max(t)));
+        // Long (a third of a trail's minimum length: the pieces of one trail
+        // are joined afterwards) and thin (spread along ≥ 5 × across).
+        if t1 - t0 >= LINE / 3.0 && l1.sqrt() >= 5.0 * l2.sqrt().max(0.5) {
+            out.push(([mx + t0 * u[0], my + t0 * u[1]], [mx + t1 * u[0], my + t1 * u[1]]));
+        }
+    }
+    out
 }
 
 /// The ends of a trail found from `a` to `b` along `line` (the window runs
@@ -336,6 +455,19 @@ fn inside(big: &(Pt, Pt), s: &(Pt, Pt), tol: f64) -> bool {
     near(s.0) && near(s.1)
 }
 
+/// Both ends of `s` within `across` px of the line through `big`, and
+/// within `along` px past its ends.
+fn near_line(big: &(Pt, Pt), s: &(Pt, Pt), across: f64, along: f64) -> bool {
+    let l = seg_len(big).max(1e-9);
+    let u = [(big.1[0] - big.0[0]) / l, (big.1[1] - big.0[1]) / l];
+    let near = |p: Pt| {
+        let (dx, dy) = (p[0] - big.0[0], p[1] - big.0[1]);
+        let t = dx * u[0] + dy * u[1];
+        (-dx * u[1] + dy * u[0]).abs() <= across && t >= -along && t <= l + along
+    };
+    near(s.0) && near(s.1)
+}
+
 /// Segments on one line (directions within 2°, `off` px apart across, `gap`
 /// px apart along) joined into one.
 fn join_collinear(mut v: Vec<(Pt, Pt)>, off: f64, gap: f64) -> Vec<(Pt, Pt)> {
@@ -404,6 +536,27 @@ fn beside_dark(l: &[f32], h: usize, w: usize, a: Pt, b: Pt, sigma: f32) -> bool 
     let sky = s[s.len() * 3 / 4];
     let dark = v.iter().filter(|&&x| x < sky - 8.0 * sigma).count();
     dark as f64 > 0.02 * v.len() as f64
+}
+
+/// More than `share` of the band `half` px either side of the line a → b is
+/// set in `mask` (here: clearly darker than the open sky around it, which a
+/// band mostly filled by a tree's silhouette cannot tell by itself).
+fn band_share(mask: &Gray, a: Pt, b: Pt, half: f64, share: f64) -> bool {
+    let t = Trail { a, b, width: 0.0, on: true, manual: false };
+    let (u, n) = t.frame();
+    let (mut hit, mut all) = (0usize, 0usize);
+    for k in 0..=t.length().ceil() as usize {
+        for d in -(half as i64)..=half as i64 {
+            let (x, y) = (a[0] + k as f64 * u[0] + d as f64 * n[0], a[1] + k as f64 * u[1] + d as f64 * n[1]);
+            if x >= 0.0 && y >= 0.0 && (x as usize) < mask.w && (y as usize) < mask.h {
+                all += 1;
+                if mask.at(y as usize, x as usize) > 0.5 {
+                    hit += 1;
+                }
+            }
+        }
+    }
+    hit as f64 > share * all as f64
 }
 
 /// Width of a trail (px at the working size): where its profile across stays

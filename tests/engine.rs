@@ -2335,3 +2335,51 @@ fn hot_pixels_taken_out_without_darks() {
     eprintln!("hot pixels: off {eoff:.2}, on {eon:.2}, injected per frame {injected:.2}");
     assert!(eoff - eon > 0.5 * injected, "the streaks stayed: off {eoff:.2}, on {eon:.2}");
 }
+
+/// A short, bright trail (a satellite's flare, a meteor: 40 px, 15 × the
+/// noise) is found too. Summed along a whole line across the sky it drowns in
+/// the noise of the rest of the line, so it needs a search of its own.
+#[test]
+fn short_bright_trail_found() {
+    use panostitch::stitcher::trails;
+    let (h, w) = (1000usize, 1500usize);
+    let mut rng = ChaCha8Rng::seed_from_u64(9);
+    let white = Gray::from_vec(h, w, (0..h * w).map(|_| randn(&mut rng) as f32).collect());
+    let corr = blur(&white, 0.8);
+    let k = 0.01 / (corr.px.iter().map(|v| (v * v) as f64).sum::<f64>() / corr.px.len() as f64).sqrt() as f32;
+    let horizon = 750.0;
+    // As in DSC_1458 of the Konice set: 40 px at a slant, about 2 px wide.
+    let (a, b) = ([600.0, 500.0], [627.0, 529.5]);
+    let len = ((b[0] - a[0]) as f64).hypot(b[1] - a[1]);
+    let (u, n) = ([(b[0] - a[0]) / len, (b[1] - a[1]) / len], [-(b[1] - a[1]) / len, (b[0] - a[0]) / len]);
+    let trail_at = |y: f64, x: f64| -> f32 {
+        let (dx, dy) = (x - a[0], y - a[1]);
+        let (t, d) = (dx * u[0] + dy * u[1], dx * n[0] + dy * n[1]);
+        if (0.0..=len).contains(&t) { 0.15 * (-(d * d) / 1.5).exp() as f32 } else { 0.0 }
+    };
+    let mut img = Img::from_fn(h, w, |y, x| {
+        let (yf, xf) = (y as f64 + 0.5, x as f64 + 0.5);
+        let v = if yf < horizon { 0.1 + k * corr.at(y, x) + trail_at(yf, xf) } else { 0.02 + 0.3 * k * corr.at(y, x) };
+        [v, v, v]
+    });
+    let stars: Vec<(f64, f64, f32)> = (0..1500).map(|_| (rng.gen_range(0.0..w as f64), rng.gen_range(0.0..horizon), rng.gen_range(0.03..0.6))).collect();
+    for &(sx, sy, amp) in &stars {
+        for y in (sy as i64 - 4).max(0)..(sy as i64 + 5).min(h as i64) {
+            for x in (sx as i64 - 4).max(0)..(sx as i64 + 5).min(w as i64) {
+                let d2 = (x as f64 + 0.5 - sx).powi(2) + (y as f64 + 0.5 - sy).powi(2);
+                let c = img.at(y as usize, x as usize);
+                let v = c[0] + amp * (-d2 / 2.9).exp() as f32;
+                img.set(y as usize, x as usize, [v, v, v]);
+            }
+        }
+    }
+    let found = trails::find(&img);
+    eprintln!("{found:?}");
+    assert_eq!(found.len(), 1, "one trail, no stars: {found:?}");
+    let t = found[0];
+    let on_line = |p: [f64; 2]| ((p[0] - a[0]) * n[0] + (p[1] - a[1]) * n[1]).abs() < 2.5;
+    assert!(on_line(t.a) && on_line(t.b), "{t:?}");
+    let pos = |p: [f64; 2]| (p[0] - a[0]) * u[0] + (p[1] - a[1]) * u[1];
+    let (t0, t1) = (pos(t.a).min(pos(t.b)), pos(t.a).max(pos(t.b)));
+    assert!(t0 < 5.0 && t1 > len - 5.0 && t0 > -40.0 && t1 < len + 40.0, "covers the trail: {t0:.0} … {t1:.0} of 0 … {len:.0}");
+}
