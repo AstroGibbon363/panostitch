@@ -1,6 +1,8 @@
 # Changes
 
-## v0.5.0 (in development)
+## v0.5.0-beta1
+
+Test version of v0.5: try it and report problems on [GitHub](https://github.com/AstroGibbon363/panostitch/issues) or the forum. v0.4.7 stays the current stable release.
 
 Also contains every fix of v0.4.1 (curves crash, portrait photos upright in Star stacking, stacking messages translated, no console windows on Windows, and the others listed there) of v0.4.2 (file names under the output path fields, the kind of distortion correction translated) of v0.4.3 (the saved Dark / Modern look shown from the start) of v0.4.4 (double-click a slider for its default, #2; RBF without a sky region) of v0.4.5 (the double-click on a slider's rail, which did nothing), of v0.4.6 (listed under Fixes) and of v0.4.7 (colour profiles, camera data and file types, listed under Saving; its fixes under Fixes).
 
@@ -18,13 +20,13 @@ Also contains every fix of v0.4.1 (curves crash, portrait photos upright in Star
 - **Fill empty areas warns:** an orange line says the filled parts are made up (in Night mode: not to show them as real sky), and a FITS or XISF file gets no sky coordinates while it is on.
 - **Linear or stretched only where it applies:** FITS, XISF and TIFF offer the choice (TIFF stays stretched until you choose Linear, with a line on what a linear TIFF is); for JPEG and PNG a note says they are always saved as shown, and they are, also when Linear was chosen for another format before.
 
-### Post-processing: the mask and the sliders (also in v0.4.8)
+### Post-processing: the mask and the sliders
 - **The sky / foreground mask works like a layer mask in GIMP or Photoshop:** every spot can be anything from foreground through grey (both looks mixed) to sky, and the brush has a **size**, a **softness** (the outer part of its radius that fades out; the outline shows the hard core) and a **strength** (how far one stroke moves the mask; going over the same place again in one stroke does not add up, a new stroke does). The global **Soft edge** slider is gone: it blurred the whole mask's border, not the brush, which was confusing. Masks, presets and Timelapse projects saved before open as they looked (the old soft edge becomes grey in the mask). The fisheye sky circle has **Circle edge** (% of its radius) for a radial gradient. Post-processing and Timelapse; `panocli timelapse --sky-mask` takes grey values too.
 - **Temperature and Tint go far enough for badly coloured pictures:** both run −100 … 100. The temperature now follows the colours of real light (black body), from 2,000 K (sodium street lights) to 25,000 K; the old ends (a quarter more red or blue) could not neutralise tungsten or sodium light. Tint goes about five times as far. Tick **K** next to the slider to set the temperature in kelvin, the colour of the light the picture is corrected for (3200 K for tungsten, 6500 K = no change); the choice is kept. `panocli finish --temperature 3200K`.
 - **Sharpen** goes to 5 (was 2), its radius to 10 px (was 5); `panocli finish --sharpen-radius`.
 - **Panorama tab: 5 · Stretch is back in Simple mode** (Night mode): it was left out with the advanced settings, but a night panorama needs it.
 
-### Panorama: proper downscaling (also in v0.4.8)
+### Panorama: proper downscaling
 - **A smaller panorama is also less noisy:** below 100 %, each output pixel is now the average of the photo pixels it covers (averaged copies at ½, ¼, … of each photo, chosen per spot, as the projection shrinks some parts more than others). Before, it took one interpolated point, so shrinking to 25–50 % left the noise as it was. At equal sharpness the noise drops by up to half where the photos are shrunk most; stars stay as sharp. (A Mercator or cylindrical view enlarges the sky towards the top, so there the photos are not shrunk and nothing changes.)
 
 ### Panorama: pre-edit photos
