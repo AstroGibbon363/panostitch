@@ -2121,7 +2121,7 @@ fn noise_reduction_of_correlated_noise() {
     assert!(blotch(&out) < 0.6 * blotch(&img));
 }
 
-/// A faint satellite trail in a starry sky is found and painted over; a dark
+/// A satellite trail in a starry sky is found and painted over; a dark
 /// tree trunk against the sky and the horizon are not trails; and where
 /// another photo shows the same place, the panorama takes that one.
 #[test]
@@ -2134,14 +2134,14 @@ fn satellite_trails_found_and_removed() {
     let k = 0.01 / (corr.px.iter().map(|v| (v * v) as f64).sum::<f64>() / corr.px.len() as f64).sqrt() as f32;
     let horizon = 750.0;
     let stars: Vec<(f64, f64, f32)> = (0..1200).map(|_| (rng.gen_range(0.0..w as f64), rng.gen_range(0.0..horizon), rng.gen_range(0.03..0.4))).collect();
-    // The trail: (200, 150) → (1300, 500), 1.2 × the noise, about 3 px wide.
+    // The trail: (200, 150) → (1300, 500), 3 × the noise (fainter ones are missed), about 3 px wide.
     let (a, b) = ([200.0, 150.0], [1300.0, 500.0]);
     let len = ((b[0] - a[0]) as f64).hypot(b[1] - a[1]);
     let (u, n) = ([(b[0] - a[0]) / len, (b[1] - a[1]) / len], [-(b[1] - a[1]) / len, (b[0] - a[0]) / len]);
     let trail_at = |y: f64, x: f64| -> f32 {
         let (dx, dy) = (x - a[0], y - a[1]);
         let (t, d) = (dx * u[0] + dy * u[1], dx * n[0] + dy * n[1]);
-        if (0.0..=len).contains(&t) { 0.012 * (-(d * d) / 2.0).exp() as f32 } else { 0.0 }
+        if (0.0..=len).contains(&t) { 0.03 * (-(d * d) / 2.0).exp() as f32 } else { 0.0 }
     };
     let mut img = Img::from_fn(h, w, |y, x| {
         let (yf, xf) = (y as f64 + 0.5, x as f64 + 0.5);

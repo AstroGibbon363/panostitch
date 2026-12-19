@@ -314,12 +314,12 @@ miejsce, panorama bierze je z niego, z prawdziwymi gwiazdami.
 
 | Element | Działanie |
 |---|---|
-| **Znajdź ślady** | Szuka na każdym zdjęciu prostych linii jaśniejszych od nieba (kilka dziesiątych sekundy na zdjęcie). Sumuje niebo wzdłuż każdej linii, więc znajduje też słabe ślady; krajobraz, drzewa i horyzont są pomijane. Znalezione ślady są włączone. |
+| **Znajdź ślady** | Szuka na każdym zdjęciu prostych linii jaśniejszych od nieba (kilka dziesiątych sekundy na zdjęcie). Każdy krótki odcinek linii jest porównywany z niebem obok, więc gwiazdy, korony drzew i Droga Mleczna nie są brane za ślady; krótka kreska musi też mieć inny kolor niż gwiazdy albo być wyraźnie jasna. Krajobraz, drzewa i horyzont są pomijane. Bardzo słabe ślady mogą zostać pominięte: narysuj je. Znalezione ślady są włączone. |
 | Lista | Każdy ślad: jego zdjęcie i długość. Pole wyboru go włącza lub wyłącza; kliknięcie nazwy pokazuje zdjęcie; **✖** go usuwa. **Włącz wszystkie**, **Wyłącz wszystkie** dla wszystkich. |
 | **✎ Narysuj ślad** | Dla śladu pominiętego przez wyszukiwanie: przeciągnij wzdłuż niego na wybranym zdjęciu w widoku Obraz. **Szerokość (px)** ustawia, jak szeroki pas jest zamalowywany. |
 
 Widok Obraz pokazuje ślady zdjęcia, dopóki sekcja jest otwarta (zielone:
-włączone, szare: wyłączone). Projekt zachowuje ślady; zapis w pełnym rozmiarze
+włączone; wyłączone: cienka linia po obu stronach, sam ślad pozostaje odsłonięty). Projekt zachowuje ślady; zapis w pełnym rozmiarze
 zamalowuje je też na zdjęciach w pełnym rozmiarze.
 
 ### 4.2 Krok 1: punkty

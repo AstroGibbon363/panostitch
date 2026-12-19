@@ -303,12 +303,12 @@ the same place, the panorama takes it from that photo, with the real stars.
 
 | Control | What it does |
 |---|---|
-| **Find trails** | Looks in every photo for straight lines brighter than the sky (a few tenths of a second per photo). It sums the sky along every line, so faint trails are found too; the landscape, trees and the horizon are left out. Found trails are switched on. |
+| **Find trails** | Looks in every photo for straight lines brighter than the sky (a few tenths of a second per photo). Each short piece of a line is compared with the sky beside it, so stars, tree crowns and the Milky Way are not taken for trails; a short streak must also differ in colour from the stars or be clearly bright. The landscape, trees and the horizon are left out. Very faint trails can be missed: draw those. Found trails are switched on. |
 | The list | Each trail: its photo and length. The check box switches it on or off; a click on the name shows the photo; **✖** deletes it. **All on**, **All off** for all. |
 | **✎ Draw a trail** | For a trail the search missed: drag along it on the selected photo in the Image view. **Width (px)** sets how wide a band it paints over. |
 
 The Image view shows the trails of the photo while the section is open (green:
-on, grey: off). A project keeps the trails; saving at full size paints them
+on; off: a thin line either side, the trail itself left clear). A project keeps the trails; saving at full size paints them
 over in the full-size photos too.
 
 ### 4.2 Step 1: Features

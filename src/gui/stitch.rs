@@ -5030,8 +5030,21 @@ impl StitchTab {
             let p = ui.painter().with_clip_rect(s.rect);
             let at = |q: Pt| s.to_screen(q[0] + 0.5, q[1] + 0.5);
             for t in it.trails.iter() {
-                let col = if t.on { super::mark_a(super::Mark::Trails, 150) } else { Color32::from_rgba_unmultiplied(200, 200, 200, 110) };
-                p.line_segment([at(t.a), at(t.b)], Stroke::new((t.width as f32 * s.zoom).max(1.5), col));
+                let wd = (t.width as f32 * s.zoom).max(1.5);
+                if t.on {
+                    p.line_segment([at(t.a), at(t.b)], Stroke::new(wd, super::mark_a(super::Mark::Trails, 150)));
+                } else {
+                    // Switched off: nothing over the trail itself (so you can
+                    // see whether there is one), only a thin line either side.
+                    let (a, b) = (at(t.a), at(t.b));
+                    let d = b - a;
+                    if d.length() > 0.5 {
+                        let n = egui::vec2(-d.y, d.x).normalized() * (wd / 2.0 + 4.0);
+                        let st = Stroke::new(1.0, Color32::from_rgba_unmultiplied(220, 220, 220, 140));
+                        p.line_segment([a + n, b + n], st);
+                        p.line_segment([a - n, b - n], st);
+                    }
+                }
             }
             if drawing {
                 let img_at = |pos: Pos2| { let (x, y) = s.to_image(pos); [x - 0.5, y - 0.5] };
