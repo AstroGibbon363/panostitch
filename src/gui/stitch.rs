@@ -5127,7 +5127,7 @@ impl StitchTab {
         if let Some(l) = &self.layout {
             let w = self.items[l.ref_].img.w as f64;
             let fov = 2.0 * (w / 2.0 / (l.f * self.p.focal)).atan().to_degrees();
-            ui.label(crate::trf!("{}: {}×{} px · focal {} px (ref. FOV {}°){}{}", tr(self.p.proj.name()), b.1 - b.0 + 1.0, b.3 - b.2 + 1.0, format!("{:.0}", l.f * self.p.focal), format!("{fov:.1}"), l.typical.map(|t| crate::trf!(" · typical error {} px", format!("{t:.1}"))).unwrap_or_default(), if self.overlays { tr(" · orange = selected, cyan = reference, yellow = links") } else { "" }));
+            ui.label(crate::trf!("{}: {}×{} px · focal {} px (ref. FOV {}°){}{}", tr(self.p.proj.name()), b.1 - b.0 + 1.0, b.3 - b.2 + 1.0, format!("{:.0}", l.f * self.p.focal), format!("{fov:.1}"), l.typical.map(|t| crate::trf!(" · typical error {} px", format!("{t:.1}"))).unwrap_or_default(), if self.overlays { tr(" · thick orange line = selected, dashed = also selected, cyan zigzag = reference, yellow = links") } else { "" }));
         }
         // Image coordinates of this view = output (u, v) coordinates.
         let mut vs = self.vstate;
@@ -5209,7 +5209,17 @@ impl StitchTab {
                 if let Some(&f0) = pts.first() {
                     pts.push(f0);
                 }
-                p.line(pts, Stroke::new(if i == self.sel { 3.0 } else { 1.2 }, col));
+                // Each kind of outline has its own shape as well as its colour,
+                // so that they stay apart when hues do not (● Red night).
+                if i == self.sel {
+                    p.line(pts, Stroke::new(3.0, col));
+                } else if self.selected.contains(&i) {
+                    p.extend(egui::Shape::dashed_line(&pts, Stroke::new(2.0, col), 9.0, 6.0));
+                } else if i == refi {
+                    p.line(zigzag(&pts, 5.0, 3.0), Stroke::new(1.5, col));
+                } else {
+                    p.line(pts, Stroke::new(1.2, col));
+                }
                 if let Some(m) = mids[i] {
                     p.text(s.to_screen(m[0], m[1]), egui::Align2::CENTER_CENTER, if i == refi { crate::trf!("{} (ref)", i + 1) } else { (i + 1).to_string() }, egui::FontId::proportional(22.0), col);
                 }
@@ -5305,6 +5315,33 @@ impl StitchTab {
             }
         }
     }
+}
+
+/// A line drawn as a zigzag: teeth every `step` pixels, `amp` pixels to
+/// either side of it (the reference photo's outline).
+pub fn zigzag(pts: &[Pos2], step: f32, amp: f32) -> Vec<Pos2> {
+    let mut out = Vec::new();
+    let mut side = 1.0;
+    let mut left = 0.0; // the way to the next tooth
+    for w in pts.windows(2) {
+        let (a, b) = (w[0], w[1]);
+        let len = (b - a).length();
+        if len < 1e-3 {
+            continue;
+        }
+        let (d, n) = ((b - a) / len, egui::vec2(a.y - b.y, b.x - a.x) / len);
+        let mut t = left;
+        while t < len {
+            out.push(a + d * t + n * (amp * side));
+            side = -side;
+            t += step;
+        }
+        left = t - len;
+    }
+    if let Some(&l) = pts.last() {
+        out.push(l);
+    }
+    out
 }
 
 /// An angle (row of a grid): a slider, a box to drag finely (0.02° per pixel)

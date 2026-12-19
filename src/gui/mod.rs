@@ -413,8 +413,8 @@ pub struct Prefs {
     /// Red night: everything on screen in shades of red on black, to keep the
     /// eyes used to the dark when working outside at night (implies `dark`).
     pub red: bool,
-    /// The accent colour (index into `ACCENTS`): the selection, slider rails,
-    /// selected buttons and links.
+    /// The accent colour (index into `ACCENTS`): the buttons, the selection,
+    /// slider rails and links.
     pub accent: u8,
     pub modern: bool,
     pub simple: bool,
@@ -505,12 +505,14 @@ pub const MARK_COLOURS: [(&str, Color32); 8] = [
 ];
 /// Accent colours (Appearance ▾). The first is the look as it always was
 /// (egui's own blue, or the Modern look's).
-pub const ACCENTS: [(&str, Color32); 6] = [
+pub const ACCENTS: [(&str, Color32); 8] = [
     ("Blue", Color32::from_rgb(51, 120, 217)),
     ("Teal", Color32::from_rgb(0, 150, 140)),
     ("Green", Color32::from_rgb(60, 155, 60)),
     ("Amber", Color32::from_rgb(205, 145, 0)),
     ("Orange", Color32::from_rgb(225, 105, 20)),
+    ("Red", Color32::from_rgb(210, 50, 50)),
+    ("Pink", Color32::from_rgb(215, 70, 150)),
     ("Violet", Color32::from_rgb(135, 95, 215)),
 ];
 
@@ -709,6 +711,15 @@ pub fn apply_style(ctx: &egui::Context, p: Prefs) {
                 v.selection.bg_fill = mix(a, Color32::WHITE, 0.55);
                 v.selection.stroke.color = mix(a, Color32::BLACK, 0.6);
                 v.hyperlink_color = mix(a, Color32::BLACK, 0.2);
+            }
+            // The buttons toned in it too, the background left dark or light.
+            let k = if dark { [0.30, 0.42, 0.55] } else { [0.22, 0.32, 0.45] };
+            for (w, t) in [(&mut v.widgets.inactive, k[0]), (&mut v.widgets.hovered, k[1]), (&mut v.widgets.active, k[2]), (&mut v.widgets.open, k[1])] {
+                w.weak_bg_fill = mix(w.weak_bg_fill, a, t);
+                w.bg_fill = mix(w.bg_fill, a, t);
+                if w.bg_stroke.width > 0.0 {
+                    w.bg_stroke.color = mix(w.bg_stroke.color, a, t);
+                }
             }
         }
     });

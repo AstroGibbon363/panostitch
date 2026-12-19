@@ -35,7 +35,8 @@ Also contains every fix of v0.4.1 (curves crash, portrait photos upright in Star
 
 ### Red night, accent colour, colours of the marks
 - **Appearance ▾ → ● Red night** (next to ☼ Light and ☾ Dark, also in the welcome window): everything on screen in shades of red on black, the controls, the marks and the pictures too, to keep your eyes used to the dark when you work outside at night. Only the screen: saved files are not changed. A picture shows its red channel, which for a night sky is close to its brightness.
-- **Appearance ▾ → Accent colour:** 6 colours for the selection, slider rails and selected buttons (blue is the look as before). Remembered with the other settings.
+- **The photo outlines in the Panorama view differ in shape, not only in colour:** a thick line for the current photo, dashed for the other selected ones, a zigzag for the reference, thin for the rest, so they stay apart in Red night too.
+- **Appearance ▾ → Accent colour:** 8 colours (blue, teal, green, amber, orange, red, pink, violet) that tone the buttons, the selection and slider rails, on the light or the dark background (blue is the look as before). Remembered with the other settings.
 - **Appearance ▾ → Colours of the marks:** choose from 8 colours (5 light ones for night skies, 3 dark ones for bright, overexposed pictures) for the horizon line, keypoints and stars, matched points, the selected photo, the crop frame, the sky grid and satellite trails, in every tab. A green line is hard to see on green northern lights or grass. The choice is kept in the settings; **↺ As they were** goes back.
 
 ### Panorama: an even sky without clicking (thanks to Terry Pinfold, [#8](https://github.com/AstroGibbon363/panostitch/issues/8))

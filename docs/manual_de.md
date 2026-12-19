@@ -141,7 +141,7 @@ der Ausgangspunkt jedes Zeitraffer-Bildes sein.
 |---|---|
 | **☀ Tag / ★ Nacht** | **Tag** zeigt nur, was Tagesfotos brauchen (Landschaften, Städte, Innenräume, Tages-Zeitraffer), und blendet die Werkzeuge für den Nachthimmel aus: den Reiter Sterne stacken, die astrometrische Lösung (Plate Solving) und das Himmelsgitter, die Anzeigemodi, das Strecken linearer Daten, neutralen Hintergrund, Sternverkleinerung, FITS / XISF und lineares Speichern. **Nacht** zeigt alles. Das Ausblenden ändert keine Einstellung: Ausgeblendetes wirkt weiter wie eingestellt, und eine Zeile unter den Reglern nennt solche benutzten Einstellungen (**★ Zeigen (Nacht)** schaltet um). Nachthimmelfotos, die im Tag-Modus geöffnet werden, bringen einen Hinweis zum Umschalten; ein geöffnetes Stacking-Projekt schaltet auf Nacht. Auch **Verläufe je Foto** ist verborgen, und JPEG- und Handyfotos bekommen bei ihrer ersten Vorschau **Automatische Belichtung** (wählen Sie daneben **bei der ersten Vorschau** ab, um sie wie aufgenommen zu lassen). |
 | **Einfach** | Lässt die erweiterten Regler weg. Ohne es hat jeder Schritt einen zugeklappten Abschnitt **Erweitert ▸** mit den selten gebrauchten Einstellungen: RAW-Lesen und Zuordnungsparameter (Panorama), die Stacking-Optionen außer Komposition und Himmelsregion, der Zuschnitt in Zahlen und die Kurven (Nachbearbeitung), die Kamerafahrt (Zeitraffer). Ausgeblendete Werte wirken weiter. Im Tab Panorama lässt er auch die Gruppen der Vorbearbeitung, **✐ Quellbild-Masken**, **Verschiebungen zurücksetzen**, **Verläufe je Foto** und **Brennweite (× auto)** weg (jedes kommt zurück, solange es benutzt wird), und im Nachtmodus streckt er die erste Vorschau von selbst. |
-| **Aussehen ▾** | **☼ Hell**, **☾ Dunkel** oder **● Rote Nacht**: alles in Rottönen auf Schwarz, auch die Bilder, damit die Augen bei der Arbeit draußen in der Nacht an die Dunkelheit gewöhnt bleiben (nur auf dem Bildschirm: gespeicherte Dateien ändern sich nicht; ein Bild zeigt seinen Rotkanal). Das **◆ Modern**e Aussehen (rundere, luftigere Bedienelemente). **Akzentfarbe**: die Farbe der Auswahl, der Schieberegler-Schienen und gewählter Schaltflächen, 6 zur Wahl (Blau ist das bisherige Aussehen). **Farben der Markierungen**: die Farbe der Horizontlinie, der Schlüsselpunkte und Sterne, der zugeordneten Punkte, des ausgewählten Fotos, des Zuschnittrahmens, des Himmelsgitters und der Satellitenspuren, je 8 zur Wahl: 5 helle für den Nachthimmel, 3 dunkle für helle, überbelichtete Bilder (eine grüne Linie ist auf grünem Polarlicht oder Gras schwer zu sehen); **↺ Wie zuvor** setzt sie zurück. |
+| **Aussehen ▾** | **☼ Hell**, **☾ Dunkel** oder **● Rote Nacht**: alles in Rottönen auf Schwarz, auch die Bilder, damit die Augen bei der Arbeit draußen in der Nacht an die Dunkelheit gewöhnt bleiben (nur auf dem Bildschirm: gespeicherte Dateien ändern sich nicht; ein Bild zeigt seinen Rotkanal). Das **◆ Modern**e Aussehen (rundere, luftigere Bedienelemente). **Akzentfarbe**: die Farbe der Schaltflächen, der Auswahl und der Schieberegler-Schienen, 8 zur Wahl (Blau ist das bisherige Aussehen); der Hintergrund bleibt hell oder dunkel. **Farben der Markierungen**: die Farbe der Horizontlinie, der Schlüsselpunkte und Sterne, der zugeordneten Punkte, des ausgewählten Fotos, des Zuschnittrahmens, des Himmelsgitters und der Satellitenspuren, je 8 zur Wahl: 5 helle für den Nachthimmel, 3 dunkle für helle, überbelichtete Bilder (eine grüne Linie ist auf grünem Polarlicht oder Gras schwer zu sehen); **↺ Wie zuvor** setzt sie zurück. |
 | **Rundgang ▾** | Der kurze Rundgang durch den angezeigten Reiter und das Willkommensfenster. |
 | **Sprache** | Englisch, Tschechisch, Deutsch, Spanisch, Französisch oder Polnisch; wechselt sofort. Das Prozessprotokoll des Stackings bleibt englisch. |
 | **? Hilfe** (F1) | Dieses Handbuch, mit Inhalt, Suche, Links und Zurück. F1 öffnet das Kapitel des angezeigten Reiters. |
@@ -625,11 +625,11 @@ Planet, Tunnel, Fischauge, stereografisch oder die transversalen Projektionen.
 In der Ansicht **Panorama** wird der Umriss jedes Bildes gezeichnet und
 nummeriert:
 
-- **orange**: das aktuelle Bild
-- **hellblau**: weitere ausgewählte Bilder
-- **cyan**: das Referenzbild
-- **weiß**: die übrigen Bilder
-- **gestrichelte gelbe Linien**: die zur Platzierung verwendeten Verbindungen
+- **dicke orange Linie**: das aktuelle Bild
+- **hellblau gestrichelt**: weitere ausgewählte Bilder
+- **cyan Zickzack**: das Referenzbild
+- **dünn weiß**: die übrigen Bilder
+- **gelbe Linien** von Mitte zu Mitte: die zur Platzierung verwendeten Verbindungen
 
 Mit dem Schalter **Überlagerungen** in der Werkzeugleiste blenden Sie diese aus und
 sehen das Panorama selbst.

@@ -906,3 +906,15 @@ fn red_night_reddens_the_whole_frame() {
     }
     assert_eq!((rects, texts), (1, 1));
 }
+
+/// The reference photo's zigzag outline: teeth on alternate sides of the line,
+/// a step apart, ending at its last point.
+#[test]
+fn zigzag_outline_alternates_sides() {
+    use egui::pos2;
+    let z = panostitch::gui::stitch::zigzag(&[pos2(0.0, 0.0), pos2(20.0, 0.0), pos2(20.0, 20.0)], 5.0, 3.0);
+    assert_eq!(z.len(), 9, "{z:?}");
+    assert!(z[0].y.abs() == 3.0 && z[1].y == -z[0].y && (z[1].x - z[0].x - 5.0).abs() < 1e-4, "{z:?}");
+    assert!(z[4..8].iter().all(|q| (q.x - 20.0).abs() == 3.0), "the second side: {z:?}");
+    assert_eq!(*z.last().unwrap(), pos2(20.0, 20.0));
+}

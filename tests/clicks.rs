@@ -970,6 +970,8 @@ fn red_night_and_accent_by_clicks() {
     assert_eq!(w.app.t_prefs().accent, 1);
     let sel = w.ctx.style_of(w.ctx.theme()).visuals.selection.bg_fill;
     assert!(sel.g() > sel.r() + 40, "the selection is not teal: {sel:?}");
+    let btn = w.ctx.style_of(w.ctx.theme()).visuals.widgets.inactive.weak_bg_fill;
+    assert!(btn.g() > btn.r() + 15 && btn.b() > btn.r() + 15, "the buttons are not toned teal: {btn:?}");
 }
 
 /// Even out (issue #8): photos of one scene with different exposure and

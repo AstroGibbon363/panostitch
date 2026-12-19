@@ -129,7 +129,7 @@ Post-processing look can be the start of every timelapse frame.
 |---|---|
 | **☀ Day / ★ Night** | **Day** shows only what daylight photos need (landscapes, cities, interiors, day timelapses) and hides the tools for the night sky: the Star stacking tab, plate solving and the sky grid, the display modes, stretching linear data, neutral background, star reduction, FITS / XISF and linear saving. **Night** shows everything. Hiding changes no setting: what is hidden keeps working as it was set, and a line under the controls lists such settings in use (**★ Show (Night)** switches over). Night-sky photos opened in Day mode bring a hint to switch; opening a stacking project switches to Night. **Gradients per photo** is hidden too, and JPEG and phone photos get **Auto exposure** on their first preview (untick **on the first preview** next to it to keep them as shot). |
 | **Simple** | Leaves out the advanced controls. Without it, every step has a collapsed **Advanced ▸** section with the rarely needed settings: RAW reading and the matching parameters (Panorama), the stacking options beyond composition and sky region, the crop in numbers and the curves (Post-processing), the camera move (Timelapse). Hidden values keep working. In the Panorama tab it also leaves out the pre-edit groups, **✐ Source masks**, **Reset moves**, **Gradients per photo** and **Focal (× auto)** (each comes back while in use), and in Night mode it stretches the first preview by itself. |
-| **Appearance ▾** | **☼ Light**, **☾ Dark** or **● Red night**: everything in shades of red on black, the pictures too, to keep your eyes used to the dark when you work outside at night (only the screen: saved files are not changed; a picture shows its red channel). The **◆ Modern** look (rounder, roomier controls). **Accent colour**: the colour of the selection, slider rails and selected buttons, 6 to choose from (the blue one is the look as before). **Colours of the marks**: the colour of the horizon line, keypoints and stars, matched points, the selected photo, the crop frame, the sky grid and satellite trails, 8 to choose from each: 5 light ones for night skies, 3 dark ones for bright, overexposed pictures (a green line is hard to see on green northern lights or grass); **↺ As they were** goes back. |
+| **Appearance ▾** | **☼ Light**, **☾ Dark** or **● Red night**: everything in shades of red on black, the pictures too, to keep your eyes used to the dark when you work outside at night (only the screen: saved files are not changed; a picture shows its red channel). The **◆ Modern** look (rounder, roomier controls). **Accent colour**: the colour of the buttons, the selection and slider rails, 8 to choose from (the blue one is the look as before); the background stays light or dark. **Colours of the marks**: the colour of the horizon line, keypoints and stars, matched points, the selected photo, the crop frame, the sky grid and satellite trails, 8 to choose from each: 5 light ones for night skies, 3 dark ones for bright, overexposed pictures (a green line is hard to see on green northern lights or grass); **↺ As they were** goes back. |
 | **Tour ▾** | The short tour of the tab on show, and the welcome window. |
 | **Language** | English, Czech, German, Spanish, French or Polish; switches at once. The process log of star stacking stays in English. |
 | **? Help** (F1) | This manual, with contents, search, links and Back. F1 opens the chapter of the tab on show. |
@@ -584,13 +584,13 @@ tunnel, fisheye, stereographic or the transverse projections.
 
 In the **Panorama** view, every image's outline is drawn and numbered:
 
-- **orange**: the current image
-- **light blue**: other selected images
-- **cyan**: the reference image
-- **white**: the other images
-- **dashed yellow lines**: the links used to place the images
+- **thick orange line**: the current image
+- **dashed light blue**: other selected images
+- **cyan zigzag**: the reference image
+- **thin white**: the other images
+- **yellow lines** from centre to centre: the links used to place the images
 
-Switch these off with **overlays** in the toolbar to see the panorama itself.
+The shapes tell them apart also where the colours do not, in ● Red night. Switch these off with **overlays** in the toolbar to see the panorama itself.
 
 **Click inside an outline** to select that image (also works with overlays off).
 

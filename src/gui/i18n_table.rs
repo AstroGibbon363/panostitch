@@ -1029,7 +1029,7 @@ pub const T: &[(&str, &str, &str)] = &[
     ("distortion per image", "zkreslení pro každý snímek", "Verzeichnung je Bild"),
     ("each image its own distortion", "každý snímek vlastní zkreslení", "jedes Bild eigene Verzeichnung"),
     ("turn an image", "pootočení snímku", "Bild drehen"),
-    (" · orange = selected, cyan = reference, yellow = links", " · oranžová = vybraný, azurová = referenční, žlutá = vazby", " · orange = ausgewählt, cyan = Referenz, gelb = Verbindungen"),
+    (" · thick orange line = selected, dashed = also selected, cyan zigzag = reference, yellow = links", " · silná oranžová čára = vybraný, čárkovaná = také vybraný, azurová cikcak = referenční, žlutá = vazby", " · dicke orange Linie = ausgewählt, gestrichelt = auch ausgewählt, cyan Zickzack = Referenz, gelb = Verbindungen"),
     (" · typical error {} px", " · typická chyba {} px", " · typischer Fehler {} px"),
     ("(none)", "(žádný)", "(keines)"),
     ("Longest side of the saved image in pixels (drag, or double-click and type); 0 = full size", "Delší strana uloženého obrázku v pixelech (táhněte, nebo dvojklik a napište); 0 = plná velikost", "Längste Seite des gespeicherten Bildes in Pixeln (ziehen, oder Doppelklick und eintippen); 0 = volle Größe"),
@@ -1554,4 +1554,5 @@ pub const T: &[(&str, &str, &str)] = &[
     ("Teal", "Modrozelená", "Petrol"),
     ("Amber", "Jantarová", "Bernstein"),
     ("Violet", "Fialová", "Violett"),
+    ("Pink", "Růžová", "Rosa"),
 ];

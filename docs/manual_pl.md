@@ -135,7 +135,7 @@ punktem wyjścia każdej klatki timelapse.
 |---|---|
 | **☀ Dzień / ★ Noc** | **Dzień** pokazuje tylko to, czego potrzebują zdjęcia dzienne (krajobrazy, miasta, wnętrza, dzienne timelapse), i ukrywa narzędzia do nocnego nieba: kartę Stackowanie gwiazd, astrometrię (plate solving) i siatkę nieba, tryby wyświetlania, rozciąganie danych liniowych, neutralne tło, zmniejszanie gwiazd, FITS / XISF i zapis liniowy. **Noc** pokazuje wszystko. Ukrycie nie zmienia żadnego ustawienia: to, co ukryte, działa dalej tak, jak ustawiono, a wiersz pod kontrolkami wymienia takie używane ustawienia (**★ Pokaż (Noc)** przełącza). Zdjęcia nocnego nieba otwarte w trybie Dzień proponują przełączenie; otwarcie projektu stackowania przełącza na Noc. Ukryte jest też **Gradienty w każdym zdjęciu**, a zdjęcia JPEG i z telefonu dostają **Automatyczna ekspozycja** przy pierwszym podglądzie (odznacz obok **przy pierwszym podglądzie**, by zostawić je takie, jak zrobione). |
 | **Prosty** | Pomija zaawansowane kontrolki. Bez niego każdy krok ma zwiniętą sekcję **Zaawansowane ▸** z rzadko potrzebnymi ustawieniami: odczyt RAW i parametry dopasowania (Panorama), opcje stackowania poza kompozycją i obszarem nieba, kadrowanie w liczbach i krzywe (Obróbka), ruch kamery (Timelapse). Ukryte wartości dalej działają. Na karcie Panorama pomija też grupy wstępnej edycji, **✐ Maski zdjęć**, **Resetuj przesunięcia**, **Gradienty w każdym zdjęciu** i **Ogniskowa (× auto)** (każde wraca, gdy jest używane), a w trybie Nocnym sam rozciąga pierwszy podgląd. |
-| **Wygląd ▾** | **☼ Jasny**, **☾ Ciemny** lub **● Czerwona noc**: wszystko w odcieniach czerwieni na czarnym tle, także obrazy, aby oczy pozostały przyzwyczajone do ciemności podczas pracy nocą na zewnątrz (tylko na ekranie: zapisane pliki się nie zmieniają; obraz pokazuje swój kanał czerwony). **◆ Nowoczesny**: bardziej zaokrąglone, przestronniejsze kontrolki. **Kolor akcentu**: kolor zaznaczenia, szyn suwaków i wybranych przycisków, 6 do wyboru (niebieski to dotychczasowy wygląd). **Kolory oznaczeń**: kolor linii horyzontu, punktów kluczowych i gwiazd, dopasowanych punktów, zaznaczonego zdjęcia, ramki kadrowania, siatki nieba i śladów satelitów, po 8 do wyboru: 5 jasnych do nocnego nieba, 3 ciemne do jasnych, prześwietlonych zdjęć (zieloną linię słabo widać na zielonej zorzy lub trawie); **↺ Jak były** je przywraca. |
+| **Wygląd ▾** | **☼ Jasny**, **☾ Ciemny** lub **● Czerwona noc**: wszystko w odcieniach czerwieni na czarnym tle, także obrazy, aby oczy pozostały przyzwyczajone do ciemności podczas pracy nocą na zewnątrz (tylko na ekranie: zapisane pliki się nie zmieniają; obraz pokazuje swój kanał czerwony). **◆ Nowoczesny**: bardziej zaokrąglone, przestronniejsze kontrolki. **Kolor akcentu**: kolor przycisków, zaznaczenia i szyn suwaków, 8 do wyboru (niebieski to dotychczasowy wygląd); tło pozostaje jasne lub ciemne. **Kolory oznaczeń**: kolor linii horyzontu, punktów kluczowych i gwiazd, dopasowanych punktów, zaznaczonego zdjęcia, ramki kadrowania, siatki nieba i śladów satelitów, po 8 do wyboru: 5 jasnych do nocnego nieba, 3 ciemne do jasnych, prześwietlonych zdjęć (zieloną linię słabo widać na zielonej zorzy lub trawie); **↺ Jak były** je przywraca. |
 | **Przewodnik ▾** | Krótki przewodnik po pokazanej karcie i okno powitalne. |
 | **Język** | Angielski, czeski, niemiecki, hiszpański, francuski lub polski; zmienia się od razu. Dziennik procesu stackowania zostaje po angielsku. |
 | **? Pomoc** (F1) | Ten podręcznik, ze spisem treści, wyszukiwaniem, linkami i Wstecz. F1 otwiera rozdział pokazanej karty. |
@@ -602,11 +602,11 @@ poprzecznych.
 
 W widoku **Panorama** rysowany i numerowany jest obrys każdego zdjęcia:
 
-- **pomarańczowy**: bieżące zdjęcie
-- **jasnoniebieski**: inne zaznaczone zdjęcia
-- **cyjan**: zdjęcie odniesienia
-- **biały**: pozostałe zdjęcia
-- **żółte przerywane linie**: połączenia użyte do rozmieszczenia zdjęć
+- **gruba pomarańczowa linia**: bieżące zdjęcie
+- **jasnoniebieska przerywana**: inne zaznaczone zdjęcia
+- **turkusowy zygzak**: zdjęcie odniesienia
+- **cienka biała**: pozostałe zdjęcia
+- **żółte linie** od środka do środka: połączenia użyte do rozmieszczenia zdjęć
 
 Wyłącz je przyciskiem **nakładki** na pasku narzędzi, by zobaczyć samą
 panoramę.

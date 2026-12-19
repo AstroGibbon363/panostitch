@@ -138,7 +138,7 @@ timelapse.
 |---|---|
 | **☀ Den / ★ Noc** | **Den** ukazuje jen to, co potřebují denní fotky (krajiny, města, interiéry, denní timelapse), a skryje nástroje pro noční oblohu: kartu Skládání hvězd, astrometrii (plate solving) a mřížku oblohy, režimy zobrazení, roztažení lineárních dat, neutrální pozadí, zmenšení hvězd, FITS / XISF a lineární ukládání. **Noc** ukazuje vše. Skrytím se žádné nastavení nemění: co je skryté, funguje dál, jak bylo nastaveno, a řádek pod ovládáním vypíše taková použitá nastavení (**★ Ukázat (Noc)** přepne). Snímky noční oblohy otevřené v režimu Den nabídnou přepnutí; otevření projektu skládání hvězd přepne na Noc. Skryje se i **Přechody v každé fotce** a fotky JPEG a z telefonu dostanou při prvním náhledu **Automatická expozice** (odškrtněte vedle **při prvním náhledu**, chcete-li je nechat, jak byly vyfoceny). |
 | **Jednoduchý** | Vynechá pokročilé ovládání. Bez něj má každý krok sbalenou sekci **Pokročilé ▸** s málokdy potřebným nastavením: čtení RAW a parametry párování (Panorama), volby skládání hvězd kromě kompozice a oblasti oblohy, ořez v číslech a křivky (Dodatečné úpravy), pohyb kamery (Timelapse). Skryté hodnoty platí dál. Na kartě Panorama vynechá také skupiny předúprav, **✐ Masky snímků**, **Vynulovat posuny**, **Přechody v každé fotce** a **Ohnisko (× auto)** (každé se ukáže, dokud se používá) a v Nočním režimu první náhled sám roztáhne. |
-| **Vzhled ▾** | **☼ Světlý**, **☾ Tmavý** nebo **● Červená noc**: vše v odstínech červené na černé, i obrázky, aby si oči při práci venku v noci zachovaly přivyknutí na tmu (jen na obrazovce: uložené soubory se nemění; obrázek ukazuje svůj červený kanál). **◆ Moderní** vzhled (oblejší, vzdušnější ovládání). **Barva zvýraznění**: barva výběru, drážek posuvníků a vybraných tlačítek, 6 na výběr (modrá je vzhled jako dosud). **Barvy značek**: barva čáry obzoru, klíčových bodů a hvězd, spárovaných bodů, vybrané fotky, rámečku ořezu, mřížky oblohy a stop satelitů, u každé 8 na výběr: 5 světlých pro noční oblohu, 3 tmavé pro světlé, přeexponované snímky (zelená čára je na zelené polární záři nebo trávě špatně vidět); **↺ Jak byly** je vrátí. |
+| **Vzhled ▾** | **☼ Světlý**, **☾ Tmavý** nebo **● Červená noc**: vše v odstínech červené na černé, i obrázky, aby si oči při práci venku v noci zachovaly přivyknutí na tmu (jen na obrazovce: uložené soubory se nemění; obrázek ukazuje svůj červený kanál). **◆ Moderní** vzhled (oblejší, vzdušnější ovládání). **Barva zvýraznění**: barva tlačítek, výběru a drážek posuvníků, 8 na výběr (modrá je vzhled jako dosud); pozadí zůstává světlé nebo tmavé. **Barvy značek**: barva čáry obzoru, klíčových bodů a hvězd, spárovaných bodů, vybrané fotky, rámečku ořezu, mřížky oblohy a stop satelitů, u každé 8 na výběr: 5 světlých pro noční oblohu, 3 tmavé pro světlé, přeexponované snímky (zelená čára je na zelené polární záři nebo trávě špatně vidět); **↺ Jak byly** je vrátí. |
 | **Průvodce ▾** | Krátký průvodce zobrazenou kartou a uvítací okno. |
 | **Jazyk** | Angličtina, čeština, němčina, španělština, francouzština nebo polština; přepne hned. Protokol skládání hvězd zůstává anglicky. |
 | **? Nápověda** (F1) | Tato příručka s obsahem, hledáním, odkazy a tlačítkem Zpět. F1 otevře kapitolu zobrazené karty. |
@@ -588,11 +588,11 @@ planet, tunel, rybí oko, stereografická ani příčné projekce.
 
 V pohledu **Panorama** je obrys každého snímku vykreslen a očíslován:
 
-- **oranžově**: aktuální snímek
-- **světle modře**: další vybrané snímky
-- **azurově**: referenční snímek
-- **bíle**: ostatní snímky
-- **přerušované žluté čáry**: vazby použité k umístění snímků
+- **silná oranžová čára**: aktuální snímek
+- **světle modrá čárkovaná**: další vybrané snímky
+- **azurová cikcak**: referenční snímek
+- **tenká bílá**: ostatní snímky
+- **žluté čáry** od středu ke středu: vazby použité k umístění snímků
 
 Přepínačem **překryvy** v liště je vypnete a uvidíte samotnou panoramu.
 

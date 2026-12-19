@@ -1029,7 +1029,7 @@ pub const T: &[(&str, &str)] = &[
     ("distortion per image", "dystorsja dla każdego zdjęcia"),
     ("each image its own distortion", "każde zdjęcie własna dystorsja"),
     ("turn an image", "obrót zdjęcia"),
-    (" · orange = selected, cyan = reference, yellow = links", " · pomarańczowe = wybrane, turkusowe = odniesienie, żółte = połączenia"),
+    (" · thick orange line = selected, dashed = also selected, cyan zigzag = reference, yellow = links", " · gruba pomarańczowa linia = wybrane, przerywana = też wybrane, turkusowy zygzak = odniesienie, żółte = połączenia"),
     (" · typical error {} px", " · typowy błąd {} px"),
     ("(none)", "(brak)"),
     ("Longest side of the saved image in pixels (drag, or double-click and type); 0 = full size", "Dłuższy bok zapisanego obrazu w pikselach (przeciągnij lub kliknij dwukrotnie i wpisz); 0 = pełny rozmiar"),
@@ -1554,4 +1554,5 @@ pub const T: &[(&str, &str)] = &[
     ("Teal", "Morski"),
     ("Amber", "Bursztynowy"),
     ("Violet", "Fioletowy"),
+    ("Pink", "Różowy"),
 ];
