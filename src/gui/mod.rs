@@ -410,6 +410,12 @@ enum Tab {
 #[derive(Clone, Copy, PartialEq)]
 pub struct Prefs {
     pub dark: bool,
+    /// Red night: everything on screen in shades of red on black, to keep the
+    /// eyes used to the dark when working outside at night (implies `dark`).
+    pub red: bool,
+    /// The accent colour (index into `ACCENTS`): the selection, slider rails,
+    /// selected buttons and links.
+    pub accent: u8,
     pub modern: bool,
     pub simple: bool,
     pub night: bool,
@@ -497,6 +503,109 @@ pub const MARK_COLOURS: [(&str, Color32); 8] = [
     ("Dark blue", Color32::from_rgb(20, 45, 165)),
     ("Black", Color32::from_rgb(15, 15, 15)),
 ];
+/// Accent colours (Appearance ▾). The first is the look as it always was
+/// (egui's own blue, or the Modern look's).
+pub const ACCENTS: [(&str, Color32); 6] = [
+    ("Blue", Color32::from_rgb(51, 120, 217)),
+    ("Teal", Color32::from_rgb(0, 150, 140)),
+    ("Green", Color32::from_rgb(60, 155, 60)),
+    ("Amber", Color32::from_rgb(205, 145, 0)),
+    ("Orange", Color32::from_rgb(225, 105, 20)),
+    ("Violet", Color32::from_rgb(135, 95, 215)),
+];
+
+/// A colour mixed with another: `t` = 0 keeps `a`, 1 gives `b`.
+fn mix(a: Color32, b: Color32, t: f32) -> Color32 {
+    let f = |x: u8, y: u8| (x as f32 + (y as f32 - x as f32) * t).round() as u8;
+    Color32::from_rgb(f(a.r(), b.r()), f(a.g(), b.g()), f(a.b(), b.b()))
+}
+
+/// Red night: a colour as red of the same brightness (alpha kept; the
+/// channels are premultiplied, so the result stays premultiplied).
+pub fn night_red(c: Color32) -> Color32 {
+    let l = 0.299 * c.r() as f32 + 0.587 * c.g() as f32 + 0.114 * c.b() as f32;
+    // A little dimmer than the brightest red, and a trace of green so that
+    // dark reds stay apart from black.
+    let r = (l * 0.9).round().min(255.0) as u8;
+    Color32::from_rgba_premultiplied(r, (l * 0.06).round() as u8, 0, c.a())
+}
+
+/// Red night: every shape of this frame (the controls, the marks, the
+/// pictures) turned red by its brightness, just before it is drawn. Pictures
+/// show only their red channel (a texture's colours cannot be mixed here);
+/// for a night sky that is close to its brightness. Nothing saved changes.
+pub fn redden_frame(ctx: &egui::Context) {
+    use egui::epaint::{Mesh, Shape};
+    fn mesh(m: &mut Mesh) {
+        for v in &mut m.vertices {
+            v.color = night_red(v.color);
+        }
+    }
+    fn shape(s: &mut Shape) {
+        match s {
+            Shape::Noop | Shape::Callback(_) => {}
+            Shape::Vec(v) => v.iter_mut().for_each(shape),
+            Shape::Circle(c) => {
+                c.fill = night_red(c.fill);
+                c.stroke.color = night_red(c.stroke.color);
+            }
+            Shape::Ellipse(e) => {
+                e.fill = night_red(e.fill);
+                e.stroke.color = night_red(e.stroke.color);
+            }
+            Shape::LineSegment { stroke, .. } => stroke.color = night_red(stroke.color),
+            Shape::Path(p) => {
+                p.fill = night_red(p.fill);
+                if let egui::epaint::ColorMode::Solid(c) = &mut p.stroke.color {
+                    *c = night_red(*c);
+                }
+            }
+            Shape::Band(b) => {
+                b.fill = night_red(b.fill);
+                b.stroke.color = night_red(b.stroke.color);
+            }
+            Shape::Rect(r) => {
+                r.fill = night_red(r.fill);
+                r.stroke.color = night_red(r.stroke.color);
+            }
+            Shape::Text(t) => {
+                t.fallback_color = night_red(t.fallback_color);
+                t.underline.color = night_red(t.underline.color);
+                if let Some(c) = &mut t.override_text_color {
+                    *c = night_red(*c);
+                }
+                let g = std::sync::Arc::make_mut(&mut t.galley);
+                for row in &mut g.rows {
+                    mesh(&mut std::sync::Arc::make_mut(&mut row.row).visuals.mesh);
+                }
+            }
+            Shape::Mesh(m) => mesh(std::sync::Arc::make_mut(m)),
+            Shape::QuadraticBezier(b) => {
+                b.fill = night_red(b.fill);
+                if let egui::epaint::ColorMode::Solid(c) = &mut b.stroke.color {
+                    *c = night_red(*c);
+                }
+            }
+            Shape::CubicBezier(b) => {
+                b.fill = night_red(b.fill);
+                if let egui::epaint::ColorMode::Solid(c) = &mut b.stroke.color {
+                    *c = night_red(*c);
+                }
+            }
+        }
+    }
+    let layers: Vec<egui::LayerId> = ctx.memory(|m| m.layer_ids().collect());
+    ctx.graphics_mut(|g| {
+        for id in layers {
+            if let Some(list) = g.get_mut(id) {
+                for i in 0..list.next_idx().0 {
+                    list.mutate_shape(egui::layers::ShapeIdx(i), |c| shape(&mut c.shape));
+                }
+            }
+        }
+    });
+}
+
 /// How many of `MARK_COLOURS` are the light ones.
 pub const LIGHT_MARKS: usize = 5;
 
@@ -569,9 +678,10 @@ pub fn apply_style(ctx: &egui::Context, p: Prefs) {
     }
     // Pin egui's theme to the choice: otherwise it follows the system's theme, and
     // the colours set here (only on the active theme) were not the ones shown at start.
-    let theme = if p.dark { egui::Theme::Dark } else { egui::Theme::Light };
+    let dark = p.dark || p.red;
+    let theme = if dark { egui::Theme::Dark } else { egui::Theme::Light };
     ctx.set_theme(theme);
-    ctx.set_visuals_of(theme, if p.dark { egui::Visuals::dark() } else { egui::Visuals::light() });
+    ctx.set_visuals_of(theme, if dark { egui::Visuals::dark() } else { egui::Visuals::light() });
     ctx.all_styles_mut(|s| {
         let r = if p.modern { 8 } else { 2 };
         for w in [&mut s.visuals.widgets.noninteractive, &mut s.visuals.widgets.inactive, &mut s.visuals.widgets.hovered, &mut s.visuals.widgets.active, &mut s.visuals.widgets.open] {
@@ -586,6 +696,20 @@ pub fn apply_style(ctx: &egui::Context, p: Prefs) {
         } else {
             s.spacing.item_spacing = egui::vec2(8.0, 3.0);
             s.spacing.button_padding = egui::vec2(4.0, 1.0);
+        }
+        // The accent colour (the first leaves the look as it was).
+        if p.accent > 0 && !p.red {
+            let a = ACCENTS[(p.accent as usize).min(ACCENTS.len() - 1)].1;
+            let v = &mut s.visuals;
+            if dark {
+                v.selection.bg_fill = mix(a, Color32::BLACK, 0.2);
+                v.selection.stroke.color = mix(a, Color32::WHITE, 0.8);
+                v.hyperlink_color = mix(a, Color32::WHITE, 0.35);
+            } else {
+                v.selection.bg_fill = mix(a, Color32::WHITE, 0.55);
+                v.selection.stroke.color = mix(a, Color32::BLACK, 0.6);
+                v.hyperlink_color = mix(a, Color32::BLACK, 0.2);
+            }
         }
     });
 }
@@ -698,6 +822,9 @@ impl App {
 impl eframe::App for App {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         self.frame(ui);
+        if self.prefs.red {
+            redden_frame(ui.ctx());
+        }
     }
     fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
         self.remember_in(&config_dir().join(REMEMBERED));
@@ -805,6 +932,10 @@ impl App {
 
     /// Files dropped on the window: projects open in their tab, images (and
     /// folders of images) go to the tab on show.
+    /// The appearance settings (tests).
+    pub fn t_prefs(&self) -> Prefs {
+        self.prefs
+    }
     pub fn drop_files(&mut self, paths: Vec<String>) {
         let (projects, rest): (Vec<String>, Vec<String>) = paths.into_iter().partition(|p| project_tab(p).is_some());
         if let Some(p) = projects.first() {
@@ -946,8 +1077,15 @@ impl App {
                     ui.selectable_value(&mut self.prefs.night, true, tr("★ Night")).on_hover_text(tr("Everything, with the tools for the night sky: star stacking, plate solving, stretching linear data, FITS / XISF"));
                     ui.selectable_value(&mut self.prefs.night, false, tr("☀ Day")).on_hover_text(tr("Only what daylight photos need (landscapes, cities, day timelapses): the night-sky tools are hidden. Nothing is switched off or reset"));
                     ui.menu_button(tr("Appearance ▾"), |ui| {
-                        ui.checkbox(&mut self.prefs.dark, tr("☾ Dark"));
+                        theme_ui(ui, &mut self.prefs);
+                        ui.separator();
                         ui.checkbox(&mut self.prefs.modern, tr("◆ Modern"));
+                        ui.add_enabled_ui(!self.prefs.red, |ui| {
+                            ui.horizontal(|ui| {
+                                ui.label(tr("Accent colour:"));
+                                accent_ui(ui, &mut self.prefs.accent);
+                            });
+                        });
                         // Stays open while colours are chosen, until a click outside it.
                         egui::containers::menu::SubMenuButton::new(tr("Colours of the marks"))
                             .config(egui::containers::menu::MenuConfig::new().close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside))
@@ -1172,6 +1310,43 @@ impl App {
 }
 
 /// The colour of each kind of mark: a row of colour swatches per kind.
+/// ☼ Light, ☾ Dark or ● Red night (Appearance ▾ and the welcome window).
+pub fn theme_ui(ui: &mut egui::Ui, p: &mut Prefs) {
+    ui.horizontal(|ui| {
+        if ui.selectable_label(!p.dark && !p.red, tr("☼ Light")).clicked() {
+            (p.dark, p.red) = (false, false);
+        }
+        if ui.selectable_label(p.dark && !p.red, tr("☾ Dark")).clicked() {
+            (p.dark, p.red) = (true, false);
+        }
+        if ui
+            .selectable_label(p.red, tr("● Red night"))
+            .on_hover_text(tr("Everything in shades of red on black, the pictures too, to keep your eyes used to the dark when working outside at night. Only the screen: saved files are not changed."))
+            .clicked()
+        {
+            (p.dark, p.red) = (true, true);
+        }
+    });
+}
+
+/// The accent colour swatches.
+fn accent_ui(ui: &mut egui::Ui, accent: &mut u8) {
+    for (i, (name, col)) in ACCENTS.iter().enumerate() {
+        let on = *accent as usize == i;
+        let (r, resp) = ui.allocate_exact_size(egui::vec2(18.0, 18.0), egui::Sense::click());
+        let label = format!("{}: {}", tr("Accent colour:"), tr(name));
+        resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::RadioButton, ui.is_enabled(), on, &label));
+        let resp = resp.on_hover_text(if i == 0 { format!("{} ({})", tr(name), tr("as before")) } else { tr(name).to_string() });
+        ui.painter().rect_filled(r.shrink(2.0), 3.0, *col);
+        if on {
+            ui.painter().rect_stroke(r, 3.0, egui::Stroke::new(2.0, ui.visuals().strong_text_color()), egui::StrokeKind::Inside);
+        }
+        if resp.clicked() {
+            *accent = i as u8;
+        }
+    }
+}
+
 fn marks_ui(ui: &mut egui::Ui, marks: &mut [u8; Mark::N]) {
     ui.weak(tr("Light colours for night skies and dark pictures, dark ones (on the right) for bright pictures."));
     egui::Grid::new("marks").num_columns(2).spacing([12.0, 6.0]).show(ui, |ui| {
@@ -1227,7 +1402,8 @@ fn load_prefs() -> Prefs {
     KELVIN.store(b("kelvin"), std::sync::atomic::Ordering::Relaxed);
     let marks = t.get("marks").and_then(|v| v.as_table());
     let marks = Mark::ALL.map(|m| marks.and_then(|t| t.get(m.key())).and_then(|v| v.as_str()).and_then(|n| MARK_COLOURS.iter().position(|c| c.0.eq_ignore_ascii_case(n))).map(|i| i as u8).unwrap_or(m.default_colour()));
-    Prefs { dark: b("dark"), modern: b("modern"), simple: b("simple"), night: on("night"), welcome: on("welcome"), tours: on("tours"), tours_seen: t.get("tours_seen").and_then(|v| v.as_integer()).unwrap_or(0) as u8, lang, marks }
+    let accent = t.get("accent").and_then(|v| v.as_str()).and_then(|n| ACCENTS.iter().position(|c| c.0.eq_ignore_ascii_case(n))).unwrap_or(0) as u8;
+    Prefs { dark: b("dark") || b("red"), red: b("red"), accent, modern: b("modern"), simple: b("simple"), night: on("night"), welcome: on("welcome"), tours: on("tours"), tours_seen: t.get("tours_seen").and_then(|v| v.as_integer()).unwrap_or(0) as u8, lang, marks }
 }
 /// The marks' colours for ui.toml (by name, so the file is readable).
 fn marks_toml(marks: &[u8; Mark::N]) -> String {
@@ -1244,7 +1420,7 @@ fn save_prefs(p: Prefs) {
     }
     let dir = config_dir();
     let _ = std::fs::create_dir_all(&dir);
-    let _ = std::fs::write(dir.join("ui.toml"), format!("dark = {}\nmodern = {}\nsimple = {}\nnight = {}\nwelcome = {}\ntours = {}\ntours_seen = {}\nlang = \"{}\"\nkeep_exif = {}\nkeep_gps = {}\nkelvin = {}\n", p.dark, p.modern, p.simple, p.night, p.welcome, p.tours, p.tours_seen, p.lang.code(), keep_exif(), keep_gps(), kelvin()) + &marks_toml(&p.marks));
+    let _ = std::fs::write(dir.join("ui.toml"), format!("dark = {}\nred = {}\naccent = \"{}\"\nmodern = {}\nsimple = {}\nnight = {}\nwelcome = {}\ntours = {}\ntours_seen = {}\nlang = \"{}\"\nkeep_exif = {}\nkeep_gps = {}\nkelvin = {}\n", p.dark, p.red, ACCENTS[(p.accent as usize).min(ACCENTS.len() - 1)].0.to_lowercase(), p.modern, p.simple, p.night, p.welcome, p.tours, p.tours_seen, p.lang.code(), keep_exif(), keep_gps(), kelvin()) + &marks_toml(&p.marks));
 }
 
 /// Whether saved images keep the camera data (EXIF) of their source photo
@@ -1468,7 +1644,7 @@ mod style_tests {
     fn the_chosen_look_wins_over_the_system_theme() {
         for (dark, system) in [(true, egui::Theme::Light), (false, egui::Theme::Dark)] {
             let ctx = egui::Context::default();
-            let p = Prefs { dark, modern: true, simple: false, night: true, welcome: false, tours: false, tours_seen: 0, lang: i18n::Lang::En, marks: Mark::defaults() };
+            let p = Prefs { dark, red: false, accent: 0, modern: true, simple: false, night: true, welcome: false, tours: false, tours_seen: 0, lang: i18n::Lang::En, marks: Mark::defaults() };
             apply_style(&ctx, p);
             for _ in 0..2 {
                 let input = egui::RawInput { system_theme: Some(system), ..Default::default() };

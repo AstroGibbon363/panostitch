@@ -1547,4 +1547,11 @@ pub const T: &[(&str, &str)] = &[
     ("NW", "NO"),
     ("Catalogue names", "Noms de catalogue"),
     ("α Persei instead of Mirfak, M31 instead of Andromeda Galaxy, NGC 869 instead of h Persei Cluster.", "α Persei au lieu de Mirfak, M31 au lieu de la galaxie d'Andromède, NGC 869 au lieu de l'amas h Persei."),
+    ("● Red night", "● Nuit rouge"),
+    ("Everything in shades of red on black, the pictures too, to keep your eyes used to the dark when working outside at night. Only the screen: saved files are not changed.", "Tout en nuances de rouge sur noir, les images aussi, pour garder les yeux habitués à l'obscurité quand on travaille dehors la nuit. Seulement à l'écran : les fichiers enregistrés ne changent pas."),
+    ("Accent colour:", "Couleur d'accent :"),
+    ("as before", "comme avant"),
+    ("Teal", "Sarcelle"),
+    ("Amber", "Ambre"),
+    ("Violet", "Violet"),
 ];

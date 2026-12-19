@@ -866,3 +866,43 @@ fn post_processing_keeps_colour_space_and_leaves_out_gps() {
     assert_eq!(back.get(0x0110).and_then(|e| e.text()).as_deref(), Some("iPhone 15 Pro"));
     assert!(back.gps.is_empty(), "the GPS position went along without being chosen");
 }
+
+/// Red night turns everything drawn in a frame red by its brightness: a
+/// colour written into the code (a mark, a warning) and the text too.
+#[test]
+fn red_night_reddens_the_whole_frame() {
+    use egui::{epaint::Shape, Color32, Pos2, Rect};
+    use panostitch::gui::{night_red, redden_frame};
+    // Brightness kept, only red (and a trace of green) left.
+    let c = night_red(Color32::from_rgb(20, 185, 210));
+    assert!(c.r() > 120 && c.g() < 15 && c.b() == 0, "{c:?}");
+    assert_eq!(night_red(Color32::BLACK), Color32::from_rgb(0, 0, 0));
+    let ctx = egui::Context::default();
+    let out = ctx.run_ui(egui::RawInput::default(), |ui| {
+        let p = ui.ctx().layer_painter(egui::LayerId::background());
+        p.rect_filled(Rect::from_min_size(Pos2::new(10.0, 10.0), egui::vec2(20.0, 20.0)), 0.0, Color32::from_rgb(0, 200, 255));
+        p.text(Pos2::new(50.0, 50.0), egui::Align2::LEFT_TOP, "Warning", egui::FontId::proportional(14.0), Color32::from_rgb(255, 140, 0));
+        redden_frame(ui.ctx());
+    });
+    let (mut rects, mut texts) = (0, 0);
+    for cs in &out.shapes {
+        match &cs.shape {
+            Shape::Rect(r) if r.fill.a() > 0 && r.fill != Color32::TRANSPARENT => {
+                if r.rect.min == Pos2::new(10.0, 10.0) {
+                    assert!(r.fill.g() < 15 && r.fill.b() == 0 && r.fill.r() > 100, "the rectangle is red: {:?}", r.fill);
+                    rects += 1;
+                }
+            }
+            Shape::Text(t) => {
+                for row in &t.galley.rows {
+                    for v in &row.row.visuals.mesh.vertices {
+                        assert!(v.color.b() == 0 && v.color.g() <= v.color.r() / 10 + 1, "the text is red: {:?}", v.color);
+                    }
+                }
+                texts += 1;
+            }
+            _ => {}
+        }
+    }
+    assert_eq!((rects, texts), (1, 1));
+}

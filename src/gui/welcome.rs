@@ -84,8 +84,7 @@ impl Welcome {
         // The look: dark or light colours, classic or modern (rounder, roomier).
         ui.horizontal_wrapped(|ui| {
             ui.label(egui::RichText::new(tr("Appearance:")).weak());
-            ui.selectable_value(&mut p.dark, true, tr("☾ Dark"));
-            ui.selectable_value(&mut p.dark, false, tr("☼ Light"));
+            super::theme_ui(ui, p);
             ui.separator();
             ui.selectable_value(&mut p.modern, true, tr("◆ Modern"));
             ui.selectable_value(&mut p.modern, false, tr("Classic"));

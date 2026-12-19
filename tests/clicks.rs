@@ -939,6 +939,39 @@ fn mark_colours_by_clicks() {
     assert_eq!(mark(Mark::Horizon), MARK_COLOURS[0].1);
 }
 
+/// Red night and the accent colour, from Appearance ▾: the choice is taken,
+/// the window turns dark, and ☼ Light ends Red night.
+#[test]
+fn red_night_and_accent_by_clicks() {
+    let mut w = W::new(vec![]);
+    let open = |w: &mut W| {
+        let r = w.find_button("Appearance ▾").unwrap_or_else(|| panic!("no Appearance ▾:\n{}", w.dump()));
+        w.click(r.center());
+    };
+    open(&mut w);
+    w.button("● Red night");
+    w.frames(2);
+    assert!(w.app.t_prefs().red && w.ctx.style_of(w.ctx.theme()).visuals.dark_mode, "Red night not on");
+    // The accent swatches are off while Red night is on: Light first.
+    if w.find_button("☼ Light").is_none() {
+        open(&mut w);
+    }
+    w.button("☼ Light");
+    w.frames(2);
+    let p = w.app.t_prefs();
+    assert!(!p.red && !p.dark && !w.ctx.style_of(w.ctx.theme()).visuals.dark_mode, "Light did not end Red night");
+    if w.nodes.iter().all(|(_, n)| n.label() != Some("Accent colour:: Teal")) {
+        open(&mut w);
+    }
+    let r = w.nodes.iter().find(|(_, n)| n.label() == Some("Accent colour:: Teal")).and_then(|(_, n)| rect_of(n));
+    let r = r.unwrap_or_else(|| panic!("no Teal swatch:\n{}", w.dump()));
+    w.click(r.center());
+    w.frames(2);
+    assert_eq!(w.app.t_prefs().accent, 1);
+    let sel = w.ctx.style_of(w.ctx.theme()).visuals.selection.bg_fill;
+    assert!(sel.g() > sel.r() + 40, "the selection is not teal: {sel:?}");
+}
+
 /// Even out (issue #8): photos of one scene with different exposure and
 /// white balance (a phone) are evened out by themselves after matching,
 /// brightness and colour; ↺ As shot takes it back, Even out redoes it, and

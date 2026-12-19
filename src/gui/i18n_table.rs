@@ -1547,4 +1547,11 @@ pub const T: &[(&str, &str, &str)] = &[
     ("NW", "SZ", "NW"),
     ("Catalogue names", "Katalogové názvy", "Katalognamen"),
     ("α Persei instead of Mirfak, M31 instead of Andromeda Galaxy, NGC 869 instead of h Persei Cluster.", "α Persei místo Mirfak, M31 místo Galaxie v Andromedě, NGC 869 místo h Persei.", "α Persei statt Mirfak, M31 statt Andromedagalaxie, NGC 869 statt h-Persei-Haufen."),
+    ("● Red night", "● Červená noc", "● Rote Nacht"),
+    ("Everything in shades of red on black, the pictures too, to keep your eyes used to the dark when working outside at night. Only the screen: saved files are not changed.", "Vše v odstínech červené na černé, i obrázky, aby si oči při práci venku v noci zachovaly přivyknutí na tmu. Jen na obrazovce: uložené soubory se nemění.", "Alles in Rottönen auf Schwarz, auch die Bilder, damit die Augen bei der Arbeit draußen in der Nacht an die Dunkelheit gewöhnt bleiben. Nur auf dem Bildschirm: gespeicherte Dateien ändern sich nicht."),
+    ("Accent colour:", "Barva zvýraznění:", "Akzentfarbe:"),
+    ("as before", "jako dosud", "wie bisher"),
+    ("Teal", "Modrozelená", "Petrol"),
+    ("Amber", "Jantarová", "Bernstein"),
+    ("Violet", "Fialová", "Violett"),
 ];
