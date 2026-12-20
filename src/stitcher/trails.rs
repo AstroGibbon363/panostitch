@@ -37,899 +37,739 @@ impl Trail {
 /// Pixels a trail replaced, to put back: (index y · w + x, colour).
 pub type Patch = Vec<(u32, [f32; 3])>;
 
-/// Angles tried (over 180°), the half-length of the short line a trail is
-/// followed along, and how far beside it the sky is compared (px at the
-/// working size, about 1000 px across).
-const ANGLES: usize = 24;
-const HALF: i64 = 7;
-const SIDE: f64 = 3.0;
-/// Shortest trail kept (px at the working size).
-const MIN_LEN: f64 = 16.0;
+// ---------------------------------------------------------------------------
+// Finding trails.
+//
+// 0. The sky: on a copy about 1000 px across, where it is open (no ground,
+//    no tree crown), its level and noise per cell. A photo with few stars
+//    (grass, clouds) has no trails looked for.
+// 1. Lines: the picture, each pixel as how far it stands out of its cell's
+//    sky (capped, so a star counts no more than a faint trail), filtered by a
+//    13-px line at 16 angles less the same across (a star stands out across
+//    too), here and on a 2× smaller copy for wide trails. The strongest
+//    angle's ridge, thinned across, gives line pixels.
+// 2. Line pixels that touch and run the same way join into straight pieces;
+//    pieces on one line join into segments across short gaps, and long
+//    pieces exactly on one line across long gaps (a faint trail that dips
+//    into the noise), each checked alone if together they fail.
+// 3. Each segment is checked along its whole length against the sky either
+//    side: brighter over most of it, sky like it on both sides, above the
+//    sky's level, not by the ground or a tree, no wider than a trail, and a
+//    short one evenly (two or three stars in a row are not).
+// ---------------------------------------------------------------------------
 
-/// The trails in a photo's sky: satellites, aircraft (also dashed, from
-/// their blinking lights) and meteors; not stars, the Milky Way, the
-/// horizon's glow or the edges of trees.
-///
-/// A trail is a thin line brighter than the sky on *both* sides of it. At
-/// every pixel, for each of 24 directions, the median along a short line
-/// (15 px) is compared with the medians of the lines beside it, 3 px either
-/// side, and the brighter side counts: a star fills too little of the line to
-/// move its median, and an edge or a gradient (a tree against the sky, the
-/// glow at the horizon, the edge of the Milky Way) is brighter on one side
-/// only. Pixels that stand out far above what the sky gives around them, and
-/// join into a long thin shape in one direction, are a trail. Silhouettes
-/// (trees, branches, the ground) and a margin around them are left out, as is
-/// what the stars do not show to be sky. Wide trails (a bright aircraft) are
-/// found the same way on a copy 3 × smaller.
+/// Working size (px across).
+const WORK: f64 = 1000.0;
+/// A ridge pixel stands this many noise σ out (of the filter's own noise).
+const Z_LOW: f32 = 3.0;
+/// A chain needs one pixel this strong.
+const Z_SEED: f32 = 4.0;
+/// Shortest trail (px at the working size).
+const MIN_LEN: f64 = 12.0;
+/// Shortest part that shows (px; star pairs fail the evenness check).
+const MIN_SPAN: f64 = 7.0;
+/// Shorter than this (px that show), a segment must stand out evenly: its
+/// dimmest fifth at least `SHORT_DIM` σ, its brightest tenth at most
+/// `SHORT_PEAKS` × that (measured on the Konice photos).
+const SHORT: f64 = 24.0;
+const SHORT_DIM: f32 = 4.0;
+const SHORT_PEAKS: f32 = 5.0;
+/// A very short one (under `VERY_SHORT` px) must be even: brightest tenth at
+/// most `VERY_SHORT_PEAKS` × the dimmest fifth (two stars side by side are not).
+const VERY_SHORT: f64 = 12.0;
+const VERY_SHORT_PEAKS: f32 = 2.3;
+/// A wide one (`WIDE` px or more) must be lit along at least `WIDE_ON` of it:
+/// tree edges and nebulae are wide and patchy, trails are lit all along.
+const WIDE: f64 = 5.0;
+const WIDE_ON: f64 = 0.8;
+/// Widest trail (px at the working size): the Milky Way's structure, a
+/// galaxy or a glow is wider.
+const MAX_WIDTH: f64 = 7.0;
+/// Longest gap bridged between pieces on one line (an aircraft's dashes).
+const GAP: f64 = 16.0;
+/// A segment `LONG` px or longer counts as lit where its contrast over 7 px
+/// along averages `LONG_ON` σ.
+const LONG: usize = 48;
+const LONG_ON: f32 = 1.2;
+/// One shorter than `LONG` must stand out at least `MID_DIM` σ along its
+/// dimmest fifth (stars on a line here and there are not lit between).
+const MID_DIM: f32 = 0.6;
+/// Pieces at least `FAR_PIECE` px long within `FAR_DEG`° and `FAR_OFF` px
+/// of one line are tried as one trail across gaps up to `FAR_GAP` px.
+const FAR_PIECE: f64 = 10.0;
+const FAR_DEG: f64 = 1.5;
+const FAR_GAP: f64 = 200.0;
+const FAR_OFF: f64 = 3.0;
+/// Along the trail, this share of it brighter than both sides by 2 σ.
+const MIN_ON: f64 = 0.5;
+
+/// A ridge pixel: position, direction along (unit), strength (σ).
+#[derive(Clone, Copy, Debug)]
+struct Ridge {
+    x: f32,
+    y: f32,
+    u: [f32; 2],
+    z: f32,
+}
+
+/// The satellite and aircraft trails in a photo (in its px), as found by the
+/// steps above; none in a photo without stars.
 pub fn find(img: &Img) -> Vec<Trail> {
     if img.h < 64 || img.w < 64 {
         return Vec::new();
     }
-    let k = ((img.h.max(img.w) as f64 / 1000.0).round() as usize).max(1);
+    let k = ((img.h.max(img.w) as f64 / WORK).round() as usize).max(1);
     let small = if k > 1 { crate::image::block_average(img, k) } else { img.clone() };
-    let Some(v) = open_sky(&small) else {
+    let l = small.luminance();
+    let sky = Sky::of(&small, &l);
+    if sky.noise <= 0.0 || stars(&l, &sky) < 30 {
         return Vec::new();
-    };
-    let mut segs = detect(&v, SURE_LEN);
-    // Wide trails, on a copy 3 × smaller (back to the working size).
-    let v3 = shrink_nan(&v, 3);
-    // (Confirmed at the working size: it must stand clearly above the sky
-    // there too. On the smaller copy, stars average into a mottled sky where
-    // a few in a row can look like a line.)
-    let noise = sky_noise(&v);
-    segs.extend(detect(&v3, SURE_LEN / 3.0).into_iter().map(|(a, b, wd)| ([a[0] * 3.0, a[1] * 3.0], [b[0] * 3.0, b[1] * 3.0], wd * 3.0)).filter(|&(a, b, wd)| contrast(&v, a, b, wd / 2.0 + 3.0) >= MIN_WIDE * noise));
-    // Pieces of one trail (an aircraft's dashes, a trail crossing a bright
-    // star or found at both sizes) joined; the widest width kept.
-    let segs = bridge(&v, join(segs));
-    // The width measured again at the working size: the smaller copy blurs a
-    // thin trail wider. Only a trail wider than that measures (13 px) keeps
-    // its width from the smaller copy.
-    let segs: Vec<(Pt, Pt, f64)> = segs
+    }
+    let pts = ridges(&l, &sky);
+    let pieces = chains(&pts, l.w, l.h);
+    let segs = join(pieces, 3.0, 1.5, GAP);
+    // A faint trail shows in pieces far apart: the long pieces exactly on one
+    // line as one, if it passes as a trail; otherwise each on its own.
+    let (long, short): (Vec<_>, Vec<_>) = segs.into_iter().partition(|s| seg_len(s.0, s.1) >= FAR_PIECE);
+    let mut found = Vec::new();
+    for (a, b) in join(long.clone(), FAR_DEG, FAR_OFF, FAR_GAP) {
+        if let Ok(t) = check(&l, &sky, a, b) {
+            found.push(t);
+            continue;
+        }
+        let on_it = |p: Pt| {
+            let len = seg_len(a, b).max(1e-9);
+            let u = [(b[0] - a[0]) / len, (b[1] - a[1]) / len];
+            let t = (p[0] - a[0]) * u[0] + (p[1] - a[1]) * u[1];
+            ((p[0] - a[0]) * u[1] - (p[1] - a[1]) * u[0]).abs() <= FAR_OFF + 0.5 && t >= -1.0 && t <= len + 1.0
+        };
+        found.extend(long.iter().filter(|s| on_it(s.0) && on_it(s.1)).filter_map(|&(c, d)| check(&l, &sky, c, d).ok()));
+    }
+    found.extend(short.into_iter().filter_map(|(a, b)| check(&l, &sky, a, b).ok()));
+    found
         .into_iter()
-        .map(|(a, b, wd)| {
-            let w1 = width_at(&v, a, b);
-            (a, b, if w1 < 13.0 { w1 } else { wd.max(w1) })
-        })
-        .collect();
-    // A short one must also differ in colour from the stars: a clump of
-    // stars (in the Milky Way, an open cluster) has their colour, while a
-    // satellite lit by the low sun or an aircraft's lights add a colour of
-    // their own. A long one is told by its shape alone (a white trail).
-    // Or it is far brighter than a clump of faint stars can be.
-    let stars = star_chroma(&small);
-    let segs: Vec<(Pt, Pt, f64)> = segs
-        .into_iter()
-        .filter(|&(a, b, wd)| {
-            if seg_len(a, b) >= SURE_LEN || stars.is_none() {
-                return true;
-            }
-            let bright = contrast(&v, a, b, wd / 2.0 + 3.0) / noise;
-            let col = chroma_of(&small, a, b, wd).map(|c| chroma_dist(c, stars.unwrap()));
-            bright >= MIN_BRIGHT || col.is_some_and(|c| c > MIN_CHROMA)
-        })
-        .collect();
-    segs.into_iter()
         .map(|(a, b, wd)| {
             let s = k as f64;
-            // A little past the ends and beside it: painting a little more sky
-            // over is harmless, leaving a piece of the trail is not.
+            // A little past the ends: painting a little more sky over is
+            // harmless, leaving a piece of the trail is not.
             let (u, _) = Trail { a, b, width: 0.0, on: true, manual: false }.frame();
-            let pad = 1.5;
+            let pad = 2.0;
             let (a, b) = ([a[0] - pad * u[0], a[1] - pad * u[1]], [b[0] + pad * u[0], b[1] + pad * u[1]]);
             Trail { a: [a[0] * s, a[1] * s], b: [b[0] * s, b[1] * s], width: ((wd + 2.0) * s).clamp(3.0, 60.0), on: true, manual: false }
         })
         .collect()
 }
 
-/// Shorter trails (px at the working size) need a colour unlike the stars'
-/// (chromaticity, L1 distance at least `MIN_CHROMA`).
-const SURE_LEN: f64 = 40.0;
-const MIN_CHROMA: f32 = 0.12;
-/// ... or a contrast of this many times the sky's pixel noise.
-const MIN_BRIGHT: f32 = 12.0;
-/// A trail found on the 3 × smaller copy stands at least this many times the
-/// sky's pixel noise above the sky at the working size (real ones: 7–17).
-const MIN_WIDE: f32 = 3.0;
-
-/// The sky's pixel noise in `v` (NaN: not sky): from the differences of
-/// neighbouring pixels, robustly.
-fn sky_noise(v: &Gray) -> f32 {
-    let mut d: Vec<f32> = (0..v.h)
-        .step_by(2)
-        .flat_map(|y| (0..v.w - 1).map(move |x| (y, x)))
-        .filter_map(|(y, x)| {
-            let (p, q) = (v.at(y, x), v.at(y, x + 1));
-            (p.is_finite() && q.is_finite()).then(|| (p - q).abs())
-        })
-        .collect();
-    if d.is_empty() {
-        return 1.0;
-    }
-    // median |a - b| of two Gaussians = 0.954 σ.
-    (crate::image::median(&mut d) / 0.954).max(1e-7)
+/// What the photo's sky is like at the working size.
+struct Sky {
+    /// Above the horizon, per cell of `above`.
+    above: crate::image::Bits,
+    /// Pixel noise (σ) of the sky.
+    noise: f32,
+    /// Per 32-px cell: the sky's level (its brighter part: a crown of a tree
+    /// may fill most of a cell) and its pixel noise (from the fine detail: the
+    /// glow over the horizon is brighter and noisier).
+    level: Vec<f32>,
+    cnoise: Vec<f32>,
+    cw: usize,
+    w: usize,
+    h: usize,
 }
 
-/// Chromaticity (r, g, b summing to 1) of a colour above the sky.
-fn chroma(e: [f32; 3]) -> Option<[f32; 3]> {
-    let s = e[0].max(0.0) + e[1].max(0.0) + e[2].max(0.0);
-    (s > 0.0).then(|| e.map(|c| c.max(0.0) / s))
-}
+const CELL: usize = 32;
 
-fn chroma_dist(a: [f32; 3], b: [f32; 3]) -> f32 {
-    (a[0] - b[0]).abs() + (a[1] - b[1]).abs() + (a[2] - b[2]).abs()
-}
-
-/// The stars' typical colour above the sky: their peaks (local maxima well
-/// above the noise) less the sky around, summed.
-fn star_chroma(img: &Img) -> Option<[f32; 3]> {
-    let bg = blur(img, 4.0);
-    let l = img.luminance();
-    let lb = bg.luminance();
-    let (h, w) = (img.h, img.w);
-    let d: Vec<f32> = l.px.iter().zip(&lb.px).map(|(a, b)| a - b).collect();
-    let sample: Vec<f32> = d.iter().step_by(7).copied().collect();
-    let sigma = crate::image::median_mad(&sample).1.max(1e-7);
-    let mut sum = [0f64; 3];
-    let mut n = 0;
-    for y in 1..h - 1 {
-        for x in 1..w - 1 {
-            let p = y * w + x;
-            if d[p] > 10.0 * sigma && d[p] >= d[p - 1] && d[p] >= d[p + 1] && d[p] >= d[p - w] && d[p] >= d[p + w] {
-                let (c, b) = (img.px[p], bg.px[p]);
-                for k in 0..3 {
-                    sum[k] += (c[k] - b[k]) as f64;
-                }
-                n += 1;
-            }
+impl Sky {
+    fn of(img: &Img, l: &Gray) -> Sky {
+        let (h, w) = (l.h, l.w);
+        let (above, _) = crate::stacker::detect_sky(img, 96, None, 0.01);
+        let mut sk = Sky { above, noise: 0.0, level: Vec::new(), cnoise: Vec::new(), cw: w.div_ceil(CELL), w, h };
+        // Noise from neighbours' differences in the sky (median |a − b| of
+        // two Gaussians is 0.954 σ).
+        let mut d: Vec<f32> = (0..h)
+            .step_by(2)
+            .flat_map(|y| (0..w - 1).step_by(2).map(move |x| (y, x)))
+            .filter(|&(y, x)| sk.is_sky(x as f64, y as f64))
+            .map(|(y, x)| (l.at(y, x) - l.at(y, x + 1)).abs())
+            .collect();
+        if d.len() < 500 {
+            return sk;
         }
-    }
-    if n < 20 {
-        return None;
-    }
-    chroma(sum.map(|v| v as f32))
-}
-
-/// The colour a trail a → b (px of `img`) adds over the sky beside it, as a
-/// chromaticity.
-fn chroma_of(img: &Img, a: Pt, b: Pt, wd: f64) -> Option<[f32; 3]> {
-    let t = Trail { a, b, width: 0.0, on: true, manual: false };
-    let (u, n) = t.frame();
-    let len = t.length();
-    let med = |d: f64, spread: &[f64]| -> [f32; 3] {
-        let mut v: [Vec<f32>; 3] = Default::default();
-        for k in 0..=len.ceil() as usize {
-            for &dd in spread {
-                let (x, y) = (a[0] + k as f64 * u[0] + (d + dd) * n[0], a[1] + k as f64 * u[1] + (d + dd) * n[1]);
-                if x >= 0.0 && y >= 0.0 && (x as usize) < img.w && (y as usize) < img.h {
-                    let c = img.at(y as usize, x as usize);
-                    for i in 0..3 {
-                        v[i].push(c[i]);
+        sk.noise = crate::image::median(&mut d) / 0.954;
+        let ch = h.div_ceil(CELL);
+        let cw = sk.cw;
+        let hp = crate::image::sub(l, &blur(l, 1.5));
+        let noise = sk.noise;
+        // Per cell: the median, whether it is open sky (even: its quartiles
+        // within 3 σ, no silhouette in it) and the noise of its detail.
+        let cells: Vec<(f32, bool, f32)> = (0..ch * cw)
+            .into_par_iter()
+            .map(|c| {
+                let (cy, cx) = (c / cw, c % cw);
+                let idx: Vec<(usize, usize)> = (cy * CELL..((cy + 1) * CELL).min(h)).flat_map(|y| (cx * CELL..((cx + 1) * CELL).min(w)).map(move |x| (y, x))).collect();
+                let mut v: Vec<f32> = idx.iter().map(|&(y, x)| l.at(y, x)).collect();
+                v.sort_by(|a, b| a.total_cmp(b));
+                let q = |f: f64| v[((v.len() - 1) as f64 * f) as usize];
+                let d: Vec<f32> = idx.iter().map(|&(y, x)| hp.at(y, x)).collect();
+                let cn = 1.2 * 1.4826 * crate::image::median_mad(&d).1;
+                let open = q(0.75) - q(0.25) <= 3.0 * noise.max(cn) && sk.is_sky(((cx * CELL + CELL / 2).min(w - 1)) as f64, ((cy * CELL + CELL / 2).min(h - 1)) as f64);
+                (q(0.5), open, cn)
+            })
+            .collect();
+        // The sky's level per cell: an open cell's own, else that of the
+        // nearest open cells (within 4 cells; the brightest of those at the
+        // nearest distance), so in a tree's crown it is the sky around it.
+        sk.level = (0..ch * cw)
+            .map(|c| {
+                if cells[c].1 {
+                    return cells[c].0;
+                }
+                let (cy, cx) = ((c / cw) as i64, (c % cw) as i64);
+                for r in 1..=4i64 {
+                    let mut best = f32::NAN;
+                    for yy in cy - r..=cy + r {
+                        for xx in cx - r..=cx + r {
+                            if (yy - cy).abs().max((xx - cx).abs()) != r || yy < 0 || xx < 0 || yy >= ch as i64 || xx >= cw as i64 {
+                                continue;
+                            }
+                            let k = yy as usize * cw + xx as usize;
+                            if cells[k].1 && !(cells[k].0 <= best) {
+                                best = cells[k].0;
+                            }
+                        }
+                    }
+                    if best.is_finite() {
+                        return best;
                     }
                 }
-            }
-        }
-        [0, 1, 2].map(|i| if v[i].is_empty() { f32::NAN } else { crate::image::median(&mut v[i]) })
-    };
-    let side = wd / 2.0 + 4.0;
-    let (c, l, r) = (med(0.0, &[0.0]), med(side, &[0.0, 1.0]), med(-side, &[0.0, -1.0]));
-    let e = [0, 1, 2].map(|i| c[i] - (l[i] + r[i]) / 2.0);
-    if e.iter().any(|v| !v.is_finite()) {
-        return None;
+                f32::NAN
+            })
+            .collect();
+        sk.cnoise = cells.iter().map(|c| c.2.max(1e-7)).collect();
+        sk
     }
-    chroma(e)
+
+    fn is_sky(&self, x: f64, y: f64) -> bool {
+        if x < 0.0 || y < 0.0 || x >= self.w as f64 || y >= self.h as f64 {
+            return false;
+        }
+        let (sy, sx) = (((y as usize) * self.above.h / self.h).min(self.above.h - 1), ((x as usize) * self.above.w / self.w).min(self.above.w - 1));
+        self.above.at(sy, sx)
+    }
+
+    /// The sky's level and noise at a point.
+    fn at(&self, x: f64, y: f64) -> (f32, f32) {
+        let (x, y) = (x.clamp(0.0, self.w as f64 - 1.0) as usize, y.clamp(0.0, self.h as f64 - 1.0) as usize);
+        let c = (y / CELL) * self.cw + x / CELL;
+        (self.level[c], self.cnoise[c])
+    }
 }
 
-/// The photo's luminance where it is open sky, NaN elsewhere: above the
-/// horizon, where stars show (`star_cells`), not within 4 px of the photo's
-/// edge, and not on or within 3 px of anything
-/// clearly darker than the sky around it (trees, branches, wires, the ground).
-fn open_sky(img: &Img) -> Option<Gray> {
-    let l = img.luminance();
-    let (h, w) = (l.h, l.w);
-    // Sky by its stars: 5 or more in a cell and the cells around it.
-    const S: usize = 32;
-    let pts = star_cells(&l, S);
-    let (sh, sw) = (h.div_ceil(S), w.div_ceil(S));
-    let starry: Vec<bool> = (0..sh * sw)
+/// Directions tried (over 180°) and the half-length of the line the filter
+/// sums along (px).
+const ANGLES: usize = 16;
+const HALF: i64 = 6;
+/// How far either side the sky is taken (px).
+const OFF: f32 = 2.0;
+
+/// Line strength per pixel (in noise σ) and direction along: at each of
+/// `ANGLES` directions, how much a short line (2·`HALF`+1 px) through the
+/// pixel stands above the sky `OFF` px either side, averaged along it, less
+/// the slope across it (an edge is a slope, a line is not). A star stands out
+/// the same way in every direction, a line in one: the strength is the best
+/// direction's less the one across it.
+fn line_filter(g: &Gray) -> (Vec<f32>, Vec<u8>, Vec<f32>) {
+    let (h, w) = (g.h, g.w);
+    let dirs: Vec<([f32; 2], Vec<(i64, i64)>, (i64, i64))> = (0..ANGLES)
         .map(|k| {
-            let (cy, cx) = (k / sw, k % sw);
-            let mut n = 0;
-            for yy in cy.saturating_sub(1)..=(cy + 1).min(sh - 1) {
-                for xx in cx.saturating_sub(1)..=(cx + 1).min(sw - 1) {
-                    n += pts[yy * sw + xx];
-                }
-            }
-            n >= 5
+            let th = std::f32::consts::PI * k as f32 / ANGLES as f32;
+            let u = [th.cos(), th.sin()];
+            let along: Vec<(i64, i64)> = (-HALF..=HALF).map(|t| ((t as f32 * u[0]).round() as i64, (t as f32 * u[1]).round() as i64)).collect();
+            let n = ((-u[1] * OFF).round() as i64, (u[0] * OFF).round() as i64);
+            (u, along, n)
         })
         .collect();
-    if !starry.iter().any(|&b| b) {
-        return None;
+    let m = HALF + OFF as i64 + 1;
+    let res: Vec<(f32, u8, f32)> = (0..h * w)
+        .into_par_iter()
+        .map(|p| {
+            let (y, x) = ((p / w) as i64, (p % w) as i64);
+            if y < m || x < m || y + m >= h as i64 || x + m >= w as i64 {
+                return (0.0, 0, 0.0);
+            }
+            let at = |yy: i64, xx: i64| g.px[yy as usize * w + xx as usize];
+            let mut v = [0f32; ANGLES];
+            let mut raw0 = 0.0;
+            for (k, (_, along, n)) in dirs.iter().enumerate() {
+                let (mut d2, mut sl) = (0f32, 0f32);
+                for &(ax, ay) in along {
+                    let (cx, cy) = (x + ax, y + ay);
+                    let (c, p1, p2) = (at(cy, cx), at(cy + n.1, cx + n.0), at(cy - n.1, cx - n.0));
+                    d2 += 2.0 * c - p1 - p2;
+                    sl += p1 - p2;
+                }
+                let k1 = along.len() as f32;
+                if k == 0 {
+                    raw0 = d2 / k1;
+                }
+                v[k] = (d2 - sl.abs()) / k1;
+            }
+            let (kb, best) = v.iter().enumerate().fold((0, f32::MIN), |acc, (k, &q)| if q > acc.1 { (k, q) } else { acc });
+            let across = v[(kb + ANGLES / 2) % ANGLES].max(0.0);
+            ((best - across).max(0.0), kb as u8, raw0)
+        })
+        .collect();
+    let mut z = Vec::with_capacity(h * w);
+    let mut dir = Vec::with_capacity(h * w);
+    let mut raw = Vec::with_capacity(h * w);
+    for (a, b, c) in res {
+        z.push(a);
+        dir.push(b);
+        raw.push(c);
     }
-    // Also above the horizon (searched from the top), a cell away from it:
-    // lights on the ground and the glow along the horizon are thin and bright
-    // too, and the stars' cells reach a little over the horizon.
-    let (above, _) = crate::stacker::detect_sky(img, 96, None, 0.01);
-    let horizon_sky = |y: usize, x: usize| {
-        let (sy, sx) = ((y * above.h / h).min(above.h - 1), (x * above.w / w).min(above.w - 1));
-        (sy.saturating_sub(1)..=(sy + 1).min(above.h - 1)).all(|yy| (sx.saturating_sub(1)..=(sx + 1).min(above.w - 1)).all(|xx| above.at(yy, xx)))
-    };
-    // Not at the photo's edge either (the lines beside a trail must fit).
-    let star_sky = |y: usize, x: usize| starry[(y / S) * sw + x / S] && horizon_sky(y, x) && y >= 4 && x >= 4 && y + 4 < h && x + 4 < w;
-    // Per 32-px cell: the sky's level (the upper quartile: a silhouette may
-    // fill most of a cell, the sky is the brighter part) and its noise.
-    const C: usize = 32;
-    let hp = crate::image::sub(&l, &blur(&l, 1.5));
+    (z, dir, raw)
+}
+
+/// The luminance less the local sky level, in units of the local noise,
+/// capped at ±3: a star then weighs no more than a few px of a faint trail,
+/// and the dark ground or a tree no more than a few px of sky (per 16-px
+/// cell: the median and the spread of the values, between cells linear).
+fn capped(l: &Gray) -> Gray {
+    const C: usize = 16;
+    let (h, w) = (l.h, l.w);
     let (ch, cw) = (h.div_ceil(C), w.div_ceil(C));
+    // The noise from the fine detail (a gradient, the glow over the horizon,
+    // is not noise); 1.2 × makes up for what the blur takes of it.
+    let hp = crate::image::sub(l, &blur(l, 1.5));
     let cells: Vec<(f32, f32)> = (0..ch * cw)
         .into_par_iter()
         .map(|c| {
             let (cy, cx) = (c / cw, c % cw);
-            let ps: Vec<usize> = (cy * C..((cy + 1) * C).min(h)).flat_map(|y| (cx * C..((cx + 1) * C).min(w)).map(move |x| y * w + x)).filter(|&p| star_sky(p / w, p % w)).collect();
-            if ps.len() < C * C / 4 {
-                return (f32::NAN, f32::NAN);
-            }
-            let mut v: Vec<f32> = ps.iter().map(|&p| l.px[p]).collect();
-            let q = v.len() * 3 / 4;
-            let lev = *v.select_nth_unstable_by(q, |a, b| a.total_cmp(b)).1;
-            let n: Vec<f32> = ps.iter().map(|&p| hp.px[p]).collect();
-            (lev, crate::image::median_mad(&n).1)
+            let idx: Vec<(usize, usize)> = (cy * C..((cy + 1) * C).min(h)).flat_map(|y| (cx * C..((cx + 1) * C).min(w)).map(move |x| (y, x))).collect();
+            let v: Vec<f32> = idx.iter().map(|&(y, x)| l.at(y, x)).collect();
+            let d: Vec<f32> = idx.iter().map(|&(y, x)| hp.at(y, x)).collect();
+            let m = crate::image::median_mad(&v).0;
+            (m, (1.2 * 1.4826 * crate::image::median_mad(&d).1).max(1e-6))
         })
         .collect();
-    // The brightest level of the cells around (a tree crown filling a cell
-    // pulls its own level down), and their typical noise.
-    let around = |y: usize, x: usize| -> (f32, f32) {
-        let (cy, cx) = (y / C, x / C);
-        let (mut lev, mut ns) = (f32::NAN, Vec::with_capacity(9));
-        for yy in cy.saturating_sub(1)..=(cy + 1).min(ch - 1) {
-            for xx in cx.saturating_sub(1)..=(cx + 1).min(cw - 1) {
-                let (l, n) = cells[yy * cw + xx];
-                if l.is_finite() {
-                    if !(l <= lev) {
-                        lev = l;
-                    }
-                    ns.push(n);
-                }
-            }
-        }
-        if ns.is_empty() {
-            return (f32::NAN, f32::NAN);
-        }
-        (lev, crate::image::median(&mut ns))
+    let lerp = |y: usize, x: usize| -> (f32, f32) {
+        let fy = ((y as f32 + 0.5) / C as f32 - 0.5).clamp(0.0, (ch - 1) as f32);
+        let fx = ((x as f32 + 0.5) / C as f32 - 0.5).clamp(0.0, (cw - 1) as f32);
+        let (y0, x0) = (fy.floor() as usize, fx.floor() as usize);
+        let (y1, x1) = ((y0 + 1).min(ch - 1), (x0 + 1).min(cw - 1));
+        let (ty, tx) = (fy - y0 as f32, fx - x0 as f32);
+        let mix = |a: (f32, f32), b: (f32, f32), t: f32| (a.0 + (b.0 - a.0) * t, a.1 + (b.1 - a.1) * t);
+        let top = mix(cells[y0 * cw + x0], cells[y0 * cw + x1], tx);
+        let bot = mix(cells[y1 * cw + x0], cells[y1 * cw + x1], tx);
+        mix(top, bot, ty)
     };
-    // Dark: clearly below the sky's level. The noise of a single pixel is
-    // larger than the high-pass's; 8 × keeps the noise of the sky itself out.
-    let dark: Vec<bool> = (0..h * w)
-        .into_par_iter()
-        .map(|p| {
-            let (y, x) = (p / w, p % w);
-            if !star_sky(y, x) {
-                return true;
-            }
-            let (lev, n) = around(y, x);
-            !lev.is_finite() || l.px[p] < lev - 8.0 * n
-        })
-        .collect();
-    // 3 px around anything dark left out too (the sides of a line must be sky).
-    let r = 3i64;
-    let px: Vec<f32> = (0..h * w)
-        .into_par_iter()
-        .map(|p| {
-            let (y, x) = ((p / w) as i64, (p % w) as i64);
-            for yy in (y - r).max(0)..=(y + r).min(h as i64 - 1) {
-                for xx in (x - r).max(0)..=(x + r).min(w as i64 - 1) {
-                    if dark[yy as usize * w + xx as usize] {
-                        return f32::NAN;
-                    }
-                }
-            }
-            l.px[p]
-        })
-        .collect();
-    let v = Gray::from_vec(h, w, px);
-    v.px.iter().any(|q| q.is_finite()).then_some(v)
+    Gray::from_fn(h, w, |y, x| {
+        let (m, s) = lerp(y, x);
+        ((l.at(y, x) - m) / s).clamp(-3.0, 3.0)
+    })
 }
 
-/// Stars per `c`-px cell: sharp points (local maxima of the fine detail)
-/// standing 8 × the cell's own noise above it. Grass and leaves have texture
-/// as fine, but not points this far above their own noise.
-fn star_cells(l: &Gray, c: usize) -> Vec<usize> {
+/// Ridge pixels: the line filter on the working copy (thin trails) and on a
+/// copy 2 × smaller (wide ones), in units of the filter's own noise over the
+/// sky (the spread of one direction's raw response), thinned to the line's
+/// middle.
+fn ridges(l: &Gray, sky: &Sky) -> Vec<Ridge> {
     let (h, w) = (l.h, l.w);
-    let hp = crate::image::sub(l, &blur(l, 1.5));
-    let (ch, cw) = (h.div_ceil(c), w.div_ceil(c));
-    (0..ch * cw)
+    let mut best = vec![(0f32, [1f32, 0.0]); h * w];
+    for f in [1usize, 2] {
+        let lf = if f > 1 { crate::image::block_average(l, f) } else { l.clone() };
+        let g = blur(&capped(&lf), 0.7);
+        let (r, dir, raw) = line_filter(&g);
+        let (gh, gw) = (g.h, g.w);
+        let sample: Vec<f32> = (0..gh).step_by(2).flat_map(|y| (0..gw).step_by(2).map(move |x| (y, x))).filter(|&(y, x)| sky.is_sky((x * f) as f64, (y * f) as f64) && raw[y * gw + x] != 0.0).map(|(y, x)| raw[y * gw + x]).collect();
+        if sample.len() < 300 {
+            continue;
+        }
+        let sd = 1.4826 * crate::image::median_mad(&sample).1;
+        if sd <= 0.0 {
+            continue;
+        }
+        for p in 0..h * w {
+            let (y, x) = ((p / w) / f, (p % w) / f);
+            if y >= gh || x >= gw {
+                continue;
+            }
+            let q = y * gw + x;
+            let z = r[q] / sd;
+            if z > best[p].0 {
+                let th = std::f32::consts::PI * dir[q] as f32 / ANGLES as f32;
+                best[p] = (z, [th.cos(), th.sin()]);
+            }
+        }
+    }
+    // Thinned: a maximum across the line.
+    (0..h * w)
         .into_par_iter()
-        .map(|k| {
-            let (cy, cx) = (k / cw, k % cw);
-            let (y0, y1, x0, x1) = (cy * c, ((cy + 1) * c).min(h), cx * c, ((cx + 1) * c).min(w));
-            let v: Vec<f32> = (y0..y1).flat_map(|y| (x0..x1).map(move |x| y * w + x)).map(|p| hp.px[p]).collect();
-            let n = crate::image::median_mad(&v).1.max(1e-7);
-            let mut count = 0;
-            for y in y0.max(1)..y1.min(h - 1) {
-                for x in x0.max(1)..x1.min(w - 1) {
-                    let p = y * w + x;
-                    let q = hp.px[p];
-                    if q > 8.0 * n && q >= hp.px[p - 1] && q >= hp.px[p + 1] && q >= hp.px[p - w] && q >= hp.px[p + w] {
-                        count += 1;
-                    }
+        .filter_map(|p| {
+            let (z, u) = best[p];
+            if z < Z_LOW {
+                return None;
+            }
+            let (y, x) = (p / w, p % w);
+            let n = [-u[1], u[0]];
+            for sgn in [-1.0f32, 1.0] {
+                let (xx, yy) = ((x as f32 + sgn * n[0]).round(), (y as f32 + sgn * n[1]).round());
+                if xx >= 0.0 && yy >= 0.0 && (xx as usize) < w && (yy as usize) < h && best[yy as usize * w + xx as usize].0 > z {
+                    return None;
                 }
             }
-            count
+            Some(Ridge { x: x as f32 + 0.5, y: y as f32 + 0.5, u, z })
         })
         .collect()
 }
 
-/// Block averages of `k` × `k` pixels; NaN where any of them is NaN.
-fn shrink_nan(v: &Gray, k: usize) -> Gray {
-    let (h, w) = (v.h / k, v.w / k);
-    Gray::from_vec(
-        h,
-        w,
-        (0..h * w)
-            .map(|p| {
-                let (y, x) = (p / w, p % w);
-                let mut s = 0.0;
-                for yy in y * k..(y + 1) * k {
-                    for xx in x * k..(x + 1) * k {
-                        s += v.at(yy, xx);
-                    }
-                }
-                s / (k * k) as f32
-            })
-            .collect(),
-    )
-}
-
-/// Trails in `v` (luminance, NaN: not open sky): segments (px of `v`) and
-/// widths. One shorter than `sure` must also be thin and in quiet sky.
-fn detect(v: &Gray, sure: f64) -> Vec<(Pt, Pt, f64)> {
-    let (h, w) = (v.h, v.w);
-    if h < 4 * HALF as usize || w < 4 * HALF as usize {
-        return Vec::new();
-    }
-    let pass = Pass { half: HALF, angles: ANGLES, seed: Z_SEED, grow: Z_GROW };
-    let (best, dir) = line_test(v, &pass);
-    let z = zscores(&best, h, w);
-    trace(v, &z, &dir, &pass, sure)
-}
-
-/// A line test: half its length (px) and the directions tried over 180°.
-struct Pass {
-    half: i64,
-    angles: usize,
-    /// z-scores a trail's pixels must reach somewhere (`seed`), and that its
-    /// other pixels must keep (`grow`).
-    seed: f32,
-    grow: f32,
-}
-
-impl Pass {
-    fn dir(&self, a: u8) -> (Pt, Pt) {
-        let th = std::f64::consts::PI * a as f64 / self.angles as f64;
-        ([th.cos(), th.sin()], [-th.sin(), th.cos()])
-    }
-    /// Directions within one step of each other.
-    fn near(&self, a: u8, b: u8) -> bool {
-        let d = (a as i64 - b as i64).rem_euclid(self.angles as i64);
-        d.min(self.angles as i64 - d) <= 1
-    }
-}
-
-/// The line test at every pixel: the median along the
-/// line through its centre, less the brighter of the medians beside it
-/// (`SIDE` px either side), in the direction where it is largest; and that
-/// direction.
-fn line_test(v: &Gray, pass: &Pass) -> (Vec<f32>, Vec<u8>) {
-    let (h, w) = (v.h, v.w);
-    let half = pass.half;
-    let at = |x: f64, y: f64| -> f32 {
-        let (xi, yi) = (x.floor(), y.floor());
-        if xi < 0.0 || yi < 0.0 || xi >= w as f64 || yi >= h as f64 { f32::NAN } else { v.px[yi as usize * w + xi as usize] }
-    };
-    // The median along the line through (cx, cy), NaN if any of it is not sky.
-    let median_at = |cx: f64, cy: f64, u: Pt| -> f32 {
-        let mut s = [0f32; (2 * HALF + 1) as usize];
-        let n = (2 * half + 1) as usize;
-        for (i, t) in (-half..=half).enumerate() {
-            let q = at(cx + t as f64 * u[0], cy + t as f64 * u[1]);
-            if !q.is_finite() {
-                return f32::NAN;
+/// Stars in the sky: points (local maxima of the detail) far above the noise.
+/// Grass, a road or a wall show next to none.
+fn stars(l: &Gray, sky: &Sky) -> usize {
+    let d = crate::image::sub(l, &blur(l, 1.5));
+    let sample: Vec<f32> = d.px.iter().step_by(5).copied().collect();
+    let sd = 1.4826 * crate::image::median_mad(&sample).1;
+    let (h, w) = (l.h, l.w);
+    let mut n = 0;
+    for y in 1..h - 1 {
+        for x in 1..w - 1 {
+            let p = y * w + x;
+            let v = d.px[p];
+            if v > 8.0 * sd && v >= d.px[p - 1] && v >= d.px[p + 1] && v >= d.px[p - w] && v >= d.px[p + w] && sky.is_sky(x as f64, y as f64) {
+                n += 1;
             }
-            s[i] = q;
         }
-        *s[..n].select_nth_unstable_by(half as usize, |a, b| a.total_cmp(b)).1
-    };
-    (0..h * w)
-        .into_par_iter()
-        .map(|p| {
-            if !v.px[p].is_finite() {
-                return (f32::NAN, 0u8);
-            }
-            let (cx, cy) = ((p % w) as f64 + 0.5, (p / w) as f64 + 0.5);
-            let (mut best, mut bd) = (f32::NAN, 0u8);
-            for a in 0..pass.angles as u8 {
-                let (u, n) = pass.dir(a);
-                let m = median_at(cx, cy, u);
-                if !m.is_finite() {
+    }
+    n
+}
+
+/// Ridge pixels joined into straight pieces: neighbours (2 px) running the
+/// same way (within 15°), one after the other along it. A piece is its line
+/// (ends at its outermost pixels) if it has a strong pixel, is long enough to
+/// tell a direction, and is straight.
+fn chains(pts: &[Ridge], w: usize, h: usize) -> Vec<(Pt, Pt)> {
+    let mut grid = vec![u32::MAX; w * h];
+    for (i, r) in pts.iter().enumerate() {
+        grid[r.y as usize * w + r.x as usize] = i as u32;
+    }
+    let mut parent: Vec<u32> = (0..pts.len() as u32).collect();
+    fn root(p: &mut [u32], mut i: u32) -> u32 {
+        while p[i as usize] != i {
+            p[i as usize] = p[p[i as usize] as usize];
+            i = p[i as usize];
+        }
+        i
+    }
+    let cos_lim = 15f32.to_radians().cos();
+    for (i, r) in pts.iter().enumerate() {
+        let (x, y) = (r.x as i64, r.y as i64);
+        for dy in -2i64..=2 {
+            for dx in -2i64..=2 {
+                if (dy, dx) <= (0, 0) {
                     continue;
                 }
-                let l = median_at(cx + SIDE * n[0], cy + SIDE * n[1], u);
-                let r = median_at(cx - SIDE * n[0], cy - SIDE * n[1], u);
-                let d = m - l.max(r);
-                if d > best || (best.is_nan() && d.is_finite()) {
-                    best = d;
-                    bd = a;
+                let (xx, yy) = (x + dx, y + dy);
+                if xx < 0 || yy < 0 || xx >= w as i64 || yy >= h as i64 {
+                    continue;
                 }
-            }
-            (best, bd)
-        })
-        .unzip()
-}
-
-/// How far each pixel's line test stands out against what the sky around it
-/// gives (per 48-px cell: the brighter sky near the horizon is noisier).
-fn zscores(best: &[f32], h: usize, w: usize) -> Vec<f32> {
-    const C: usize = 48;
-    let (ch, cw) = (h.div_ceil(C), w.div_ceil(C));
-    let stats: Vec<(f32, f32)> = (0..ch * cw)
-        .into_par_iter()
-        .map(|c| {
-            let (cy, cx) = (c / cw, c % cw);
-            let s: Vec<f32> = (cy * C..((cy + 1) * C).min(h)).flat_map(|y| (cx * C..((cx + 1) * C).min(w)).map(move |x| y * w + x)).map(|p| best[p]).filter(|q| q.is_finite()).collect();
-            if s.len() < C * C / 8 { (f32::NAN, f32::NAN) } else { crate::image::median_mad(&s) }
-        })
-        .collect();
-    // A cell with too little sky of its own borrows from its neighbours.
-    let stat = |y: usize, x: usize| -> (f32, f32) {
-        let (cy, cx) = (y / C, x / C);
-        let own = stats[cy * cw + cx];
-        if own.0.is_finite() && own.1 > 0.0 {
-            return own;
-        }
-        let mut v: Vec<(f32, f32)> = Vec::new();
-        for yy in cy.saturating_sub(1)..=(cy + 1).min(ch - 1) {
-            for xx in cx.saturating_sub(1)..=(cx + 1).min(cw - 1) {
-                let s = stats[yy * cw + xx];
-                if s.0.is_finite() && s.1 > 0.0 {
-                    v.push(s);
+                let j = grid[yy as usize * w + xx as usize];
+                if j == u32::MAX {
+                    continue;
+                }
+                let q = &pts[j as usize];
+                if (r.u[0] * q.u[0] + r.u[1] * q.u[1]).abs() < cos_lim {
+                    continue;
+                }
+                // One after the other along the line, not side by side.
+                let (ddx, ddy) = (dx as f32, dy as f32);
+                if (ddx * r.u[1] - ddy * r.u[0]).abs() > 1.0 {
+                    continue;
+                }
+                let (a, b) = (root(&mut parent, i as u32), root(&mut parent, j));
+                if a != b {
+                    parent[a as usize] = b;
                 }
             }
         }
-        v.sort_by(|a, b| b.1.total_cmp(&a.1)); // the noisiest: no false trails
-        v.first().copied().unwrap_or((f32::NAN, f32::NAN))
-    };
-    (0..h * w)
-        .into_par_iter()
-        .map(|p| {
-            let (m, s) = stat(p / w, p % w);
-            if best[p].is_finite() && m.is_finite() { (best[p] - m) / s } else { f32::NAN }
+    }
+    let mut groups: std::collections::HashMap<u32, Vec<usize>> = std::collections::HashMap::new();
+    for i in 0..pts.len() {
+        let r = root(&mut parent, i as u32);
+        groups.entry(r).or_default().push(i);
+    }
+    groups
+        .into_values()
+        .filter(|g| g.len() >= 5 && g.iter().any(|&i| pts[i].z >= Z_SEED))
+        .filter_map(|g| {
+            // A line fitted (principal axis), then again to the pixels within
+            // 1.5 px of it (a star's spoke or a branch joined on is left out).
+            let fit = |idx: &[usize]| -> (f64, f64, Pt) {
+                let n = idx.len() as f64;
+                let (mx, my) = (idx.iter().map(|&i| pts[i].x as f64).sum::<f64>() / n, idx.iter().map(|&i| pts[i].y as f64).sum::<f64>() / n);
+                let (mut sxx, mut syy, mut sxy) = (0.0, 0.0, 0.0);
+                for &i in idx {
+                    let (dx, dy) = (pts[i].x as f64 - mx, pts[i].y as f64 - my);
+                    sxx += dx * dx;
+                    syy += dy * dy;
+                    sxy += dx * dy;
+                }
+                let th = 0.5 * (2.0 * sxy).atan2(sxx - syy);
+                (mx, my, [th.cos(), th.sin()])
+            };
+            let (mut mx, mut my, mut u) = fit(&g);
+            let mut keep: Vec<usize> = g.clone();
+            for _ in 0..3 {
+                let k2: Vec<usize> = g.iter().copied().filter(|&i| ((pts[i].x as f64 - mx) * u[1] - (pts[i].y as f64 - my) * u[0]).abs() <= 1.5).collect();
+                if k2.len() < 5 {
+                    return None;
+                }
+                keep = k2;
+                (mx, my, u) = fit(&keep);
+            }
+            if (keep.len() as f64) < 0.5 * g.len() as f64 {
+                return None;
+            }
+            let (mut t0, mut t1) = (f64::MAX, f64::MIN);
+            for &i in &keep {
+                let t = (pts[i].x as f64 - mx) * u[0] + (pts[i].y as f64 - my) * u[1];
+                t0 = t0.min(t);
+                t1 = t1.max(t);
+            }
+            (t1 - t0 >= 4.0).then(|| ([mx + t0 * u[0], my + t0 * u[1]], [mx + t1 * u[0], my + t1 * u[1]]))
         })
         .collect()
 }
 
-/// The trails the z-scores of one pass show: seeds well out of the noise,
-/// grown through weaker pixels of nearly the same direction (a faint trail
-/// fades in and out along its length), then checked one by one.
-fn trace(v: &Gray, z: &[f32], dir: &[u8], pass: &Pass, sure: f64) -> Vec<(Pt, Pt, f64)> {
-    let (h, w) = (v.h, v.w);
-    let mut seen = vec![false; h * w];
-    let mut out = Vec::new();
-    let mut stack = Vec::new();
-    let mut comp: Vec<usize> = Vec::new();
-    for p0 in 0..h * w {
-        if seen[p0] || !(z[p0] > pass.seed) {
-            continue;
-        }
-        comp.clear();
-        stack.push(p0);
-        seen[p0] = true;
-        let d0 = dir[p0];
-        while let Some(p) = stack.pop() {
-            comp.push(p);
-            let (y, x) = (p / w, p % w);
-            for yy in y.saturating_sub(1)..=(y + 1).min(h - 1) {
-                for xx in x.saturating_sub(1)..=(x + 1).min(w - 1) {
-                    let q = yy * w + xx;
-                    if !seen[q] && z[q] > pass.grow && pass.near(dir[q], d0) {
-                        seen[q] = true;
-                        stack.push(q);
-                    }
+fn seg_len(a: Pt, b: Pt) -> f64 {
+    ((b[0] - a[0]).powi(2) + (b[1] - a[1]).powi(2)).sqrt()
+}
+
+/// Pieces on one line (within `deg`°, or 12° for a piece under 15 px, and
+/// `off` px across), at most `gap` apart, as one segment; repeated until
+/// nothing joins.
+fn join(mut v: Vec<(Pt, Pt)>, deg: f64, off: f64, gap: f64) -> Vec<(Pt, Pt)> {
+    v.sort_by(|p, q| seg_len(q.0, q.1).total_cmp(&seg_len(p.0, p.1)));
+    'again: loop {
+        for i in 0..v.len() {
+            for j in 0..v.len() {
+                if i == j {
+                    continue;
                 }
-            }
-            if comp.len() > 50_000 {
-                break;
+                let ((a, b), (c, d)) = (v[i], v[j]);
+                let l = seg_len(a, b).max(1e-9);
+                let u = [(b[0] - a[0]) / l, (b[1] - a[1]) / l];
+                let lj = seg_len(c, d).max(1e-9);
+                let uj = [(d[0] - c[0]) / lj, (d[1] - c[1]) / lj];
+                // The shorter piece's direction is less sure.
+                let tol = if lj < 15.0 { 12f64 } else { deg };
+                if (u[0] * uj[0] + u[1] * uj[1]).abs() < tol.to_radians().cos() {
+                    continue;
+                }
+                let across = |p: Pt| ((p[0] - a[0]) * u[1] - (p[1] - a[1]) * u[0]).abs();
+                if across(c) > off || across(d) > off {
+                    continue;
+                }
+                let along = |p: Pt| (p[0] - a[0]) * u[0] + (p[1] - a[1]) * u[1];
+                let (j0, j1) = (along(c).min(along(d)), along(c).max(along(d)));
+                if j0 > l + gap || j1 < -gap {
+                    continue;
+                }
+                // Through the outermost ends (far apart pieces: the line of
+                // one alone strays off the other).
+                let ends = [a, b, c, d];
+                let lo = ends.iter().copied().min_by(|p, q| along(*p).total_cmp(&along(*q))).unwrap();
+                let hi = ends.iter().copied().max_by(|p, q| along(*p).total_cmp(&along(*q))).unwrap();
+                v[i] = (lo, hi);
+                v.remove(j);
+                continue 'again;
             }
         }
-        stack.clear();
-        let Some(s) = line_of(&comp, w, &pass.dir(d0).0) else {
-            continue;
+        return v;
+    }
+}
+
+/// Why a segment is not a trail (for the debug output).
+#[derive(Debug)]
+#[allow(dead_code)]
+enum No {
+    Short(f64),
+    Ground(f64),
+    NotBrighter(f64),
+    NoSkyBeside(f64),
+    Uneven(f32, f32, f64),
+    Dark(f64),
+    NotAboveSky(f32),
+}
+
+/// A segment checked along its length: the line (the brightest of 3 px
+/// across, so a slightly misplaced line still counts) against the sky either
+/// side (beyond its width), per px along. Most of it above the horizon; on
+/// most of it brighter than both sides by 2 σ (an aircraft's dashes and a
+/// faint satellite still are, a row of stars is not); the brighter side at
+/// the sky's level (a gap of sky between branches is brighter than the
+/// branches either side, not than the sky). Returns the trimmed segment
+/// (to where it shows) and its width.
+fn check(l: &Gray, sky: &Sky, a: Pt, b: Pt) -> Result<(Pt, Pt, f64), No> {
+    let len = seg_len(a, b);
+    if len < MIN_LEN {
+        return Err(No::Short(len));
+    }
+    let t = Trail { a, b, width: 0.0, on: true, manual: false };
+    let (u, n) = t.frame();
+    let px = |x: f64, y: f64| -> Option<f32> { (x >= 0.0 && y >= 0.0 && (x as usize) < l.w && (y as usize) < l.h).then(|| l.at(y as usize, x as usize)) };
+    let wd = width(l, a, u, n, len);
+    let side = wd / 2.0 + 3.0;
+    let m = len.floor() as usize;
+    let (mut on, mut sky_n, mut both) = (vec![false; m + 1], 0usize, 0usize);
+    let mut contr = vec![0f32; m + 1];
+    let mut sides: Vec<f32> = Vec::with_capacity(m + 1);
+    let mut above = vec![f32::NAN; m + 1];
+    for i in 0..=m {
+        let (x, y) = (a[0] + i as f64 * u[0], a[1] + i as f64 * u[1]);
+        if sky.is_sky(x, y) {
+            sky_n += 1;
+        }
+        let c = [-1.0, 0.0, 1.0].iter().filter_map(|&d| px(x + d * n[0], y + d * n[1])).fold(f32::MIN, f32::max);
+        // Each side: the median of 3 px (out from `side`), so a star beside
+        // it does not count.
+        let side_at = |sg: f64| -> Option<f32> {
+            let mut v: Vec<f32> = [0.0, 1.0, 2.0].iter().filter_map(|&e| px(x + sg * (side + e) * n[0], y + sg * (side + e) * n[1])).collect();
+            (!v.is_empty()).then(|| crate::image::median(&mut v))
         };
-        // A faint trail fades in and out of the noise: followed on along its
-        // line past both ends while it still stands out.
-        let s = (extend(z, dir, w, h, s.1, s.0, d0, pass), extend(z, dir, w, h, s.0, s.1, d0, pass));
-        let wd = width_at(v, s.0, s.1);
-        let len = seg_len(s.0, s.1);
-        // Long against its width across: a row of bright stars with their
-        // halos (the Pleiades) is a thin group of pixels too, but wide.
-        if len < 4.0 * wd {
-            continue;
-        }
-        // In open sky: sky showing between tree trunks or crowns is a bright
-        // strip between dark sides; the band to at least one side of a trail
-        // holds no silhouette (masked out of `v`). A trail along the treeline
-        // has the trees on one side only.
-        let half = (wd + 5.0).max(6.0);
-        if masked_share(v, s.0, s.1, half, 1.0).min(masked_share(v, s.0, s.1, half, -1.0)) >= 0.1 {
-            continue;
-        }
-        // Brighter than the open sky, even along its length, thin; and a
-        // short one also in quiet sky.
-        if above_sky(v, s.0, s.1) && even_along(v, s.0, s.1, wd) && (len >= sure || (wd <= 3.0 && busy(z, w, h, s.0, s.1, wd) < MAX_BUSY)) {
-            out.push((s.0, s.1, wd));
+        let (sp, sq) = (side_at(1.0), side_at(-1.0));
+        let s = match (sp, sq) {
+            (Some(p), Some(q)) => p.max(q),
+            (Some(p), None) | (None, Some(p)) => p,
+            (None, None) => continue,
+        };
+        let (lev, sn) = sky.at(x, y);
+        on[i] = c > s + 2.0 * sn;
+        contr[i] = (c - s) / sn;
+        sides.push(s);
+        above[i] = (c - lev) / sky.noise.min(sn);
+        // The other side like the brighter one (not the ground under the glow over
+        // the horizon); at the photo's edge the one side there is.
+        if s - sp.unwrap_or(s).min(sq.unwrap_or(s)) <= 4.0 * sn {
+            both += 1;
         }
     }
-    out
-}
-
-/// The end `b` of the trail from `a`, moved on along the line while pixels
-/// on it (or 1 px beside) stand out by `Z_ON` in nearly the same direction,
-/// over gaps of up to 8 px.
-fn extend(z: &[f32], dir: &[u8], w: usize, h: usize, a: Pt, b: Pt, d0: u8, pass: &Pass) -> Pt {
-    let l = seg_len(a, b).max(1e-9);
-    let (u, n) = ([(b[0] - a[0]) / l, (b[1] - a[1]) / l], [-(b[1] - a[1]) / l, (b[0] - a[0]) / l]);
-    let near_dir = |q: u8| pass.near(q, d0);
-    let mut last = 0.0;
-    let mut t = 1.0;
-    while t - last <= 8.0 && t < 2000.0 {
-        let on = [-1.0, 0.0, 1.0].iter().any(|&d| {
-            let (x, y) = (b[0] + t * u[0] + d * n[0], b[1] + t * u[1] + d * n[1]);
-            if x < 0.0 || y < 0.0 || x as usize >= w || y as usize >= h {
-                return false;
-            }
-            let p = y as usize * w + x as usize;
-            z[p] > Z_ON && near_dir(dir[p])
-        });
-        if on {
-            last = t;
+    // A long one: lit where it is on average over a few px (a faint trail
+    // dips into the noise here and there).
+    if m + 1 >= LONG {
+        for i in 0..=m {
+            let w = &contr[i.saturating_sub(3)..=(i + 3).min(m)];
+            on[i] = w.iter().sum::<f32>() / w.len() as f32 > LONG_ON;
         }
-        t += 1.0;
     }
-    [b[0] + last * u[0], b[1] + last * u[1]]
-}
-
-const Z_ON: f32 = 2.0;
-
-/// A short trail must stand in quiet sky: among the stars of the Milky Way
-/// many lines pass the test by chance (stars side by side), and with them
-/// the clumps of stars that do look like a short trail.
-const MAX_BUSY: f64 = 0.015;
-
-/// Share of the pixels beside a → b (4 … 15 px out, either side) that pass
-/// the line test themselves (`Z_GROW`, any direction).
-fn busy(z: &[f32], w: usize, h: usize, a: Pt, b: Pt, wd: f64) -> f64 {
-    let t = Trail { a, b, width: 0.0, on: true, manual: false };
-    let (u, n) = t.frame();
-    let (mut hit, mut all) = (0usize, 0usize);
-    let d0 = (wd / 2.0 + 4.0).round() as i64;
-    for k in 0..=t.length().ceil() as usize {
-        for d in d0..=d0 + 11 {
-            for sg in [-1.0, 1.0] {
-                let (x, y) = (a[0] + k as f64 * u[0] + sg * d as f64 * n[0], a[1] + k as f64 * u[1] + sg * d as f64 * n[1]);
-                if x >= 0.0 && y >= 0.0 && (x as usize) < w && (y as usize) < h {
-                    let q = z[y as usize * w + x as usize];
-                    if q.is_finite() {
-                        all += 1;
-                        if q > Z_GROW {
-                            hit += 1;
-                        }
-                    }
+    let n_all = (m + 1) as f64;
+    let in_sky = sky_n as f64 / n_all;
+    if in_sky < 0.6 {
+        return Err(No::Ground(in_sky));
+    }
+    // Between where it first and last shows (the filter reaches a little
+    // past a trail's ends), on most of it; a short one evenly (two stars
+    // close together dip between).
+    let (Some(i0), Some(i1)) = (on.iter().position(|&o| o), on.iter().rposition(|&o| o)) else {
+        return Err(No::NotBrighter(0.0));
+    };
+    let span = (i1 - i0) as f64;
+    if span < MIN_SPAN {
+        return Err(No::Short(span));
+    }
+    let share = on[i0..=i1].iter().filter(|&&o| o).count() as f64 / (span + 1.0);
+    if share < if span < SHORT { 0.75 } else { MIN_ON } {
+        return Err(No::NotBrighter(share));
+    }
+    if (both as f64) < 0.6 * n_all {
+        return Err(No::NoSkyBeside(both as f64 / n_all));
+    }
+    // Nothing dark near it: within 6 px across, at most a tenth of the px
+    // far below the sky beside it (branches either side of a gap of sky in
+    // a tree's crown, a tree it runs along, the ground).
+    if sides.is_empty() {
+        return Err(No::NoSkyBeside(0.0));
+    }
+    let (mut dark, mut all) = (0usize, 0usize);
+    for i in 0..=m {
+        let (x, y) = (a[0] + i as f64 * u[0], a[1] + i as f64 * u[1]);
+        // (The sky's noise, not the cell's: in a tree's crown the branches'
+        // edges make the cell's detail look noisy.)
+        let (lev, sn) = sky.at(x, y);
+        let sn = sky.noise.min(sn);
+        for d in -6i64..=6 {
+            if let Some(v) = px(x + d as f64 * n[0], y + d as f64 * n[1]) {
+                all += 1;
+                // No open sky near: as dark as can be.
+                if !(v >= lev - 5.0 * sn) {
+                    dark += 1;
                 }
             }
         }
     }
-    hit as f64 / all.max(1) as f64
+    let ds = dark as f64 / all.max(1) as f64;
+    // A short one right by a tree or the ground is more likely a lit twig.
+    if ds > if span < SHORT { 0.02 } else { 0.1 } {
+        return Err(No::Dark(ds));
+    }
+    // Brighter than the sky around (its brighter quarter), not only than
+    // what is beside it: a gap of sky between branches or trunks is no
+    // brighter than the sky.
+    let mut ab: Vec<f32> = above[i0..=i1].iter().copied().filter(|v| v.is_finite()).collect();
+    let ab = if ab.is_empty() { 0.0 } else { crate::image::median(&mut ab) };
+    if ab < 1.5 {
+        return Err(No::NotAboveSky(ab));
+    }
+    // How it stands out along it (σ): the dimmest fifth and the brightest
+    // tenth. A short one evenly and clearly (a few stars in a row are bright
+    // at the stars and dim between); none wider than a trail.
+    let mut cs: Vec<f32> = contr[i0..=i1].to_vec();
+    cs.sort_by(|a, b| a.total_cmp(b));
+    let q = |f: f64| cs[((cs.len() - 1) as f64 * f).round() as usize];
+    let (p20, p90) = (q(0.2), q(0.9));
+    let peaks = if span < VERY_SHORT { VERY_SHORT_PEAKS } else { SHORT_PEAKS };
+    if wd > MAX_WIDTH
+        || (wd >= WIDE && share < WIDE_ON)
+        || (span < SHORT && (p20 < SHORT_DIM || p90 > peaks * p20))
+        || (span < LONG as f64 && p20 < MID_DIM)
+    {
+        return Err(No::Uneven(p20, p90, wd));
+    }
+    // Trimmed to the first and last px where it shows.
+    let (i0, i1) = (i0 as f64, i1 as f64);
+    Ok(([a[0] + i0 * u[0], a[1] + i0 * u[1]], [a[0] + i1 * u[0], a[1] + i1 * u[1]], wd))
 }
 
-/// z-scores (in the noise of the line test) a trail's pixels must reach
-/// somewhere, and that its other pixels must keep.
-const Z_SEED: f32 = 8.0;
-const Z_GROW: f32 = 3.5;
-
-/// The segment a group of pixels forms, if it is a trail: long (`MIN_LEN`),
-/// thin (5 × longer than wide) and along the direction its pixels were found
-/// in (within 15°).
-fn line_of(comp: &[usize], w: usize, u0: &Pt) -> Option<(Pt, Pt)> {
-    if comp.len() < 6 {
-        return None;
-    }
-    let n = comp.len() as f64;
-    let xy = |p: usize| ((p % w) as f64 + 0.5, (p / w) as f64 + 0.5);
-    let (mx, my) = comp.iter().fold((0.0, 0.0), |(sx, sy), &p| (sx + xy(p).0, sy + xy(p).1));
-    let (mx, my) = (mx / n, my / n);
-    let (mut sxx, mut syy, mut sxy) = (0.0, 0.0, 0.0);
-    for &p in comp {
-        let (dx, dy) = (xy(p).0 - mx, xy(p).1 - my);
-        sxx += dx * dx;
-        syy += dy * dy;
-        sxy += dx * dy;
-    }
-    let (sxx, syy, sxy) = (sxx / n, syy / n, sxy / n);
-    let tr = sxx + syy;
-    let disc = (tr * tr / 4.0 - (sxx * syy - sxy * sxy)).max(0.0).sqrt();
-    let (l1, l2) = (tr / 2.0 + disc, (tr / 2.0 - disc).max(0.0));
-    let ang = 0.5 * (2.0 * sxy).atan2(sxx - syy);
-    let u = [ang.cos(), ang.sin()];
-    let along: Vec<f64> = comp.iter().map(|&p| (xy(p).0 - mx) * u[0] + (xy(p).1 - my) * u[1]).collect();
-    let (t0, t1) = along.iter().fold((f64::MAX, f64::MIN), |(lo, hi), &t| (lo.min(t), hi.max(t)));
-    let agree = (u[0] * u0[0] + u[1] * u0[1]).abs() > (15f64).to_radians().cos();
-    (t1 - t0 >= MIN_LEN && l1.sqrt() >= 5.0 * l2.sqrt().max(0.4) && agree).then(|| ([mx + t0 * u[0], my + t0 * u[1]], [mx + t1 * u[0], my + t1 * u[1]]))
-}
-
-/// Width of a trail (px of `v`): where its profile across, medians along it,
-/// stays above a quarter of its peak over the sky beside it.
-fn width_at(v: &Gray, a: Pt, b: Pt) -> f64 {
-    let t = Trail { a, b, width: 0.0, on: true, manual: false };
-    let (u, n) = t.frame();
-    let len = t.length();
+/// Width of a line (px): where its profile across, medians along it, stays
+/// above a quarter of its peak over the sky beside it.
+fn width(l: &Gray, a: Pt, u: Pt, n: Pt, len: f64) -> f64 {
     let m = len.ceil().max(2.0) as usize;
-    let prof: Vec<f32> = (-8i64..=8)
+    let prof: Vec<f32> = (-10i64..=10)
         .map(|d| {
             let mut s: Vec<f32> = (0..m)
                 .filter_map(|i| {
-                    let s = len * (i as f64 + 0.5) / m as f64;
-                    let (x, y) = (a[0] + s * u[0] + d as f64 * n[0], a[1] + s * u[1] + d as f64 * n[1]);
-                    (x >= 0.0 && y >= 0.0 && (x as usize) < v.w && (y as usize) < v.h).then(|| v.at(y as usize, x as usize)).filter(|q| q.is_finite())
+                    let t = len * (i as f64 + 0.5) / m as f64;
+                    let (x, y) = (a[0] + t * u[0] + d as f64 * n[0], a[1] + t * u[1] + d as f64 * n[1]);
+                    (x >= 0.0 && y >= 0.0 && (x as usize) < l.w && (y as usize) < l.h).then(|| l.at(y as usize, x as usize))
                 })
                 .collect();
             if s.is_empty() { f32::NAN } else { crate::image::median(&mut s) }
         })
         .collect();
-    let side: Vec<f32> = [0usize, 1, 2, 14, 15, 16].iter().map(|&i| prof[i]).filter(|q| q.is_finite()).collect();
-    let peak = prof[7..=9].iter().copied().filter(|q| q.is_finite()).fold(f32::MIN, f32::max);
+    let side: Vec<f32> = [0usize, 1, 2, 18, 19, 20].iter().map(|&i| prof[i]).filter(|q| q.is_finite()).collect();
+    let peak = prof[9..=11].iter().copied().filter(|q| q.is_finite()).fold(f32::MIN, f32::max);
     if side.is_empty() || peak == f32::MIN {
         return 1.0;
     }
     let base = side.iter().sum::<f32>() / side.len() as f32;
     let lim = base + 0.25 * (peak - base);
     let mut half = 0;
-    for d in 1..=6usize {
-        if prof[8 + d] > lim || prof[8 - d] > lim {
+    for d in 1..=8usize {
+        if prof[10 + d] > lim || prof[10 - d] > lim {
             half = d;
+        } else {
+            break;
         }
     }
     (2 * half + 1) as f64
-}
-
-/// The line a → b is brighter than the sky around it (the upper quartile
-/// of the open sky within 12 px, the line's own band left out). Sky showing
-/// between dark trunks or branches is brighter than its sides, but not than
-/// the open sky: a trail adds its light to the sky.
-fn above_sky(v: &Gray, a: Pt, b: Pt) -> bool {
-    let t = Trail { a, b, width: 0.0, on: true, manual: false };
-    let (u, n) = t.frame();
-    let len = t.length();
-    let mut line: Vec<f32> = (0..=len.ceil() as usize)
-        .filter_map(|k| {
-            let (x, y) = (a[0] + k as f64 * u[0], a[1] + k as f64 * u[1]);
-            (x >= 0.0 && y >= 0.0 && (x as usize) < v.w && (y as usize) < v.h).then(|| v.at(y as usize, x as usize)).filter(|q| q.is_finite())
-        })
-        .collect();
-    let mut around: Vec<f32> = Vec::new();
-    for k in (0..=len.ceil() as usize).step_by(2) {
-        for d in (4..=12).step_by(2) {
-            for sg in [-1.0, 1.0] {
-                let (x, y) = (a[0] + k as f64 * u[0] + sg * d as f64 * n[0], a[1] + k as f64 * u[1] + sg * d as f64 * n[1]);
-                if x >= 0.0 && y >= 0.0 && (x as usize) < v.w && (y as usize) < v.h {
-                    let q = v.at(y as usize, x as usize);
-                    if q.is_finite() {
-                        around.push(q);
-                    }
-                }
-            }
-        }
-    }
-    if line.len() < 4 || around.len() < 8 {
-        return false;
-    }
-    let q75 = crate::image::quantile(&mut around, 0.75);
-    crate::image::median(&mut line) > q75
-}
-
-/// The line a → b stands out along its whole length, not in one place: of
-/// its four quarters, at least three stand above the sky beside them by
-/// 0.3 × what the quarters typically do. A clump of stars (an open cluster)
-/// is bright in its middle only; a trail crossing a bright star stays even
-/// in its other quarters. And thin across: no more light 3 px beside it
-/// than 8 px beside it (a trail's light ends at its edge; a clump of stars
-/// or a galaxy fades out slowly).
-fn even_along(v: &Gray, a: Pt, b: Pt, wd: f64) -> bool {
-    let t = Trail { a, b, width: 0.0, on: true, manual: false };
-    let (u, n) = t.frame();
-    let len = t.length();
-    let side = wd / 2.0 + 3.0;
-    let med = |k0: f64, k1: f64, d: f64| -> f32 {
-        let mut s: Vec<f32> = (k0.floor() as i64..=k1.ceil() as i64)
-            .filter_map(|k| {
-                let (x, y) = (a[0] + k as f64 * u[0] + d * n[0], a[1] + k as f64 * u[1] + d * n[1]);
-                (x >= 0.0 && y >= 0.0 && (x as usize) < v.w && (y as usize) < v.h).then(|| v.at(y as usize, x as usize)).filter(|q| q.is_finite())
-            })
-            .collect();
-        if s.is_empty() { f32::NAN } else { crate::image::median(&mut s) }
-    };
-    let c: Vec<f32> = (0..4)
-        .map(|q| {
-            let (k0, k1) = (len * q as f64 / 4.0, len * (q + 1) as f64 / 4.0);
-            med(k0, k1, 0.0) - med(k0, k1, side).max(med(k0, k1, -side))
-        })
-        .collect();
-    if c.iter().any(|q| !q.is_finite()) {
-        return false;
-    }
-    let mut s = c.clone();
-    let typical = crate::image::median(&mut s);
-    if !(typical > 0.0 && c.iter().filter(|&&q| q > 0.3 * typical).count() >= 3) {
-        return false;
-    }
-    let (centre, near, far) = (med(0.0, len, 0.0), med(0.0, len, side).max(med(0.0, len, -side)), med(0.0, len, side + 5.0).max(med(0.0, len, -side - 5.0)));
-    near - far < 0.35 * (centre - far)
-}
-
-/// Share of the band `half` px to one side of a → b (`side` ±1) that is not
-/// open sky (NaN in `v`, or past the photo's edge).
-fn masked_share(v: &Gray, a: Pt, b: Pt, half: f64, side: f64) -> f64 {
-    let t = Trail { a, b, width: 0.0, on: true, manual: false };
-    let (u, n) = t.frame();
-    let n = [n[0] * side, n[1] * side];
-    let (mut hit, mut all) = (0usize, 0usize);
-    for k in 0..=t.length().ceil() as usize {
-        for d in 1..=half as i64 {
-            let (x, y) = (a[0] + k as f64 * u[0] + d as f64 * n[0], a[1] + k as f64 * u[1] + d as f64 * n[1]);
-            all += 1;
-            if !(x >= 0.0 && y >= 0.0 && (x as usize) < v.w && (y as usize) < v.h && v.at(y as usize, x as usize).is_finite()) {
-                hit += 1;
-            }
-        }
-    }
-    hit as f64 / all.max(1) as f64
-}
-
-/// How far the line a → b stands above the brighter side of the sky beside
-/// it (`side` px out): medians along it.
-fn contrast(v: &Gray, a: Pt, b: Pt, side: f64) -> f32 {
-    let t = Trail { a, b, width: 0.0, on: true, manual: false };
-    let (u, n) = t.frame();
-    let len = t.length();
-    let med = |d: f64| -> f32 {
-        let mut s: Vec<f32> = (0..=len.ceil() as usize)
-            .filter_map(|k| {
-                let (x, y) = (a[0] + k as f64 * u[0] + d * n[0], a[1] + k as f64 * u[1] + d * n[1]);
-                (x >= 0.0 && y >= 0.0 && (x as usize) < v.w && (y as usize) < v.h).then(|| v.at(y as usize, x as usize)).filter(|q| q.is_finite())
-            })
-            .collect();
-        if s.len() < 8 { f32::NAN } else { crate::image::median(&mut s) }
-    };
-    med(0.0) - med(side).max(med(-side))
-}
-
-/// Pieces of one faint trail, on one line (within 2°, 2.5 px across) however
-/// far apart, joined where the sky between them still shows it: along the
-/// whole gap, the line stands above the sky beside it by a third of what the
-/// pieces do. (A faint trail fades in and out of the noise; over a long gap
-/// the median along it still tells.) Then each end is followed on the same way.
-fn bridge(v: &Gray, mut segs: Vec<(Pt, Pt, f64)>) -> Vec<(Pt, Pt, f64)> {
-    segs.sort_by(|p, q| seg_len(q.0, q.1).total_cmp(&seg_len(p.0, p.1)));
-    'again: loop {
-        for i in 0..segs.len() {
-            for j in i + 1..segs.len() {
-                let ((a, b, wi), (c, d, wj)) = (segs[i], segs[j]);
-                let l = seg_len(a, b).max(1e-9);
-                let u = [(b[0] - a[0]) / l, (b[1] - a[1]) / l];
-                let lj = seg_len(c, d).max(1e-9);
-                let q = [(d[0] - c[0]) / lj, (d[1] - c[1]) / lj];
-                if (u[0] * q[0] + u[1] * q[1]).abs() < (2f64).to_radians().cos() {
-                    continue;
-                }
-                let along = |p: Pt| (p[0] - a[0]) * u[0] + (p[1] - a[1]) * u[1];
-                let across = |p: Pt| (-(p[0] - a[0]) * u[1] + (p[1] - a[1]) * u[0]).abs();
-                if across(c) > 2.5 || across(d) > 2.5 {
-                    continue;
-                }
-                let (j0, j1) = (along(c).min(along(d)), along(c).max(along(d)));
-                let at = |t: f64| [a[0] + t * u[0], a[1] + t * u[1]];
-                // The gap between them.
-                let (g0, g1) = if j0 > l { (l, j0) } else if j1 < 0.0 { (j1, 0.0) } else { (0.0, 0.0) };
-                if g1 - g0 > 8.0 {
-                    let side = wi.max(wj) / 2.0 + 3.0;
-                    let pieces = contrast(v, a, b, side).min(contrast(v, c, d, side));
-                    let gap = contrast(v, at(g0 + 2.0), at(g1 - 2.0), side);
-                    if !(pieces > 0.0 && gap > pieces / 3.0) {
-                        continue;
-                    }
-                }
-                segs[i] = (at(j0.min(0.0)), at(j1.max(l)), wi.max(wj));
-                segs.remove(j);
-                continue 'again;
-            }
-        }
-        break;
-    }
-    // Each end followed on, 10 px at a time, while the next 40 px still
-    // stand above the sky beside them by half what the trail does.
-    for sg in segs.iter_mut() {
-        let (a, b, wd) = *sg;
-        let side = wd / 2.0 + 3.0;
-        let c = contrast(v, a, b, side);
-        if !(c > 0.0) {
-            continue;
-        }
-        let on = |p: Pt, q: Pt| {
-            let l = seg_len(p, q).max(1e-9);
-            let u = [(q[0] - p[0]) / l, (q[1] - p[1]) / l];
-            let mut e = q;
-            for _ in 0..200 {
-                let far = [e[0] + 40.0 * u[0], e[1] + 40.0 * u[1]];
-                if !(contrast(v, e, far, side) > c / 2.0) {
-                    break;
-                }
-                e = [e[0] + 10.0 * u[0], e[1] + 10.0 * u[1]];
-            }
-            e
-        };
-        let nb = on(a, b);
-        let na = on(b, a);
-        *sg = (na, nb, wd);
-    }
-    segs
-}
-
-fn seg_len(a: Pt, b: Pt) -> f64 {
-    (b[0] - a[0]).hypot(b[1] - a[1])
-}
-
-/// Segments on one line (directions within 4°, 2 px apart across, up to 25 px
-/// apart along: an aircraft's dashes) joined, and those inside a longer one's
-/// band dropped; the widest width kept.
-fn join(mut v: Vec<(Pt, Pt, f64)>) -> Vec<(Pt, Pt, f64)> {
-    v.sort_by(|p, q| seg_len(q.0, q.1).total_cmp(&seg_len(p.0, p.1)));
-    loop {
-        let mut done = true;
-        'outer: for i in 0..v.len() {
-            for j in 0..v.len() {
-                if i == j {
-                    continue;
-                }
-                let (a, b, wi) = v[i];
-                let l = seg_len(a, b).max(1e-9);
-                let u = [(b[0] - a[0]) / l, (b[1] - a[1]) / l];
-                let (c, d, wj) = v[j];
-                let lj = seg_len(c, d).max(1e-9);
-                let q = [(d[0] - c[0]) / lj, (d[1] - c[1]) / lj];
-                // Directions agree (a short piece's is less certain).
-                let tol = if lj.min(l) < 2.0 * MIN_LEN { 10f64 } else { 4.0 };
-                if (u[0] * q[0] + u[1] * q[1]).abs() < tol.to_radians().cos() {
-                    continue;
-                }
-                let along = |p: Pt| (p[0] - a[0]) * u[0] + (p[1] - a[1]) * u[1];
-                let across = |p: Pt| (-(p[0] - a[0]) * u[1] + (p[1] - a[1]) * u[0]).abs();
-                let off = 3.0 + 0.5 * wi.max(wj);
-                if across(c) > off || across(d) > off {
-                    continue;
-                }
-                let (j0, j1) = (along(c).min(along(d)), along(c).max(along(d)));
-                if j0 > l + 25.0 || j1 < -25.0 {
-                    continue;
-                }
-                let (lo, hi) = (j0.min(0.0), j1.max(l));
-                let at = |t: f64| [a[0] + t * u[0], a[1] + t * u[1]];
-                v[i] = (at(lo), at(hi), wi.max(wj));
-                v.remove(j);
-                done = false;
-                break 'outer;
-            }
-        }
-        if done {
-            return v;
-        }
-    }
 }
 
 /// Paint a trail over (photo at `s` times the trail's coordinates) from the

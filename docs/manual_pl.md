@@ -314,7 +314,7 @@ miejsce, panorama bierze je z niego, z prawdziwymi gwiazdami.
 
 | Element | Działanie |
 |---|---|
-| **Znajdź ślady** | Szuka na każdym zdjęciu prostych linii jaśniejszych od nieba (kilka dziesiątych sekundy na zdjęcie). Każdy krótki odcinek linii jest porównywany z niebem obok, więc gwiazdy, korony drzew i Droga Mleczna nie są brane za ślady; krótka kreska musi też mieć inny kolor niż gwiazdy albo być wyraźnie jasna. Krajobraz, drzewa i horyzont są pomijane. Bardzo słabe ślady mogą zostać pominięte: narysuj je. Znalezione ślady są włączone. |
+| **Znajdź ślady** | Szuka na każdym zdjęciu prostych linii jaśniejszych od nieba (kilka dziesiątych sekundy na zdjęcie). Każdy krótki odcinek linii jest porównywany z niebem obok, więc gwiazdy, korony drzew i Droga Mleczna nie są brane za ślady; krótka kreska musi też być równomiernie jasna na całej długości, w odróżnieniu od dwóch, trzech gwiazd w rzędzie. Krajobraz, drzewa i horyzont są pomijane. Bardzo słabe ślady mogą zostać pominięte: narysuj je. Znalezione ślady są włączone. |
 | Lista | Każdy ślad: jego zdjęcie i długość. Pole wyboru go włącza lub wyłącza; kliknięcie nazwy pokazuje zdjęcie; **✖** go usuwa. **Włącz wszystkie**, **Wyłącz wszystkie** dla wszystkich. |
 | **✎ Narysuj ślad** | Dla śladu pominiętego przez wyszukiwanie: przeciągnij wzdłuż niego na wybranym zdjęciu w widoku Obraz. **Szerokość (px)** ustawia, jak szeroki pas jest zamalowywany. |
 
