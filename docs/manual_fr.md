@@ -330,11 +330,11 @@ montre le même endroit, le panorama le prend de celle-ci, avec les vraies
 | Commande | Effet |
 |---|---|
 | **Trouver les traces** | Cherche dans chaque photo des lignes droites plus claires que le ciel (quelques dixièmes de seconde par photo). Chaque court morceau d'une ligne est comparé au ciel à côté, si bien que les étoiles, les cimes des arbres et la Voie lactée ne sont pas prises pour des traces ; un trait court doit en plus être uniformément brillant sur sa longueur, contrairement à deux ou trois étoiles alignées. Le paysage, les arbres et l'horizon sont laissés de côté. Les traces très faibles peuvent être manquées : dessinez-les. Les traces trouvées sont activées. |
-| La liste | Chaque trace : sa photo et sa longueur. La case l'active ou la désactive ; un clic sur le nom affiche la photo ; **✖** la supprime. **Tout activer**, **Tout désactiver** pour toutes. |
+| La liste | Chaque trace : sa photo et sa longueur. La case l'active ou la désactive ; un clic sur le nom affiche la photo ; **✖** la supprime. **Tout activer**, **Tout désactiver** pour toutes. **Voir corrigé** montre la photo choisie sans les marques, les traces activées repeintes : la photo telle qu'elle entre dans le panorama. |
 | **✎ Tracer une trace** | Pour une trace que la recherche a manquée : faites glisser le long de celle-ci sur la photo sélectionnée dans la vue Image. **Largeur (px)** règle la largeur de la bande recouverte. |
 
 La vue Image montre les traces de la photo tant que la section est ouverte
-(vert : activée ; désactivée : un trait fin de chaque côté, la trace elle-même reste dégagée). Un projet garde les traces ;
+(vert : activée ; désactivée : un trait fin de chaque côté, la trace elle-même reste dégagée) sur la photo telle que lue, si bien qu'une trace activée se voit sous sa marque translucide : ce qui sera repeint. **Voir corrigé** montre le résultat. Un projet garde les traces ;
 l'enregistrement en pleine taille les recouvre aussi dans les photos en pleine
 taille.
 

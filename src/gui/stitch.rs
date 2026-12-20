@@ -642,6 +642,8 @@ pub struct StitchTab {
     /// The trails section is open (the Image view shows the trails), a trail
     /// is being drawn there (its width, and where the drag began).
     trails_open: bool,
+    /// The Image view shows the photo as fixed, without the trails' marks.
+    trails_fixed: bool,
     trail_draw: bool,
     trail_width: f64,
     trail_drag: Option<Pt>,
@@ -863,7 +865,7 @@ impl Default for StitchTab {
             dialog: None, tex_cache: HashMap::new(), drag: None, show: Default::default(), want_night: false,  save_format: None, selected: Default::default(), note_after: None, undo: vec![], redo: vec![], committed: None, pending: None, saved_fp: None, to_finish: vec![], disp_view: Default::default(), disp_processed: true, save_linear: None, post_after: false, crop_edit: None, cp: None, mask_edit: None, mask_tex: None, saving_to: None, last_pano: None, job_t0: None, job_is_save: false, work_secs: 0.0, save_meta: (0, 0, false), report: None,
             project: None, pending_project: None, pano_version: 0, detail: None, detail_req: None, detail_busy: false, detail_moved: Default::default(), detail_inflight: None,
             rendering_view: (Projection::Cylindrical, 1.0, [0.0; 3]), horizon: None, horizon_edit: None, centre_pick: false, shown_at: None, view_grid: false, sky_grid: false, grid: GridOpts::default(), grid_sky: None, grid_sky_busy: false, grid_fit: None,
-            pre: PreEdits::default(), pre_sel: None, pre_open: false, pre_view: None, pre_loads: Arc::new(AtomicUsize::new(0)), trails_open: false, trail_draw: false, trail_width: 8.0, trail_drag: None, enl: None, auto_ev: true, auto_even: true, even_auto: false, auto_done: false,
+            pre: PreEdits::default(), pre_sel: None, pre_open: false, pre_view: None, pre_loads: Arc::new(AtomicUsize::new(0)), trails_open: false, trails_fixed: false, trail_draw: false, trail_width: 8.0, trail_drag: None, enl: None, auto_ev: true, auto_even: true, even_auto: false, auto_done: false,
         }
     }
 }
@@ -2876,15 +2878,50 @@ impl StitchTab {
         }
     }
 
+    /// What the Image view's picture of photo `i` depends on (`orig`: as
+    /// read, its trails not painted over).
+    fn tex_key(&self, i: usize, orig: bool) -> (String, u64) {
+        (self.items[i].path.clone(), self.items[i].pre.key() ^ self.p.ev.to_bits() ^ self.p.black.to_bits().rotate_left(7) ^ self.p.mid.to_bits().rotate_left(13) ^ self.p.white.to_bits().rotate_left(19) ^ self.disp_key().rotate_left(29)
+            // The trails painted over (changed, also by undo): a new picture.
+            ^ self.items[i].trails.iter().filter(|t| t.on && !orig).fold(0u64, |h, t| {
+                [t.a[0], t.a[1], t.b[0], t.b[1], t.width].iter().fold(h, |h, v| (h ^ v.to_bits()).wrapping_mul(0x100000001b3))
+            }).rotate_left(37))
+    }
+
+    pub fn t_view_key(&self, i: usize) -> u64 {
+        self.tex_key(i, self.view_orig()).1
+    }
+
+    /// The Image view shows the photos as read: the Satellite trails section
+    /// open (its marks show what is painted over) and not "View fixed".
+    fn view_orig(&self) -> bool {
+        (self.trails_open && !self.trails_fixed) || self.trail_draw
+    }
+
     fn tex_for(&mut self, ctx: &egui::Context, i: usize) -> egui::TextureHandle {
-        let key = (self.items[i].path.clone(), self.items[i].pre.key() ^ self.p.ev.to_bits() ^ self.p.black.to_bits().rotate_left(7) ^ self.p.mid.to_bits().rotate_left(13) ^ self.p.white.to_bits().rotate_left(19) ^ self.disp_key().rotate_left(29));
+        self.tex_of(ctx, i, false)
+    }
+
+    fn tex_of(&mut self, ctx: &egui::Context, i: usize, orig: bool) -> egui::TextureHandle {
+        let orig = orig && !self.items[i].trail_px.is_empty();
+        let key = self.tex_key(i, orig);
         if let Some(t) = self.tex_cache.get(&key) {
             return t.clone();
         }
         if self.tex_cache.len() > 64 {
             self.tex_cache.clear();
         }
-        let t = texture(ctx, &key.0, &self.shown_img(&self.items[i].disp, 2f64.powf(self.p.ev), None));
+        let disp = if orig {
+            let it = &self.items[i];
+            let mut img = it.img.as_ref().clone();
+            for p in it.trail_px.iter().rev() {
+                trails::restore(&mut img, p);
+            }
+            disp_of(&Arc::new(img)).0
+        } else {
+            self.items[i].disp.clone()
+        };
+        let t = texture(ctx, &key.0, &self.shown_img(&disp, 2f64.powf(self.p.ev), None));
         self.tex_cache.insert(key, t.clone());
         t
     }
@@ -5004,7 +5041,10 @@ impl StitchTab {
         let i = self.sel.min(self.items.len() - 1);
         let tex = match self.pre_tex(ctx, i) {
             Some(t) => t,
-            None => self.tex_for(ctx, i),
+            None => {
+                let orig = self.view_orig();
+                self.tex_of(ctx, i, orig)
+            }
         };
         let it = &self.items[i];
         let (w, h) = (it.img.w as f64, it.img.h as f64);
@@ -5025,14 +5065,15 @@ impl StitchTab {
         }
         let drawing = self.trail_draw;
         let s = image_view(ui, &mut self.vstate, (w, h), &[(&tex, [0.5, w + 0.5, 0.5, h + 0.5])], !drawing);
-        if self.trails_open || drawing {
+        if self.view_orig() {
             // Trails: continuous pixel positions (the view's are 0.5 more).
             let p = ui.painter().with_clip_rect(s.rect);
             let at = |q: Pt| s.to_screen(q[0] + 0.5, q[1] + 0.5);
             for t in it.trails.iter() {
                 let wd = (t.width as f32 * s.zoom).max(1.5);
                 if t.on {
-                    p.line_segment([at(t.a), at(t.b)], Stroke::new(wd, super::mark_a(super::Mark::Trails, 150)));
+                    // See-through: the trail shows under it (what is painted over).
+                    p.line_segment([at(t.a), at(t.b)], Stroke::new(wd, super::mark_a(super::Mark::Trails, 90)));
                 } else {
                     // Switched off: nothing over the trail itself (so you can
                     // see whether there is one), only a thin line either side.
@@ -5497,6 +5538,9 @@ impl StitchTab {
         true
     }
     /// The trails of each photo.
+    pub fn t_trails_fixed(&self) -> bool {
+        self.trails_fixed
+    }
     pub fn t_trails(&self) -> Vec<Vec<Trail>> {
         self.items.iter().map(|it| it.trails.as_ref().clone()).collect()
     }
@@ -6167,6 +6211,9 @@ impl StitchTab {
                         }
                     }
                 }
+                // The photo as it goes into the panorama: no marks over it.
+                ui.toggle_value(&mut self.trails_fixed, tr("View fixed"))
+                    .on_hover_text(tr("Show the selected photo with the trails that are on painted over, without the marks."));
             });
             let mut change: Option<(usize, Vec<Trail>)> = None;
             egui::ScrollArea::vertical().id_salt("trail_list").max_height(220.0).show(ui, |ui| {

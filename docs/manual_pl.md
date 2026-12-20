@@ -315,11 +315,11 @@ miejsce, panorama bierze je z niego, z prawdziwymi gwiazdami.
 | Element | Działanie |
 |---|---|
 | **Znajdź ślady** | Szuka na każdym zdjęciu prostych linii jaśniejszych od nieba (kilka dziesiątych sekundy na zdjęcie). Każdy krótki odcinek linii jest porównywany z niebem obok, więc gwiazdy, korony drzew i Droga Mleczna nie są brane za ślady; krótka kreska musi też być równomiernie jasna na całej długości, w odróżnieniu od dwóch, trzech gwiazd w rzędzie. Krajobraz, drzewa i horyzont są pomijane. Bardzo słabe ślady mogą zostać pominięte: narysuj je. Znalezione ślady są włączone. |
-| Lista | Każdy ślad: jego zdjęcie i długość. Pole wyboru go włącza lub wyłącza; kliknięcie nazwy pokazuje zdjęcie; **✖** go usuwa. **Włącz wszystkie**, **Wyłącz wszystkie** dla wszystkich. |
+| Lista | Każdy ślad: jego zdjęcie i długość. Pole wyboru go włącza lub wyłącza; kliknięcie nazwy pokazuje zdjęcie; **✖** go usuwa. **Włącz wszystkie**, **Wyłącz wszystkie** dla wszystkich. **Pokaż poprawione** pokazuje wybrane zdjęcie bez oznaczeń, z zamalowanymi włączonymi śladami: zdjęcie tak, jak trafia do panoramy. |
 | **✎ Narysuj ślad** | Dla śladu pominiętego przez wyszukiwanie: przeciągnij wzdłuż niego na wybranym zdjęciu w widoku Obraz. **Szerokość (px)** ustawia, jak szeroki pas jest zamalowywany. |
 
 Widok Obraz pokazuje ślady zdjęcia, dopóki sekcja jest otwarta (zielone:
-włączone; wyłączone: cienka linia po obu stronach, sam ślad pozostaje odsłonięty). Projekt zachowuje ślady; zapis w pełnym rozmiarze
+włączone; wyłączone: cienka linia po obu stronach, sam ślad pozostaje odsłonięty) na zdjęciu takim, jak zostało wczytane, więc włączony ślad widać pod półprzezroczystym oznaczeniem: to, co zostanie zamalowane. **Pokaż poprawione** pokazuje wynik. Projekt zachowuje ślady; zapis w pełnym rozmiarze
 zamalowuje je też na zdjęciach w pełnym rozmiarze.
 
 ### 4.2 Krok 1: punkty

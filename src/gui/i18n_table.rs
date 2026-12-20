@@ -1456,6 +1456,8 @@ pub const T: &[(&str, &str, &str)] = &[
     ("No trails yet.", "Zatím žádné stopy.", "Noch keine Spuren."),
     ("All on", "Vše zapnout", "Alle an"),
     ("All off", "Vše vypnout", "Alle aus"),
+    ("View fixed", "Zobrazit opravené", "Korrigiert ansehen"),
+    ("Show the selected photo with the trails that are on painted over, without the marks.", "Ukáže vybranou fotku se zapnutými stopami zakreslenými, bez značek.", "Zeigt das gewählte Foto mit den eingeschalteten Spuren übermalt, ohne Markierungen."),
     ("drawn", "nakreslená", "gezeichnet"),
     ("found", "nalezená", "gefunden"),
     ("Show this photo", "Zobrazit tuto fotku", "Dieses Foto zeigen"),

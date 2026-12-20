@@ -1456,6 +1456,8 @@ pub const T: &[(&str, &str)] = &[
     ("No trails yet.", "Na razie brak śladów."),
     ("All on", "Włącz wszystkie"),
     ("All off", "Wyłącz wszystkie"),
+    ("View fixed", "Pokaż poprawione"),
+    ("Show the selected photo with the trails that are on painted over, without the marks.", "Pokazuje wybrane zdjęcie z zamalowanymi włączonymi śladami, bez oznaczeń."),
     ("drawn", "narysowany"),
     ("found", "znaleziony"),
     ("Show this photo", "Pokaż to zdjęcie"),

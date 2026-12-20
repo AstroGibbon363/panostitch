@@ -318,11 +318,11 @@ mismo lugar, el panorama lo toma de ella, con las estrellas reales.
 | Control | Qué hace |
 |---|---|
 | **Buscar estelas** | Busca en cada foto líneas rectas más claras que el cielo (unas décimas de segundo por foto). Cada tramo corto de una línea se compara con el cielo junto a él, así que las estrellas, las copas de los árboles y la Vía Láctea no se toman por estelas; un trazo corto además debe ser uniformemente brillante a lo largo, a diferencia de dos o tres estrellas en fila. El paisaje, los árboles y el horizonte quedan fuera. Las estelas muy débiles pueden escaparse: dibújelas. Las estelas encontradas quedan activadas. |
-| La lista | Cada estela: su foto y su longitud. La casilla la activa o desactiva; un clic en el nombre muestra la foto; **✖** la elimina. **Activar todo**, **Desactivar todo** para todas. |
+| La lista | Cada estela: su foto y su longitud. La casilla la activa o desactiva; un clic en el nombre muestra la foto; **✖** la elimina. **Activar todo**, **Desactivar todo** para todas. **Ver corregida** muestra la foto elegida sin las marcas, con las estelas activadas repintadas: la foto tal como entra en el panorama. |
 | **✎ Dibujar una estela** | Para una estela que la búsqueda no encontró: arrastre a lo largo de ella en la foto seleccionada de la vista Imagen. **Ancho (px)** fija lo ancha que es la banda que cubre. |
 
 La vista Imagen muestra las estelas de la foto mientras la sección está abierta
-(verde: activada; desactivada: una línea fina a cada lado, la estela misma queda libre). Un proyecto guarda las estelas; al
+(verde: activada; desactivada: una línea fina a cada lado, la estela misma queda libre) sobre la foto tal como se leyó, así que una estela activada se ve bajo su marca translúcida: lo que se va a cubrir. **Ver corregida** muestra el resultado. Un proyecto guarda las estelas; al
 guardar a tamaño completo se cubren también en las fotos a tamaño completo.
 
 ### 4.2 Paso 1: puntos clave

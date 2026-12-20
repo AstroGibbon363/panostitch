@@ -1110,6 +1110,20 @@ fn satellite_trails_by_clicks() {
     w.click(boxes[0].center());
     assert!(!w.app.stitch.t_trails()[1][0].on);
     assert!(on_trail(&w) > 0.15, "back: {}", on_trail(&w));
+    // Switched on, the Image view still shows the trail (under its mark);
+    // View fixed shows it painted over, without the marks, and back.
+    let off_key = w.app.stitch.t_view_key(1);
+    w.click(boxes[0].center());
+    assert!(w.app.stitch.t_trails()[1][0].on);
+    assert_eq!(w.app.stitch.t_view_key(1), off_key, "the photo as read, the trail under its mark");
+    w.button("View fixed");
+    assert!(w.app.stitch.t_trails_fixed());
+    assert_ne!(w.app.stitch.t_view_key(1), off_key, "painted over");
+    w.button("View fixed");
+    assert!(!w.app.stitch.t_trails_fixed());
+    assert_eq!(w.app.stitch.t_view_key(1), off_key);
+    w.click(boxes[0].center());
+    assert!(!w.app.stitch.t_trails()[1][0].on);
     // Draw one more on that photo, shown in the Image view (a click on its row).
     w.button_starting("2 · sky1");
     w.button("✎ Draw a trail");

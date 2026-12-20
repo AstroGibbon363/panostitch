@@ -314,11 +314,11 @@ z ní, se skutečnými hvězdami.
 | Ovládací prvek | Co dělá |
 |---|---|
 | **Najít stopy** | Hledá v každé fotce rovné čáry jasnější než obloha (několik desetin sekundy na fotku). Každý krátký kus čáry porovná s oblohou vedle něj, takže hvězdy, koruny stromů ani Mléčnou dráhu za stopy nepovažuje; krátká čárka musí být navíc jasná rovnoměrně po celé délce, na rozdíl od dvou tří hvězd v řadě. Krajinu, stromy a horizont vynechá. Velmi slabé stopy může minout: ty nakreslete. Nalezené stopy jsou zapnuté. |
-| Seznam | Každá stopa: její fotka a délka. Zaškrtávací políčko ji zapne nebo vypne; kliknutí na název ukáže fotku; **✖** ji smaže. **Vše zapnout**, **Vše vypnout** pro všechny. |
+| Seznam | Každá stopa: její fotka a délka. Zaškrtávací políčko ji zapne nebo vypne; kliknutí na název ukáže fotku; **✖** ji smaže. **Vše zapnout**, **Vše vypnout** pro všechny. **Zobrazit opravené** ukáže vybranou fotku bez značek, se zapnutými stopami zakreslenými: fotku, jak jde do panoramatu. |
 | **✎ Nakreslit stopu** | Pro stopu, kterou hledání minulo: táhněte podél ní na vybrané fotce v zobrazení Obrázek. **Šířka (px)** nastaví, jak široký pás zakreslí. |
 
 Zobrazení Obrázek ukazuje stopy fotky, dokud je sekce otevřená (zelené:
-zapnuté; vypnuté: tenká čára po obou stranách, stopa sama zůstane volná). Projekt si stopy nechá; při ukládání v plné velikosti
+zapnuté; vypnuté: tenká čára po obou stranách, stopa sama zůstane volná) na fotce, jak byla načtena, takže zapnutá stopa je vidět pod průsvitnou značkou: to, co se zakreslí. **Zobrazit opravené** ukáže výsledek. Projekt si stopy nechá; při ukládání v plné velikosti
 se zakreslí i ve fotkách plné velikosti.
 
 ### 4.2 Krok 1: Význačné body (Features)

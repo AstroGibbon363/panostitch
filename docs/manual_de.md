@@ -326,11 +326,11 @@ dieselbe Stelle zeigt, nimmt das Panorama sie von dort, mit den echten Sternen.
 | Element | Funktion |
 |---|---|
 | **Spuren finden** | Sucht in jedem Foto gerade Linien, die heller als der Himmel sind (einige Zehntelsekunden pro Foto). Jedes kurze Stück einer Linie wird mit dem Himmel daneben verglichen, sodass Sterne, Baumkronen und die Milchstraße nicht für Spuren gehalten werden; ein kurzer Strich muss außerdem gleichmäßig hell sein, anders als zwei, drei Sterne in einer Reihe. Landschaft, Bäume und Horizont bleiben außen vor. Sehr schwache Spuren können fehlen: diese zeichnen. Gefundene Spuren sind eingeschaltet. |
-| Die Liste | Jede Spur: ihr Foto und ihre Länge. Das Kästchen schaltet sie ein oder aus; ein Klick auf den Namen zeigt das Foto; **✖** löscht sie. **Alle an**, **Alle aus** für alle. |
+| Die Liste | Jede Spur: ihr Foto und ihre Länge. Das Kästchen schaltet sie ein oder aus; ein Klick auf den Namen zeigt das Foto; **✖** löscht sie. **Alle an**, **Alle aus** für alle. **Korrigiert ansehen** zeigt das gewählte Foto ohne Markierungen, die eingeschalteten Spuren übermalt: das Foto, wie es ins Panorama geht. |
 | **✎ Spur zeichnen** | Für eine Spur, die die Suche übersehen hat: entlang ziehen, auf dem gewählten Foto in der Bildansicht. **Breite (px)** legt fest, wie breit der übermalte Streifen ist. |
 
 Die Bildansicht zeigt die Spuren des Fotos, solange der Abschnitt offen ist
-(grün: an; aus: eine dünne Linie zu beiden Seiten, die Spur selbst bleibt frei). Ein Projekt behält die Spuren; beim Speichern in voller
+(grün: an; aus: eine dünne Linie zu beiden Seiten, die Spur selbst bleibt frei) auf dem Foto wie gelesen, sodass eine eingeschaltete Spur unter ihrer durchscheinenden Markierung sichtbar ist: das, was übermalt wird. **Korrigiert ansehen** zeigt das Ergebnis. Ein Projekt behält die Spuren; beim Speichern in voller
 Größe werden sie auch in den Fotos voller Größe übermalt.
 
 ### 4.2 Schritt 1: Merkmale (Features)
