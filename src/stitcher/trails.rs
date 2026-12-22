@@ -54,16 +54,18 @@ pub type Patch = Vec<(u32, [f32; 3])>;
 //    into the noise), each checked alone if together they fail.
 // 3. Each segment is checked along its whole length against the sky either
 //    side: brighter over most of it, sky like it on both sides, above the
-//    sky's level, not by the ground or a tree, no wider than a trail, and a
-//    short one evenly (two or three stars in a row are not).
+//    sky's level, not by the ground or a tree (an end that runs to them is
+//    cut off), no wider than a trail, and evenly (two or three stars in a
+//    row are not). One of middle length that fails gets a second chance lit
+//    on average, as a faint trail or an aircraft's dashes are.
 // ---------------------------------------------------------------------------
 
 /// Working size (px across).
 const WORK: f64 = 1000.0;
 /// A ridge pixel stands this many noise σ out (of the filter's own noise).
-const Z_LOW: f32 = 3.0;
+const Z_LOW: f32 = 3.5;
 /// A chain needs one pixel this strong.
-const Z_SEED: f32 = 4.0;
+const Z_SEED: f32 = 5.0;
 /// Shortest trail (px at the working size).
 const MIN_LEN: f64 = 12.0;
 /// Shortest part that shows (px; star pairs fail the evenness check).
@@ -73,6 +75,9 @@ const MIN_SPAN: f64 = 7.0;
 /// `SHORT_PEAKS` × that (measured on the Konice photos).
 const SHORT: f64 = 24.0;
 const SHORT_DIM: f32 = 4.0;
+/// A thin one (1 px at the working size; star clumps, pairs and gaps in a
+/// tree are wider) at least `THIN_DIM` σ.
+const THIN_DIM: f32 = 2.5;
 const SHORT_PEAKS: f32 = 5.0;
 /// A very short one (under `VERY_SHORT` px) must be even: brightest tenth at
 /// most `VERY_SHORT_PEAKS` × the dimmest fifth (two stars side by side are not).
@@ -100,6 +105,18 @@ const FAR_PIECE: f64 = 10.0;
 const FAR_DEG: f64 = 1.5;
 const FAR_GAP: f64 = 200.0;
 const FAR_OFF: f64 = 3.0;
+/// A segment `LONG` px or longer (or one on its second chance), cut into
+/// pieces of `PIECE` px (half that if shorter): the median piece's contrast on
+/// the line at least `EVEN_MIN` σ and `EVEN_SHARE` of the mean piece's.
+const PIECE: f64 = 16.0;
+const EVEN_MIN: f32 = 0.3;
+const EVEN_SHARE: f32 = 0.3;
+/// One lit only on average (a second chance, `SHORT` … `LONG` px) at most
+/// this wide (px): wider ones that pass so are galaxies and rows of stars.
+const SECOND_WIDTH: f64 = 5.0;
+/// Nor with its brightest tenth over `SECOND_PEAKS` × its dimmest fifth (at
+/// least 1 σ): a few bright stars on a line lift the average too.
+const SECOND_PEAKS: f32 = 10.0;
 /// Along the trail, this share of it brighter than both sides by 2 σ.
 const MIN_ON: f64 = 0.5;
 
@@ -128,11 +145,21 @@ pub fn find(img: &Img) -> Vec<Trail> {
     let pts = ridges(&l, &sky);
     let pieces = chains(&pts, l.w, l.h);
     let segs = join(pieces, 3.0, 1.5, GAP);
+    // A segment, or if it fails, the pieces it was joined from each on its
+    // own (one piece of a trail joined to a stray one beside its line: the
+    // line through both misses the trail).
+    let one = |(s, parts): &((Pt, Pt), Vec<(Pt, Pt)>)| -> Vec<(Pt, Pt, f64)> {
+        match check(&l, &sky, s.0, s.1) {
+            Ok(t) => vec![t],
+            Err(_) if parts.len() > 1 => parts.iter().filter_map(|&(c, d)| check(&l, &sky, c, d).ok()).collect(),
+            Err(_) => Vec::new(),
+        }
+    };
     // A faint trail shows in pieces far apart: the long pieces exactly on one
     // line as one, if it passes as a trail; otherwise each on its own.
-    let (long, short): (Vec<_>, Vec<_>) = segs.into_iter().partition(|s| seg_len(s.0, s.1) >= FAR_PIECE);
+    let (long, short): (Vec<_>, Vec<_>) = segs.into_iter().partition(|s| seg_len(s.0 .0, s.0 .1) >= FAR_PIECE);
     let mut found = Vec::new();
-    for (a, b) in join(long.clone(), FAR_DEG, FAR_OFF, FAR_GAP) {
+    for ((a, b), _) in join(long.iter().map(|s| s.0).collect(), FAR_DEG, FAR_OFF, FAR_GAP) {
         if let Ok(t) = check(&l, &sky, a, b) {
             found.push(t);
             continue;
@@ -143,9 +170,9 @@ pub fn find(img: &Img) -> Vec<Trail> {
             let t = (p[0] - a[0]) * u[0] + (p[1] - a[1]) * u[1];
             ((p[0] - a[0]) * u[1] - (p[1] - a[1]) * u[0]).abs() <= FAR_OFF + 0.5 && t >= -1.0 && t <= len + 1.0
         };
-        found.extend(long.iter().filter(|s| on_it(s.0) && on_it(s.1)).filter_map(|&(c, d)| check(&l, &sky, c, d).ok()));
+        found.extend(long.iter().filter(|s| on_it(s.0 .0) && on_it(s.0 .1)).flat_map(one));
     }
-    found.extend(short.into_iter().filter_map(|(a, b)| check(&l, &sky, a, b).ok()));
+    found.extend(short.iter().flat_map(one));
     found
         .into_iter()
         .map(|(a, b, wd)| {
@@ -370,8 +397,11 @@ fn capped(l: &Gray) -> Gray {
 
 /// Ridge pixels: the line filter on the working copy (thin trails) and on a
 /// copy 2 × smaller (wide ones), in units of the filter's own noise over the
-/// sky (the spread of one direction's raw response), thinned to the line's
-/// middle.
+/// sky, thinned to the line's middle. The noise is that of the strength
+/// itself (the best direction less the one across, which is above 0 on plain
+/// sky too), from its bulk over the sky: its median and the spread up to its
+/// 90th percentile (1.28 σ of a normal spread), so a strength of `z` is as far
+/// out of the sky's own on every photo and camera.
 fn ridges(l: &Gray, sky: &Sky) -> Vec<Ridge> {
     let (h, w) = (l.h, l.w);
     let mut best = vec![(0f32, [1f32, 0.0]); h * w];
@@ -380,11 +410,13 @@ fn ridges(l: &Gray, sky: &Sky) -> Vec<Ridge> {
         let g = blur(&capped(&lf), 0.7);
         let (r, dir, raw) = line_filter(&g);
         let (gh, gw) = (g.h, g.w);
-        let sample: Vec<f32> = (0..gh).step_by(2).flat_map(|y| (0..gw).step_by(2).map(move |x| (y, x))).filter(|&(y, x)| sky.is_sky((x * f) as f64, (y * f) as f64) && raw[y * gw + x] != 0.0).map(|(y, x)| raw[y * gw + x]).collect();
+        let mut sample: Vec<f32> = (0..gh).step_by(2).flat_map(|y| (0..gw).step_by(2).map(move |x| (y, x))).filter(|&(y, x)| sky.is_sky((x * f) as f64, (y * f) as f64) && raw[y * gw + x] != 0.0).map(|(y, x)| r[y * gw + x]).collect();
         if sample.len() < 300 {
             continue;
         }
-        let sd = 1.4826 * crate::image::median_mad(&sample).1;
+        sample.sort_by(|a, b| a.total_cmp(b));
+        let q = |p: f64| sample[((sample.len() - 1) as f64 * p) as usize];
+        let (mid, sd) = (q(0.5), (q(0.9) - q(0.5)) / 1.2816);
         if sd <= 0.0 {
             continue;
         }
@@ -394,7 +426,7 @@ fn ridges(l: &Gray, sky: &Sky) -> Vec<Ridge> {
                 continue;
             }
             let q = y * gw + x;
-            let z = r[q] / sd;
+            let z = (r[q] - mid) / sd;
             if z > best[p].0 {
                 let th = std::f32::consts::PI * dir[q] as f32 / ANGLES as f32;
                 best[p] = (z, [th.cos(), th.sin()]);
@@ -545,9 +577,12 @@ fn seg_len(a: Pt, b: Pt) -> f64 {
 
 /// Pieces on one line (within `deg`°, or 12° for a piece under 15 px, and
 /// `off` px across), at most `gap` apart, as one segment; repeated until
-/// nothing joins.
-fn join(mut v: Vec<(Pt, Pt)>, deg: f64, off: f64, gap: f64) -> Vec<(Pt, Pt)> {
+/// nothing joins. Each with the pieces it was joined from.
+fn join(v: Vec<(Pt, Pt)>, deg: f64, off: f64, gap: f64) -> Vec<((Pt, Pt), Vec<(Pt, Pt)>)> {
+    let mut parts: Vec<Vec<(Pt, Pt)>> = Vec::new();
+    let mut v = v;
     v.sort_by(|p, q| seg_len(q.0, q.1).total_cmp(&seg_len(p.0, p.1)));
+    parts.extend(v.iter().map(|&s| vec![s]));
     'again: loop {
         for i in 0..v.len() {
             for j in 0..v.len() {
@@ -580,10 +615,12 @@ fn join(mut v: Vec<(Pt, Pt)>, deg: f64, off: f64, gap: f64) -> Vec<(Pt, Pt)> {
                 let hi = ends.iter().copied().max_by(|p, q| along(*p).total_cmp(&along(*q))).unwrap();
                 v[i] = (lo, hi);
                 v.remove(j);
+                let pj = parts.remove(j);
+                parts[if j < i { i - 1 } else { i }].extend(pj);
                 continue 'again;
             }
         }
-        return v;
+        return v.into_iter().zip(parts).collect();
     }
 }
 
@@ -609,6 +646,13 @@ enum No {
 /// branches either side, not than the sky). Returns the trimmed segment
 /// (to where it shows) and its width.
 fn check(l: &Gray, sky: &Sky, a: Pt, b: Pt) -> Result<(Pt, Pt, f64), No> {
+    // One of middle length that fails px by px (a faint trail, an aircraft's
+    // dashes) gets a second chance lit on average as a long one, if it is
+    // then as thin and even as a trail.
+    check_as(l, sky, a, b, false).or_else(|e| if (SHORT..LONG as f64).contains(&seg_len(a, b)) { check_as(l, sky, a, b, true).map_err(|_| e) } else { Err(e) })
+}
+
+fn check_as(l: &Gray, sky: &Sky, a: Pt, b: Pt, second: bool) -> Result<(Pt, Pt, f64), No> {
     let len = seg_len(a, b);
     if len < MIN_LEN {
         return Err(No::Short(len));
@@ -616,11 +660,60 @@ fn check(l: &Gray, sky: &Sky, a: Pt, b: Pt) -> Result<(Pt, Pt, f64), No> {
     let t = Trail { a, b, width: 0.0, on: true, manual: false };
     let (u, n) = t.frame();
     let px = |x: f64, y: f64| -> Option<f32> { (x >= 0.0 && y >= 0.0 && (x as usize) < l.w && (y as usize) < l.h).then(|| l.at(y as usize, x as usize)) };
+    // Where it runs by the ground or a tree (below the horizon, or 3 of the
+    // 13 px across it far below the sky: one may be a dark pixel or the dip
+    // of a gradient) at an end, it is cut off there: a trail running down to
+    // the treeline is a trail above it (if that is most of it: the sky's mask
+    // is coarse, a bit of a tree's edge above it is no trail). One crossing a
+    // tree is checked whole (below: little dark near it).
+    {
+        let m = len.floor() as usize;
+        // Per px along: below the horizon (as many as can be) or how many of
+        // the 13 px across are far below the sky.
+        let dark: Vec<usize> = (0..=m)
+            .map(|i| {
+                let (x, y) = (a[0] + i as f64 * u[0], a[1] + i as f64 * u[1]);
+                if !sky.is_sky(x, y) {
+                    return usize::MAX;
+                }
+                let (lev, sn) = sky.at(x, y);
+                let sn = sky.noise.min(sn);
+                (-6i64..=6).filter(|&d| px(x + d as f64 * n[0], y + d as f64 * n[1]).is_some_and(|v| v < lev - 5.0 * sn)).count()
+            })
+            .collect();
+        let clear: Vec<bool> = dark.iter().map(|&d| d < 3).collect();
+        let (Some(c0), Some(c1)) = (clear.iter().position(|&c| c), clear.iter().rposition(|&c| c)) else {
+            return Err(No::Ground(0.0));
+        };
+        if c0 > 0 || c1 < m {
+            // Mostly by them, or still by them where it is cut to (the fine
+            // twigs of a crown the sky's mask takes for sky): a tree's edge or
+            // a twig, not a trail.
+            // A short piece left by a tree is more likely a lit twig or a
+            // trunk's edge.
+            if ((c1 - c0) as f64) < 0.5 * m as f64 || ((c1 - c0) as f64) < SHORT {
+                return Err(No::Ground((c1 - c0) as f64 / m as f64));
+            }
+            // (At its ends, by where it was cut: a tree it passes over in
+            // the middle is for the dark test below.)
+            let e = ((c1 - c0) / 4).max(3);
+            let ends: Vec<usize> = dark[c0..=c1].iter().take(e).chain(dark[c0..=c1].iter().rev().take(e)).copied().collect();
+            let near = ends.iter().filter(|&&d| d > 0).count() as f64 / ends.len() as f64;
+            if near > 0.05 {
+                return Err(No::Dark(near));
+            }
+            let (i0, i1) = (c0 as f64, c1 as f64);
+            return check_as(l, sky, [a[0] + i0 * u[0], a[1] + i0 * u[1]], [a[0] + i1 * u[0], a[1] + i1 * u[1]], second);
+        }
+    }
     let wd = width(l, a, u, n, len);
     let side = wd / 2.0 + 3.0;
     let m = len.floor() as usize;
     let (mut on, mut sky_n, mut both) = (vec![false; m + 1], 0usize, 0usize);
     let mut contr = vec![0f32; m + 1];
+    // The contrast on the line itself (the mean of the 3 px across, not the
+    // brightest: that is above the sides on plain sky too).
+    let mut flat = vec![f32::NAN; m + 1];
     let mut sides: Vec<f32> = Vec::with_capacity(m + 1);
     let mut above = vec![f32::NAN; m + 1];
     for i in 0..=m {
@@ -628,7 +721,8 @@ fn check(l: &Gray, sky: &Sky, a: Pt, b: Pt) -> Result<(Pt, Pt, f64), No> {
         if sky.is_sky(x, y) {
             sky_n += 1;
         }
-        let c = [-1.0, 0.0, 1.0].iter().filter_map(|&d| px(x + d * n[0], y + d * n[1])).fold(f32::MIN, f32::max);
+        let across: Vec<f32> = [-1.0, 0.0, 1.0].iter().filter_map(|&d| px(x + d * n[0], y + d * n[1])).collect();
+        let c = across.iter().copied().fold(f32::MIN, f32::max);
         // Each side: the median of 3 px (out from `side`), so a star beside
         // it does not count.
         let side_at = |sg: f64| -> Option<f32> {
@@ -644,6 +738,7 @@ fn check(l: &Gray, sky: &Sky, a: Pt, b: Pt) -> Result<(Pt, Pt, f64), No> {
         let (lev, sn) = sky.at(x, y);
         on[i] = c > s + 2.0 * sn;
         contr[i] = (c - s) / sn;
+        flat[i] = (across.iter().sum::<f32>() / across.len().max(1) as f32 - s) / sn;
         sides.push(s);
         above[i] = (c - lev) / sky.noise.min(sn);
         // The other side like the brighter one (not the ground under the glow over
@@ -652,13 +747,16 @@ fn check(l: &Gray, sky: &Sky, a: Pt, b: Pt) -> Result<(Pt, Pt, f64), No> {
             both += 1;
         }
     }
-    // A long one: lit where it is on average over a few px (a faint trail
-    // dips into the noise here and there).
-    if m + 1 >= LONG {
+    // Lit where it stands out by 2 σ; a long one where it does on average
+    // over a few px (a faint trail dips into the noise here and there).
+    let smooth = |on: &mut [bool]| {
         for i in 0..=m {
             let w = &contr[i.saturating_sub(3)..=(i + 3).min(m)];
             on[i] = w.iter().sum::<f32>() / w.len() as f32 > LONG_ON;
         }
+    };
+    if m + 1 >= LONG {
+        smooth(&mut on);
     }
     let n_all = (m + 1) as f64;
     let in_sky = sky_n as f64 / n_all;
@@ -668,17 +766,24 @@ fn check(l: &Gray, sky: &Sky, a: Pt, b: Pt) -> Result<(Pt, Pt, f64), No> {
     // Between where it first and last shows (the filter reaches a little
     // past a trail's ends), on most of it; a short one evenly (two stars
     // close together dip between).
-    let (Some(i0), Some(i1)) = (on.iter().position(|&o| o), on.iter().rposition(|&o| o)) else {
-        return Err(No::NotBrighter(0.0));
+    let lit = |on: &[bool]| -> Result<(usize, usize, f64, f64), No> {
+        let (Some(i0), Some(i1)) = (on.iter().position(|&o| o), on.iter().rposition(|&o| o)) else {
+            return Err(No::NotBrighter(0.0));
+        };
+        let span = (i1 - i0) as f64;
+        if span < MIN_SPAN {
+            return Err(No::Short(span));
+        }
+        let share = on[i0..=i1].iter().filter(|&&o| o).count() as f64 / (span + 1.0);
+        if share < if span < SHORT { 0.75 } else { MIN_ON } {
+            return Err(No::NotBrighter(share));
+        }
+        Ok((i0, i1, span, share))
     };
-    let span = (i1 - i0) as f64;
-    if span < MIN_SPAN {
-        return Err(No::Short(span));
+    if second {
+        smooth(&mut on);
     }
-    let share = on[i0..=i1].iter().filter(|&&o| o).count() as f64 / (span + 1.0);
-    if share < if span < SHORT { 0.75 } else { MIN_ON } {
-        return Err(No::NotBrighter(share));
-    }
+    let (i0, i1, span, share) = lit(&on)?;
     if (both as f64) < 0.6 * n_all {
         return Err(No::NoSkyBeside(both as f64 / n_all));
     }
@@ -721,17 +826,41 @@ fn check(l: &Gray, sky: &Sky, a: Pt, b: Pt) -> Result<(Pt, Pt, f64), No> {
     // How it stands out along it (σ): the dimmest fifth and the brightest
     // tenth. A short one evenly and clearly (a few stars in a row are bright
     // at the stars and dim between); none wider than a trail.
-    let mut cs: Vec<f32> = contr[i0..=i1].to_vec();
+    // (A short one inside its ends: any trail fades over its end px, a few
+    // stars in a row dip between them.)
+    let cut = if span < SHORT { 1 } else { 0 };
+    let mut cs: Vec<f32> = contr[i0 + cut..=i1 - cut].to_vec();
     cs.sort_by(|a, b| a.total_cmp(b));
     let q = |f: f64| cs[((cs.len() - 1) as f64 * f).round() as usize];
     let (p20, p90) = (q(0.2), q(0.9));
     let peaks = if span < VERY_SHORT { VERY_SHORT_PEAKS } else { SHORT_PEAKS };
     if wd > MAX_WIDTH
+        || (second && (wd > SECOND_WIDTH || p90 > SECOND_PEAKS * p20.max(1.0)))
         || (wd >= WIDE && share < WIDE_ON)
-        || (span < SHORT && (p20 < SHORT_DIM || p90 > peaks * p20))
+        || (span < SHORT && (p20 < if wd <= 1.0 { THIN_DIM } else { SHORT_DIM } || p90 > peaks * p20))
         || (span < LONG as f64 && p20 < MID_DIM)
     {
         return Err(No::Uneven(p20, p90, wd));
+    }
+    // A long one evenly too: in pieces of `PIECE` px (an aircraft's dashes
+    // and gaps fit in one), most pieces stand out on the line itself. Stars
+    // in a row (the Milky Way is full of them) light a few pieces, and the
+    // brightest of 3 px across lights all of them.
+    if span >= LONG as f64 || second {
+        let piece = if span < LONG as f64 { PIECE / 2.0 } else { PIECE };
+        let k = ((span / piece).floor() as usize).max(3);
+        let mut pieces: Vec<f32> = (0..k)
+            .map(|j| {
+                let (p0, p1) = (i0 + j * (i1 - i0 + 1) / k, i0 + (j + 1) * (i1 - i0 + 1) / k);
+                let v: Vec<f32> = flat[p0..p1].iter().copied().filter(|v| v.is_finite()).collect();
+                if v.is_empty() { 0.0 } else { v.iter().sum::<f32>() / v.len() as f32 }
+            })
+            .collect();
+        let mean = pieces.iter().sum::<f32>() / k as f32;
+        let med = crate::image::median(&mut pieces);
+        if med < EVEN_MIN || med < EVEN_SHARE * mean {
+            return Err(No::Uneven(med, mean, wd));
+        }
     }
     // Trimmed to the first and last px where it shows.
     let (i0, i1) = (i0 as f64, i1 as f64);
