@@ -1578,6 +1578,8 @@ reads a preset file. The timelapse's format follows the output name (`.mp4`,
 
 More `finish` options: `--texture`, `--clarity` and `--dehaze` (−1 … 1), `--temperature` (−100 … 100, or kelvin such as `3200K`) and `--tint` (−100 … 100), `--sharpen` (0 … 5) with `--sharpen-radius`, `--bg-rbf` (the RBF model for `--bgx`), and `--fisheye` for fisheye mode: without a value the image circle is found in the image, or give it as `CX,CY,R` (fractions of the width); `--fisheye-black` makes the outside black. For stacking, `--bg-fisheye` measures the background inside the image circle only.
 
+**Cleaning a timelapse with its neighbouring frames** (command line only, not in the Timelapse tab yet): `--hot-pixels` takes out hot pixels (bright dots at the same place in every frame); `--remove-trails` takes the trails of planes, satellites and meteors out of the sky; `--sky-frames N` averages the sky over N frames aligned on the stars (3, 5, 7 or 9: less star flicker and sky noise), `--foreground-frames N` the foreground over N frames (less noise). `--sky-mask FILE` gives the sky for these (white = sky, black = foreground, grey = a mix; any size); without it the sky is found by itself.
+
 **Less memory:** a server, a shared PC or a container may give the program
 less memory than the machine has. Container limits (Linux cgroups) are
 followed by themselves; `PANOSTITCH_MAX_MEMORY=6` keeps the program to 6 GB

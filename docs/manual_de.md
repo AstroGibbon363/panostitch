@@ -1683,6 +1683,8 @@ Vorgabedatei. Das Format des Zeitraffers folgt dem Ausgabenamen (`.mp4`,
 
 Weitere Optionen von `finish`: `--texture`, `--clarity` und `--dehaze` (−1 … 1), `--temperature` (−100 … 100, oder in Kelvin wie `3200K`) und `--tint` (−100 … 100), `--sharpen` (0 … 5) mit `--sharpen-radius`, `--bg-rbf` (das RBF-Modell für `--bgx`) und `--fisheye` für den Fisheye-Modus: ohne Wert wird der Bildkreis im Bild gefunden, oder man gibt ihn als `CX,CY,R` an (Anteile der Breite); `--fisheye-black` macht das Außen schwarz. Beim Stacken misst `--bg-fisheye` den Hintergrund nur im Bildkreis.
 
+**Einen Zeitraffer mit seinen Nachbarbildern säubern** (nur auf der Kommandozeile, noch nicht im Tab Timelapse): `--hot-pixels` entfernt Hotpixel (helle Punkte an derselben Stelle in jedem Bild); `--remove-trails` entfernt die Spuren von Flugzeugen, Satelliten und Meteoren aus dem Himmel; `--sky-frames N` mittelt den Himmel über N an den Sternen ausgerichtete Bilder (3, 5, 7 oder 9: weniger Sternflackern und Himmelsrauschen), `--foreground-frames N` den Vordergrund über N Bilder (weniger Rauschen). `--sky-mask DATEI` gibt dafür den Himmel vor (weiß = Himmel, schwarz = Vordergrund, grau = gemischt; beliebige Größe); ohne sie wird der Himmel selbst gefunden.
+
 **Weniger Speicher:** Ein Server, ein geteilter Rechner oder ein Container
 kann dem Programm weniger Speicher geben, als die Maschine hat.
 Container-Grenzen (Linux-cgroups) werden von selbst beachtet;

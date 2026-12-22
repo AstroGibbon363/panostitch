@@ -1571,6 +1571,8 @@ potřebují ffmpeg.
 
 Další volby `finish`: `--texture`, `--clarity` a `--dehaze` (−1 … 1), `--temperature` (−100 … 100, nebo v kelvinech, např. `3200K`) a `--tint` (−100 … 100), `--sharpen` (0 … 5) s `--sharpen-radius`, `--bg-rbf` (model RBF pro `--bgx`) a `--fisheye` pro režim fisheye: bez hodnoty se obrazový kruh najde ve snímku, nebo ho zadejte jako `CX,CY,R` (zlomky šířky); `--fisheye-black` udělá okolí černým. Při skládání `--bg-fisheye` měří pozadí jen uvnitř obrazového kruhu.
 
+**Vyčištění timelapse pomocí sousedních snímků** (jen na příkazové řádce, na kartě Timelapse zatím není): `--hot-pixels` odstraní horké pixely (světlé body na stejném místě v každém snímku); `--remove-trails` odstraní z oblohy stopy letadel, satelitů a meteorů; `--sky-frames N` zprůměruje oblohu přes N snímků zarovnaných na hvězdy (3, 5, 7 nebo 9: méně blikání hvězd a šumu oblohy), `--foreground-frames N` popředí přes N snímků (méně šumu). `--sky-mask SOUBOR` k tomu určí oblohu (bílá = obloha, černá = popředí, šedá = směs; libovolná velikost); bez ní se obloha najde sama.
+
 **Méně paměti:** server, sdílený počítač nebo kontejner může programu dát
 méně paměti, než stroj má. Limity kontejnerů (cgroups na Linuxu) se dodrží
 samy; `PANOSTITCH_MAX_MEMORY=6` omezí program na 6 GB na každém systému

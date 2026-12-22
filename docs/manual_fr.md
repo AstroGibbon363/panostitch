@@ -1698,6 +1698,8 @@ numérotées) ; MP4 et WebM demandent ffmpeg.
 
 Autres options de `finish` : `--texture`, `--clarity` et `--dehaze` (−1 … 1), `--temperature` (−100 … 100, ou en kelvins comme `3200K`) et `--tint` (−100 … 100), `--sharpen` (0 … 5) avec `--sharpen-radius`, `--bg-rbf` (le modèle RBF pour `--bgx`), et `--fisheye` pour le mode fisheye : sans valeur, le cercle image est trouvé dans l'image, ou donnez-le sous la forme `CX,CY,R` (fractions de la largeur) ; `--fisheye-black` rend l'extérieur noir. Pour l'empilement, `--bg-fisheye` mesure le fond seulement dans le cercle image.
 
+**Nettoyer un timelapse avec ses images voisines** (en ligne de commande seulement, pas encore dans l'onglet Timelapse) : `--hot-pixels` retire les pixels chauds (points brillants au même endroit dans chaque image) ; `--remove-trails` retire du ciel les traînées d'avions, de satellites et de météores ; `--sky-frames N` moyenne le ciel sur N images alignées sur les étoiles (3, 5, 7 ou 9 : moins de scintillement des étoiles et de bruit du ciel), `--foreground-frames N` le premier plan sur N images (moins de bruit). `--sky-mask FICHIER` donne le ciel pour cela (blanc = ciel, noir = premier plan, gris = mélange ; toute taille) ; sans lui, le ciel est trouvé automatiquement.
+
 **Moins de mémoire :** un serveur, un ordinateur partagé ou un conteneur
 peuvent donner au programme moins de mémoire que la machine n'en a. Les
 limites des conteneurs (cgroups de Linux) sont respectées d'elles-mêmes ;

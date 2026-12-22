@@ -11,9 +11,11 @@ A desktop program for landscape and night-sky photography, in four tabs:
 
 - **Panorama stitcher:** joins overlapping photos (JPEG, TIFF, PNG, camera RAW,
   FITS, XISF) into a panorama or mosaic, from day landscapes to Milky Way
-  panoramas up to the zenith.
+  panoramas up to the zenith, with the sky frames plate solved on a star
+  catalogue, a sky grid, and satellite and aircraft trails taken out.
 - **Star stacking:** stacks star images (aligned stars or star trails) with
-  calibration frames and the sky and the landscape handled apart.
+  calibration frames and the sky and the landscape handled apart; filters and
+  narrowband from mono cameras are combined into colour.
 - **Post-processing:** crop, stretch, white balance, curves, colour and noise
   for a panorama, a stack or any photo.
 - **Timelapse:** a video from a series of frames, with deflicker and a gentle

@@ -1661,6 +1661,8 @@ numeradas); MP4 y WebM necesitan ffmpeg.
 
 Más opciones de `finish`: `--texture`, `--clarity` y `--dehaze` (−1 … 1), `--temperature` (−100 … 100, o en kelvin como `3200K`) y `--tint` (−100 … 100), `--sharpen` (0 … 5) con `--sharpen-radius`, `--bg-rbf` (el modelo RBF para `--bgx`), y `--fisheye` para el modo ojo de pez: sin valor, el círculo de imagen se busca en la imagen, o se da como `CX,CY,R` (fracciones del ancho); `--fisheye-black` pone el exterior en negro. Al apilar, `--bg-fisheye` mide el fondo solo dentro del círculo de imagen.
 
+**Limpiar un timelapse con sus fotogramas vecinos** (solo en la línea de órdenes, todavía no en la pestaña Timelapse): `--hot-pixels` quita los píxeles calientes (puntos brillantes en el mismo sitio en cada fotograma); `--remove-trails` quita del cielo los trazos de aviones, satélites y meteoros; `--sky-frames N` promedia el cielo sobre N fotogramas alineados con las estrellas (3, 5, 7 o 9: menos parpadeo de estrellas y ruido del cielo), `--foreground-frames N` el primer plano sobre N fotogramas (menos ruido). `--sky-mask ARCHIVO` indica el cielo para ello (blanco = cielo, negro = primer plano, gris = mezcla; cualquier tamaño); sin ella, el cielo se encuentra solo.
+
 **Menos memoria:** un servidor, un ordenador compartido o un contenedor
 pueden dar al programa menos memoria de la que tiene la máquina. Los límites
 de los contenedores (cgroups de Linux) se respetan solos;

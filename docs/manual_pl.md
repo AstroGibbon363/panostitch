@@ -1620,6 +1620,8 @@ wymagają ffmpeg.
 
 Więcej opcji `finish`: `--texture`, `--clarity` i `--dehaze` (−1 … 1), `--temperature` (−100 … 100 lub w kelwinach, np. `3200K`) i `--tint` (−100 … 100), `--sharpen` (0 … 5) z `--sharpen-radius`, `--bg-rbf` (model RBF dla `--bgx`) oraz `--fisheye` dla trybu rybiego oka: bez wartości koło obrazu jest znajdowane na obrazie, albo podaj je jako `CX,CY,R` (ułamki szerokości); `--fisheye-black` zaczernia otoczenie. Przy stackowaniu `--bg-fisheye` mierzy tło tylko wewnątrz koła obrazu.
 
+**Czyszczenie timelapse’u sąsiednimi klatkami** (tylko w wierszu poleceń, jeszcze nie w karcie Timelapse): `--hot-pixels` usuwa gorące piksele (jasne punkty w tym samym miejscu każdej klatki); `--remove-trails` usuwa z nieba ślady samolotów, satelitów i meteorów; `--sky-frames N` uśrednia niebo z N klatek wyrównanych do gwiazd (3, 5, 7 lub 9: mniej migotania gwiazd i szumu nieba), `--foreground-frames N` pierwszy plan z N klatek (mniej szumu). `--sky-mask PLIK` wskazuje do tego niebo (biały = niebo, czarny = pierwszy plan, szary = mieszanina; dowolny rozmiar); bez niej niebo jest wykrywane samo.
+
 **Mniej pamięci:** serwer, współdzielony komputer albo kontener mogą dać
 programowi mniej pamięci, niż ma maszyna. Limity kontenerów (cgroups
 w Linuksie) są przestrzegane same; `PANOSTITCH_MAX_MEMORY=6` ogranicza
