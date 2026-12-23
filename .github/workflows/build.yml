@@ -6,7 +6,9 @@
 # updates the "nightly" pre-release: the newest build, one zip per system.
 # macOS has its own job: GitHub's Mac machines can keep a job waiting for a
 # long time, so the release is published without waiting for it and the macOS
-# zip is added to it once it is built (release-macos).
+# zip is added to it once it is built (release-macos). If the Mac build of a
+# release failed, run this workflow by hand on the development branch with
+# "tag" set to the release's tag: it builds that tag on a Mac and adds the zip.
 name: build
 
 on:
@@ -15,6 +17,11 @@ on:
     tags: ["v*"]
   pull_request:
   workflow_dispatch:
+    inputs:
+      tag:
+        description: "Build this release tag on macOS and add the zip to its release (e.g. v0.5.0-beta1)"
+        required: false
+        default: ""
 
 permissions:
   contents: write
@@ -99,13 +106,20 @@ jobs:
             --title "PanoStitch $GITHUB_REF_NAME" --notes-file notes.md $extra
 
   macos:
-    runs-on: macos-latest
+    # The Intel Mac machines: the Apple Silicon ones (macos-latest) kept jobs
+    # waiting until they were cancelled (Dec 2026). Both kinds of Mac are built
+    # as cross targets, so this works on either kind of machine.
+    runs-on: macos-15-intel
     timeout-minutes: 120
+    env:
+      TAG: ${{ inputs.tag || github.ref_name }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
 
       - name: Rust
-        run: rustup update stable && rustup default stable && rustup target add x86_64-apple-darwin
+        run: rustup update stable && rustup default stable && rustup target add x86_64-apple-darwin aarch64-apple-darwin
 
       - uses: Swatinem/rust-cache@v2
 
@@ -114,20 +128,20 @@ jobs:
 
       - name: Build for Apple Silicon and Intel
         run: |
-          cargo build --release --bins
+          cargo build --release --bins --target aarch64-apple-darwin
           cargo build --release --bins --target x86_64-apple-darwin
 
       - name: Package
         run: |
           version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n 1)
-          dir=panostitch-${GITHUB_REF_NAME//\//-}-macos
+          dir=panostitch-${TAG//\//-}-macos
           app="$dir/PanoStitch.app"
           mkdir -p "$app/Contents/MacOS" "$dir/docs"
           # One program for both kinds of Mac
-          lipo -create target/release/panostitch target/x86_64-apple-darwin/release/panostitch \
+          lipo -create target/aarch64-apple-darwin/release/panostitch target/x86_64-apple-darwin/release/panostitch \
             -output "$app/Contents/MacOS/panostitch"
           for b in panostack panocli; do
-            lipo -create target/release/$b target/x86_64-apple-darwin/release/$b -output "$dir/$b"
+            lipo -create target/aarch64-apple-darwin/release/$b target/x86_64-apple-darwin/release/$b -output "$dir/$b"
           done
           cat > "$app/Contents/Info.plist" <<PLIST
           <?xml version="1.0" encoding="UTF-8"?>
@@ -171,7 +185,10 @@ jobs:
           path: ${{ env.PKG }}
 
   release-macos:
-    if: startsWith(github.ref, 'refs/tags/v')
+    # After a tag's release, or for a tag given by hand (the release exists).
+    if: >-
+      always() && needs.macos.result == 'success' &&
+      ((startsWith(github.ref, 'refs/tags/v') && needs.release.result == 'success') || inputs.tag != '')
     needs: [release, macos]
     runs-on: ubuntu-latest
     steps:
@@ -182,7 +199,8 @@ jobs:
       - name: Add the macOS zip to the release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload "$GITHUB_REF_NAME" dist/*.zip --repo "$GITHUB_REPOSITORY" --clobber
+          TAG: ${{ inputs.tag || github.ref_name }}
+        run: gh release upload "$TAG" dist/*.zip --repo "$GITHUB_REPOSITORY" --clobber
 
   nightly:
     # The development branch; change it when the next one starts.
