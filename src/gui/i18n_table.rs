@@ -1598,4 +1598,5 @@ pub const T: &[(&str, &str, &str)] = &[
     ("▶ Play", "▶ Přehrát", "▶ Abspielen"),
     ("⇤ Start here and End here ⇥ cut off the ends (e.g. you at the camera); Leave out takes out single frames.", "⇤ Začátek zde a Konec zde ⇥ odříznou konce (např. vás u fotoaparátu); Vynechat vyřadí jednotlivé snímky.", "⇤ Hier Anfang und Hier Ende ⇥ schneiden die Enden ab (z. B. Sie an der Kamera); Auslassen nimmt einzelne Bilder heraus."),
     ("▶ Play under the picture plays the video as it will be.", "▶ Přehrát pod obrázkem přehraje video tak, jak bude vypadat.", "▶ Abspielen unter dem Bild spielt das Video ab, wie es werden wird."),
+    ("Made by {}", "Autor: {}", "Von {}"),
 ];

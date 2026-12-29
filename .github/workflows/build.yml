@@ -73,7 +73,7 @@ jobs:
           if [ "$RUNNER_OS" = "Linux" ]; then
             # The menu entry and its icon (how to install them: README)
             cp packaging/panostitch.desktop "$dir/"
-            cp assets/logo/logo.png "$dir/panostitch.png"
+            cp assets/logo/icon.png "$dir/panostitch.png"
           fi
           if [ "$RUNNER_OS" = "Windows" ]; then 7z a "$dir.zip" "$dir" > /dev/null; else zip -qr "$dir.zip" "$dir"; fi
           echo "PKG=$dir.zip" >> "$GITHUB_ENV"

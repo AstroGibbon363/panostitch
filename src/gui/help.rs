@@ -7,6 +7,9 @@ use super::i18n::{tr, Lang};
 use egui::text::LayoutJob;
 use egui::{Color32, FontId, RichText, TextFormat};
 
+/// The program's website.
+pub const SITE: &str = "https://astrogibbon.github.io";
+
 fn manual(l: Lang) -> &'static str {
     match l {
         Lang::En => include_str!("../../docs/manual_en.md"),
@@ -271,7 +274,11 @@ impl Help {
         ui.horizontal_top(|ui| {
             ui.vertical(|ui| {
                 ui.set_width(250.0);
-                egui::ScrollArea::vertical().id_salt("help_toc").max_height(avail).auto_shrink([false, false]).show(ui, |ui| self.toc(ui, text));
+                egui::ScrollArea::vertical().id_salt("help_toc").max_height((avail - 74.0).max(60.0)).auto_shrink([false, false]).show(ui, |ui| self.toc(ui, text));
+                ui.separator();
+                if super::logo::author(ui) {
+                    open_url(SITE);
+                }
             });
             ui.separator();
             ui.vertical(|ui| {

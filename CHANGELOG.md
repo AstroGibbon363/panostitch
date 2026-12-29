@@ -14,7 +14,7 @@ What has changed since v0.5.0-beta1.
 - **Fixes:** an earlier `timelapse.mp4` in the folder is no longer the suggested output, so it is not replaced by accident; a mask not painted yet no longer tints the whole frame as foreground; long lists of frames scroll smoothly; `panocli timelapse --zoom` and `--pan` moved the camera 100 times less than asked, so not at all to the eye (now in percent, as in the tab; `0.1` still means 10 %).
 
 ### The logo
-- **PanoStitch has a logo:** a gibbon at a telescope. It shows with the name and the version in every tab while no picture is open, and it is the icon of the window, the Windows programs and the macOS app. The Linux zip has a menu entry with it (how to install it: README).
+- **PanoStitch has a logo:** two overlapping photos of one landscape, stars over the mountains and a sunset. It shows with the name and the version in every tab while no picture is open, and it is the icon of the window, the Windows programs and the macOS app. The Linux zip has a menu entry with it (how to install it: README). The author's own logo, the gibbon, is in the Help under the contents.
 
 ## v0.5.0-beta1
 

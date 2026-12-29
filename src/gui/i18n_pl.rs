@@ -1598,4 +1598,5 @@ pub const T: &[(&str, &str)] = &[
     ("▶ Play", "▶ Odtwórz"),
     ("⇤ Start here and End here ⇥ cut off the ends (e.g. you at the camera); Leave out takes out single frames.", "⇤ Początek tutaj i Koniec tutaj ⇥ odcinają końce (np. Ciebie przy aparacie); Pomiń usuwa pojedyncze klatki."),
     ("▶ Play under the picture plays the video as it will be.", "▶ Odtwórz pod obrazem odtwarza film tak, jak będzie wyglądał."),
+    ("Made by {}", "Autor: {}"),
 ];
