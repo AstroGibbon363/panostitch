@@ -11,8 +11,10 @@ mod i18n_es;
 mod i18n_fr;
 mod i18n_pl;
 mod i18n_table;
+pub mod logo;
 pub mod mask;
 pub mod notes;
+pub mod playback;
 pub mod stack;
 pub mod stitch;
 pub mod timelapse;
@@ -1560,8 +1562,13 @@ pub fn fatal_message(text: &str) {
 /// Open the window with `paths` loaded into the stitcher.
 pub fn run(paths: Vec<String>) -> eframe::Result {
     install_crash_log();
+    // app_id: the desktop entry (packaging/panostitch.desktop) with the icon, on Wayland.
+    let mut viewport = egui::ViewportBuilder::default().with_inner_size([1700.0, 1000.0]).with_title(logo::name_version()).with_app_id("panostitch");
+    if let Some(i) = logo::icon() {
+        viewport = viewport.with_icon(i);
+    }
     let opts = eframe::NativeOptions {
-        viewport: egui::ViewportBuilder::default().with_inner_size([1700.0, 1000.0]).with_title(concat!("PanoStitch ", env!("CARGO_PKG_VERSION"))),
+        viewport,
         ..Default::default()
     };
     eframe::run_native("PanoStitch", opts, Box::new(move |cc| Ok(Box::new(App::new(cc, paths)))))

@@ -420,3 +420,88 @@ fn clean_up_with_neighbouring_frames() {
     let keep = cleaned(&frames, dir.path(), "keep", Temporal { sky_frames: 5, ..Temporal::default() });
     assert!(on_trail(&keep[5]) > 0.45, "the trail was removed: {}", on_trail(&keep[5]));
 }
+
+// --------------------------------------------------------------------------
+// Frames left out, the clean-up on one frame, playback
+// --------------------------------------------------------------------------
+
+/// Frames left out are not in the video, even when they could not be read or
+/// have another size; a project keeps which ones.
+#[test]
+fn frames_left_out() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut fr = frames(dir.path(), 6);
+    let odd = dir.path().join("f002b.png").to_string_lossy().to_string();
+    io::save_image(&odd, &Img::filled(50, 50, [0.5; 3]), 95).unwrap();
+    fr.push(odd.clone());
+    fr.sort();
+    let s = Settings {
+        skip: [fr[0].clone(), odd.clone(), fr[6].clone()].into_iter().collect(),
+        frames: fr.clone(),
+        format: Format::Sequence,
+        resolution: Resolution::Frames,
+        aspect: Aspect::Frame,
+        deflicker: Deflicker::Off,
+        out: dir.path().join("v.png").to_string_lossy().to_string(),
+        ..Settings::default()
+    };
+    assert_eq!(s.used_frames().len(), 4);
+    let d = tl::make(&s, &no_progress).unwrap();
+    assert_eq!((d.frames, d.files), (4, 4));
+    // The first picture is frame 1 (its "star" at x = 24), the last frame 4.
+    let first = io::load_any(&dir.path().join("v_0001.png").to_string_lossy(), &Default::default()).unwrap();
+    assert!(first.at(30, 24)[0] > 0.95 && first.at(30, 20)[0] < 0.5);
+    let last = io::load_any(&dir.path().join("v_0004.png").to_string_lossy(), &Default::default()).unwrap();
+    assert!(last.at(30, 36)[0] > 0.95);
+
+    let p = tl::save_project(&dir.path().join("cut").to_string_lossy(), &s, &Default::default()).unwrap();
+    let o = tl::open_project(&p).unwrap().settings;
+    assert_eq!((o.frames, o.skip), (s.frames.clone(), s.skip.clone()));
+
+    let none = Settings { skip: fr.iter().cloned().collect(), ..s };
+    assert!(tl::make(&none, &no_progress).unwrap_err().contains("left out"));
+}
+
+/// The clean-up tried on one frame is what the video gets.
+#[test]
+fn clean_up_on_one_frame() {
+    let dir = tempfile::tempdir().unwrap();
+    let frames = night_frames(dir.path(), 11);
+    let t = tl::temporal::Temporal { hot_pixels: true, trails: true, sky_frames: 3, ground_frames: 3 };
+    let video = cleaned(&frames, dir.path(), "all", t);
+    let mask = panostitch::finish::Mask::from_fn(H / 4, W / 4, |y, _| if y < HORIZON / 4 { 1.0 } else { 0.0 });
+    let s = Settings { frames: frames.clone(), temporal: t, local: panostitch::finish::Local { mask, ..Default::default() }, ..Settings::default() };
+    let (one, hot) = tl::clean_frame(&s, &frames[5]).unwrap();
+    assert_eq!(hot, 2, "hot pixels");
+    let worst = one.px.iter().zip(&video[5].px).map(|(a, b)| (a[0] - b[0]).abs()).fold(0.0f32, f32::max);
+    assert!(worst < 0.002, "differs from the video by {worst}");
+    assert!(tl::clean_frame(&s, "nowhere.tif").is_err());
+}
+
+/// Playback in the window shows what the video will: the same cut, camera
+/// move, deflicker and look, on frames small enough to be kept whole.
+#[test]
+fn playback_is_the_video() {
+    use tl::proxy::{levels_key, measure_all, Playback, Proxy};
+    let dir = tempfile::tempdir().unwrap();
+    let fr = frames(dir.path(), 8);
+    let mut s = Settings { frames: fr.clone(), zoom: 10.0, pan: 5.0, aspect: Aspect::Wide, resolution: Resolution::Frames, format: Format::Sequence, out: dir.path().join("v.tif").to_string_lossy().to_string(), ..Settings::default() };
+    s.look.exposure = 0.4;
+    let d = tl::make(&s, &no_progress).unwrap();
+    let copies: Vec<std::sync::Arc<Proxy>> = fr.iter().map(|f| std::sync::Arc::new(Proxy::load(f, s.decoder, 800).unwrap())).collect();
+    let lv = measure_all(&copies, levels_key(&s));
+    let p = Playback::new(&s, &copies[0], Some(&lv));
+    assert!(p.deflickered());
+    for i in [0, 3, 7] {
+        let made = io::load_any(&dir.path().join(format!("v_{:04}.tif", i + 1)).to_string_lossy(), &Default::default()).unwrap();
+        let shown = p.frame(i, &copies[i]);
+        assert_eq!((shown.w, shown.h), (d.w, d.h));
+        let worst = made.px.iter().zip(&shown.px).map(|(a, b)| (a[1] - b[1]).abs()).fold(0.0f32, f32::max);
+        assert!(worst < 0.003, "frame {i} differs by {worst}");
+    }
+    // Without the levels of every frame there is no deflicker yet.
+    assert!(!Playback::new(&s, &copies[0], None).deflickered());
+    // Long sequences get smaller copies.
+    assert_eq!(tl::proxy::edge(100, 1.5e9), 800);
+    assert!(tl::proxy::edge(3000, 1.5e9) < 400 && tl::proxy::edge(1_000_000, 1.5e9) == 320);
+}

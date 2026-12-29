@@ -1,5 +1,21 @@
 # Changes
 
+## v0.5.0 (in development)
+
+What has changed since v0.5.0-beta1.
+
+### Timelapse: play it before you make it
+- **Video preview** (next to **Frame**, above the picture): the video as it will be, with its shape, camera move, deflicker and look, played at its real speed with **▶ Play** or Space. The frames are read once first, small, in the background (300 RAW frames of 24 MP: about 45 seconds); after that every change shows at once. Before, the only way to see the deflicker was to make the whole video.
+- **Cut off the ends, leave frames out:** a strip under the picture shows every frame, with **⇤ Start here**, **End here ⇥**, **Leave out** and **Use all**, for the frames with you at the camera or a lamp in view. The files are not touched and projects keep the choice. `panocli timelapse --skip-first N --skip-last N`.
+- **The strip draws the brightness** of the frames as shot and after the deflicker, so you can see what it evens out.
+- **Clean-up in the tab** (it was command line only): take out hot pixels, remove satellites, planes and meteors, smooth the sky and the foreground over 3–9 frames. **Show it on the selected frame** tries it on one frame in a few seconds.
+- **Circular fisheye:** the video's shape is set to 1:1 square by itself, so the whole sky stays in. It used to be cut to 16:9.
+- **▶ Make video stays in view** at the bottom right, with the number of frames, the length and the size. Keys: Space, ← →, Home, End, I, O, X, F (manual chapter 10).
+- **Fixes:** an earlier `timelapse.mp4` in the folder is no longer the suggested output, so it is not replaced by accident; a mask not painted yet no longer tints the whole frame as foreground; long lists of frames scroll smoothly; `panocli timelapse --zoom` and `--pan` moved the camera 100 times less than asked, so not at all to the eye (now in percent, as in the tab; `0.1` still means 10 %).
+
+### The logo
+- **PanoStitch has a logo:** a gibbon at a telescope. It shows with the name and the version in every tab while no picture is open, and it is the icon of the window, the Windows programs and the macOS app. The Linux zip has a menu entry with it (how to install it: README).
+
 ## v0.5.0-beta1
 
 Test version of v0.5: try it and report problems on [GitHub](https://github.com/AstroGibbon363/panostitch/issues) or the forum. v0.4.7 stays the current stable release.

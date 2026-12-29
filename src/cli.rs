@@ -179,8 +179,10 @@ const TIMELAPSE_HELP: &str = "panocli timelapse FRAMES|FOLDER… [options]   (fr
                      less star flicker and sky noise
   --foreground-frames N   average the foreground over N frames (3, 5, 7, 9): less noise
   --sky-mask FILE    the sky for these (white = sky, black = foreground, grey = a mix; any size); default: found
-  --zoom X           slow zoom in over the video (0–0.5, default 0)
-  --pan X[:DIR]      slider move across the frame (0–0.5); DIR right | left | up | down
+  --zoom PERCENT     slow zoom in over the video (0–30, default 0)
+  --pan PERCENT[:DIR]  slider move across the frame (0–20); DIR right | left | up | down
+  --skip-first N     leave out the first N frames (the camera being set up)
+  --skip-last N      leave out the last N frames
   --no-ease          the move at the same speed all the way
   --bounce           play forward, then back
   --hold S           hold the last frame S seconds
@@ -1184,6 +1186,9 @@ fn timelapse(args: &[String]) -> Result<(), String> {
     let mut frames: Vec<String> = Vec::new();
     let (mut out, mut look, mut quiet) = (None, None, false);
     let mut t = crate::timelapse::Settings::default();
+    let mut skip = (0usize, 0usize);
+    // Percent; a value of 0.5 or less is a fraction, as these options were first described.
+    let percent = |v: f64| if v.abs() <= 0.5 { 100.0 * v } else { v };
     let mut a = Args::new(args);
     while let Some(o) = a.next() {
         match o {
@@ -1222,11 +1227,11 @@ fn timelapse(args: &[String]) -> Result<(), String> {
             "--deflicker-window" => t.deflicker_window = a.num(o)?.clamp(3.0, 99.0) as u32,
             "--deflicker-brightness" => t.deflicker_colour = false,
             "--deflicker-whole" => t.deflicker_regions = false,
-            "--zoom" => t.zoom = a.num(o)?.clamp(0.0, 0.5),
+            "--zoom" => t.zoom = percent(a.num(o)?).clamp(0.0, 30.0),
             "--pan" => {
                 let v = a.value(o)?;
                 let (x, d) = v.split_once(':').unwrap_or((v, "right"));
-                t.pan = x.parse::<f64>().map_err(|_| format!("--pan: {x} is not a number"))?.clamp(0.0, 0.5);
+                t.pan = percent(x.parse::<f64>().map_err(|_| format!("--pan: {x} is not a number"))?).clamp(0.0, 20.0);
                 t.pan_dir = match d {
                     "right" => Pan::LeftToRight,
                     "left" => Pan::RightToLeft,
@@ -1236,6 +1241,8 @@ fn timelapse(args: &[String]) -> Result<(), String> {
                 };
             }
             "--no-ease" => t.ease = false,
+            "--skip-first" => skip.0 = a.num(o)?.max(0.0) as usize,
+            "--skip-last" => skip.1 = a.num(o)?.max(0.0) as usize,
             "--hot-pixels" => t.temporal.hot_pixels = true,
             "--remove-trails" => t.temporal.trails = true,
             "--sky-frames" => t.temporal.sky_frames = (a.num(o)? as u32).clamp(1, crate::timelapse::temporal::MAX_FRAMES),
@@ -1276,6 +1283,11 @@ fn timelapse(args: &[String]) -> Result<(), String> {
     s.app.timelapse.t_add(frames);
     s.wait();
     let added = std::mem::take(&mut s.app.timelapse.t_settings().frames);
+    if skip.0 + skip.1 + 2 > added.len() {
+        return Err(format!("{} frames less {} at the start and {} at the end leave fewer than two", added.len(), skip.0, skip.1));
+    }
+    let keep = skip.0..added.len() - skip.1;
+    t.skip = added.iter().enumerate().filter(|(i, _)| !keep.contains(i)).map(|(_, f)| f.clone()).collect();
     if t.local.mask.any() {
         s.app.timelapse.t_set_local(std::mem::take(&mut t.local));
     }

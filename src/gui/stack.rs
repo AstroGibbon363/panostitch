@@ -2246,7 +2246,7 @@ fn stack_report(r: &StackResult, secs: f64, calib: &str, nlights: usize) -> supe
 
     fn show_base(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
         let Some(disp) = self.disp.clone() else {
-            ui.centered_and_justified(|ui| ui.weak(tr("Base frame preview: add light frames.")));
+            super::logo::splash(ui, tr("Base frame preview: add light frames."));
             return;
         };
         ui.label(format!("{}: {}", if self.shown == self.base() { tr("Base frame") } else { tr("Preview") }, self.shown.as_deref().map(basename).unwrap_or_default()));
@@ -2359,7 +2359,7 @@ fn stack_report(r: &StackResult, secs: f64, calib: &str, nlights: usize) -> supe
 
     fn show_result(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
         let Some(r) = &self.result else {
-            ui.centered_and_justified(|ui| ui.weak(tr("Result: press Quick preview or Start.")));
+            super::logo::splash(ui, tr("Result: press Quick preview or Start."));
             return;
         };
         let showing_bg = self.show_bg && self.post.as_ref().is_some_and(|p| p.background.is_some());

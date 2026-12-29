@@ -87,6 +87,22 @@ impl W {
         }
         self.frames(3);
     }
+    /// Run frames (in real time) until `done`.
+    fn wait(&mut self, what: &str, done: impl Fn(&App) -> bool) {
+        let t = Instant::now();
+        while !done(&self.app) {
+            assert!(t.elapsed() < Duration::from_secs(60), "timed out waiting for {what}: {:?}", self.app.timelapse.t_status());
+            std::thread::sleep(Duration::from_millis(10));
+            self.frame(vec![], 0.02);
+        }
+        self.frames(2);
+    }
+    fn key(&mut self, key: egui::Key) {
+        for pressed in [true, false] {
+            self.frame(vec![egui::Event::Key { key, physical_key: None, pressed, repeat: false, modifiers: Default::default() }], 0.05);
+        }
+        self.frames(2);
+    }
     fn press(&mut self, at: egui::Pos2, button: egui::PointerButton, down: bool, dt: f64) {
         self.frame(vec![egui::Event::PointerButton { pos: at, button, pressed: down, modifiers: Default::default() }], dt);
     }
@@ -1157,4 +1173,115 @@ fn satellite_trails_by_clicks() {
     let q = t2[1][1].b;
     let mid = (((p[1] + q[1]) / 2.0) as usize, ((p[0] + q[0]) / 2.0) as usize);
     assert!((w2.app.stitch.t_item_img(1).at(mid.0, mid.1)[0] - w.app.stitch.t_item_img(1).at(mid.0, mid.1)[0]).abs() < 1e-6, "the drawn one painted over again");
+}
+
+/// The Timelapse tab as used after a night out: the ends with the photographer
+/// in them cut off, a frame in the middle left out, the video played, made, and
+/// the cut kept in the project.
+#[test]
+fn timelapse_cut_play_make() {
+    let dir = tempfile::tempdir().unwrap();
+    let paths: Vec<String> = (0..12)
+        .map(|k| {
+            let p = dir.path().join(format!("t{k:02}.jpg")).to_string_lossy().to_string();
+            let g = 0.2 + 0.02 * k as f32;
+            panostitch::io::save_image(&p, &Img::from_fn(120, 180, |y, x| if (x / 6 + y / 6 + k) % 7 == 0 { [0.8; 3] } else { [g; 3] }), 95).unwrap();
+            p
+        })
+        .collect();
+    let mut w = W::new(vec![]);
+    w.app.show_timelapse();
+    w.app.drop_files(paths.clone());
+    w.wait("the first frame", |a| a.timelapse.t_shown().is_some());
+    let used = |w: &mut W| w.app.timelapse.t_settings().used_frames();
+
+    // Two frames on: the video starts there.
+    w.button("▶");
+    w.button("▶");
+    assert_eq!(w.app.timelapse.t_selected(), Some(2));
+    w.button("⇤ Start here");
+    assert_eq!(used(&mut w), paths[2..]);
+    // The start moved back by one takes that one in again.
+    w.button("◀");
+    w.button("⇤ Start here");
+    assert_eq!(used(&mut w), paths[1..]);
+    // End, then a click on the strip near its right end, then frame 10 as the end.
+    w.key(egui::Key::End);
+    assert_eq!(w.app.timelapse.t_selected(), Some(11));
+    w.button("◀");
+    w.button("End here ⇥");
+    assert_eq!(used(&mut w), paths[1..11]);
+    // One in the middle by key, and back by the button.
+    for _ in 0..5 {
+        w.key(egui::Key::ArrowLeft);
+    }
+    assert_eq!(w.app.timelapse.t_selected(), Some(5));
+    w.key(egui::Key::X);
+    assert_eq!(used(&mut w).len(), 9);
+    w.button("Use this frame");
+    assert_eq!(used(&mut w).len(), 10);
+    w.button("Leave out");
+    assert_eq!(used(&mut w).len(), 9);
+
+    // Play: it runs, only over the frames used, and shows the 16:9 cut.
+    w.button("▶ Play");
+    assert!(w.app.timelapse.t_player().0);
+    let mut seen = std::collections::BTreeSet::new();
+    let t = Instant::now();
+    while seen.len() < 9 && t.elapsed() < Duration::from_secs(30) {
+        w.frame(vec![], 0.02);
+        std::thread::sleep(Duration::from_millis(2));
+        seen.insert(w.app.timelapse.t_selected().unwrap());
+    }
+    assert_eq!(seen, [1, 2, 3, 4, 6, 7, 8, 9, 10].into_iter().collect(), "frames played");
+    w.wait("the deflicker", |a| a.timelapse.t_deflickered());
+    let (vw, vh) = panostitch::timelapse::video_size(180, 120, &Default::default());
+    assert_eq!(w.app.timelapse.t_player().2.unwrap().1, [vw, vh], "the 16:9 cut");
+    w.key(egui::Key::Space);
+    assert!(!w.app.timelapse.t_player().0, "paused by the space bar");
+
+    // The clean-up on a frame.
+    w.button("Frame");
+    assert!(w.checkbox("Take out hot pixels"));
+    assert!(w.checkbox("Show it on the selected frame"));
+    w.wait("the clean-up", |a| a.timelapse.t_cleaned());
+
+    // Make it.
+    w.app.timelapse.t_settings().format = panostitch::timelapse::Format::Gif;
+    let out = dir.path().join("v.gif").to_string_lossy().to_string();
+    w.app.timelapse.t_settings().out = out.clone();
+    w.frames(2);
+    w.button("▶ Make video");
+    w.idle("the video");
+    let rep = w.app.timelapse.t_report().expect("a report");
+    assert!(rep.ok && rep.rows.iter().any(|r| r.0 == "Frames" && r.1 == "9"), "{rep:?}");
+    assert!(std::path::Path::new(&out).exists());
+
+    // The project keeps the cut.
+    let proj = dir.path().join("cut.tlproj").to_string_lossy().to_string();
+    w.app.timelapse.save_project(&proj);
+    let mut w2 = W::new(vec![proj]);
+    assert_eq!(used(&mut w2), used(&mut w));
+    assert_eq!(w2.app.timelapse.t_settings().frames.len(), 12);
+    w2.button("Use all");
+    assert_eq!(used(&mut w2).len(), 12);
+}
+
+/// Every tab without an image shows the logo with the name and version.
+#[test]
+fn start_picture_in_every_tab() {
+    let mut w = W::new(vec![]);
+    let name = format!("PanoStitch {}", env!("CARGO_PKG_VERSION"));
+    for k in 0..4 {
+        match k {
+            0 => w.app.show_stack(false),
+            1 => w.app.show_stack(true),
+            2 => w.app.show_finish(),
+            _ => w.app.show_timelapse(),
+        }
+        w.frames(2);
+        assert!(w.nodes.iter().any(|(_, n)| n.role() == Role::Label && [n.label(), n.value()].iter().flatten().any(|t| t.starts_with(&name))), "tab {k}:\n{}", w.dump());
+    }
+    let i = panostitch::gui::logo::icon().expect("the window's icon");
+    assert_eq!((i.width, i.height), (256, 256));
 }

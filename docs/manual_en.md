@@ -1242,13 +1242,40 @@ RawTherapee only for frames that have a `.pp3` file. The tab says how many
 frames have one. RawTherapee writes a `.pp3` for every photo opened in its
 file browser, so having one does not mean the photo was edited.
 
+**Frame and Video preview** (above the picture): **Frame** shows the selected
+frame, for the look, the mask and the clean-up. **Video preview** shows the
+video as it will be: its shape, the camera move, the deflicker and the look
+(not the clean-up). **▶ Play** (Space) plays it. The frames are first read
+once, small, in the background: about 45 seconds for 300 RAW frames (24 MP) on
+a desktop PC. After that, changes to the look, the deflicker and the camera
+move show at once.
+
+**Cutting the ends and leaving frames out** (under the picture): the strip shows
+every frame of the sequence; click or drag to go to one. **⇤ Start here** and
+**End here ⇥** leave out everything before or after the selected frame, e.g.
+you setting up the camera. **Leave out** takes out one frame, e.g. with a lamp
+in it, and **Use all** brings all of them back. Frames left out are struck
+through in the list and shaded in the strip; their files are not touched, and
+the project remembers them. The thin line in the strip is the brightness of the
+frames as shot, the strong one after the deflicker, so you can see what it
+does.
+
+| Key | |
+|---|---|
+| Space | Play or pause |
+| ← → | Previous, next frame |
+| Home, End | First, last frame |
+| I, O | Start here, end here |
+| X | Leave this frame out, or use it again |
+| F | Whole frame in view |
+
 **Look:** the same light and colour sliders as in Post-processing (exposure,
 contrast, highlights, midtones, shadows, whites, blacks, temperature, tint,
 saturation, vibrance), set separately for the **Whole frame**, the **Sky**
 and the **Foreground**. Sky and foreground come on top of the whole-frame
 look, only inside their part of the mask; • marks the parts you changed. The
 selected frame shows the look (**Show the look**; off shows the frame as it
-is). Deflicker and the camera move show only in the video. **Mask 3**, **4** and **5** add looks of their own where you paint them (empty at first), e.g. to fix a gradient at the horizon; **Show mask** tints them magenta, green and red. **✚ Mask** adds them one at a time (one in use is always shown).
+is). Deflicker and the camera move show in the **Video preview**. **Mask 3**, **4** and **5** add looks of their own where you paint them (empty at first), e.g. to fix a gradient at the horizon; **Show mask** tints them magenta, green and red. **✚ Mask** adds them one at a time (one in use is always shown).
 
 **Mask:** as in Post-processing (chapter 9): **✎ Paint**, **◎ Detect sky**,
 **All sky**, **Invert**, **Clear**, the brush's size, softness and strength,
@@ -1272,6 +1299,21 @@ brush, e.g. a telescope or a person reaching into the sky.
 | **Slow zoom in** | Zooms in slowly over the whole video; can be combined with the slider move. |
 | **Start and stop gently** | The move and the zoom speed up at the start and slow down at the end; off: the same speed all the way. The preview outlines where the video starts (bright) and ends (faint). |
 
+**Clean-up** (under Video, in Night mode): each frame is compared with its
+neighbours, so the frames must follow one another at a steady pace.
+
+| Setting | What it does |
+|---|---|
+| **Take out hot pixels** | Bright dots at the same place in every frame. The stars move, so they stay. |
+| **Remove satellites, planes and meteors** | What is bright in the sky in one frame only is replaced from the frames before and after, aligned on the stars. Trails that come back at the same place in the next frame can stay. It takes out meteors too: leave it off if you want to keep them. |
+| **Smooth the sky** | Averages the sky over 3–9 frames aligned on the stars: less noise, less twinkling. |
+| **Smooth the foreground** | Averages the still foreground over 3–9 frames: less noise. |
+
+**Show it on the selected frame** reads the neighbouring frames and shows the
+result in a few seconds; untick to compare. Sky and foreground come from the
+mask; without one they are found by themselves. The clean-up makes the video
+slower to make.
+
 **Output:**
 
 | Setting | What it does |
@@ -1279,13 +1321,13 @@ brush, e.g. a telescope or a person reaching into the sky.
 | **Format** | **MP4** (H.264) and **WebM** (VP9) are made with ffmpeg. Install it (ffmpeg.org; Windows: `winget install ffmpeg`; Linux: the package manager; macOS: Homebrew) or put it next to the program; the tab says where it found it. **Animated GIF** and **Numbered images** (TIFF or PNG 16-bit, JPEG) need nothing else. GIFs of star fields are large (about 1 MB per frame at 720p; MP4 is 5–10 times smaller), so they suit short clips. |
 | **Frame rate** | 12–60 frames per second. |
 | **Resolution** | As the frames, 4K, 1440p, 1080p or 720p; never scaled up. Up to 1080p, camera RAW frames are read at half size, which is quicker and still sharp enough. |
-| **Shape** | The video's shape; the frame is cut to it and the preview outlines the cut. **As the frames** (no cut), **16:9**, **3:2** and **4:3** (these follow the frames' orientation), **1:1 square** (the whole circle of an all-sky fisheye) or **9:16 vertical** (phones). At 1080p: 1920 × 1080, 1620 × 1080, 1440 × 1080, 1080 × 1080 and 1080 × 1920. With a fisheye circle, the tab warns when a shape cuts off part of the sky. |
+| **Shape** | The video's shape; the frame is cut to it and the preview outlines the cut. **As the frames** (no cut), **16:9**, **3:2** and **4:3** (these follow the frames' orientation), **1:1 square** (the whole circle of an all-sky fisheye) or **9:16 vertical** (phones). At 1080p: 1920 × 1080, 1620 × 1080, 1440 × 1080, 1080 × 1080 and 1080 × 1920. With a fisheye circle, the tab warns when a shape cuts off part of the sky. When the frames come from a circular fisheye, the shape is set to 1:1 by itself, until you choose one. |
 | **Quality** | For MP4, WebM and JPEG images: higher = better picture, bigger file. |
 | **Play forward, then back** | The frames again in reverse at the end, so the video loops smoothly. |
 | **Hold last frame** | Keeps the last frame on for a few seconds. |
 
 Below the settings: how many frames, how long the video runs and its size in
-pixels. **▶ Make video** works in the background, up to eight frames at a
+pixels. **▶ Make video** stays in view at the bottom right. It works in the background, up to eight frames at a
 time (fewer when memory is short), with
 a progress bar (time elapsed and time left) and **✖ Cancel** (nothing is
 kept). A report then shows the frames, the video's size, frame rate and
@@ -1568,7 +1610,7 @@ panocli combine m16_Ha.fits m16_OIII.fits m16_SII.fits --palette SHO --green 0.6
 panocli combine red.fits=R green.fits=G blue.fits=B --stretch auto -o rgb.tif
 panocli finish pano.tif --preset "My night look" --long-edge 2048 -o forum.jpg
 panocli finish stack.fits --stretch auto --bgx --colorcal --saturation 1.2 -o out.tif
-panocli timelapse frames/ --fps 25 --resolution 4k --deflicker strong --zoom 0.1 -o night.mp4
+panocli timelapse frames/ --fps 25 --resolution 4k --deflicker strong --zoom 10 -o night.mp4
 ```
 
 A stack's filter comes from its FILTER keyword or name, or is given after `=`.
@@ -1578,7 +1620,9 @@ reads a preset file. The timelapse's format follows the output name (`.mp4`,
 
 More `finish` options: `--texture`, `--clarity` and `--dehaze` (−1 … 1), `--temperature` (−100 … 100, or kelvin such as `3200K`) and `--tint` (−100 … 100), `--sharpen` (0 … 5) with `--sharpen-radius`, `--bg-rbf` (the RBF model for `--bgx`), and `--fisheye` for fisheye mode: without a value the image circle is found in the image, or give it as `CX,CY,R` (fractions of the width); `--fisheye-black` makes the outside black. For stacking, `--bg-fisheye` measures the background inside the image circle only.
 
-**Cleaning a timelapse with its neighbouring frames** (command line only, not in the Timelapse tab yet): `--hot-pixels` takes out hot pixels (bright dots at the same place in every frame); `--remove-trails` takes the trails of planes, satellites and meteors out of the sky; `--sky-frames N` averages the sky over N frames aligned on the stars (3, 5, 7 or 9: less star flicker and sky noise), `--foreground-frames N` the foreground over N frames (less noise). `--sky-mask FILE` gives the sky for these (white = sky, black = foreground, grey = a mix; any size); without it the sky is found by itself.
+**Camera move and cut ends of a timelapse:** `--zoom` and `--pan` are in percent, as in the tab (`--zoom 10`; a value up to 0.5 is read as a fraction, so `0.1` is 10 % too). `--skip-first N` and `--skip-last N` leave out the first and last N frames.
+
+**Cleaning a timelapse with its neighbouring frames** (in the Timelapse tab: **Clean-up**, chapter 10): `--hot-pixels` takes out hot pixels (bright dots at the same place in every frame); `--remove-trails` takes the trails of planes, satellites and meteors out of the sky; `--sky-frames N` averages the sky over N frames aligned on the stars (3, 5, 7 or 9: less star flicker and sky noise), `--foreground-frames N` the foreground over N frames (less noise). `--sky-mask FILE` gives the sky for these (white = sky, black = foreground, grey = a mix; any size); without it the sky is found by itself.
 
 **Less memory:** a server, a shared PC or a container may give the program
 less memory than the machine has. Container limits (Linux cgroups) are

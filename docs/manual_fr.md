@@ -1343,6 +1343,34 @@ L'onglet indique combien en ont un. RawTherapee écrit un `.pp3` pour chaque
 photo ouverte dans son navigateur de fichiers, en avoir un ne signifie donc
 pas que la photo a été retouchée.
 
+**Image et Aperçu vidéo** (au-dessus de l'image) : **Image** montre l'image
+choisie, pour le rendu, le masque et le nettoyage. **Aperçu vidéo** montre la
+vidéo telle qu'elle sera : sa forme, le mouvement de caméra,
+l'anti-scintillement et le rendu (pas le nettoyage). **▶ Lire** (Espace) la
+joue. Les images sont d'abord lues une fois, en petit, en arrière-plan : environ
+45 secondes pour 300 images RAW (24 Mpx) sur un PC de bureau. Ensuite, les
+changements du rendu, de l'anti-scintillement et du mouvement de caméra se
+voient aussitôt.
+
+**Couper les extrémités et écarter des images** (sous l'image) : la bande montre
+toutes les images de la séquence ; cliquez ou faites glisser pour aller à l'une
+d'elles. **⇤ Commencer ici** et **Finir ici ⇥** écartent tout ce qui précède ou
+suit l'image choisie, p. ex. vous en train d'installer l'appareil. **Écarter**
+retire une seule image, p. ex. avec une lampe, et **Tout utiliser** les remet
+toutes. Les images écartées sont barrées dans la liste et ombrées dans la bande ;
+leurs fichiers ne sont pas touchés, et le projet s'en souvient. La ligne fine de
+la bande est la luminosité des images telles que prises, la ligne épaisse celle
+après l'anti-scintillement : vous voyez ainsi ce qu'il fait.
+
+| Touche | |
+|---|---|
+| Espace | Lire ou mettre en pause |
+| ← → | Image précédente, suivante |
+| Début, Fin | Première, dernière image |
+| I, O | Commencer ici, finir ici |
+| X | Écarter cette image ou la réutiliser |
+| F | Image entière à l'écran |
+
 **Rendu :** les mêmes curseurs de lumière et de couleur que dans
 Post-traitement (exposition, contraste, hautes lumières, tons moyens, ombres,
 blancs, noirs, température, teinte, saturation, vibrance), réglés séparément
@@ -1350,7 +1378,7 @@ pour **Toute l'image**, le **Ciel** et le **Premier plan**. Ciel et premier plan
 s'ajoutent au rendu de toute l'image, seulement dans leur partie du masque ; •
 marque les parties modifiées. L'image choisie montre le rendu (**Montrer le
 rendu** ; désactivé, l'image est montrée telle quelle). L'anti-scintillement et
-le mouvement de caméra n'apparaissent que dans la vidéo. Les **Masques 3**, **4** et **5** ajoutent des rendus propres là où vous les peignez (vides au départ), p. ex. pour corriger un dégradé à l'horizon ; **Montrer le masque** les teinte en magenta, vert et rouge. **✚ Masque** les ajoute un à un (un masque utilisé est toujours affiché).
+le mouvement de caméra se voient dans l'**Aperçu vidéo**. Les **Masques 3**, **4** et **5** ajoutent des rendus propres là où vous les peignez (vides au départ), p. ex. pour corriger un dégradé à l'horizon ; **Montrer le masque** les teinte en magenta, vert et rouge. **✚ Masque** les ajoute un à un (un masque utilisé est toujours affiché).
 
 **Masque :** comme dans Post-traitement (chapitre 9) : **✎ Peindre**,
 **◎ Détecter le ciel**, **Tout le ciel**, **Inverser**, **Vider**, la taille, la
@@ -1375,6 +1403,21 @@ entre dans le ciel.
 | **Zoom lent** | Zoome lentement sur toute la vidéo ; peut se combiner avec le travelling. |
 | **Démarrer et s'arrêter en douceur** | Le mouvement et le zoom accélèrent au début et ralentissent à la fin ; désactivé : même vitesse tout du long. L'aperçu indique où la vidéo commence (clair) et finit (pâle). |
 
+**Nettoyage** (sous Vidéo, en mode Nuit) : chaque image est comparée à ses
+voisines ; les images doivent donc se suivre à un rythme régulier.
+
+| Réglage | Ce qu'il fait |
+|---|---|
+| **Retirer les pixels chauds** | Points brillants au même endroit sur chaque image. Les étoiles bougent, elles restent donc. |
+| **Retirer satellites, avions et météores** | Ce qui est brillant dans le ciel sur une seule image est remplacé à partir des images d'avant et d'après, alignées sur les étoiles. Les traînées qui reviennent au même endroit sur l'image suivante peuvent rester. Les météores disparaissent aussi : ne l'activez pas si vous voulez les garder. |
+| **Lisser le ciel** | Fait la moyenne du ciel sur 3–9 images alignées sur les étoiles : moins de bruit, moins de scintillement. |
+| **Lisser le premier plan** | Fait la moyenne du premier plan immobile sur 3–9 images : moins de bruit. |
+
+**Montrer sur l'image choisie** lit les images voisines et montre le résultat en
+quelques secondes ; décochez pour comparer. Le ciel et le premier plan viennent
+du masque ; sans masque, ils sont trouvés automatiquement. Avec le nettoyage, la
+création de la vidéo prend plus de temps.
+
 **Sortie :**
 
 | Réglage | Effet |
@@ -1382,13 +1425,13 @@ entre dans le ciel.
 | **Format** | **MP4** (H.264) et **WebM** (VP9) sont faits avec ffmpeg. Installez-le (ffmpeg.org ; Windows : `winget install ffmpeg` ; Linux : le gestionnaire de paquets ; macOS : Homebrew) ou placez-le à côté du programme ; l'onglet indique où il l'a trouvé. **GIF animé** et **Images numérotées** (TIFF ou PNG 16 bits, JPEG) ne demandent rien d'autre. Les GIF de champs d'étoiles sont lourds (environ 1 Mo par image en 720p ; le MP4 est 5 à 10 fois plus petit), ils conviennent donc aux courts extraits. |
 | **Images par seconde** | 12–60 images par seconde. |
 | **Résolution** | Comme les images, 4K, 1440p, 1080p ou 720p ; jamais agrandi. Jusqu'en 1080p, les RAW sont lus en demi-taille, ce qui est plus rapide et encore assez net. |
-| **Forme** | La forme de la vidéo ; l'image y est recadrée et l'aperçu montre le recadrage. **Comme les images** (pas de recadrage), **16:9**, **3:2** et **4:3** (ils suivent l'orientation des images), **1:1 carré** (tout le cercle d'un fisheye ciel entier) ou **9:16 vertical** (téléphones). En 1080p : 1920 × 1080, 1620 × 1080, 1440 × 1080, 1080 × 1080 et 1080 × 1920. Avec un cercle fisheye, l'onglet avertit quand une forme coupe une partie du ciel. |
+| **Forme** | La forme de la vidéo ; l'image y est recadrée et l'aperçu montre le recadrage. **Comme les images** (pas de recadrage), **16:9**, **3:2** et **4:3** (ils suivent l'orientation des images), **1:1 carré** (tout le cercle d'un fisheye ciel entier) ou **9:16 vertical** (téléphones). En 1080p : 1920 × 1080, 1620 × 1080, 1440 × 1080, 1080 × 1080 et 1080 × 1920. Avec un cercle fisheye, l'onglet avertit quand une forme coupe une partie du ciel. Avec des images d'un fisheye circulaire, la forme passe d'elle-même en 1:1, tant que vous n'en choisissez pas une. |
 | **Qualité** | Pour MP4, WebM et les images JPEG : plus haut = meilleure image, fichier plus gros. |
 | **Lire en avant, puis en arrière** | Les images à nouveau à l'envers à la fin, la vidéo boucle donc sans à-coup. |
 | **Garder la dernière image** | Garde la dernière image affichée quelques secondes. |
 
 Sous les réglages : combien d'images, la durée de la vidéo et sa taille en
-pixels. **▶ Créer la vidéo** travaille en arrière-plan, jusqu'à huit images à
+pixels. **▶ Créer la vidéo** reste visible en bas à droite. Elle se crée en arrière-plan, jusqu'à huit images à
 la fois (moins quand la mémoire manque), avec une barre de progression (temps
 écoulé et restant) et **✖ Annuler** (rien n'est conservé). Un rapport montre
 ensuite les images, la taille de la vidéo, la cadence et la durée, le temps
@@ -1687,7 +1730,7 @@ panocli combine m16_Ha.fits m16_OIII.fits m16_SII.fits --palette SHO --green 0.6
 panocli combine rouge.fits=R vert.fits=G bleu.fits=B --stretch auto -o rgb.tif
 panocli finish pano.tif --preset "Mon rendu de nuit" --long-edge 2048 -o forum.jpg
 panocli finish stack.fits --stretch auto --bgx --colorcal --saturation 1.2 -o resultat.tif
-panocli timelapse images/ --fps 25 --resolution 4k --deflicker strong --zoom 0.1 -o nuit.mp4
+panocli timelapse images/ --fps 25 --resolution 4k --deflicker strong --zoom 10 -o nuit.mp4
 ```
 
 Le filtre d'un empilement vient de son mot-clé FILTER ou de son nom, ou est
@@ -1698,7 +1741,9 @@ numérotées) ; MP4 et WebM demandent ffmpeg.
 
 Autres options de `finish` : `--texture`, `--clarity` et `--dehaze` (−1 … 1), `--temperature` (−100 … 100, ou en kelvins comme `3200K`) et `--tint` (−100 … 100), `--sharpen` (0 … 5) avec `--sharpen-radius`, `--bg-rbf` (le modèle RBF pour `--bgx`), et `--fisheye` pour le mode fisheye : sans valeur, le cercle image est trouvé dans l'image, ou donnez-le sous la forme `CX,CY,R` (fractions de la largeur) ; `--fisheye-black` rend l'extérieur noir. Pour l'empilement, `--bg-fisheye` mesure le fond seulement dans le cercle image.
 
-**Nettoyer un timelapse avec ses images voisines** (en ligne de commande seulement, pas encore dans l'onglet Timelapse) : `--hot-pixels` retire les pixels chauds (points brillants au même endroit dans chaque image) ; `--remove-trails` retire du ciel les traînées d'avions, de satellites et de météores ; `--sky-frames N` moyenne le ciel sur N images alignées sur les étoiles (3, 5, 7 ou 9 : moins de scintillement des étoiles et de bruit du ciel), `--foreground-frames N` le premier plan sur N images (moins de bruit). `--sky-mask FICHIER` donne le ciel pour cela (blanc = ciel, noir = premier plan, gris = mélange ; toute taille) ; sans lui, le ciel est trouvé automatiquement.
+**Mouvement de caméra et extrémités coupées d'un timelapse :** `--zoom` et `--pan` sont en pourcentage, comme dans l'onglet (`--zoom 10` ; une valeur jusqu'à 0.5 est lue comme une fraction, `0.1` vaut donc aussi 10 %). `--skip-first N` et `--skip-last N` écartent les N premières et dernières images.
+
+**Nettoyer un timelapse avec ses images voisines** (dans l'onglet Timelapse : **Nettoyage**, chapitre 10) : `--hot-pixels` retire les pixels chauds (points brillants au même endroit dans chaque image) ; `--remove-trails` retire du ciel les traînées d'avions, de satellites et de météores ; `--sky-frames N` moyenne le ciel sur N images alignées sur les étoiles (3, 5, 7 ou 9 : moins de scintillement des étoiles et de bruit du ciel), `--foreground-frames N` le premier plan sur N images (moins de bruit). `--sky-mask FICHIER` donne le ciel pour cela (blanc = ciel, noir = premier plan, gris = mélange ; toute taille) ; sans lui, le ciel est trouvé automatiquement.
 
 **Moins de mémoire :** un serveur, un ordinateur partagé ou un conteneur
 peuvent donner au programme moins de mémoire que la machine n'en a. Les

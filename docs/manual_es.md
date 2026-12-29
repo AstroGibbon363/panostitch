@@ -1312,6 +1312,34 @@ veces más); **auto** usa RawTherapee solo para las tomas que tienen un archivo
 `.pp3` para cada foto abierta en su navegador de archivos, así que tener uno
 no significa que la foto se editara.
 
+**Fotograma y Vista previa del vídeo** (sobre la imagen): **Fotograma** muestra la
+toma elegida, para el aspecto, la máscara y la limpieza. **Vista previa del
+vídeo** muestra el vídeo tal como quedará: la forma, el movimiento de cámara, el
+deflicker y el aspecto (no la limpieza). **▶ Reproducir** (Espacio) lo
+reproduce. Primero las tomas se leen una vez, en pequeño y en segundo plano:
+unos 45 segundos para 300 tomas RAW (24 MP) en un PC de sobremesa. Después, los
+cambios del aspecto, del deflicker y del movimiento de cámara se ven al
+instante.
+
+**Cortar los extremos y omitir tomas** (bajo la imagen): la franja muestra todas
+las tomas de la secuencia; haga clic o arrastre para ir a una. **⇤ Empezar
+aquí** y **Terminar aquí ⇥** omiten todo lo anterior o posterior a la toma
+elegida, p. ej. usted preparando la cámara. **Omitir** quita una sola toma,
+p. ej. con una linterna, y **Usar todos** las recupera todas. Las tomas omitidas
+aparecen tachadas en la lista y sombreadas en la franja; sus archivos no se
+tocan y el proyecto las recuerda. La línea fina de la franja es el brillo de las
+tomas originales, la gruesa el que queda tras el deflicker, para que vea lo que
+hace.
+
+| Tecla | |
+|---|---|
+| Espacio | Reproducir o pausar |
+| ← → | Toma anterior, siguiente |
+| Inicio, Fin | Primera, última toma |
+| I, O | Empezar aquí, terminar aquí |
+| X | Omitir esta toma o volver a usarla |
+| F | Toda la toma a la vista |
+
 **Aspecto:** los mismos deslizadores de luz y color que en Posprocesado
 (exposición, contraste, luces, medios tonos, sombras, blancos, negros,
 temperatura, matiz, saturación, intensidad), ajustados por separado para
@@ -1319,7 +1347,7 @@ temperatura, matiz, saturación, intensidad), ajustados por separado para
 encima del aspecto de toda la toma, solo dentro de su parte de la máscara; •
 marca las partes que cambió. La toma seleccionada muestra el aspecto
 (**Mostrar el aspecto**; desactivado muestra la toma tal cual). El deflicker y
-el movimiento de cámara solo se ven en el vídeo. Las **Máscaras 3**, **4** y **5** añaden aspectos propios donde las pinte (vacías al principio), p. ej. para corregir un degradado en el horizonte; **Mostrar máscara** las tiñe de magenta, verde y rojo. **✚ Máscara** las añade de una en una (una en uso se muestra siempre).
+el movimiento de cámara se ven en la **Vista previa del vídeo**. Las **Máscaras 3**, **4** y **5** añaden aspectos propios donde las pinte (vacías al principio), p. ej. para corregir un degradado en el horizonte; **Mostrar máscara** las tiñe de magenta, verde y rojo. **✚ Máscara** las añade de una en una (una en uso se muestra siempre).
 
 **Máscara:** como en Posprocesado (capítulo 9): **✎ Pintar**, **◎ Detectar
 cielo**, **Todo cielo**, **Invertir**, **Vaciar**, el tamaño, la suavidad y la
@@ -1344,6 +1372,21 @@ telescopio o una persona que entre en el cielo.
 | **Zoom lento** | Acerca lentamente durante todo el vídeo; se puede combinar con el movimiento de slider. |
 | **Arrancar y parar suavemente** | El movimiento y el zoom aceleran al principio y frenan al final; desactivado: la misma velocidad todo el tiempo. La vista previa marca dónde empieza el vídeo (claro) y dónde termina (tenue). |
 
+**Limpieza** (bajo Vídeo, en modo Noche): cada toma se compara con sus vecinas,
+así que las tomas deben seguirse a un ritmo constante.
+
+| Ajuste | Qué hace |
+|---|---|
+| **Quitar los píxeles calientes** | Puntos brillantes en el mismo sitio en todas las tomas. Las estrellas se mueven, así que se conservan. |
+| **Quitar satélites, aviones y meteoros** | Lo que brilla en el cielo en una sola toma se sustituye con las tomas anterior y posterior, alineadas con las estrellas. Los trazos que siguen en el mismo sitio en la toma siguiente pueden quedar. También quita los meteoros: no lo active si quiere conservarlos. |
+| **Suavizar el cielo** | Promedia el cielo de 3–9 tomas alineadas con las estrellas: menos ruido, menos centelleo. |
+| **Suavizar el primer plano** | Promedia el primer plano inmóvil de 3–9 tomas: menos ruido. |
+
+**Mostrar en el fotograma elegido** lee las tomas vecinas y muestra el resultado
+en unos segundos; desmárquelo para comparar. El cielo y el primer plano salen de
+la máscara; sin ella se detectan solos. Con la limpieza el vídeo tarda más en
+crearse.
+
 **Salida:**
 
 | Ajuste | Qué hace |
@@ -1351,13 +1394,13 @@ telescopio o una persona que entre en el cielo.
 | **Formato** | **MP4** (H.264) y **WebM** (VP9) se hacen con ffmpeg. Instálelo (ffmpeg.org; Windows: `winget install ffmpeg`; Linux: el gestor de paquetes; macOS: Homebrew) o póngalo junto al programa; la pestaña dice dónde lo encontró. **GIF animado** e **Imágenes numeradas** (TIFF o PNG de 16 bits, JPEG) no necesitan nada más. Los GIF de campos de estrellas son grandes (aprox. 1 MB por toma en 720p; MP4 es 5–10 veces más pequeño), así que van bien para clips cortos. |
 | **Fotogramas por segundo** | 12–60 fotogramas por segundo. |
 | **Resolución** | Como las tomas, 4K, 1440p, 1080p o 720p; nunca se amplía. Hasta 1080p, los RAW se leen a medio tamaño, lo que es más rápido y sigue siendo bastante nítido. |
-| **Forma** | La forma del vídeo; la toma se recorta a ella y la vista previa marca el recorte. **Como las tomas** (sin recorte), **16:9**, **3:2** y **4:3** (siguen la orientación de las tomas), **1:1 cuadrado** (todo el círculo de un ojo de pez de todo el cielo) o **9:16 vertical** (móviles). En 1080p: 1920 × 1080, 1620 × 1080, 1440 × 1080, 1080 × 1080 y 1080 × 1920. Con un círculo de ojo de pez, la pestaña avisa cuando una forma corta parte del cielo. |
+| **Forma** | La forma del vídeo; la toma se recorta a ella y la vista previa marca el recorte. **Como las tomas** (sin recorte), **16:9**, **3:2** y **4:3** (siguen la orientación de las tomas), **1:1 cuadrado** (todo el círculo de un ojo de pez de todo el cielo) o **9:16 vertical** (móviles). En 1080p: 1920 × 1080, 1620 × 1080, 1440 × 1080, 1080 × 1080 y 1080 × 1920. Con un círculo de ojo de pez, la pestaña avisa cuando una forma corta parte del cielo. Con tomas de un ojo de pez circular, la forma se pone sola en 1:1 hasta que elija otra. |
 | **Calidad** | Para MP4, WebM e imágenes JPEG: más alta = mejor imagen, archivo más grande. |
 | **Reproducir hacia delante y luego hacia atrás** | Las tomas otra vez al revés al final, así el vídeo hace un bucle suave. |
 | **Mantener la última toma** | Mantiene la última toma unos segundos. |
 
 Bajo los ajustes: cuántas tomas, cuánto dura el vídeo y su tamaño en píxeles.
-**▶ Crear vídeo** trabaja en segundo plano, hasta ocho tomas a la vez (menos
+**▶ Crear vídeo** queda siempre a la vista abajo a la derecha. Trabaja en segundo plano, hasta ocho tomas a la vez (menos
 cuando falta memoria), con una barra de progreso (tiempo transcurrido y
 restante) y **✖ Cancelar** (no se guarda nada). Después un informe muestra las
 tomas, el tamaño del vídeo, los fotogramas por segundo y la duración, el
@@ -1650,7 +1693,7 @@ panocli combine m16_Ha.fits m16_OIII.fits m16_SII.fits --palette SHO --green 0.6
 panocli combine rojo.fits=R verde.fits=G azul.fits=B --stretch auto -o rgb.tif
 panocli finish pano.tif --preset "Mi look nocturno" --long-edge 2048 -o foro.jpg
 panocli finish stack.fits --stretch auto --bgx --colorcal --saturation 1.2 -o resultado.tif
-panocli timelapse fotogramas/ --fps 25 --resolution 4k --deflicker strong --zoom 0.1 -o noche.mp4
+panocli timelapse fotogramas/ --fps 25 --resolution 4k --deflicker strong --zoom 10 -o noche.mp4
 ```
 
 El filtro de un apilado sale de su palabra clave FILTER o de su nombre, o se
@@ -1661,7 +1704,9 @@ numeradas); MP4 y WebM necesitan ffmpeg.
 
 Más opciones de `finish`: `--texture`, `--clarity` y `--dehaze` (−1 … 1), `--temperature` (−100 … 100, o en kelvin como `3200K`) y `--tint` (−100 … 100), `--sharpen` (0 … 5) con `--sharpen-radius`, `--bg-rbf` (el modelo RBF para `--bgx`), y `--fisheye` para el modo ojo de pez: sin valor, el círculo de imagen se busca en la imagen, o se da como `CX,CY,R` (fracciones del ancho); `--fisheye-black` pone el exterior en negro. Al apilar, `--bg-fisheye` mide el fondo solo dentro del círculo de imagen.
 
-**Limpiar un timelapse con sus fotogramas vecinos** (solo en la línea de órdenes, todavía no en la pestaña Timelapse): `--hot-pixels` quita los píxeles calientes (puntos brillantes en el mismo sitio en cada fotograma); `--remove-trails` quita del cielo los trazos de aviones, satélites y meteoros; `--sky-frames N` promedia el cielo sobre N fotogramas alineados con las estrellas (3, 5, 7 o 9: menos parpadeo de estrellas y ruido del cielo), `--foreground-frames N` el primer plano sobre N fotogramas (menos ruido). `--sky-mask ARCHIVO` indica el cielo para ello (blanco = cielo, negro = primer plano, gris = mezcla; cualquier tamaño); sin ella, el cielo se encuentra solo.
+**Movimiento de cámara y extremos cortados de un timelapse:** `--zoom` y `--pan` van en porcentaje, como en la pestaña (`--zoom 10`; un valor de hasta 0.5 se lee como fracción, así que `0.1` también es 10 %). `--skip-first N` y `--skip-last N` omiten las primeras y las últimas N tomas.
+
+**Limpiar un timelapse con sus fotogramas vecinos** (en la pestaña Timelapse: **Limpieza**, capítulo 10): `--hot-pixels` quita los píxeles calientes (puntos brillantes en el mismo sitio en cada fotograma); `--remove-trails` quita del cielo los trazos de aviones, satélites y meteoros; `--sky-frames N` promedia el cielo sobre N fotogramas alineados con las estrellas (3, 5, 7 o 9: menos parpadeo de estrellas y ruido del cielo), `--foreground-frames N` el primer plano sobre N fotogramas (menos ruido). `--sky-mask ARCHIVO` indica el cielo para ello (blanco = cielo, negro = primer plano, gris = mezcla; cualquier tamaño); sin ella, el cielo se encuentra solo.
 
 **Menos memoria:** un servidor, un ordenador compartido o un contenedor
 pueden dar al programa menos memoria de la que tiene la máquina. Los límites

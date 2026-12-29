@@ -56,7 +56,7 @@ fn pages(t: TourTab, night: bool) -> Vec<Page> {
             ]
         }
         TourTab::Timelapse => vec![
-            (tr("Timelapse"), vec![tr("Add the frames (a folder works); they play in file-name order."), tr("Click a frame to see it.")]),
+            (tr("Timelapse"), vec![tr("Add the frames (a folder works); they play in file-name order."), tr("▶ Play under the picture plays the video as it will be."), tr("⇤ Start here and End here ⇥ cut off the ends (e.g. you at the camera); Leave out takes out single frames.")]),
             (tr("Look and mask"), vec![tr("Look: the same adjustments for every frame; the mask lets the sky and the foreground differ."), tr("Deflicker evens out jumps in brightness between frames.")]),
             (tr("Video"), vec![tr("Format, size and frame rate, then ▶ Make video."), tr("Camera move: a slow slide or zoom over the whole video.")]),
         ],

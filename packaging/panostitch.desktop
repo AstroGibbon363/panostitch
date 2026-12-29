@@ -1,0 +1,21 @@
+[Desktop Entry]
+Type=Application
+Name=PanoStitch
+GenericName=Panorama stitcher
+GenericName[cs]=Skládání panoramat
+GenericName[de]=Panorama-Stitcher
+GenericName[es]=Unión de panoramas
+GenericName[fr]=Assemblage de panoramas
+GenericName[pl]=Łączenie panoram
+Comment=Panoramas, star stacking and timelapses of the night landscape
+Comment[cs]=Panoramata, skládání hvězd a timelapse noční krajiny
+Comment[de]=Panoramen, Sterne stacken und Zeitraffer der Nachtlandschaft
+Comment[es]=Panoramas, apilado de estrellas y timelapses del paisaje nocturno
+Comment[fr]=Panoramas, empilement d'étoiles et timelapses du paysage nocturne
+Comment[pl]=Panoramy, składanie gwiazd i timelapse nocnego krajobrazu
+Exec=panostitch
+Icon=panostitch
+Terminal=false
+Categories=Graphics;Photography;
+Keywords=panorama;stitch;astrophotography;stacking;timelapse;milky way;
+StartupWMClass=panostitch

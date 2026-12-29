@@ -5035,7 +5035,7 @@ impl StitchTab {
 
     fn show_image(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
         if self.items.is_empty() {
-            ui.centered_and_justified(|ui| ui.weak(tr("Add images to begin.")));
+            super::logo::splash(ui, tr("Add images to begin."));
             return;
         }
         let i = self.sel.min(self.items.len() - 1);
@@ -5138,7 +5138,7 @@ impl StitchTab {
             return;
         }
         let Some(q) = self.pairs.get(self.pairsel).cloned() else {
-            ui.centered_and_justified(|ui| ui.weak(tr("No pairs matched yet.")));
+            super::logo::splash(ui, tr("No pairs matched yet."));
             return;
         };
         let (ta, tb) = (self.tex_for(ctx, q.i), self.tex_for(ctx, q.j));
@@ -5165,7 +5165,7 @@ impl StitchTab {
         let dk = self.disp_key();
         let lin = self.saves_linear_now();
         let Some(pv) = &mut self.pano else {
-            ui.centered_and_justified(|ui| ui.weak(tr("Panorama: press “Preview panorama”.")));
+            super::logo::splash(ui, if self.items.is_empty() { tr("Add images to begin.") } else { tr("Panorama: press “Preview panorama”.") });
             return;
         };
         let key = (self.p.black.to_bits(), self.p.mid.to_bits(), self.p.white.to_bits(), dk | 1);

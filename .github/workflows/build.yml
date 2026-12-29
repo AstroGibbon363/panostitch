@@ -70,6 +70,11 @@ jobs:
           cp README.md CHANGELOG.md LICENSE "$dir/"
           cp docs/manual_*.md "$dir/docs/"
           cp assets/fonts/LICENSE-DejaVu.txt "$dir/docs/"
+          if [ "$RUNNER_OS" = "Linux" ]; then
+            # The menu entry and its icon (how to install them: README)
+            cp packaging/panostitch.desktop "$dir/"
+            cp assets/logo/logo.png "$dir/panostitch.png"
+          fi
           if [ "$RUNNER_OS" = "Windows" ]; then 7z a "$dir.zip" "$dir" > /dev/null; else zip -qr "$dir.zip" "$dir"; fi
           echo "PKG=$dir.zip" >> "$GITHUB_ENV"
 
@@ -136,7 +141,13 @@ jobs:
           version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n 1)
           dir=panostitch-${TAG//\//-}-macos
           app="$dir/PanoStitch.app"
-          mkdir -p "$app/Contents/MacOS" "$dir/docs"
+          mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" "$dir/docs"
+          # A tag from before the logo has no icon file
+          icon=""
+          if [ -f assets/logo/panostitch.icns ]; then
+            cp assets/logo/panostitch.icns "$app/Contents/Resources/"
+            icon="<key>CFBundleIconFile</key><string>panostitch</string>"
+          fi
           # One program for both kinds of Mac
           lipo -create target/aarch64-apple-darwin/release/panostitch target/x86_64-apple-darwin/release/panostitch \
             -output "$app/Contents/MacOS/panostitch"
@@ -153,6 +164,7 @@ jobs:
             <key>CFBundleIdentifier</key><string>io.github.astrogibbon363.panostitch</string>
             <key>CFBundleExecutable</key><string>panostitch</string>
             <key>CFBundlePackageType</key><string>APPL</string>
+            $icon
             <key>CFBundleShortVersionString</key><string>$version</string>
             <key>CFBundleVersion</key><string>$version</string>
             <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>

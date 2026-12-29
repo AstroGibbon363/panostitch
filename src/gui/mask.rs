@@ -104,6 +104,11 @@ impl MaskEditor {
         self.rev += 1;
     }
 
+    /// Changes whenever a mask changes.
+    pub fn rev(&self) -> u64 {
+        self.rev
+    }
+
     /// The mask painted: 0 = sky / foreground, 1 … 3 = masks 3 … 5.
     pub fn layer(&self) -> usize {
         self.layer

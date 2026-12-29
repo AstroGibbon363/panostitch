@@ -3,15 +3,22 @@
 //! previewed; the look is set for the whole frame, the sky and the foreground
 //! (through a brush mask) and shown on the selected frame; the video is made
 //! in the background (src/timelapse.rs).
+//!
+//! The middle shows either the selected frame (to set the look, paint the mask
+//! and try the clean-up) or the video as it will be, playing. Under it runs a
+//! strip of all frames with their brightness: click to go there, cut off the
+//! start and end, leave single frames out.
 
 use crate::gui::i18n::tr;
 use super::dialogs::{self, Picked};
 use super::finish::{colour_controls, light_controls, section, temperature_controls};
 use super::mask::MaskEditor;
+use super::playback::Player;
 use super::{image_view, texture, JobReport, View};
 use crate::finish::{self, FinishParams, Local};
 use crate::image::Img;
 use crate::io::{self, basename};
+use crate::timelapse::temporal::Temporal;
 use crate::timelapse::{self as tl, Aspect, Deflicker, Format, Pan, Resolution, Settings};
 use egui::{Color32, Stroke};
 use std::path::PathBuf;
@@ -50,17 +57,39 @@ struct LookKey {
     look: FinishParams,
     local: Option<Local>,
     base: Option<FinishParams>,
+    /// On the cleaned-up frame.
+    clean: Option<CleanKey>,
+}
+
+/// What the cleaned-up frame was made from.
+#[derive(Clone, PartialEq)]
+struct CleanKey {
+    path: String,
+    decoder: io::RawDecoder,
+    temporal: Temporal,
+    mask: u64,
+    /// The frames in the video (their number and names), as one number.
+    frames: u64,
+}
+
+/// What the middle shows.
+#[derive(Clone, Copy, PartialEq)]
+enum Shows {
+    Frame,
+    Video,
 }
 
 impl LookKey {
     /// Nothing to apply: the frame is shown as it is.
     fn plain(&self) -> bool {
-        self.look == FinishParams::default() && self.local.is_none() && self.base.is_none()
+        self.look == FinishParams::default() && self.local.is_none() && self.base.is_none() && self.clean.is_none()
     }
 }
 
 enum Msg {
-    Frame(String, io::RawDecoder, Result<(Img, usize), String>),
+    /// The picture, the width of the frame as loaded, and a circular fisheye's image circle in it.
+    Frame(String, io::RawDecoder, Result<(Img, usize, bool), String>),
+    Clean(Box<CleanKey>, Result<(Img, usize), String>),
     Look(Box<LookKey>, Result<Img, String>),
     Done(Result<tl::Done, String>, f64),
 }
@@ -103,6 +132,23 @@ pub struct TimelapseTab {
     tx: Sender<Msg>,
     rx: Receiver<Msg>,
     view: View,
+    // The clean-up tried on the selected frame.
+    show_clean: bool,
+    clean: Option<(CleanKey, Arc<Img>)>,
+    clean_busy: bool,
+    clean_failed: Option<CleanKey>,
+    // The video as it will be, playing.
+    shows: Shows,
+    player: Player,
+    video_view: View,
+    /// The frames look like a circular fisheye's (a lit circle, dark corners).
+    round: bool,
+    /// Set the shape to 1:1 when the first frame turns out to be one.
+    guess_shape: bool,
+    /// The tab is on show (set while drawing; its video pauses when it is not).
+    visible: bool,
+    /// The list scrolls to the selected frame once.
+    scroll_to: bool,
     // Making the video.
     running: Option<Settings>,
     cancel: Arc<AtomicBool>,
@@ -141,6 +187,17 @@ impl Default for TimelapseTab {
             tx,
             rx,
             view: View::default(),
+            show_clean: false,
+            clean: None,
+            clean_busy: false,
+            clean_failed: None,
+            shows: Shows::Frame,
+            player: Player::default(),
+            video_view: View::default(),
+            round: false,
+            guess_shape: false,
+            visible: false,
+            scroll_to: false,
             running: None,
             cancel: Arc::new(AtomicBool::new(false)),
             progress: Arc::new(Mutex::new(Progress::default())),
@@ -150,6 +207,20 @@ impl Default for TimelapseTab {
             raw_count: (0, 0),
         }
     }
+}
+
+/// "timelapse.mp4" in `d`, or "timelapse_2.mp4" … when that exists: never an
+/// older video by default.
+fn free_name(d: &std::path::Path, ext: &str) -> String {
+    let name = |k: usize| d.join(if k == 1 { format!("timelapse.{ext}") } else { format!("timelapse_{k}.{ext}") });
+    (1..1000).map(name).find(|p| !p.exists()).unwrap_or_else(|| name(1)).to_string_lossy().to_string()
+}
+
+fn hash_of(t: &impl std::hash::Hash) -> u64 {
+    use std::hash::Hasher;
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    t.hash(&mut h);
+    h.finish()
 }
 
 fn panic_text() -> String {
@@ -183,17 +254,21 @@ impl TimelapseTab {
     }
 
     fn add(&mut self, mut ps: Vec<String>) {
-        ps.retain(|p| io::is_image(p) && !self.s.frames.contains(p));
+        let known: std::collections::HashSet<String> = self.s.frames.iter().cloned().collect();
+        ps.retain(|p| io::is_image(p) && !known.contains(p));
         let n = ps.len();
+        self.guess_shape |= known.is_empty() && self.project.is_none();
         self.s.frames.extend(ps);
         self.s.frames.sort();
         if self.s.out.is_empty() {
             if let Some(d) = self.s.frames.first().and_then(|f| std::path::Path::new(f).parent()) {
-                self.s.out = d.join(format!("timelapse.{}", self.s.format.ext())).to_string_lossy().to_string();
+                self.s.out = free_name(d, self.s.format.ext());
             }
         }
         if self.selected.is_none() && !self.s.frames.is_empty() {
             self.selected = Some(0);
+            self.view.fit = true;
+            self.video_view.fit = true;
         }
         self.status = crate::trf!("Added {} frame(s); {} in total.", n, self.s.frames.len());
         self.count_raw();
@@ -276,6 +351,9 @@ impl TimelapseTab {
                 self.tex = None;
                 self.look_tex = None;
                 self.report = None;
+                self.clean = None;
+                self.shows = Shows::Frame;
+                self.guess_shape = false;
                 self.count_raw();
                 self.project = Some(path.to_string());
                 self.saved_fp = Some(self.fingerprint());
@@ -303,13 +381,13 @@ impl TimelapseTab {
     /// The settings remembered between sessions: deflicker, camera move, output
     /// and RAW reading; not the frames, the look or the mask.
     pub fn remembered(&self) -> String {
-        let s = Settings { frames: Vec::new(), out: String::new(), look: FinishParams::default(), local: Local::default(), base: None, ..self.s.clone() };
+        let s = Settings { frames: Vec::new(), skip: Default::default(), out: String::new(), look: FinishParams::default(), local: Local::default(), base: None, ..self.s.clone() };
         tl::project_text(&s, &tl::ProjectExtras::default(), std::path::Path::new("/")).unwrap_or_default()
     }
     pub fn restore_remembered(&mut self, path: &std::path::Path) {
         if let Ok(o) = tl::open_project(&path.to_string_lossy()) {
             let s = o.settings;
-            self.s = Settings { frames: std::mem::take(&mut self.s.frames), out: std::mem::take(&mut self.s.out), look: self.s.look.clone(), local: Local::default(), base: None, ..s };
+            self.s = Settings { frames: std::mem::take(&mut self.s.frames), skip: std::mem::take(&mut self.s.skip), out: std::mem::take(&mut self.s.out), look: self.s.look.clone(), local: Local::default(), base: None, ..s };
         }
     }
 
@@ -380,7 +458,12 @@ impl TimelapseTab {
                         self.loading = None;
                     }
                     match r {
-                        Ok((img, loaded_w)) => {
+                        Ok((img, loaded_w, round)) => {
+                            self.round = round;
+                            if std::mem::take(&mut self.guess_shape) && round && !matches!(self.s.aspect, Aspect::Frame | Aspect::Square) {
+                                self.s.aspect = Aspect::Square;
+                                self.status = tr("A circular fisheye: the video's shape is set to 1:1 square, so the whole sky stays in (Shape, on the right).").into();
+                            }
                             // The same shape keeps the mask (tripod: the foreground stays put).
                             self.mask.fit(img.w, img.h);
                             let fit = self.shown.as_ref().is_none_or(|f| (f.img.w, f.img.h) != (img.w, img.h));
@@ -389,6 +472,19 @@ impl TimelapseTab {
                             self.shown = Some(Frame { path, decoder, img: Arc::new(img), loaded_w });
                         }
                         Err(e) => self.status = crate::trf!("Cannot show {}: {}", basename(&path), e),
+                    }
+                }
+                Msg::Clean(key, r) => {
+                    self.clean_busy = false;
+                    match r {
+                        Ok((img, hot)) => {
+                            self.status = if key.temporal.hot_pixels { crate::trf!("Clean-up shown on this frame; {} hot pixels taken out.", hot) } else { tr("Clean-up shown on this frame.").into() };
+                            self.clean = Some((*key, Arc::new(img)));
+                        }
+                        Err(e) => {
+                            self.clean_failed = Some(*key);
+                            self.status = crate::trf!("Preview failed: {}", e);
+                        }
                     }
                 }
                 Msg::Look(key, r) => {
@@ -415,7 +511,8 @@ impl TimelapseTab {
         }
         // Show the selected frame.
         let want = self.selected.and_then(|i| self.s.frames.get(i)).cloned();
-        if let Some(p) = want {
+        // (not while the video is on show: it has its own small copies)
+        if let Some(p) = want.filter(|_| self.shows == Shows::Frame) {
             let decoder = self.s.decoder;
             let have = self.shown.as_ref().is_some_and(|f| f.path == p && (f.decoder == decoder || !io::is_raw(&p)));
             if !have && self.loading.is_none() {
@@ -426,7 +523,9 @@ impl TimelapseTab {
                         let opt = io::LoadOptions { decoder, half: true, ..Default::default() };
                         io::load_any(&p, &opt).map(|img| {
                             let (long, w) = (img.w.max(img.h), img.w);
-                            (if long > PREVIEW_EDGE { crate::image::resize(&img, PREVIEW_EDGE as f64 / long as f64) } else { img }, w)
+                            let img = if long > PREVIEW_EDGE { crate::image::resize(&img, PREVIEW_EDGE as f64 / long as f64) } else { img };
+                            let round = finish::fisheye_circle(&img).is_some();
+                            (img, w, round)
                         })
                     })
                     .unwrap_or_else(|_| Err(panic_text()));
@@ -434,13 +533,144 @@ impl TimelapseTab {
                 });
             }
         }
+        self.kick_clean(ctx);
         self.kick_look();
+        self.kick_player(ctx);
     }
 
     fn look_key(&self) -> Option<LookKey> {
         let f = self.shown.as_ref()?;
         let s = self.settings();
-        Some(LookKey { path: f.path.clone(), decoder: f.decoder, look: finish::look_part(&s.look), local: s.local.used().then(|| s.local.clone()), base: s.base })
+        Some(LookKey { path: f.path.clone(), decoder: f.decoder, look: finish::look_part(&s.look), local: s.local.used().then(|| s.local.clone()), base: s.base, clean: self.cleaned().map(|c| c.0.clone()) })
+    }
+
+    /// The clean-up as it would be tried on the frame on show.
+    fn clean_key(&self) -> Option<CleanKey> {
+        let f = self.shown.as_ref().filter(|_| self.show_clean && self.s.temporal.any())?;
+        Some(CleanKey { path: f.path.clone(), decoder: f.decoder, temporal: self.s.temporal, mask: self.mask.rev(), frames: hash_of(&(&self.s.frames, &self.s.skip)) })
+    }
+
+    /// The cleaned-up frame, if it belongs to the frame on show (one made from
+    /// slightly older settings stays until the new one is ready).
+    fn cleaned(&self) -> Option<&(CleanKey, Arc<Img>)> {
+        let k = self.clean_key()?;
+        self.clean.as_ref().filter(|c| c.0.path == k.path && c.0.decoder == k.decoder)
+    }
+
+    /// Clean the frame on show up with its neighbours (in the background) when something changed.
+    fn kick_clean(&mut self, ctx: &egui::Context) {
+        if self.clean_busy || self.running.is_some() || self.shows != Shows::Frame || self.loading.is_some() || ctx.input(|i| i.pointer.any_down()) {
+            return;
+        }
+        let Some(key) = self.clean_key() else { return };
+        if self.clean.as_ref().is_some_and(|c| c.0 == key) || self.clean_failed.as_ref() == Some(&key) {
+            return;
+        }
+        let Some(edge) = self.shown.as_ref().map(|f| f.img.w.max(f.img.h)) else { return };
+        self.clean_busy = true;
+        self.status = tr("Cleaning up this frame with its neighbours…").into();
+        let (s, tx) = (self.settings(), self.tx.clone());
+        crate::sys::background(move || {
+            let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                tl::clean_frame(&s, &key.path).map(|(img, hot)| {
+                    let long = img.w.max(img.h);
+                    (if long > edge { crate::image::resize(&img, edge as f64 / long as f64) } else { img }, hot)
+                })
+            }))
+            .unwrap_or_else(|_| Err(panic_text()));
+            let _ = tx.send(Msg::Clean(Box::new(key), r));
+        });
+    }
+
+    /// The frames in the video, as places in the list.
+    fn used(&self) -> Vec<usize> {
+        (0..self.s.frames.len()).filter(|&i| !self.s.skip.contains(&self.s.frames[i])).collect()
+    }
+
+    fn kick_player(&mut self, ctx: &egui::Context) {
+        let on = std::mem::take(&mut self.visible) && self.shows == Shows::Video && self.running.is_none();
+        if !on {
+            self.player.playing = false;
+        }
+        if !on && !self.player.working() {
+            return;
+        }
+        // Everything that changes the picture. Masks are told by their revision (a paint stroke is not hashed each frame).
+        let mut s = self.settings().used();
+        let mut flat = s.clone();
+        (flat.out, flat.quality, flat.hold_last, flat.bounce, flat.fps) = (String::new(), 0, 0.0, false, 0);
+        (flat.format, flat.resolution, flat.temporal) = (Format::Mp4, Resolution::Frames, Temporal::default());
+        flat.local.mask = Default::default();
+        for l in &mut flat.local.extra {
+            l.mask = Default::default();
+        }
+        let key = hash_of(&(format!("{flat:?}"), self.mask.rev()));
+        s.resolution = Resolution::Frames;
+        let used = self.used();
+        if on && !self.player.playing {
+            // The frame selected in the list or the strip (the next one used, if it is left out).
+            if let Some(i) = self.selected {
+                self.player.go(used.partition_point(|&u| u < i).min(used.len().saturating_sub(1)));
+            }
+        }
+        self.player.update(ctx, &s, key, on);
+        if on && self.player.playing {
+            self.selected = used.get(self.player.at()).copied();
+        }
+        if let Some(m) = self.player.message.take() {
+            self.status = m;
+        }
+    }
+
+    /// Show frame `i` of the list.
+    fn select(&mut self, i: usize) {
+        self.player.playing = false;
+        self.selected = (!self.s.frames.is_empty()).then(|| i.min(self.s.frames.len() - 1));
+        self.scroll_to = true;
+    }
+
+    fn play_pause(&mut self) {
+        self.mask.painting = false;
+        if self.used().is_empty() || self.running.is_some() {
+            return;
+        }
+        self.shows = Shows::Video;
+        self.player.playing = !self.player.playing;
+        self.scroll_to = !self.player.playing;
+    }
+
+    /// Leave a frame out of the video, or take it in again.
+    fn toggle_skip(&mut self, i: usize) {
+        if let Some(f) = self.s.frames.get(i).cloned() {
+            if !self.s.skip.remove(&f) {
+                self.s.skip.insert(f);
+            }
+        }
+    }
+
+    /// The video starts at frame `i`: everything before is left out, and the cut
+    /// that was there before is taken back (single frames further on stay out).
+    fn start_at(&mut self, i: usize) {
+        let first = self.used().first().copied().unwrap_or(self.s.frames.len());
+        for (k, f) in self.s.frames.iter().enumerate() {
+            if k < i {
+                self.s.skip.insert(f.clone());
+            } else if k == i || k < first {
+                self.s.skip.remove(f);
+            }
+        }
+    }
+
+    /// The video ends at frame `i` (see `start_at`).
+    fn end_at(&mut self, i: usize) {
+        let last = self.used().last().copied();
+        for (k, f) in self.s.frames.iter().enumerate() {
+            if k > i {
+                self.s.skip.insert(f.clone());
+            } else if k == i || last.is_none_or(|l| k > l) {
+                self.s.skip.remove(f);
+            }
+        }
     }
 
     /// Show the look on the selected frame (in the background) when it changed.
@@ -453,7 +683,8 @@ impl TimelapseTab {
             return;
         }
         self.look_busy = true;
-        let (img, scale, s, tx) = (f.img.clone(), f.img.w as f64 / f.loaded_w.max(1) as f64, self.settings(), self.tx.clone());
+        let img = self.cleaned().map_or_else(|| f.img.clone(), |c| c.1.clone());
+        let (scale, s, tx) = (f.img.w as f64 / f.loaded_w.max(1) as f64, self.settings(), self.tx.clone());
         crate::sys::background(move || {
             let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| tl::preview(&img, &s, scale))).map_err(|_| panic_text());
             let _ = tx.send(Msg::Look(Box::new(key), r));
@@ -468,6 +699,10 @@ impl TimelapseTab {
         let s = self.settings();
         if s.frames.is_empty() {
             self.status = tr("Add frames first.").into();
+            return;
+        }
+        if s.used_frames().is_empty() {
+            self.status = tr("Every frame is left out: use at least one.").into();
             return;
         }
         if s.out.trim().is_empty() {
@@ -486,6 +721,8 @@ impl TimelapseTab {
         let t0 = Instant::now();
         *self.progress.lock().unwrap_or_else(|e| e.into_inner()) = Progress { msg: tr("Starting…").into(), done: 0.0, total: 1.0, start: Some(t0) };
         self.report = None;
+        self.player.playing = false;
+        self.player.stop_reading();
         self.running = Some(s.clone());
         let (tx, cancel, prog) = (self.tx.clone(), self.cancel.clone(), self.progress.clone());
         crate::sys::background(move || {
@@ -502,7 +739,7 @@ impl TimelapseTab {
     }
 
     fn report(s: &Settings, r: &Result<tl::Done, String>, secs: f64) -> JobReport {
-        let n = s.frames.len();
+        let n = s.used_frames().len();
         match r {
             Ok(d) => {
                 let len = d.video_frames as f64 / s.fps.max(1) as f64;
@@ -523,9 +760,10 @@ impl TimelapseTab {
     }
 
     pub fn ui(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
+        self.visible = true;
         self.poll(ctx);
-        if !ctx.egui_wants_keyboard_input() && ctx.input(|i| i.key_pressed(egui::Key::F) && i.modifiers.is_none()) {
-            self.view.fit = true;
+        if !ctx.egui_wants_keyboard_input() {
+            self.keys(ctx);
         }
         {
             use egui::{Key, KeyboardShortcut as Ks, Modifiers as Mo};
@@ -541,11 +779,50 @@ impl TimelapseTab {
             egui::ScrollArea::vertical().id_salt("tll").show(ui, |ui| self.left(ui));
         });
         egui::Panel::right("tl_right").default_size(360.0).size_range(320.0..=600.0).resizable(true).show(ui, |ui| {
+            // ▶ Make video and the last report stay in view; the settings scroll above them.
+            egui::Panel::bottom("tl_make").resizable(false).show(ui, |ui| self.make_bar(ui));
             egui::ScrollArea::vertical().id_salt("tlr").show(ui, |ui| self.right(ui));
         });
         egui::CentralPanel::default().show(ui, |ui| self.center(ui, ctx));
-        if self.running.is_some() || self.look_busy || self.loading.is_some() || self.mask.detecting() {
+        if self.running.is_some() || self.look_busy || self.loading.is_some() || self.clean_busy || self.mask.detecting() {
             ctx.request_repaint_after(std::time::Duration::from_millis(100));
+        }
+    }
+
+    /// Keys while no text field has the focus.
+    fn keys(&mut self, ctx: &egui::Context) {
+        use egui::Key;
+        let hit = |k: Key| ctx.input(|i| i.key_pressed(k) && i.modifiers.is_none());
+        if hit(Key::F) {
+            self.view.fit = true;
+            self.video_view.fit = true;
+        }
+        let n = self.s.frames.len();
+        if n == 0 {
+            return;
+        }
+        let i = self.selected.unwrap_or(0);
+        if hit(Key::Space) && ctx.memory(|m| m.focused().is_none()) {
+            self.play_pause();
+        }
+        // Arrows move a slider that has the focus, not the frame.
+        if ctx.memory(|m| m.focused().is_none()) {
+            for (k, to) in [(Key::ArrowLeft, i.saturating_sub(1)), (Key::ArrowRight, i + 1), (Key::Home, 0), (Key::End, n - 1)] {
+                if hit(k) {
+                    self.select(to);
+                }
+            }
+        }
+        if self.running.is_none() {
+            if hit(Key::I) {
+                self.start_at(i);
+            }
+            if hit(Key::O) {
+                self.end_at(i);
+            }
+            if hit(Key::X) {
+                self.toggle_skip(i);
+            }
         }
     }
 
@@ -581,10 +858,11 @@ impl TimelapseTab {
                 }
             });
             ui.horizontal_wrapped(|ui| {
-                if ui.add_enabled(self.selected.is_some(), egui::Button::new(tr("Remove"))).clicked() {
+                if ui.add_enabled(self.selected.is_some(), egui::Button::new(tr("Remove"))).on_hover_text(tr("Take the selected frame off the list. To keep it listed but out of the video, use “Leave out” under the picture")).clicked() {
                     if let Some(i) = self.selected {
                         if i < self.s.frames.len() {
-                            self.s.frames.remove(i);
+                            let f = self.s.frames.remove(i);
+                            self.s.skip.remove(&f);
                         }
                         self.selected = if self.s.frames.is_empty() { None } else { Some(i.min(self.s.frames.len() - 1)) };
                     }
@@ -592,24 +870,45 @@ impl TimelapseTab {
                 }
                 if ui.add_enabled(!self.s.frames.is_empty(), egui::Button::new(tr("Clear"))).clicked() {
                     self.s.frames.clear();
+                    self.s.skip.clear();
                     self.selected = None;
+                    self.shown = None;
+                    self.tex = None;
+                    self.look_tex = None;
+                    self.clean = None;
+                    self.shows = Shows::Frame;
+                    self.player = Player::default();
+                    self.round = false;
                     self.count_raw();
                 }
-                ui.label(crate::trf!("{} frame(s)", self.s.frames.len()));
+                let (n, out) = (self.s.frames.len(), self.s.skip.len());
+                ui.label(if out == 0 { crate::trf!("{} frame(s)", n) } else { crate::trf!("{} of {} frames used", n - out, n) });
             });
             self.decoder_ui(ui);
         });
         ui.label(egui::RichText::new(tr("Frames play in file-name order (camera numbering). Click one to show it.")).weak().size(12.0));
-        egui::ScrollArea::vertical().id_salt("tl_list").max_height(180.0).show(ui, |ui| {
-            for (i, f) in self.s.frames.iter().enumerate() {
-                if ui.selectable_label(self.selected == Some(i), format!("{:>4}  {}", i + 1, basename(f))).clicked() {
-                    self.selected = Some(i);
+        let row = ui.text_style_height(&egui::TextStyle::Body).max(ui.spacing().interact_size.y);
+        let mut area = egui::ScrollArea::vertical().id_salt("tl_list").max_height(150.0).auto_shrink([false, true]);
+        if std::mem::take(&mut self.scroll_to) {
+            // Keep the selected frame in the middle of the list.
+            let y = self.selected.unwrap_or(0) as f32 * (row + ui.spacing().item_spacing.y);
+            area = area.vertical_scroll_offset((y - 65.0).max(0.0));
+        }
+        let mut pick = None;
+        area.show_rows(ui, row, self.s.frames.len(), |ui, rows| {
+            for i in rows {
+                let f = &self.s.frames[i];
+                let text = egui::RichText::new(format!("{:>4}  {}", i + 1, basename(f)));
+                let text = if self.s.skip.contains(f) { text.weak().strikethrough() } else { text };
+                if ui.selectable_label(self.selected == Some(i), text).clicked() {
+                    pick = Some(i);
                 }
             }
-            if self.s.frames.is_empty() {
-                ui.label(egui::RichText::new(tr("No frames yet.")).weak());
-            }
         });
+        if let Some(i) = pick {
+            self.select(i);
+            self.scroll_to = false;
+        }
         ui.separator();
 
         section(ui, tr("Look"), true, |ui| {
@@ -662,7 +961,7 @@ impl TimelapseTab {
         });
 
         let title = if self.target >= 3 { crate::trf!("Mask {}", self.target) } else { tr("Mask (sky / foreground)").to_string() };
-        super::finish::section_id(ui, "tl_mask", &title, true, |ui| {
+        super::finish::section_id(ui, "tl_mask", &title, self.mask.has_sky(), |ui| {
             let src = self.shown.as_ref().map(|f| f.img.clone());
             self.mask.controls(ui, src);
             ui.label(egui::RichText::new(tr("One mask serves every frame: on a tripod the foreground does not move.")).weak().size(12.0));
@@ -692,15 +991,20 @@ impl TimelapseTab {
     // ----------------------------------------------------------------------
 
     fn right(&mut self, ui: &mut egui::Ui) {
+        let idle = self.running.is_none();
+        ui.add_enabled_ui(idle, |ui| self.video_settings(ui));
+    }
+
+    /// Under the settings, always in view: the last report, the length and size,
+    /// ▶ Make video or its progress.
+    fn make_bar(&mut self, ui: &mut egui::Ui) {
+        ui.add_space(4.0);
         if let Some(r) = &self.report {
             if r.ui(ui) {
                 self.report = None;
             }
             ui.add_space(4.0);
         }
-        let idle = self.running.is_none();
-        ui.add_enabled_ui(idle, |ui| self.video_settings(ui));
-        ui.add_space(6.0);
         if self.running.is_some() {
             let p = self.progress.lock().unwrap_or_else(|e| e.into_inner()).clone();
             let f = if p.total > 0.0 { (p.done / p.total) as f32 } else { 0.0 };
@@ -709,14 +1013,76 @@ impl TimelapseTab {
                 self.cancel.store(true, Ordering::Relaxed);
             }
         } else {
+            let used = self.s.frames.len() - self.s.skip.len();
+            if used > 0 {
+                self.summary(ui, used);
+            }
             let ff_missing = self.s.format.needs_ffmpeg() && self.ffmpeg().is_none();
-            let can = !self.s.frames.is_empty() && !ff_missing;
-            let b = ui.add_enabled(can, egui::Button::new(egui::RichText::new(tr("▶ Make video")).strong())).on_hover_text(tr("Make the video from all frames, with the look and the settings above"));
-            let b = if self.s.frames.is_empty() { b.on_disabled_hover_text(tr("Add frames first")) } else { b.on_disabled_hover_text(tl::NO_FFMPEG) };
+            let can = used > 0 && !ff_missing;
+            let b = ui.add_enabled(can, egui::Button::new(egui::RichText::new(tr("▶ Make video")).strong().size(15.0)).min_size(egui::vec2(ui.available_width(), 32.0))).on_hover_text(tr("Make the video from all frames, with the look and the settings above"));
+            let b = if used == 0 { b.on_disabled_hover_text(tr("Add frames first")) } else { b.on_disabled_hover_text(tl::NO_FFMPEG) };
             if b.clicked() {
                 self.start();
             }
         }
+        ui.add_space(4.0);
+    }
+
+    /// The video's size for the frame on show (or None before one is read).
+    fn made_size(&self) -> Option<(usize, usize)> {
+        // The frame as the video loads it: the preview read RAW at half size, the video does so only up to 1080p.
+        self.shown.as_ref().map(|f| {
+            let full = io::is_raw(&f.path) && !self.s.resolution.limit().is_some_and(|(lw, _)| lw <= 1920);
+            let k = f.loaded_w as f64 / f.img.w as f64 * if full { 2.0 } else { 1.0 };
+            tl::video_size((f.img.w as f64 * k).round() as usize, (f.img.h as f64 * k).round() as usize, &self.s)
+        })
+    }
+
+    fn summary(&self, ui: &mut egui::Ui, n: usize) {
+        let total = n as f64 + (self.s.hold_last * self.s.fps as f64).round() + if self.s.bounce && n > 2 { (n - 2) as f64 } else { 0.0 };
+        let size_txt = self.made_size().map(|(w, h)| format!(", {w} × {h} px")).unwrap_or_default();
+        ui.label(crate::trf!("{} frames at {} fps → {} of video{}", n, self.s.fps, super::duration(total / self.s.fps.max(1) as f64), size_txt));
+    }
+
+    /// Clean-up with the neighbouring frames (night: it follows the stars).
+    fn clean_up(&mut self, ui: &mut egui::Ui) {
+        let d = Temporal::default();
+        let title = if self.s.temporal.any() { format!("{} •", tr("Clean-up")) } else { tr("Clean-up").to_string() };
+        super::finish::section_id(ui, "tl_clean", &title, true, |ui| {
+            let t = &mut self.s.temporal;
+            ui.checkbox(&mut t.hot_pixels, tr("Take out hot pixels")).on_hover_text(tr("Bright dots at the same place in every frame (the stars move, so they stay)"));
+            ui.checkbox(&mut t.trails, tr("Remove satellites, planes and meteors")).on_hover_text(tr("What is bright in the sky in one frame only is replaced from the frames before and after, aligned on the stars. Trails that come back at the same place in the next frame can stay"));
+            let name = |k: u32| if k <= 1 { tr("Off").to_string() } else { crate::trf!("{} frames", k) };
+            egui::Grid::new("tl_avg").num_columns(2).show(ui, |ui| {
+                for (label, id, v, tip) in [
+                    (tr("Smooth the sky"), "tl_sky_n", &mut t.sky_frames, tr("Averages the sky over this many neighbouring frames, aligned on the stars: less noise and less twinkling")),
+                    (tr("Smooth the foreground"), "tl_fg_n", &mut t.ground_frames, tr("Averages the still foreground over this many neighbouring frames: less noise. What moves stays sharp")),
+                ] {
+                    ui.label(label).on_hover_text(tip);
+                    egui::ComboBox::from_id_salt(id).selected_text(name(*v)).show_ui(ui, |ui| {
+                        for k in [1, 3, 5, 7, 9] {
+                            ui.selectable_value(v, k, name(k));
+                        }
+                    })
+                    .response
+                    .on_hover_text(tip);
+                    ui.end_row();
+                }
+            });
+            let any = *t != d;
+            ui.horizontal_wrapped(|ui| {
+                if ui.add_enabled(any && self.shown.is_some(), egui::Checkbox::new(&mut self.show_clean, tr("Show it on the selected frame"))).on_hover_text(tr("Reads the neighbouring frames and shows this frame as the video will have it; takes a few seconds. Untick to compare")).changed() && self.show_clean {
+                    self.shows = Shows::Frame;
+                    self.clean_failed = None;
+                }
+                if self.clean_busy {
+                    ui.spinner();
+                }
+            });
+            if any {
+                ui.label(egui::RichText::new(tr("Sky and foreground come from the mask; without one they are found by themselves. Makes the video slower to make.")).weak().size(12.0));
+            }
+        });
     }
 
     fn video_settings(&mut self, ui: &mut egui::Ui) {
@@ -747,6 +1113,14 @@ impl TimelapseTab {
             .on_disabled_hover_text(tr("Open an image in the Post-processing tab and set the look there first"));
         if !have_finish {
             self.use_finish = false;
+        }
+        if self.show.night {
+            self.clean_up(ui);
+        } else {
+            let hidden = [tr("Clean-up")];
+            if super::hidden_note(ui, self.show, if self.s.temporal.any() { &hidden } else { &[] }) {
+                self.want_night = true;
+            }
         }
         // The camera move: advanced (collapsed; open while a move is set; left out in Simple).
         if self.show.advanced() {
@@ -830,9 +1204,14 @@ impl TimelapseTab {
             .response
             .on_hover_text(tr("The video's shape: the frame is cut to it (the preview outlines the cut). 16:9, 3:2 and 4:3 follow the frames' orientation"));
             ui.end_row();
-            if !matches!(self.s.aspect, Aspect::Frame | Aspect::Square) && self.mask.circle_state().0.is_some() {
+            if !matches!(self.s.aspect, Aspect::Frame | Aspect::Square) && (self.round || self.mask.circle_state().0.is_some()) {
                 ui.label("");
-                ui.add(egui::Label::new(egui::RichText::new(tr("This cuts off part of the fisheye's image circle. Choose 1:1 square to keep the whole sky.")).color(Color32::from_rgb(230, 150, 30))).wrap());
+                ui.vertical(|ui| {
+                    ui.add(egui::Label::new(egui::RichText::new(tr("This cuts off part of the fisheye's image circle. Choose 1:1 square to keep the whole sky.")).color(Color32::from_rgb(230, 150, 30))).wrap());
+                    if ui.small_button(tr("Use 1:1 square")).clicked() {
+                        self.s.aspect = Aspect::Square;
+                    }
+                });
                 ui.end_row();
             }
             let jpeg = self.s.format == Format::Sequence && matches!(io::ext_of(&self.s.out).as_str(), "jpg" | "jpeg");
@@ -877,19 +1256,8 @@ impl TimelapseTab {
         } else if std::path::Path::new(&self.s.out).exists() {
             ui.colored_label(Color32::from_rgb(230, 150, 30), tr("This file exists and will be replaced."));
         }
-        ui.add_space(4.0);
-        let n = self.s.frames.len();
-        let total = if n == 0 { 0.0 } else { n as f64 + (self.s.hold_last * self.s.fps as f64).round() + if self.s.bounce && n > 2 { (n - 2) as f64 } else { 0.0 } };
-        // The frame as the video loads it: the preview read RAW at half size, the video does so only up to 1080p.
-        let size = self.shown.as_ref().map(|f| {
-            let full = io::is_raw(&f.path) && !self.s.resolution.limit().is_some_and(|(lw, _)| lw <= 1920);
-            let k = f.loaded_w as f64 / f.img.w as f64 * if full { 2.0 } else { 1.0 };
-            tl::video_size((f.img.w as f64 * k).round() as usize, (f.img.h as f64 * k).round() as usize, &self.s)
-        });
-        let size_txt = size.map(|(w, h)| format!(", {w} × {h} px")).unwrap_or_default();
-        ui.label(crate::trf!("{} frames at {} fps → {} of video{}", n, self.s.fps, super::duration(total / self.s.fps.max(1) as f64), size_txt));
         if self.s.format == Format::Gif {
-            if size.is_some_and(|(w, h)| w.max(h) > 1280) {
+            if self.made_size().is_some_and(|(w, h)| w.max(h) > 1280) {
                 ui.colored_label(Color32::from_rgb(230, 150, 30), tr("GIFs get very large above 720p: choose 720p or smaller."));
             }
             ui.label(egui::RichText::new(tr("GIF suits short clips for forums and chats. Star fields compress badly: about 1 MB per frame at 720p. MP4 is 5–10 times smaller.")).weak().size(12.0));
@@ -901,22 +1269,28 @@ impl TimelapseTab {
     // ----------------------------------------------------------------------
 
     fn center(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
+        let n = self.s.frames.len();
         ui.horizontal_wrapped(|ui| {
+            for (v, l, tip) in [
+                (Shows::Frame, tr("Frame"), tr("The selected frame: set the look, paint the mask, try the clean-up")),
+                (Shows::Video, tr("Video preview"), tr("The video as it will be, playing: shape, camera move, deflicker and look (not the clean-up). The frames are read once first, in the background")),
+            ] {
+                if ui.add_enabled(n > 0 && self.running.is_none(), egui::Button::selectable(self.shows == v, l)).on_hover_text(tip).clicked() {
+                    self.shows = v;
+                    self.player.playing = false;
+                    self.video_view.fit = true;
+                    self.mask.painting &= v == Shows::Frame;
+                }
+            }
+            ui.separator();
             if ui.button(tr("Fit")).on_hover_text(tr("Whole frame in view (F)")).clicked() {
                 self.view.fit = true;
+                self.video_view.fit = true;
             }
-            let n = self.s.frames.len();
-            if ui.add_enabled(n > 0, egui::Button::new("◀")).on_hover_text(tr("Previous frame")).clicked() {
-                self.selected = Some(self.selected.unwrap_or(0).saturating_sub(1));
+            if self.shows == Shows::Frame {
+                ui.checkbox(&mut self.show_look, tr("Show the look")).on_hover_text(tr("The selected frame with the look and the mask applied (off: as it is). Deflicker and the camera move show only in the video"));
             }
-            if ui.add_enabled(n > 0, egui::Button::new("▶")).on_hover_text(tr("Next frame")).clicked() {
-                self.selected = Some((self.selected.map_or(0, |i| i + 1)).min(n.saturating_sub(1)));
-            }
-            if let (Some(i), Some(f)) = (self.selected, &self.shown) {
-                ui.label(crate::trf!("Frame {} of {}: {}", i + 1, n, basename(&f.path)));
-            }
-            ui.checkbox(&mut self.show_look, tr("Show the look")).on_hover_text(tr("The selected frame with the look and the mask applied (off: as it is). Deflicker and the camera move show only in the video"));
-            if self.loading.is_some() || self.look_busy {
+            if self.loading.is_some() || self.look_busy || self.clean_busy {
                 ui.spinner();
             }
             if self.mask.painting {
@@ -924,25 +1298,31 @@ impl TimelapseTab {
             }
         });
         ui.label(egui::RichText::new(&self.status).size(12.5));
+        if n == 0 {
+            super::logo::splash(ui, tr("Add frames on the left; the selected frame shows here with its look, for painting the mask."));
+            return;
+        }
+        egui::Panel::bottom("tl_strip").resizable(false).show(ui, |ui| self.strip(ui));
+        if self.shows == Shows::Video {
+            self.show_video(ui);
+            return;
+        }
         let (Some(f), Some(raw)) = (&self.shown, &self.tex) else {
-            ui.add_space(40.0);
-            ui.vertical_centered(|ui| {
-                ui.label(egui::RichText::new(tr("Timelapse")).size(22.0).weak());
-                ui.add_space(6.0);
-                ui.label(egui::RichText::new(if self.s.frames.is_empty() { tr("Add frames on the left; the selected frame shows here with its look, for painting the mask.") } else { tr("Loading the frame…") }).weak());
-            });
+            super::logo::splash(ui, tr("Loading the frame…"));
             return;
         };
         let (iw, ih) = (f.img.w, f.img.h);
         let (w, h) = (iw as f64, ih as f64);
         let key = if self.show_look { self.look_key() } else { None };
         let tex = match (&key, &self.look_tex) {
-            (Some(k), Some((lk, t))) if !k.plain() && lk.path == k.path => t.clone(),
+            (Some(k), Some((lk, t))) if !k.plain() && lk.path == k.path && lk.clean.is_some() == k.clean.is_some() => t.clone(),
             _ => raw.clone(),
         };
         let geo = FinishParams::default();
         self.mask.wheel(ui);
-        let ov = self.mask.overlay(ctx, (iw, ih), &geo, (iw, ih));
+        // An empty mask is not drawn: it would tint the whole frame for nothing.
+        let tint = self.mask.painting || self.mask.mask_of(self.mask.layer()).any();
+        let ov = if tint { self.mask.overlay(ctx, (iw, ih), &geo, (iw, ih)) } else { None };
         let b = [0.5, w + 0.5, 0.5, h + 0.5];
         let mut layers = vec![(&tex, b)];
         if let Some(t) = &ov {
@@ -963,9 +1343,146 @@ impl TimelapseTab {
     }
 }
 
+impl TimelapseTab {
+    /// The video as it will be.
+    fn show_video(&mut self, ui: &mut egui::Ui) {
+        let Some((_, t)) = self.player.picture() else {
+            super::logo::splash(ui, if self.running.is_some() { tr("The video is being made…") } else { tr("Reading the frames…") });
+            return;
+        };
+        let t = t.clone();
+        let [w, h] = t.size();
+        let (w, h) = (w as f64, h as f64);
+        let s = image_view(ui, &mut self.video_view, (w, h), &[(&t, [0.5, w + 0.5, 0.5, h + 0.5])], true);
+        if s.resp.clicked() {
+            self.play_pause();
+        }
+    }
+
+    /// The strip under the picture: play, step, every frame with its brightness,
+    /// the start, the end and the frames left out.
+    fn strip(&mut self, ui: &mut egui::Ui) {
+        let n = self.s.frames.len();
+        let i = self.selected.unwrap_or(0).min(n - 1);
+        let idle = self.running.is_none();
+        ui.add_space(4.0);
+        ui.horizontal_wrapped(|ui| {
+            let t = if self.player.playing { tr("■ Pause") } else { tr("▶ Play") };
+            if ui.add_enabled(idle && !self.used().is_empty(), egui::Button::new(egui::RichText::new(t).strong())).on_hover_text(tr("Play the video as it will be (Space)")).clicked() {
+                self.play_pause();
+            }
+            if ui.button("◀").on_hover_text(tr("Previous frame")).clicked() {
+                self.select(i.saturating_sub(1));
+            }
+            if ui.button("▶").on_hover_text(tr("Next frame")).clicked() {
+                self.select(i + 1);
+            }
+            ui.separator();
+            ui.add_enabled_ui(idle, |ui| {
+                if ui.button(tr("⇤ Start here")).on_hover_text(tr("The video starts at this frame; those before it are left out (I)")).clicked() {
+                    self.start_at(i);
+                }
+                if ui.button(tr("End here ⇥")).on_hover_text(tr("The video ends at this frame; those after it are left out (O)")).clicked() {
+                    self.end_at(i);
+                }
+                let out = self.s.skip.contains(&self.s.frames[i]);
+                if ui.button(if out { tr("Use this frame") } else { tr("Leave out") }).on_hover_text(tr("This one frame, e.g. with a person or a lamp in it: out of the video, or in again (X)")).clicked() {
+                    self.toggle_skip(i);
+                }
+                if ui.add_enabled(!self.s.skip.is_empty(), egui::Button::new(tr("Use all"))).clicked() {
+                    self.s.skip.clear();
+                }
+            });
+        });
+        // The strip: one place per frame.
+        let used = self.used();
+        let place: std::collections::HashMap<usize, usize> = used.iter().enumerate().map(|(k, &u)| (u, k)).collect();
+        let (resp, p) = ui.allocate_painter(egui::vec2(ui.available_width(), 46.0), egui::Sense::click_and_drag());
+        let r = resp.rect;
+        let v = ui.visuals();
+        p.rect_filled(r, 3.0, v.extreme_bg_color);
+        let step = r.width() / n as f32;
+        let x = |k: f32| r.left() + k * step;
+        // Runs of frames left out: shaded.
+        let mut k = 0;
+        while k < n {
+            if place.contains_key(&k) {
+                k += 1;
+                continue;
+            }
+            let a = k;
+            while k < n && !place.contains_key(&k) {
+                k += 1;
+            }
+            let b = egui::Rect::from_min_max(egui::pos2(x(a as f32), r.top()), egui::pos2(x(k as f32).max(x(a as f32) + 1.5), r.bottom()));
+            p.rect_filled(b, 0.0, v.warn_fg_color.gamma_multiply(0.28));
+        }
+        // Brightness: as shot (thin) and evened out (strong).
+        let br: Vec<Option<f64>> = self.s.frames.iter().map(|f| self.player.brightness(f)).collect();
+        let (lo, hi) = used.iter().filter_map(|&u| br[u]).fold((f64::MAX, f64::MIN), |a, b| (a.0.min(b), a.1.max(b)));
+        if hi > f64::MIN {
+            // A flat sequence stays a flat line: at least a third of a stop from bottom to top.
+            let mid = (lo + hi) / 2.0;
+            let half = ((hi - lo) / 2.0).max(0.12);
+            let y = |b: f64| r.center().y - ((b - mid) / half) as f32 * 0.38 * r.height();
+            let line = |gain: bool| -> Vec<Vec<egui::Pos2>> {
+                let mut runs = vec![Vec::new()];
+                for (k, &u) in used.iter().enumerate() {
+                    match br[u] {
+                        Some(b) => runs.last_mut().unwrap().push(egui::pos2(x(u as f32 + 0.5), y(b + if gain { self.player.gain(k) } else { 0.0 }).clamp(r.top() + 1.0, r.bottom() - 1.0))),
+                        None => runs.push(Vec::new()),
+                    }
+                }
+                runs
+            };
+            for l in line(false) {
+                p.line(l, Stroke::new(1.0, v.weak_text_color()));
+            }
+            if self.player.deflickered() {
+                for l in line(true) {
+                    p.line(l, Stroke::new(1.5, v.hyperlink_color));
+                }
+            }
+        }
+        let c = x(i as f32 + 0.5);
+        p.line_segment([egui::pos2(c, r.top()), egui::pos2(c, r.bottom())], Stroke::new(2.0, v.strong_text_color()));
+        if let Some(pos) = resp.interact_pointer_pos() {
+            let to = (((pos.x - r.left()) / step).max(0.0) as usize).min(n - 1);
+            if self.selected != Some(to) {
+                self.select(to);
+            }
+            self.player.playing = false;
+        }
+        resp.on_hover_text(tr("Every frame, first to last; click or drag to go there. Shaded: left out. The thin line is the frames' brightness as shot, the strong one after the deflicker (both appear once Video preview has read the frames)"));
+        let mut t = crate::trf!("Frame {} of {}: {}", i + 1, n, basename(&self.s.frames[i]));
+        if !place.contains_key(&i) {
+            t += &format!(" – {}", tr("left out"));
+        }
+        let read = self.player.read(used.iter().map(|&u| &self.s.frames[u]));
+        if self.shows == Shows::Video && idle && read < used.len() {
+            t += &format!("   {}", crate::trf!("Reading the frames: {} of {}", read, used.len()));
+        }
+        ui.label(egui::RichText::new(t).weak().size(12.0));
+        ui.add_space(2.0);
+    }
+}
+
 /// Hooks for the headless window tests (tests/gui.rs).
 #[doc(hidden)]
 impl TimelapseTab {
+    /// The player: playing, the place on show, the picture drawn last (its frame and size).
+    pub fn t_player(&self) -> (bool, usize, Option<(usize, [usize; 2])>) {
+        (self.player.playing, self.player.at(), self.player.picture().map(|(i, t)| (i, t.size())))
+    }
+    pub fn t_deflickered(&self) -> bool {
+        self.player.deflickered()
+    }
+    pub fn t_cleaned(&self) -> bool {
+        self.cleaned().is_some()
+    }
+    pub fn t_selected(&self) -> Option<usize> {
+        self.selected
+    }
     pub fn t_add(&mut self, ps: Vec<String>) {
         self.add(ps);
     }

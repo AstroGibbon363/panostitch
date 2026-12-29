@@ -1238,13 +1238,38 @@ Karta ukazuje, kolik snímků ho má. RawTherapee zapisuje `.pp3` ke každé
 fotce otevřené v jeho prohlížeči souborů, takže soubor neznamená, že fotka
 byla upravena.
 
+**Snímek a Náhled videa** (nad obrázkem): **Snímek** ukazuje vybraný snímek, pro
+vzhled, masku a vyčištění. **Náhled videa** ukazuje video tak, jak bude
+vypadat: tvar, pohyb kamery, odstranění blikání a vzhled (bez vyčištění).
+**▶ Přehrát** (mezerník) ho přehraje. Snímky se nejdřív jednou zmenšené načtou
+na pozadí: asi 45 sekund pro 300 snímků RAW (24 MP) na stolním PC. Potom jsou
+změny vzhledu, odstranění blikání i pohybu kamery vidět hned.
+
+**Odříznutí konců a vynechání snímků** (pod obrázkem): pruh ukazuje všechny
+snímky série; kliknutím nebo tažením na některý přejdete. **⇤ Začátek zde** a
+**Konec zde ⇥** vynechají všechno před vybraným snímkem nebo za ním, např. vás
+při nastavování fotoaparátu. **Vynechat** vyřadí jeden snímek, např. s lampou,
+a **Použít všechny** je všechny vrátí. Vynechané snímky jsou v seznamu
+přeškrtnuté a v pruhu stínované; jejich soubory se nemění a projekt si je
+pamatuje. Tenká čára v pruhu je jas snímků, jak byly vyfoceny, silná po
+odstranění blikání, takže vidíte, co dělá.
+
+| Klávesa | |
+|---|---|
+| Mezerník | Přehrát nebo pozastavit |
+| ← → | Předchozí, další snímek |
+| Home, End | První, poslední snímek |
+| I, O | Začátek zde, konec zde |
+| X | Tento snímek vynechat, nebo ho vrátit |
+| F | Celý snímek v okně |
+
 **Look (vzhled):** stejné posuvníky světla a barev jako v Dodatečných úpravách
 (expozice, kontrast, světla, střední tóny, stíny, bílé, černé, teplota,
 odstín, sytost, živost), zvlášť pro **Celý snímek**, **Obloha**
 (oblohu) a **Popředí**. Obloha a popředí se přidávají k vzhledu
 celého snímku, jen ve své části masky; • označuje změněné části. Vybraný
 snímek ukazuje vzhled (**Ukázat vzhled**; vypnuto = snímek tak, jak je).
-Odstranění blikání a pohyb kamery jsou vidět jen ve videu. **Maska 3**, **4** a **5** přidají vlastní vzhledy tam, kde je namalujete (zprvu prázdné), např. pro opravu přechodu u obzoru; **Ukázat masku** je obarví purpurově, zeleně a červeně. **✚ Maska** je přidává po jedné (používaná je vidět vždy).
+Odstranění blikání a pohyb kamery ukáže **Náhled videa**. **Maska 3**, **4** a **5** přidají vlastní vzhledy tam, kde je namalujete (zprvu prázdné), např. pro opravu přechodu u obzoru; **Ukázat masku** je obarví purpurově, zeleně a červeně. **✚ Maska** je přidává po jedné (používaná je vidět vždy).
 
 **Maska:** jako v Dodatečných úpravách (kapitola 9): **✎ Malovat**,
 **◎ Rozpoznat oblohu**, **Celá obloha**, **Invertovat**, **Vymazat**, velikost,
@@ -1268,6 +1293,20 @@ z hranice radiální přechod. Zbytek opravte štětcem, např. dalekohled nebo
 | **Pomalý zoom** | Pomalé přiblížení během celého videa; lze kombinovat s posunem. |
 | **Plynulý rozjezd a dojezd** | Posun i zoom se na začátku rozjedou a na konci zpomalí; vypnuto: stále stejnou rychlostí. Náhled ukáže obrys začátku (jasný) a konce (slabý) videa. |
 
+**Vyčištění** (pod Video, v režimu Noc): každý snímek se porovná se sousedními,
+snímky proto musí jít za sebou v pravidelných rozestupech.
+
+| Nastavení | Co dělá |
+|---|---|
+| **Odstranit horké pixely** | Jasné body na stejném místě v každém snímku. Hvězdy se pohybují, takže zůstanou. |
+| **Odstranit satelity, letadla a meteory** | Co je na obloze jasné jen v jednom snímku, nahradí se ze snímků před ním a za ním, zarovnaných podle hvězd. Stopy, které jsou v dalším snímku na stejném místě, mohou zůstat. Odstraní i meteory: chcete-li je zachovat, nezapínejte. |
+| **Vyhladit oblohu** | Zprůměruje oblohu ze 3–9 snímků zarovnaných podle hvězd: méně šumu, méně blikání hvězd. |
+| **Vyhladit popředí** | Zprůměruje nehybné popředí ze 3–9 snímků: méně šumu. |
+
+**Ukázat na vybraném snímku** načte sousední snímky a za několik sekund ukáže
+výsledek; pro porovnání zrušte zaškrtnutí. Obloha a popředí se berou z masky;
+bez ní se najdou samy. S vyčištěním trvá výroba videa déle.
+
 **Výstup:**
 
 | Nastavení | Co dělá |
@@ -1275,13 +1314,13 @@ z hranice radiální přechod. Zbytek opravte štětcem, např. dalekohled nebo
 | **Formát** | **MP4** (H.264) a **WebM** (VP9) vyrábí ffmpeg. Nainstalujte ho (ffmpeg.org; Windows: `winget install ffmpeg`; Linux: správce balíčků; macOS: Homebrew) nebo ho dejte vedle programu; karta ukáže, kde ho našla. **Animovaný GIF** a **Číslované obrázky** (číslované snímky TIFF nebo PNG 16 bitů, JPEG) nic dalšího nepotřebují. GIFy hvězdných polí jsou velké (asi 1 MB na snímek při 720p; MP4 je 5–10× menší), hodí se tedy na krátké ukázky. |
 | **Snímková frekvence** | 12–60 snímků za sekundu. |
 | **Rozlišení** | Jako snímky, 4K, 1440p, 1080p nebo 720p; nikdy se nezvětšuje. Do 1080p se snímky RAW čtou v poloviční velikosti, což je rychlejší a stále dost ostré. |
-| **Tvar** | Tvar videa; snímek se na něj ořízne a náhled ukáže obrys ořezu. **Jako snímky** (bez ořezu), **16:9**, **3:2** a **4:3** (řídí se orientací snímků), **1:1 čtverec** (celý kruh celooblohového fisheye) nebo **9:16 na výšku** (telefony). V 1080p: 1920 × 1080, 1620 × 1080, 1440 × 1080, 1080 × 1080 a 1080 × 1920. S kruhem fisheye karta upozorní, když tvar odřízne část oblohy. |
+| **Tvar** | Tvar videa; snímek se na něj ořízne a náhled ukáže obrys ořezu. **Jako snímky** (bez ořezu), **16:9**, **3:2** a **4:3** (řídí se orientací snímků), **1:1 čtverec** (celý kruh celooblohového fisheye) nebo **9:16 na výšku** (telefony). V 1080p: 1920 × 1080, 1620 × 1080, 1440 × 1080, 1080 × 1080 a 1080 × 1920. S kruhem fisheye karta upozorní, když tvar odřízne část oblohy. U snímků z kruhového rybího oka se tvar sám nastaví na 1:1, dokud si nějaký nevyberete. |
 | **Kvalita** | Pro MP4, WebM a snímky JPEG: vyšší = lepší obraz, větší soubor. |
 | **Přehrát dopředu, pak zpět** | Na konci snímky ještě jednou pozpátku, takže video plynule navazuje ve smyčce. |
 | **Podržet poslední snímek** | Nechá poslední snímek pár sekund stát. |
 
 Pod nastavením: kolik je snímků, jak dlouho video poběží a jeho velikost v
-pixelech. **▶ Vytvořit video** pracuje na pozadí, nejvýš po osmi snímcích
+pixelech. **▶ Vytvořit video** zůstává vidět vpravo dole. Pracuje na pozadí, nejvýš po osmi snímcích
 (po méně, když chybí paměť), s
 ukazatelem průběhu (uplynulý a zbývající čas) a **✖ Zrušit** (nic se
 neponechá). Potom zpráva ukáže snímky, velikost, snímkovou frekvenci a délku
@@ -1560,7 +1599,7 @@ panocli combine m16_Ha.fits m16_OIII.fits m16_SII.fits --palette SHO --green 0.6
 panocli combine cervena.fits=R zelena.fits=G modra.fits=B --stretch auto -o rgb.tif
 panocli finish pano.tif --preset "Můj noční vzhled" --long-edge 2048 -o forum.jpg
 panocli finish stack.fits --stretch auto --bgx --colorcal --saturation 1.2 -o vysledek.tif
-panocli timelapse snimky/ --fps 25 --resolution 4k --deflicker strong --zoom 0.1 -o noc.mp4
+panocli timelapse snimky/ --fps 25 --resolution 4k --deflicker strong --zoom 10 -o noc.mp4
 ```
 
 Filtr stacku se vezme z klíčového slova FILTER nebo z názvu, nebo se zadá
@@ -1571,7 +1610,9 @@ potřebují ffmpeg.
 
 Další volby `finish`: `--texture`, `--clarity` a `--dehaze` (−1 … 1), `--temperature` (−100 … 100, nebo v kelvinech, např. `3200K`) a `--tint` (−100 … 100), `--sharpen` (0 … 5) s `--sharpen-radius`, `--bg-rbf` (model RBF pro `--bgx`) a `--fisheye` pro režim fisheye: bez hodnoty se obrazový kruh najde ve snímku, nebo ho zadejte jako `CX,CY,R` (zlomky šířky); `--fisheye-black` udělá okolí černým. Při skládání `--bg-fisheye` měří pozadí jen uvnitř obrazového kruhu.
 
-**Vyčištění timelapse pomocí sousedních snímků** (jen na příkazové řádce, na kartě Timelapse zatím není): `--hot-pixels` odstraní horké pixely (světlé body na stejném místě v každém snímku); `--remove-trails` odstraní z oblohy stopy letadel, satelitů a meteorů; `--sky-frames N` zprůměruje oblohu přes N snímků zarovnaných na hvězdy (3, 5, 7 nebo 9: méně blikání hvězd a šumu oblohy), `--foreground-frames N` popředí přes N snímků (méně šumu). `--sky-mask SOUBOR` k tomu určí oblohu (bílá = obloha, černá = popředí, šedá = směs; libovolná velikost); bez ní se obloha najde sama.
+**Pohyb kamery a odříznuté konce timelapse:** `--zoom` a `--pan` jsou v procentech jako na kartě (`--zoom 10`; hodnota do 0.5 se bere jako podíl, takže `0.1` je také 10 %). `--skip-first N` a `--skip-last N` vynechají prvních a posledních N snímků.
+
+**Vyčištění timelapse pomocí sousedních snímků** (na kartě Timelapse: **Vyčištění**, kapitola 10): `--hot-pixels` odstraní horké pixely (světlé body na stejném místě v každém snímku); `--remove-trails` odstraní z oblohy stopy letadel, satelitů a meteorů; `--sky-frames N` zprůměruje oblohu přes N snímků zarovnaných na hvězdy (3, 5, 7 nebo 9: méně blikání hvězd a šumu oblohy), `--foreground-frames N` popředí přes N snímků (méně šumu). `--sky-mask SOUBOR` k tomu určí oblohu (bílá = obloha, černá = popředí, šedá = směs; libovolná velikost); bez ní se obloha najde sama.
 
 **Méně paměti:** server, sdílený počítač nebo kontejner může programu dát
 méně paměti, než stroj má. Limity kontejnerů (cgroups na Linuxu) se dodrží

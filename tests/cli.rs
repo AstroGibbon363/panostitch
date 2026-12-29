@@ -272,6 +272,15 @@ fn timelapse_from_the_command_line() {
     assert!(!ok && t.contains("sky mask"), "{t}");
     let (ok, t) = panocli(&["timelapse", &pj(d, "frames/f000.png")], cfg.path());
     assert!(!ok && t.contains("two or more"), "{t}");
+    // The ends left out; a zoom given in percent, as in the window (it was taken for 1/100 of that).
+    let cut = pj(d, "cut.tif");
+    let (ok, t) = panocli(&["timelapse", &pj(d, "frames"), "--skip-first", "1", "--skip-last", "1", "--zoom", "20", "--quiet", "-o", &cut], cfg.path());
+    assert!(ok, "{t}");
+    let n = std::fs::read_dir(d).unwrap().filter(|e| e.as_ref().unwrap().file_name().to_string_lossy().starts_with("cut_")).count();
+    let all = std::fs::read_dir(pj(d, "frames")).unwrap().count();
+    assert_eq!(n, all - 2);
+    let (ok, t) = panocli(&["timelapse", &pj(d, "frames"), "--skip-first", "99", "--quiet", "-o", &cut], cfg.path());
+    assert!(!ok && t.contains("fewer than two"), "{t}");
     let (ok, t) = panocli(&["timelapse", &pj(d, "frames"), "--aspect", "5:4"], cfg.path());
     assert!(!ok && t.contains("unknown aspect"), "{t}");
 }

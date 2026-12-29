@@ -19,7 +19,8 @@ A desktop program for landscape and night-sky photography, in four tabs:
 - **Post-processing:** crop, stretch, white balance, curves, colour and noise
   for a panorama, a stack or any photo.
 - **Timelapse:** a video from a series of frames, with deflicker and a gentle
-  camera move.
+  camera move: played before it is made, bad frames left out, satellites and
+  hot pixels taken out.
 
 **☀ Day / ★ Night** switches between the tools for daylight photos and the
 full set for the night sky. Everything also runs from the command line,
@@ -48,6 +49,17 @@ Windows and macOS (Apple Silicon and Intel) are on the [Releases page](https://g
 refuses to open it the first time. Open *System Settings → Privacy & Security*
 and click *Open Anyway* (on macOS 14 and older: right-click the app, *Open*),
 or run `xattr -dr com.apple.quarantine` on the unzipped folder in Terminal.
+
+**Menu entry on Linux:** the zip holds `panostitch.desktop` and its icon. In the
+unzipped folder:
+
+```
+install -Dm755 panostitch ~/.local/bin/panostitch
+install -Dm644 panostitch.png ~/.local/share/icons/hicolor/512x512/apps/panostitch.png
+install -Dm644 panostitch.desktop ~/.local/share/applications/panostitch.desktop
+```
+
+(`~/.local/bin` must be in your `PATH`.)
 
 ## Running
 
@@ -94,7 +106,7 @@ panocli stack --preset narrowband --darks darks/ --flats flats/ -o m16.fits ligh
 # Combining filters, post-processing, timelapses
 panocli combine m16_Ha.fits m16_OIII.fits m16_SII.fits --palette SHO --green 0.6 -o m16.fits
 panocli finish stack.fits --stretch auto --bgx --colorcal --long-edge 2048 -o forum.jpg
-panocli timelapse frames/ --fps 25 --resolution 4k --deflicker strong --zoom 0.1 -o night.mp4
+panocli timelapse frames/ --fps 25 --resolution 4k --deflicker strong --zoom 10 -o night.mp4
 ```
 
 The whole list of options is in the manual, chapter 15

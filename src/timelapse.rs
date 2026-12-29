@@ -7,6 +7,7 @@
 //! Numbered images and animated GIF are written here; MP4 and WebM go through
 //! ffmpeg (found on the PATH, next to the program, or in PANOSTITCH_FFMPEG).
 
+pub mod proxy;
 pub mod temporal;
 
 use crate::finish::{self, FinishParams, Local, Measured};
@@ -155,6 +156,9 @@ impl Aspect {
 #[derive(Clone, Debug)]
 pub struct Settings {
     pub frames: Vec<String>,
+    /// Frames left out of the video (still listed): the start and end cut off, a
+    /// person walking through. The rest closes up.
+    pub skip: std::collections::BTreeSet<String>,
     /// How camera RAW frames are decoded. Built-in by default: fast, and the
     /// same for every frame. RawTherapee applies its .pp3 edits but takes
     /// about ten times as long per frame.
@@ -200,6 +204,7 @@ impl Default for Settings {
     fn default() -> Self {
         Self {
             frames: Vec::new(),
+            skip: Default::default(),
             decoder: io::RawDecoder::Builtin,
             deflicker: Deflicker::Light,
             deflicker_window: 7,
@@ -222,6 +227,17 @@ impl Default for Settings {
             hold_last: 0.0,
             out: String::new(),
         }
+    }
+}
+
+impl Settings {
+    /// The frames in the video: all but those left out.
+    pub fn used_frames(&self) -> Vec<String> {
+        self.frames.iter().filter(|f| !self.skip.contains(*f)).cloned().collect()
+    }
+    /// The same settings with only the frames in the video.
+    pub fn used(&self) -> Settings {
+        Settings { frames: self.used_frames(), skip: Default::default(), ..self.clone() }
     }
 }
 
@@ -350,6 +366,12 @@ pub fn apply_look(img: Img, lk: &Look, src: (usize, usize), geo: &FinishParams, 
 /// A frame as the video frame of `size` at `t` (0 = start … 1 = end), with the
 /// deflicker factors `gains` (from `deflicker`).
 fn render(frame: &Img, s: &Settings, lk: &Look, size: (usize, usize), t: f64, gains: Option<&Img>, m: &mut Measured) -> Img {
+    render_scaled(frame, s, lk, size, t, gains, m, 1.0)
+}
+
+/// As `render`, from a copy of the frame `pre` times its size (playback in the tab).
+#[allow(clippy::too_many_arguments)]
+fn render_scaled(frame: &Img, s: &Settings, lk: &Look, size: (usize, usize), t: f64, gains: Option<&Img>, m: &mut Measured, pre: f64) -> Img {
     let geo = frame_crop(frame.w, frame.h, s, t);
     let c = geo.crop;
     let (fw, fh) = (frame.w as f64, frame.h as f64);
@@ -358,7 +380,7 @@ fn render(frame: &Img, s: &Settings, lk: &Look, size: (usize, usize), t: f64, ga
     if let Some(g) = gains {
         img = apply_gains(img, g, c, lk.encoded);
     }
-    apply_look(img, lk, (frame.w, frame.h), &geo, size.0 as f64 / frame.w as f64, m)
+    apply_look(img, lk, (frame.w, frame.h), &geo, pre * size.0 as f64 / frame.w as f64, m)
 }
 
 // --------------------------------------------------------------------------
@@ -698,9 +720,13 @@ impl Sink {
 /// Make the video. `progress(message, done, total)` is called as it goes; an
 /// error from it stops the work (cancel) and removes what was written.
 pub fn make(s: &Settings, progress: &(dyn Fn(&str, f64, f64) -> Result<(), String> + Sync)) -> Result<Done, String> {
+    if s.frames.is_empty() {
+        return Err("No frames: add them first.".into());
+    }
+    let s = &s.used();
     let n = s.frames.len();
     if n == 0 {
-        return Err("No frames: add them first.".into());
+        return Err("Every frame is left out: use at least one.".into());
     }
     let out = s.out.trim();
     if out.is_empty() {
@@ -773,17 +799,7 @@ pub fn make(s: &Settings, progress: &(dyn Fn(&str, f64, f64) -> Result<(), Strin
     let early_gains = tp.uses_neighbours();
     let gain = |i: usize| gains.as_ref().filter(|_| !early_gains).map(|g| &g[i]);
     // Sky and foreground for the clean-up: the painted mask, else the sky found in the first frame.
-    let sky: Gray = if tp.uses_neighbours() {
-        let soft = if s.local.mask.any() {
-            s.local.mask.to_gray()
-        } else {
-            let (m, _) = crate::stacker::detect_sky(&first, 96, None, 0.01);
-            finish::Mask::from_bits(&m, 0.02).to_gray()
-        };
-        finish::sky_weight(&soft, fw, fh, &FinishParams::default(), fw, fh)
-    } else {
-        Gray::new(0, 0)
-    };
+    let sky: Gray = if tp.uses_neighbours() { clean_up_sky(&first, s) } else { Gray::new(0, 0) };
     let prepare = |i: usize, f: Img| -> Result<temporal::Prepared, String> {
         same_size(i, &f)?;
         let mut f = f;
@@ -898,6 +914,68 @@ pub fn make(s: &Settings, progress: &(dyn Fn(&str, f64, f64) -> Result<(), Strin
     }
 }
 
+/// The sky weight of every pixel for the clean-up: the painted mask, else a
+/// circular fisheye's image circle, else the sky found in the frame.
+fn clean_up_sky(frame: &Img, s: &Settings) -> Gray {
+    let (w, h) = (frame.w, frame.h);
+    let soft = if s.local.mask.any() {
+        s.local.mask.to_gray()
+    } else if let Some((cx, cy, r)) = finish::fisheye_circle(frame) {
+        let m = Local::empty_mask(w, h);
+        finish::circle_mask(m.h, m.w, w, h, cx, cy, r * 0.85, 0.06).to_gray()
+    } else {
+        let (m, _) = crate::stacker::detect_sky(frame, 96, None, 0.01);
+        finish::Mask::from_bits(&m, 0.02).to_gray()
+    };
+    finish::sky_weight(&soft, w, h, &FinishParams::default(), w, h)
+}
+
+/// Frame `path` cleaned up with its neighbours as in the video (the same steps
+/// as `make`, without the deflicker between them): what the tab shows to try
+/// the settings. The frame as loaded (RAW at half size), and how many hot
+/// pixels were taken out.
+pub fn clean_frame(s: &Settings, path: &str) -> Result<(Img, usize), String> {
+    let s = &Settings { frames: s.frames.iter().filter(|f| *f == path || !s.skip.contains(*f)).cloned().collect(), skip: Default::default(), ..s.clone() };
+    let n = s.frames.len();
+    let i = s.frames.iter().position(|f| f == path).ok_or("The frame is not in the list.")?;
+    let opt = io::LoadOptions { decoder: s.decoder, half: true, ..Default::default() };
+    let load = |i: usize| io::load_any(&s.frames[i], &opt).map_err(|e| format!("Frame {} ({}): {e}", i + 1, basename(&s.frames[i])));
+    let tp = s.temporal;
+    let frame = load(i)?;
+    let (w, h) = (frame.w, frame.h);
+    let par = crate::sys::jobs_for_memory(36.0 * (w * h) as f64, 0.0).min(PAR);
+    let mut cands = Vec::new();
+    if tp.hot_pixels && n >= 3 {
+        let k = n.min(12);
+        let idx: Vec<usize> = (0..k).map(|j| j * (n - 1) / (k - 1)).collect();
+        for chunk in idx.chunks(par) {
+            let v: Vec<Result<Vec<temporal::HotCand>, String>> = chunk.par_iter().map(|&j| load(j).map(|f| if (f.w, f.h) == (w, h) { temporal::hot_candidates(&f) } else { Vec::new() })).collect();
+            for c in v {
+                cands.push(c?);
+            }
+        }
+    }
+    let hot = temporal::hot_map(&cands);
+    let sky = if tp.uses_neighbours() { clean_up_sky(&frame, s) } else { Gray::new(0, 0) };
+    let prepare = |mut f: Img| {
+        temporal::fix_hot(&mut f, &hot);
+        temporal::Prepared::new(f, &tp, &sky)
+    };
+    let mut near: std::collections::BTreeMap<usize, temporal::Prepared> = Default::default();
+    near.insert(i, prepare(frame));
+    let r = tp.radius();
+    let others: Vec<usize> = (i.saturating_sub(r)..=(i + r).min(n - 1)).filter(|&j| j != i).collect();
+    for chunk in others.chunks(par) {
+        let v: Vec<Result<temporal::Prepared, String>> = chunk.par_iter().map(|&j| Ok(prepare(load(j)?))).collect();
+        for (&j, p) in chunk.iter().zip(v) {
+            near.insert(j, p?);
+        }
+    }
+    let get = |j: usize| near.get(&j);
+    let out = temporal::clean(i, n, &get, &tp, &sky).ok_or("The frame could not be cleaned up.")?.into_owned();
+    Ok((out, hot.len()))
+}
+
 /// The look on a frame preview (no cut, no zoom, no deflicker): what the tab shows.
 /// `scale` is the preview's size relative to the frame.
 pub fn preview(frame: &Img, s: &Settings, scale: f64) -> Img {
@@ -939,6 +1017,9 @@ impl Default for ProjectExtras {
 struct FileRef {
     path: String,
     relative: String,
+    /// A frame left out of the video.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    left_out: bool,
 }
 
 #[derive(Serialize, Deserialize, Default)]
@@ -1061,7 +1142,7 @@ impl Default for ProjectFile {
 pub fn project_text(s: &Settings, x: &ProjectExtras, dir: &Path) -> Result<String, String> {
     let fref = |p: &str| {
         let ap = std::path::absolute(p).unwrap_or_else(|_| p.into());
-        FileRef { path: ap.to_string_lossy().to_string(), relative: crate::sys::relpath(&ap, dir) }
+        FileRef { path: ap.to_string_lossy().to_string(), relative: crate::sys::relpath(&ap, dir), left_out: false }
     };
     let m = &s.local.mask;
     let f = ProjectFile {
@@ -1091,7 +1172,7 @@ pub fn project_text(s: &Settings, x: &ProjectExtras, dir: &Path) -> Result<Strin
         circle_edge: x.circle_edge,
         fisheye: x.fisheye.map(|(a, b, c)| [a, b, c]),
         output: (!s.out.trim().is_empty()).then(|| fref(s.out.trim())),
-        frames: s.frames.iter().map(|p| fref(p)).collect(),
+        frames: s.frames.iter().map(|p| FileRef { left_out: s.skip.contains(p), ..fref(p) }).collect(),
         look: s.look.clone(),
         sky: s.local.sky.clone(),
         ground: s.local.ground.clone(),
@@ -1138,15 +1219,21 @@ pub fn open_project(path: &str) -> Result<Opened, String> {
     let dir = std::path::absolute(path).map_err(|e| e.to_string())?.parent().map(|p| p.to_path_buf()).unwrap_or_default();
     let mut missing = Vec::new();
     let mut frames = Vec::new();
+    let mut skip = std::collections::BTreeSet::new();
     for r in &f.frames {
         let rel = dir.join(&r.relative);
-        if Path::new(&r.path).is_file() {
-            frames.push(r.path.clone());
+        let p = if Path::new(&r.path).is_file() {
+            r.path.clone()
         } else if !r.relative.is_empty() && rel.is_file() {
-            frames.push(rel.to_string_lossy().to_string());
+            rel.to_string_lossy().to_string()
         } else {
             missing.push(basename(&r.path));
+            continue;
+        };
+        if r.left_out {
+            skip.insert(p.clone());
         }
+        frames.push(p);
     }
     // The video need not exist yet: keep its place if that folder exists, else next to the project.
     let out = match &f.output {
@@ -1165,6 +1252,7 @@ pub fn open_project(path: &str) -> Result<Opened, String> {
     };
     let settings = Settings {
         frames,
+        skip,
         decoder,
         deflicker: f.deflicker,
         deflicker_window: f.deflicker_window.clamp(3, 31),

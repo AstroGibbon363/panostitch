@@ -1280,13 +1280,39 @@ używa RawTherapee tylko dla klatek, które mają plik `.pp3`. Karta mówi, ile
 klatek go ma. RawTherapee zapisuje `.pp3` dla każdego zdjęcia otwartego w jego
 przeglądarce plików, więc jego obecność nie znaczy, że zdjęcie było edytowane.
 
+**Klatka i Podgląd filmu** (nad obrazem): **Klatka** pokazuje wybraną klatkę, do
+ustawiania wyglądu, maski i czyszczenia. **Podgląd filmu** pokazuje film tak,
+jak będzie wyglądał: kształt, ruch kamery, deflicker i wygląd (bez
+czyszczenia). **▶ Odtwórz** (spacja) go odtwarza. Klatki są najpierw raz
+wczytywane w tle, pomniejszone: około 45 sekund dla 300 klatek RAW (24 MP) na
+komputerze stacjonarnym. Potem zmiany wyglądu, deflickera i ruchu kamery widać
+od razu.
+
+**Odcinanie końców i pomijanie klatek** (pod obrazem): pasek pokazuje wszystkie
+klatki sekwencji; kliknij lub przeciągnij, by przejść do którejś. **⇤ Początek
+tutaj** i **Koniec tutaj ⇥** pomijają wszystko przed wybraną klatką lub po niej,
+np. Ciebie przy ustawianiu aparatu. **Pomiń** usuwa z filmu jedną klatkę, np. z
+lampą, a **Użyj wszystkich** przywraca wszystkie. Pominięte klatki są
+przekreślone na liście i zacieniowane na pasku; ich pliki pozostają nietknięte,
+a projekt je pamięta. Cienka linia na pasku to jasność klatek tak, jak je
+zrobiono, gruba po deflickerze, więc widać, co on robi.
+
+| Klawisz | |
+|---|---|
+| Spacja | Odtwórz lub wstrzymaj |
+| ← → | Poprzednia, następna klatka |
+| Home, End | Pierwsza, ostatnia klatka |
+| I, O | Początek tutaj, koniec tutaj |
+| X | Pomiń tę klatkę albo użyj jej znowu |
+| F | Cała klatka w oknie |
+
 **Wygląd:** te same suwaki światła i koloru co w Obróbce (ekspozycja,
 kontrast, światła, półtony, cienie, biele, czernie, temperatura, odcień,
 nasycenie, jaskrawość), ustawiane osobno dla **Cała klatka**, **Niebo** i
 **Pierwszy plan**. Niebo i pierwszy plan działają na dodatek do wyglądu całej
 klatki, tylko w swojej części maski; • oznacza zmienione części. Wybrana
 klatka pokazuje wygląd (**Pokaż wygląd**; wyłączone pokazuje klatkę bez zmian).
-Deflicker i ruch kamery widać tylko w wideo. **Maska 3**, **4** i **5** dodają własne wyglądy tam, gdzie je namalujesz (na początku puste), np. by poprawić gradient przy horyzoncie; **Pokaż maskę** barwi je na purpurowo, zielono i czerwono. **✚ Maska** dodaje je po jednej (używana jest zawsze widoczna).
+Deflicker i ruch kamery pokazuje **Podgląd filmu**. **Maska 3**, **4** i **5** dodają własne wyglądy tam, gdzie je namalujesz (na początku puste), np. by poprawić gradient przy horyzoncie; **Pokaż maskę** barwi je na purpurowo, zielono i czerwono. **✚ Maska** dodaje je po jednej (używana jest zawsze widoczna).
 
 **Maska:** jak w Obróbce (rozdział 9): **✎ Maluj**, **◎ Wykryj niebo**,
 **Całe niebo**, **Odwróć**, **Wyczyść**, rozmiar, miękkość i siła pędzla,
@@ -1311,6 +1337,21 @@ pędzlem, np. teleskop lub osobę wchodzącą w niebo.
 | **Powolny zoom** | Powoli przybliża przez całe wideo; można łączyć z ruchem jak na sliderze. |
 | **Łagodny start i stop** | Ruch i zoom przyspieszają na początku i zwalniają na końcu; wyłączone: cały czas ta sama prędkość. Podgląd zaznacza, gdzie wideo się zaczyna (jasno) i kończy (blado). |
 
+**Czyszczenie** (pod Wideo, w trybie Noc): każda klatka jest porównywana z
+sąsiednimi, więc klatki muszą następować po sobie w równych odstępach.
+
+| Ustawienie | Co robi |
+|---|---|
+| **Usuń gorące piksele** | Jasne punkty w tym samym miejscu na każdej klatce. Gwiazdy się przesuwają, więc zostają. |
+| **Usuń satelity, samoloty i meteory** | To, co świeci na niebie tylko na jednej klatce, jest zastępowane z klatek przed nią i po niej, wyrównanych według gwiazd. Ślady, które na następnej klatce są w tym samym miejscu, mogą zostać. Usuwa też meteory: nie włączaj, jeśli chcesz je zachować. |
+| **Wygładź niebo** | Uśrednia niebo z 3–9 klatek wyrównanych według gwiazd: mniej szumu, mniej migotania gwiazd. |
+| **Wygładź pierwszy plan** | Uśrednia nieruchomy pierwszy plan z 3–9 klatek: mniej szumu. |
+
+**Pokaż na wybranej klatce** wczytuje sąsiednie klatki i po kilku sekundach
+pokazuje wynik; odznacz, by porównać. Niebo i pierwszy plan pochodzą z maski;
+bez niej są znajdowane automatycznie. Z czyszczeniem tworzenie filmu trwa
+dłużej.
+
 **Wynik:**
 
 | Ustawienie | Co robi |
@@ -1318,13 +1359,13 @@ pędzlem, np. teleskop lub osobę wchodzącą w niebo.
 | **Format** | **MP4** (H.264) i **WebM** (VP9) są tworzone przez ffmpeg. Zainstaluj go (ffmpeg.org; Windows: `winget install ffmpeg`; Linux: menedżer pakietów; macOS: Homebrew) albo umieść obok programu; karta mówi, gdzie go znalazła. **Animowany GIF** i **Numerowane obrazy** (TIFF lub PNG 16 bitów, JPEG) nie potrzebują niczego więcej. GIF-y pól gwiazd są duże (około 1 MB na klatkę w 720p; MP4 jest 5–10 razy mniejszy), więc nadają się do krótkich klipów. |
 | **Klatki na sekundę** | 12–60 klatek na sekundę. |
 | **Rozdzielczość** | Jak klatki, 4K, 1440p, 1080p lub 720p; nigdy nie powiększa. Do 1080p klatki RAW są czytane w połowie rozmiaru, co jest szybsze i wciąż wystarczająco ostre. |
-| **Kształt** | Kształt wideo; klatka jest do niego przycinana, a podgląd zaznacza kadr. **Jak klatki** (bez przycinania), **16:9**, **3:2** i **4:3** (idą za orientacją klatek), **1:1 kwadrat** (całe koło rybiego oka całego nieba) lub **9:16 pionowo** (telefony). W 1080p: 1920 × 1080, 1620 × 1080, 1440 × 1080, 1080 × 1080 i 1080 × 1920. Z kołem rybiego oka karta ostrzega, gdy kształt odcina część nieba. |
+| **Kształt** | Kształt wideo; klatka jest do niego przycinana, a podgląd zaznacza kadr. **Jak klatki** (bez przycinania), **16:9**, **3:2** i **4:3** (idą za orientacją klatek), **1:1 kwadrat** (całe koło rybiego oka całego nieba) lub **9:16 pionowo** (telefony). W 1080p: 1920 × 1080, 1620 × 1080, 1440 × 1080, 1080 × 1080 i 1080 × 1920. Z kołem rybiego oka karta ostrzega, gdy kształt odcina część nieba. Dla klatek z kołowego rybiego oka kształt sam ustawia się na 1:1, dopóki nie wybierzesz innego. |
 | **Jakość** | Dla MP4, WebM i obrazów JPEG: wyżej = lepszy obraz, większy plik. |
 | **Odtwórz do przodu, potem wstecz** | Na końcu klatki jeszcze raz w odwrotnej kolejności, więc wideo płynnie się zapętla. |
 | **Zatrzymaj ostatnią klatkę** | Zostawia ostatnią klatkę na kilka sekund. |
 
 Pod ustawieniami: ile klatek, jak długo trwa wideo i jego rozmiar w
-pikselach. **▶ Utwórz wideo** pracuje w tle, do ośmiu klatek naraz (mniej, gdy
+pikselach. **▶ Utwórz wideo** jest zawsze widoczne na dole po prawej. Pracuje w tle, do ośmiu klatek naraz (mniej, gdy
 brakuje pamięci), z paskiem postępu (upływający i pozostały czas) i
 **✖ Anuluj** (nic nie jest zachowywane). Potem raport pokazuje klatki, rozmiar
 wideo, liczbę klatek na sekundę i długość, czas pracy oraz plik z jego
@@ -1609,7 +1650,7 @@ panocli combine m16_Ha.fits m16_OIII.fits m16_SII.fits --palette SHO --green 0.6
 panocli combine czerwony.fits=R zielony.fits=G niebieski.fits=B --stretch auto -o rgb.tif
 panocli finish pano.tif --preset "Mój nocny wygląd" --long-edge 2048 -o forum.jpg
 panocli finish stack.fits --stretch auto --bgx --colorcal --saturation 1.2 -o wynik.tif
-panocli timelapse klatki/ --fps 25 --resolution 4k --deflicker strong --zoom 0.1 -o noc.mp4
+panocli timelapse klatki/ --fps 25 --resolution 4k --deflicker strong --zoom 10 -o noc.mp4
 ```
 
 Filtr stosu pochodzi ze słowa kluczowego FILTER lub z nazwy albo jest
@@ -1620,7 +1661,9 @@ wymagają ffmpeg.
 
 Więcej opcji `finish`: `--texture`, `--clarity` i `--dehaze` (−1 … 1), `--temperature` (−100 … 100 lub w kelwinach, np. `3200K`) i `--tint` (−100 … 100), `--sharpen` (0 … 5) z `--sharpen-radius`, `--bg-rbf` (model RBF dla `--bgx`) oraz `--fisheye` dla trybu rybiego oka: bez wartości koło obrazu jest znajdowane na obrazie, albo podaj je jako `CX,CY,R` (ułamki szerokości); `--fisheye-black` zaczernia otoczenie. Przy stackowaniu `--bg-fisheye` mierzy tło tylko wewnątrz koła obrazu.
 
-**Czyszczenie timelapse’u sąsiednimi klatkami** (tylko w wierszu poleceń, jeszcze nie w karcie Timelapse): `--hot-pixels` usuwa gorące piksele (jasne punkty w tym samym miejscu każdej klatki); `--remove-trails` usuwa z nieba ślady samolotów, satelitów i meteorów; `--sky-frames N` uśrednia niebo z N klatek wyrównanych do gwiazd (3, 5, 7 lub 9: mniej migotania gwiazd i szumu nieba), `--foreground-frames N` pierwszy plan z N klatek (mniej szumu). `--sky-mask PLIK` wskazuje do tego niebo (biały = niebo, czarny = pierwszy plan, szary = mieszanina; dowolny rozmiar); bez niej niebo jest wykrywane samo.
+**Ruch kamery i odcięte końce timelapse’u:** `--zoom` i `--pan` podaje się w procentach, jak na karcie (`--zoom 10`; wartość do 0.5 jest czytana jako ułamek, więc `0.1` to też 10 %). `--skip-first N` i `--skip-last N` pomijają pierwsze i ostatnie N klatek.
+
+**Czyszczenie timelapse’u sąsiednimi klatkami** (w karcie Timelapse: **Czyszczenie**, rozdział 10): `--hot-pixels` usuwa gorące piksele (jasne punkty w tym samym miejscu każdej klatki); `--remove-trails` usuwa z nieba ślady samolotów, satelitów i meteorów; `--sky-frames N` uśrednia niebo z N klatek wyrównanych do gwiazd (3, 5, 7 lub 9: mniej migotania gwiazd i szumu nieba), `--foreground-frames N` pierwszy plan z N klatek (mniej szumu). `--sky-mask PLIK` wskazuje do tego niebo (biały = niebo, czarny = pierwszy plan, szary = mieszanina; dowolny rozmiar); bez niej niebo jest wykrywane samo.
 
 **Mniej pamięci:** serwer, współdzielony komputer albo kontener mogą dać
 programowi mniej pamięci, niż ma maszyna. Limity kontenerów (cgroups

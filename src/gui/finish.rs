@@ -1406,11 +1406,7 @@ impl FinishTab {
             ui.label(egui::RichText::new(crate::trf!("Preview at {} % of full size; the full image is processed when saving.", format!("{:.0}", self.scale * 100.0))).weak().size(12.0));
         }
         let Some(s) = &self.shown else {
-            ui.add_space(40.0);
-            ui.vertical_centered(|ui| {
-                ui.label(egui::RichText::new(if self.loading { tr("Loading…") } else { tr("No image yet") }).size(20.0).weak());
-                ui.label(egui::RichText::new(tr("Open an image (Ctrl+O), or use “Use in Post-processing” in the Star stacking tab or “Post-process” after saving a panorama.")).weak());
-            });
+            super::logo::splash(ui, if self.loading { tr("Loading…") } else { tr("Open an image (Ctrl+O), or use “Use in Post-processing” in the Star stacking tab or “Post-process” after saving a panorama.") });
             return;
         };
         let (w, h) = (s.result.w as f64, s.result.h as f64);

@@ -1336,13 +1336,40 @@ von RawTherapee neben den Bildern, braucht aber mehrere Sekunden pro Bild
 für jedes Foto, das in seinem Dateibrowser geöffnet wurde, eine `.pp3` an;
 sie bedeutet also nicht, dass das Foto bearbeitet wurde.
 
+**Bild und Videovorschau** (über dem Bild): **Bild** zeigt das gewählte Bild, für
+Look, Maske und Bereinigung. Die **Videovorschau** zeigt das Video, wie es
+werden wird: Form, Kamerafahrt, Deflicker und Look (ohne die Bereinigung).
+**▶ Abspielen** (Leertaste) spielt es ab. Die Bilder werden zuerst einmal
+verkleinert im Hintergrund gelesen: etwa 45 Sekunden für 300 RAW-Bilder
+(24 MP) auf einem Desktop-PC. Danach sieht man Änderungen an Look, Deflicker
+und Kamerafahrt sofort.
+
+**Enden abschneiden und Bilder auslassen** (unter dem Bild): Der Streifen zeigt
+alle Bilder der Folge; Klicken oder Ziehen führt zu einem davon.
+**⇤ Hier Anfang** und **Hier Ende ⇥** lassen alles vor oder nach dem gewählten
+Bild aus, z. B. Sie beim Einrichten der Kamera. **Auslassen** nimmt ein
+einzelnes Bild heraus, z. B. mit einer Lampe darin, **Alle verwenden** holt
+alle zurück. Ausgelassene Bilder sind in der Liste durchgestrichen und im
+Streifen schattiert; ihre Dateien bleiben unverändert, und das Projekt merkt
+sie sich. Die dünne Linie im Streifen ist die Helligkeit der Bilder wie
+aufgenommen, die kräftige die nach dem Deflicker; so sieht man, was er tut.
+
+| Taste | |
+|---|---|
+| Leertaste | Abspielen oder anhalten |
+| ← → | Voriges, nächstes Bild |
+| Pos1, Ende | Erstes, letztes Bild |
+| I, O | Hier Anfang, hier Ende |
+| X | Dieses Bild auslassen oder wieder verwenden |
+| F | Ganzes Bild im Fenster |
+
 **Look:** dieselben Licht- und Farbregler wie in der Nachbearbeitung (Belichtung,
 Kontrast, Lichter, Mitteltöne, Schatten, Weiß, Schwarz, Temperatur, Tönung,
 Sättigung, Dynamik), getrennt für **Ganzes Bild** (das ganze Bild), **Himmel**
 (Himmel) und **Vordergrund**. Himmel und Vordergrund kommen zum
 Look des ganzen Bildes hinzu, nur in ihrem Teil der Maske; • markiert
 geänderte Teile. Das gewählte Bild zeigt den Look (**Look zeigen**; aus =
-das Bild, wie es ist). Entflackern und Kamerabewegung sieht man nur im Video. **Maske 3**, **4** und **5** fügen eigene Looks hinzu, wo man sie malt (anfangs leer), z. B. um einen Verlauf am Horizont zu beheben; **Maske zeigen** tönt sie magenta, grün und rot. **✚ Maske** fügt sie einzeln hinzu (eine benutzte wird immer gezeigt).
+das Bild, wie es ist). Entflackern und Kamerabewegung zeigt die **Videovorschau**. **Maske 3**, **4** und **5** fügen eigene Looks hinzu, wo man sie malt (anfangs leer), z. B. um einen Verlauf am Horizont zu beheben; **Maske zeigen** tönt sie magenta, grün und rot. **✚ Maske** fügt sie einzeln hinzu (eine benutzte wird immer gezeigt).
 
 **Maske:** wie in der Nachbearbeitung (Kapitel 9): **✎ Malen**,
 **◎ Himmel erkennen**, **Ganzer Himmel**, **Umkehren**, **Leeren**, Größe,
@@ -1367,6 +1394,22 @@ eine Person, die in den Himmel ragt.
 | **Langsamer Zoom** | Zoomt langsam über das ganze Video hinein; mit der Slider-Fahrt kombinierbar. |
 | **Sanft anfahren und anhalten** | Fahrt und Zoom laufen am Anfang sanft an und bremsen am Ende; aus: immer gleich schnell. Die Vorschau umrandet, wo das Video beginnt (hell) und endet (schwach). |
 
+**Bereinigung** (unter Video, im Nachtmodus): Jedes Bild wird mit seinen
+Nachbarn verglichen, die Bilder müssen also in gleichmäßigem Abstand
+aufeinander folgen.
+
+| Einstellung | Wirkung |
+|---|---|
+| **Hotpixel entfernen** | Helle Punkte an derselben Stelle in jedem Bild. Die Sterne wandern, sie bleiben also. |
+| **Satelliten, Flugzeuge und Meteore entfernen** | Was am Himmel nur in einem Bild hell ist, wird aus den Bildern davor und danach ersetzt, an den Sternen ausgerichtet. Spuren, die im nächsten Bild an derselben Stelle liegen, können bleiben. Auch Meteore verschwinden: Wer sie behalten will, lässt es aus. |
+| **Himmel glätten** | Mittelt den Himmel über 3–9 an den Sternen ausgerichtete Bilder: weniger Rauschen, weniger Funkeln. |
+| **Vordergrund glätten** | Mittelt den unbewegten Vordergrund über 3–9 Bilder: weniger Rauschen. |
+
+**Am gewählten Bild zeigen** liest die benachbarten Bilder und zeigt das
+Ergebnis nach einigen Sekunden; zum Vergleichen das Häkchen entfernen. Himmel
+und Vordergrund kommen aus der Maske; ohne Maske werden sie selbst gefunden.
+Mit der Bereinigung braucht das Video länger.
+
 **Ausgabe:**
 
 | Einstellung | Was sie tut |
@@ -1374,13 +1417,13 @@ eine Person, die in den Himmel ragt.
 | **Format** | **MP4** (H.264) und **WebM** (VP9) macht ffmpeg. Installieren (ffmpeg.org; Windows: `winget install ffmpeg`; Linux: Paketverwaltung; macOS: Homebrew) oder neben das Programm legen; der Tab zeigt, wo er es gefunden hat. **Animiertes GIF** und **Nummerierte Bilder** (nummerierte Bilder TIFF oder PNG 16 Bit, JPEG) brauchen nichts weiter. GIFs von Sternfeldern sind groß (etwa 1 MB pro Bild bei 720p; MP4 ist 5–10-mal kleiner), sie eignen sich also für kurze Clips. |
 | **Bildrate** | 12–60 Bilder pro Sekunde. |
 | **Auflösung** | Wie die Bilder, 4K, 1440p, 1080p oder 720p; nie vergrößert. Bis 1080p werden Kamera-RAWs in halber Größe gelesen, das ist schneller und immer noch scharf genug. |
-| **Form** | Die Form des Videos; das Bild wird darauf zugeschnitten, die Vorschau umrandet den Zuschnitt. **Wie die Bilder** (kein Zuschnitt), **16:9**, **3:2** und **4:3** (richten sich nach der Ausrichtung der Bilder), **1:1 quadratisch** (der ganze Kreis eines Allsky-Fisheyes) oder **9:16 hochkant** (Handys). Bei 1080p: 1920 × 1080, 1620 × 1080, 1440 × 1080, 1080 × 1080 und 1080 × 1920. Mit Fisheye-Kreis warnt der Tab, wenn eine Form Himmel abschneidet. |
+| **Form** | Die Form des Videos; das Bild wird darauf zugeschnitten, die Vorschau umrandet den Zuschnitt. **Wie die Bilder** (kein Zuschnitt), **16:9**, **3:2** und **4:3** (richten sich nach der Ausrichtung der Bilder), **1:1 quadratisch** (der ganze Kreis eines Allsky-Fisheyes) oder **9:16 hochkant** (Handys). Bei 1080p: 1920 × 1080, 1620 × 1080, 1440 × 1080, 1080 × 1080 und 1080 × 1920. Mit Fisheye-Kreis warnt der Tab, wenn eine Form Himmel abschneidet. Bei Bildern eines Zirkular-Fisheyes stellt sich die Form von selbst auf 1:1, bis Sie eine wählen. |
 | **Qualität** | Für MP4, WebM und JPEG-Bilder: höher = besseres Bild, größere Datei. |
 | **Vorwärts, dann zurück abspielen** | Am Ende die Bilder noch einmal rückwärts, sodass das Video nahtlos in Schleife läuft. |
 | **Letztes Bild halten** | Lässt das letzte Bild einige Sekunden stehen. |
 
 Unter den Einstellungen: wie viele Bilder, wie lange das Video läuft und seine
-Größe in Pixeln. **▶ Video erstellen** arbeitet im Hintergrund, bis zu acht
+Größe in Pixeln. **▶ Video erstellen** bleibt unten rechts sichtbar. Es arbeitet im Hintergrund, bis zu acht
 Bilder gleichzeitig (weniger, wenn der Speicher knapp ist), mit Fortschrittsbalken (vergangene und verbleibende Zeit) und
 **✖ Abbrechen** (nichts bleibt erhalten). Danach zeigt ein Bericht die Bilder,
 Größe, Bildrate und Länge des Videos, die benötigte Zeit und die Datei mit
@@ -1672,7 +1715,7 @@ panocli combine m16_Ha.fits m16_OIII.fits m16_SII.fits --palette SHO --green 0.6
 panocli combine rot.fits=R gruen.fits=G blau.fits=B --stretch auto -o rgb.tif
 panocli finish pano.tif --preset "Mein Nachtlook" --long-edge 2048 -o forum.jpg
 panocli finish stack.fits --stretch auto --bgx --colorcal --saturation 1.2 -o ergebnis.tif
-panocli timelapse frames/ --fps 25 --resolution 4k --deflicker strong --zoom 0.1 -o nacht.mp4
+panocli timelapse frames/ --fps 25 --resolution 4k --deflicker strong --zoom 10 -o nacht.mp4
 ```
 
 Der Filter eines Stacks kommt aus seinem FILTER-Schlüsselwort oder Namen,
@@ -1683,7 +1726,9 @@ Vorgabedatei. Das Format des Zeitraffers folgt dem Ausgabenamen (`.mp4`,
 
 Weitere Optionen von `finish`: `--texture`, `--clarity` und `--dehaze` (−1 … 1), `--temperature` (−100 … 100, oder in Kelvin wie `3200K`) und `--tint` (−100 … 100), `--sharpen` (0 … 5) mit `--sharpen-radius`, `--bg-rbf` (das RBF-Modell für `--bgx`) und `--fisheye` für den Fisheye-Modus: ohne Wert wird der Bildkreis im Bild gefunden, oder man gibt ihn als `CX,CY,R` an (Anteile der Breite); `--fisheye-black` macht das Außen schwarz. Beim Stacken misst `--bg-fisheye` den Hintergrund nur im Bildkreis.
 
-**Einen Zeitraffer mit seinen Nachbarbildern säubern** (nur auf der Kommandozeile, noch nicht im Tab Timelapse): `--hot-pixels` entfernt Hotpixel (helle Punkte an derselben Stelle in jedem Bild); `--remove-trails` entfernt die Spuren von Flugzeugen, Satelliten und Meteoren aus dem Himmel; `--sky-frames N` mittelt den Himmel über N an den Sternen ausgerichtete Bilder (3, 5, 7 oder 9: weniger Sternflackern und Himmelsrauschen), `--foreground-frames N` den Vordergrund über N Bilder (weniger Rauschen). `--sky-mask DATEI` gibt dafür den Himmel vor (weiß = Himmel, schwarz = Vordergrund, grau = gemischt; beliebige Größe); ohne sie wird der Himmel selbst gefunden.
+**Kamerafahrt und abgeschnittene Enden eines Zeitraffers:** `--zoom` und `--pan` sind Prozentwerte wie im Tab (`--zoom 10`; ein Wert bis 0.5 gilt als Anteil, `0.1` ist also auch 10 %). `--skip-first N` und `--skip-last N` lassen die ersten und letzten N Bilder aus.
+
+**Einen Zeitraffer mit seinen Nachbarbildern säubern** (im Tab Zeitraffer: **Bereinigung**, Kapitel 10): `--hot-pixels` entfernt Hotpixel (helle Punkte an derselben Stelle in jedem Bild); `--remove-trails` entfernt die Spuren von Flugzeugen, Satelliten und Meteoren aus dem Himmel; `--sky-frames N` mittelt den Himmel über N an den Sternen ausgerichtete Bilder (3, 5, 7 oder 9: weniger Sternflackern und Himmelsrauschen), `--foreground-frames N` den Vordergrund über N Bilder (weniger Rauschen). `--sky-mask DATEI` gibt dafür den Himmel vor (weiß = Himmel, schwarz = Vordergrund, grau = gemischt; beliebige Größe); ohne sie wird der Himmel selbst gefunden.
 
 **Weniger Speicher:** Ein Server, ein geteilter Rechner oder ein Container
 kann dem Programm weniger Speicher geben, als die Maschine hat.
