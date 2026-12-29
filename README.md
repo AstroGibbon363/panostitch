@@ -1,6 +1,19 @@
 # PanoStitch
 
 <p align="center">
+  <b>Website: <a href="https://astrogibbon.github.io">astrogibbon.github.io</a></b><br>
+  <a href="https://astrogibbon.github.io/#download">Download</a> ·
+  <a href="https://astrogibbon.github.io/#guides">Step-by-step guides</a> ·
+  <a href="https://astrogibbon.github.io/#showcase">Showcase</a> ·
+  <a href="https://astrogibbon.github.io/#faq">FAQ</a><br>
+  <a href="https://astrogibbon.github.io/cs/">Česky</a> ·
+  <a href="https://astrogibbon.github.io/de/">Deutsch</a> ·
+  <a href="https://astrogibbon.github.io/es/">Español</a> ·
+  <a href="https://astrogibbon.github.io/fr/">Français</a> ·
+  <a href="https://astrogibbon.github.io/pl/">Polski</a>
+</p>
+
+<p align="center">
   <img src="docs/images/konice-allsky.jpg" width="520" alt="All-sky night panorama in the tunnel view: the Milky Way in the middle, trees around the horizon and the meadow at the edge">
   <br>
   <em>All-sky panorama near Konice, Czech Republic: 120 frames (Nikon Z6 II, Tokina 11–20 mm),
