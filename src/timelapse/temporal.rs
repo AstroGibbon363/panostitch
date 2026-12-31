@@ -13,6 +13,8 @@
 //!   the neighbouring frames is averaged;
 //! - **trails:** a sky pixel much brighter than in both aligned neighbours is
 //!   something passing through (a plane, a satellite, a meteor) and is replaced.
+//!   A drifting cloud is brighter too, but broad: only what stands out of the
+//!   brightening around it counts, so clouds stay whole.
 //!
 //! Both averages weigh each neighbour by how well it agrees with the frame
 //! itself, so what really changed (clouds, a car's lights, a person) stays sharp.
@@ -520,6 +522,56 @@ fn sample(img: &Img, x: f64, y: f64) -> Option<Rgb> {
     }))
 }
 
+/// How much brighter the surroundings of each place are than in the neighbouring
+/// frames (never below 0): a cloud that moved in, not a trail, which is narrow
+/// and fills only a small part of the window. On a coarse grid, read in between.
+struct Broad {
+    step: usize,
+    gw: usize,
+    v: Vec<f32>,
+}
+
+impl Broad {
+    /// `excess`: this frame less the brighter of its neighbours, per pixel (NaN: not known).
+    fn new(excess: &[f32], w: usize, h: usize) -> Self {
+        let r = (w.max(h) / 200).max(8);
+        let (step, stride) = (r / 2, (r / 6).max(1));
+        let (gw, gh) = (w.div_ceil(step) + 1, h.div_ceil(step) + 1);
+        let mut v = vec![0.0f32; gw * gh];
+        v.par_chunks_mut(gw).enumerate().for_each(|(j, row)| {
+            let mut b: Vec<f32> = Vec::new();
+            let cy = (j * step).min(h - 1);
+            for (i, o) in row.iter_mut().enumerate() {
+                let cx = (i * step).min(w - 1);
+                b.clear();
+                for y in (cy.saturating_sub(r)..=(cy + r).min(h - 1)).step_by(stride) {
+                    for x in (cx.saturating_sub(r)..=(cx + r).min(w - 1)).step_by(stride) {
+                        let e = excess[y * w + x];
+                        if e.is_finite() {
+                            b.push(e);
+                        }
+                    }
+                }
+                if !b.is_empty() {
+                    // Above the median, so that the rounded end of a cloud counts
+                    // as cloud; a trail fills less than a third of the window.
+                    let k = (b.len() - 1) * 65 / 100;
+                    *o = b.select_nth_unstable_by(k, f32::total_cmp).1.max(0.0);
+                }
+            }
+        });
+        Self { step, gw, v }
+    }
+
+    fn at(&self, x: usize, y: usize) -> f32 {
+        let (i, j) = (x / self.step, y / self.step);
+        let (fx, fy) = ((x % self.step) as f32 / self.step as f32, (y % self.step) as f32 / self.step as f32);
+        let g = |a: usize, b: usize| self.v[b * self.gw + a];
+        let (a, b) = (g(i, j) * (1.0 - fx) + g(i + 1, j) * fx, g(i, j + 1) * (1.0 - fx) + g(i + 1, j + 1) * fx);
+        a * (1.0 - fy) + b * fy
+    }
+}
+
 /// Frame `i` of `n` cleaned up with its neighbours (`get(j)`: frame j, None if
 /// it is not at hand). `sky` is the sky weight of every pixel (1 sky, 0 foreground).
 pub fn clean<'a>(i: usize, n: usize, get: &(dyn Fn(usize) -> Option<&'a Prepared> + Sync), t: &Temporal, sky: &Gray) -> Option<std::borrow::Cow<'a, Img>> {
@@ -551,6 +603,25 @@ pub fn clean<'a>(i: usize, n: usize, get: &(dyn Fn(usize) -> Option<&'a Prepared
         }
     }
     let sigma = c.sigma;
+    // What got brighter over a broad area (a cloud moving in) is no trail.
+    let broad = (rt > 0 && aligned.iter().any(|a| a.0 == 1)).then(|| {
+        let mut e = vec![f32::NAN; w * h];
+        e.par_chunks_mut(w).enumerate().for_each(|(y, row)| {
+            for (x, o) in row.iter_mut().enumerate() {
+                if sky.px[y * w + x] <= 0.0 {
+                    continue;
+                }
+                let lmax = aligned.iter().filter(|a| a.0 == 1).filter_map(|(_, q, f)| {
+                    let (dx, dy) = f.at(x as f64, y as f64);
+                    sample(&q.img, x as f64 + dx, y as f64 + dy).map(luminance)
+                }).reduce(f32::max);
+                if let Some(l) = lmax {
+                    *o = luminance(c.img.px[y * w + x]) - l;
+                }
+            }
+        });
+        Broad::new(&e, w, h)
+    });
     let mut out = Img::new(h, w);
     out.px.par_chunks_mut(w).enumerate().for_each(|(y, row)| {
         let yf = y as f64;
@@ -569,12 +640,17 @@ pub fn clean<'a>(i: usize, n: usize, get: &(dyn Fn(usize) -> Option<&'a Prepared
                     }
                 }
                 // Something bright passing through (only in this frame): replaced.
-                if rt > 0 {
+                if let Some(broad) = &broad {
                     let next: Vec<Rgb> = shifted.iter().filter(|(k, _)| *k == 1).map(|(_, s)| *s).collect();
                     if !next.is_empty() {
                         let lmax = next.iter().map(|s| luminance(*s)).fold(f32::MIN, f32::max);
-                        if luminance(v0) > lmax + 3.0 * sigma + 0.15 * lmax.max(0.0) + 1e-4 {
+                        let cloud = broad.at(x, y);
+                        if luminance(v0) > lmax + cloud + 3.0 * sigma + 0.15 * lmax.max(0.0) + 1e-4 {
                             let mean = [0, 1, 2].map(|k| next.iter().map(|s| s[k]).sum::<f32>() / next.len() as f32);
+                            // A trail across a cloud: as bright as the cloud around it.
+                            let lm = luminance(mean);
+                            let up = if lm > 1e-6 { (lm + cloud) / lm } else { 1.0 };
+                            let mean = mean.map(|v| v * up);
                             base = [0, 1, 2].map(|k| v0[k] + m * (mean[k] - v0[k]));
                         }
                     }
@@ -693,6 +769,46 @@ mod tests {
                 fix_hot(&mut f, &hot);
                 assert_eq!(f.at(60, 40), frames[0].at(60, 40), "the light stays (sigma {sigma}, peak {peak})");
             }
+        }
+    }
+
+    /// A drifting cloud is brighter than the frames before and after at its front,
+    /// as a satellite is, but broad: it stays whole, and a trail goes from the
+    /// clear sky and from the cloud alike.
+    #[test]
+    fn a_trail_goes_and_a_moving_cloud_stays() {
+        let (w, h) = (600usize, 400usize);
+        let cloud = |i: usize, y: usize, x: usize| {
+            let (dx, dy) = ((x as f64 - 220.0 - 45.0 * i as f64) / 70.0, (y as f64 - 200.0) / 28.0);
+            0.12 * (-(dx * dx + dy * dy).powi(2)).exp() as f32
+        };
+        let noise = |i: usize, y: usize, x: usize| (((x * 7 + y * 13 + i * 31) % 17) as f32 - 8.0) * 0.0004;
+        let stars: Vec<Star> = (0..120).map(|k| star(1.0 + (k * 97 % 599) as f64, 1.0 + (k * 61 % 397) as f64)).collect();
+        let frame = |i: usize, trail: bool| Prepared {
+            img: Img::from_fn(h, w, |y, x| {
+                let t = if trail && i == 1 && (x as i64 - y as i64 - 65).abs() <= 1 { 0.15 } else { 0.0 };
+                [0.1 + cloud(i, y, x) + noise(i, y, x) + t; 3]
+            }),
+            stars: stars.clone(),
+            sigma: 0.002,
+        };
+        let sky = Gray { w, h, px: vec![1.0; w * h] };
+        let t = Temporal { trails: true, ..Default::default() };
+        for i in 0..3 {
+            let fr: Vec<Prepared> = (0..3).map(|k| frame(k, true)).collect();
+            let got = clean(i, 3, &|j| fr.get(j), &t, &sky).unwrap();
+            let want = frame(i, false);
+            let (mut worst, mut at) = (0.0f32, (0, 0));
+            for y in 0..h {
+                for x in 0..w {
+                    let e = (got.at(y, x)[0] - want.img.at(y, x)[0]).abs();
+                    if e > worst {
+                        (worst, at) = (e, (y, x));
+                    }
+                }
+            }
+            // At the steep edge of the cloud a trace of the trail (0.15 bright) may stay.
+            assert!(worst < 0.035, "frame {i}: {worst:.3} off at {at:?}");
         }
     }
 }
