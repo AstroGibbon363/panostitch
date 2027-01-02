@@ -87,7 +87,7 @@ fn fits_header(bytes: &[u8], mut pos: usize) -> Result<(Header, usize), String> 
     let mut hdr = Header::new();
     loop {
         if pos + 2880 > bytes.len() {
-            return Err("Truncated FITS header".into());
+            return Err("the header is cut short".into());
         }
         let block = &bytes[pos..pos + 2880];
         pos += 2880;
@@ -111,7 +111,7 @@ fn bytes_per(bitpix: i64) -> Result<usize, String> {
         16 | -16 => 2,
         32 | -32 => 4,
         64 | -64 => 8,
-        _ => return Err(format!("Unsupported BITPIX {bitpix}")),
+        _ => return Err(format!("BITPIX {bitpix}")),
     })
 }
 
@@ -141,19 +141,20 @@ pub fn keywords(path: &str) -> Result<HashMap<String, String>, String> {
 /// As `read_fits`, with the colour filter array given (`Cfa::Auto`: from the header).
 pub fn read_fits_cfa(path: &str, half: bool, cfa: super::Cfa) -> Result<Img, String> {
     let bytes = std::fs::read(path).map_err(|e| format!("{}: {e}", basename(path)))?;
+    let damaged = |e: String| format!("{}: the FITS file is damaged or incomplete ({e})", basename(path));
     let mut pos = 0usize;
     loop {
-        let (hdr, data) = fits_header(&bytes, pos)?;
+        let (hdr, data) = fits_header(&bytes, pos).map_err(damaged)?;
         let naxis = hdr.get("NAXIS").and_then(|v| v.as_i64()).unwrap_or(0);
         let dims: Vec<usize> = (1..=naxis)
             .map(|k| hdr.get(&format!("NAXIS{k}")).and_then(|v| v.as_i64()).unwrap_or(0).max(0) as usize)
             .collect();
-        let bitpix = hdr.get("BITPIX").and_then(|v| v.as_i64()).ok_or("FITS header without BITPIX")?;
-        let bp = bytes_per(bitpix)?;
-        let n: usize = if naxis == 0 { 0 } else { dims.iter().try_fold(1usize, |a, &d| a.checked_mul(d)).ok_or("Damaged FITS header (image size)")? };
+        let bitpix = hdr.get("BITPIX").and_then(|v| v.as_i64()).ok_or_else(|| damaged("no BITPIX".into()))?;
+        let bp = bytes_per(bitpix).map_err(damaged)?;
+        let n: usize = if naxis == 0 { 0 } else { dims.iter().try_fold(1usize, |a, &d| a.checked_mul(d)).ok_or_else(|| damaged("image size".into()))? };
         let xt = hdr.get("XTENSION").map(|v| v.as_str()).unwrap_or_else(|| "IMAGE".into());
         if naxis >= 2 && n > 0 && xt.trim() == "IMAGE" {
-            return fits_image(&bytes, data, &hdr, bitpix, &dims, half, cfa);
+            return fits_image(&bytes, data, &hdr, bitpix, &dims, half, cfa).map_err(damaged);
         }
         if xt.trim() == "BINTABLE" && hdr.get("ZIMAGE") == Some(&Value::Bool(true)) {
             return Err(format!("{} is tile-compressed (.fz); decompress it first (e.g. with funpack).", basename(path)));
@@ -162,7 +163,7 @@ pub fn read_fits_cfa(path: &str, half: bool, cfa: super::Cfa) -> Result<Img, Str
         let next = n.checked_mul(bp).and_then(|b| b.checked_add(pcount)).and_then(|b| b.div_ceil(2880).checked_mul(2880)).and_then(|b| b.checked_add(data));
         pos = match next {
             Some(p) => p,
-            None => return Err("Damaged FITS header (data size)".into()),
+            None => return Err(damaged("data size".into())),
         };
         if pos >= bytes.len() {
             return Err(format!("{} contains no image.", basename(path)));
@@ -171,10 +172,10 @@ pub fn read_fits_cfa(path: &str, half: bool, cfa: super::Cfa) -> Result<Img, Str
 }
 
 fn fits_image(bytes: &[u8], data: usize, hdr: &Header, bitpix: i64, dims: &[usize], half: bool, cfa: super::Cfa) -> Result<Img, String> {
-    let n: usize = dims.iter().try_fold(1usize, |a, &d| a.checked_mul(d)).ok_or("Damaged FITS header (image size)")?;
+    let n: usize = dims.iter().try_fold(1usize, |a, &d| a.checked_mul(d)).ok_or("image size")?;
     let bp = bytes_per(bitpix)?;
     if n.checked_mul(bp).and_then(|b| b.checked_add(data)).is_none_or(|end| end > bytes.len()) {
-        return Err("Truncated FITS data".into());
+        return Err("the data is cut short".into());
     }
     let raw = &bytes[data..data + n * bp];
     let bscale = hdr.get("BSCALE").and_then(|v| v.as_f64()).unwrap_or(1.0) as f32;
@@ -187,7 +188,7 @@ fn fits_image(bytes: &[u8], data: usize, hdr: &Header, bitpix: i64, dims: &[usiz
         64 => a.extend(raw.chunks_exact(8).map(|c| i64::from_be_bytes(c.try_into().unwrap()) as f32)),
         -32 => a.extend(raw.chunks_exact(4).map(|c| f32::from_be_bytes([c[0], c[1], c[2], c[3]]))),
         -64 => a.extend(raw.chunks_exact(8).map(|c| f64::from_be_bytes(c.try_into().unwrap()) as f32)),
-        _ => return Err(format!("Unsupported BITPIX {bitpix}")),
+        _ => return Err(format!("BITPIX {bitpix}")),
     }
     if bitpix < 0 {
         a.iter_mut().for_each(|v| *v = *v * bscale + bzero);

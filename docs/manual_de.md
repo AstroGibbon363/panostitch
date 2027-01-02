@@ -141,7 +141,7 @@ der Ausgangspunkt jedes Zeitraffer-Bildes sein.
 |---|---|
 | **☀ Tag / ★ Nacht** | **Tag** zeigt nur, was Tagesfotos brauchen (Landschaften, Städte, Innenräume, Tages-Zeitraffer), und blendet die Werkzeuge für den Nachthimmel aus: den Reiter Sterne stacken, die astrometrische Lösung (Plate Solving) und das Himmelsgitter, die Anzeigemodi, das Strecken linearer Daten, neutralen Hintergrund, Sternverkleinerung, FITS / XISF und lineares Speichern. **Nacht** zeigt alles. Das Ausblenden ändert keine Einstellung: Ausgeblendetes wirkt weiter wie eingestellt, und eine Zeile unter den Reglern nennt solche benutzten Einstellungen (**★ Zeigen (Nacht)** schaltet um). Nachthimmelfotos, die im Tag-Modus geöffnet werden, bringen einen Hinweis zum Umschalten; ein geöffnetes Stacking-Projekt schaltet auf Nacht. Auch **Verläufe je Foto** ist verborgen, und JPEG- und Handyfotos bekommen bei ihrer ersten Vorschau **Automatische Belichtung** (wählen Sie daneben **bei der ersten Vorschau** ab, um sie wie aufgenommen zu lassen). |
 | **Einfach** | Lässt die erweiterten Regler weg. Ohne es hat jeder Schritt einen zugeklappten Abschnitt **Erweitert ▸** mit den selten gebrauchten Einstellungen: RAW-Lesen und Zuordnungsparameter (Panorama), die Stacking-Optionen außer Komposition und Himmelsregion, der Zuschnitt in Zahlen und die Kurven (Nachbearbeitung), die Kamerafahrt (Zeitraffer). Ausgeblendete Werte wirken weiter. Im Tab Panorama lässt er auch die Gruppen der Vorbearbeitung, **✐ Quellbild-Masken**, **Verschiebungen zurücksetzen**, **Verläufe je Foto** und **Brennweite (× auto)** weg (jedes kommt zurück, solange es benutzt wird), und im Nachtmodus streckt er die erste Vorschau von selbst. |
-| **Aussehen ▾** | **☼ Hell**, **☾ Dunkel** oder **● Rote Nacht**: alles in Rottönen auf Schwarz, auch die Bilder, damit die Augen bei der Arbeit draußen in der Nacht an die Dunkelheit gewöhnt bleiben (nur auf dem Bildschirm: gespeicherte Dateien ändern sich nicht; ein Bild zeigt seinen Rotkanal). Das **◆ Modern**e Aussehen (rundere, luftigere Bedienelemente). **Akzentfarbe**: die Farbe der Schaltflächen, der Auswahl und der Schieberegler-Schienen, 8 zur Wahl (Blau ist das bisherige Aussehen); der Hintergrund bleibt hell oder dunkel. **Farben der Markierungen**: die Farbe der Horizontlinie, der Schlüsselpunkte und Sterne, der zugeordneten Punkte, des ausgewählten Fotos, des Zuschnittrahmens, des Himmelsgitters und der Satellitenspuren, je 8 zur Wahl: 5 helle für den Nachthimmel, 3 dunkle für helle, überbelichtete Bilder (eine grüne Linie ist auf grünem Polarlicht oder Gras schwer zu sehen); **↺ Wie zuvor** setzt sie zurück. |
+| **Aussehen ▾** | **☼ Hell**, **☾ Dunkel** oder **● Rote Nacht**: alles in Rottönen auf Schwarz, auch die Bilder, damit die Augen bei der Arbeit draußen in der Nacht an die Dunkelheit gewöhnt bleiben (nur auf dem Bildschirm: gespeicherte Dateien ändern sich nicht; ein Bild zeigt seinen Rotkanal). Das **◆ Modern**e Aussehen (rundere, luftigere Bedienelemente). **Akzentfarbe**: die Farbe der Schaltflächen, der Auswahl und der Schieberegler-Schienen, 8 zur Wahl (Blau ist das bisherige Aussehen); der Hintergrund bleibt hell oder dunkel. **Farben der Markierungen**: die Farbe der Horizontlinie, der Schlüsselpunkte und Sterne, der zugeordneten Punkte, des ausgewählten Fotos, des Zuschnittrahmens, des Himmelsgitters und der Satellitenspuren, je 8 zur Wahl: 5 helle für den Nachthimmel, 3 dunkle für helle, überbelichtete Bilder (eine grüne Linie ist auf grünem Polarlicht oder Gras schwer zu sehen); **↺ Wie zuvor** setzt sie zurück. **Textgröße**: Text, Schaltflächen und alles andere im Fenster von 80 bis 200 %, auch mit **Strg** und **+** oder **−** (**Strg+0**: zurück auf 100 %). Passt die obere Leiste nicht mehr, nimmt sie zwei Zeilen ein. **Angezeigte Abschnitte**: Abschnitte ausblenden, die Sie nicht brauchen (siehe [Bequem arbeiten](#15-bequem-arbeiten)). |
 | **Rundgang ▾** | Der kurze Rundgang durch den angezeigten Reiter und das Willkommensfenster. |
 | **Sprache** | Englisch, Tschechisch, Deutsch, Spanisch, Französisch oder Polnisch; wechselt sofort. Das Prozessprotokoll des Stackings bleibt englisch. |
 | **? Hilfe** (F1) | Dieses Handbuch, mit Inhalt, Suche, Links und Zurück. F1 öffnet das Kapitel des angezeigten Reiters. |
@@ -155,6 +155,13 @@ unter Linux, `~/Library/Application Support/panostitch` unter macOS,
 
 - **Werte eintippen:** Jeder Schieberegler hat daneben ein Zahlenfeld.
   Klicken Sie hinein, tippen Sie einen Wert und drücken Sie **Enter**. Ein **Doppelklick** auf einen Schieberegler setzt ihn auf seinen Standardwert zurück.
+- **Abschnitte ausblenden:** Klicken Sie mit der rechten Maustaste auf die
+  Überschrift eines Abschnitts (z. B. *Kurven* oder *Fisheye*) und wählen Sie
+  **Diesen Abschnitt ausblenden**. Eine Zeile am Ende der Spalte nennt, was
+  ausgeblendet ist, daneben steht **Anzeigen**; alle stehen unter **Aussehen ▾ →
+  Angezeigte Abschnitte**. Ausgeblendete Abschnitte wirken weiter wie eingestellt
+  (• = dort ist etwas eingestellt). Die nummerierten Schritte des Panoramas, die
+  Schritte des Sterne-Stackens und die Speicherfelder bleiben immer.
 - **Ziehen und Ablegen:** Bilder oder einen Ordner auf das Fenster ziehen fügt
   sie dem angezeigten Reiter hinzu (die Nachbearbeitung öffnet das erste Bild).
   Eine abgelegte Projektdatei öffnet sich in ihrem Reiter.
@@ -174,7 +181,7 @@ unter Linux, `~/Library/Application Support/panostitch` unter macOS,
 ```
 ┌──────────────────────┬──────────────────────────────────────┬─────────────────────┐
 │ [Öffnen…][Speichern…]│ [Bild + Merkmale] [Paarzuordnungen]  │ 3 · Projektion      │
-│ Bilder               │ [Panorama] [+] [−] [Einpassen]       │  Projektion, Focal, │
+│ Bilder               │ [Panorama] [Einpassen]               │  Projektion, Focal, │
 │  Hinzu Entfernen ▲▼  │ Ansicht, Zuschnitt, Rückgängig…      │  Yaw, Pitch, Roll   │
 │  Pfadfeld            │                                      │ 4 · Zusammensetzen  │
 │  Bilderliste         │                                      │  Überblendung,      │
@@ -192,12 +199,15 @@ unter Linux, `~/Library/Application Support/panostitch` unter macOS,
   (Zuordnung). Das Lesen von RAW-Dateien (**RAW über**, **halbe Größe**) und die
   Zuordnungsparameter stehen unter **Erweitert ▸**.
 - **Mitte:** die Ansicht (**Bild + Merkmale**, **Paarzuordnungen**, **Panorama**)
-  mit Zoom, **Überlagerungen**, **✂ Zuschnitt**, **✐ Quellbild-Masken**,
-  **◧ Leere Bereiche füllen**, **⊕ Himmelsgitter**, Rückgängig und
-  Wiederholen.
-- **Rechte Spalte:** Schritt 3 (Projektion), Schritt 4 (Zusammensetzen) und
-  Schritt 5 (Streckung; im Nacht-Modus), dann Format, Ausgabegröße, Vorschau
-  und Speichern.
+  mit **Überlagerungen**, **✂ Zuschnitt**, **✐ Quellbild-Masken**, Rückgängig
+  (**↶**) und Wiederholen (**↷**). **Zeigen ▾** enthält, was über das Bild
+  gezeichnet wird (**▦ Gitter**, **⊕ Himmelsgitter** und was es zeigt), und die
+  Zoomtasten.
+- **Rechte Spalte:** Schritt 3 (Projektion), Schritt 4 (Zusammensetzen),
+  Schritt 5 (Streckung; im Nacht-Modus) und die Größe der Datei. Darunter ist
+  der **Speicherkasten** immer sichtbar: das Format, ein Satz dazu, was die
+  Datei enthalten wird, mit ihrer Größe in Pixeln, **◐ Vorschau** und
+  **⬇ Panorama speichern…**.
 - **Rote Statuszeile** (unter der Ansicht): was das Programm tut, Ergebnisse und
   Fehlermeldungen.
 
@@ -288,7 +298,7 @@ Markierungen in der Liste:
 | blauer Balken | ausgewählt; der dunklere ist das aktuelle Bild (für Anzeige, Helligkeit und Verschieben) |
 | `R` | Referenzbild |
 | `4345kp` | Anzahl gefundener Merkmalspunkte |
-| `UNLINKED` | das Bild ließ sich nicht mit dem Panorama verbinden (siehe [4.3](#43-schritt-2-zuordnung-matching)) |
+| `NICHT VERBUNDEN` | das Bild ließ sich nicht mit dem Panorama verbinden (siehe [4.3](#43-schritt-2-zuordnung-matching)) |
 
 Zuordnungsergebnisse bleiben erhalten, wenn Sie Bilder umsortieren oder andere
 Bilder entfernen. Sie müssen also nicht neu zuordnen.
@@ -432,7 +442,8 @@ sich die Kamera dreht und wenn sich der Himmel dreht, daher passen auch Bilder
 zusammen, die Minuten nacheinander entstanden sind. Solche Paare tragen im Menü
 **Paar** den Zusatz *(Sterne)*, und die Statuszeile zählt sie. Angenommen
 werden nur Paare mit genug Sternen in der Überlappung, von denen ein guter Teil
-passt. Zeigen die Kameras weit auseinander (eine Reihe nach oben, eine nach
+passt. Ein paar Dutzend Sterne genügen, auch in Wolkenlücken.
+Zeigen die Kameras weit auseinander (eine Reihe nach oben, eine nach
 unten), liegen die fernen Ecken eines Bildes hinter der anderen Kamera; dort
 wird nur der Teil beurteilt, den die Zuordnungen abdecken.
 
@@ -452,7 +463,7 @@ bleiben der übrigen Zuordnung überlassen. Dauert unter einer Sekunde pro Foto;
 **Plate-Solving der Himmelsfotos** schaltet es aus.
 
 **Himmelsgitter.** Mit im Sternkatalog gefundenen Fotos zeichnet
-**⊕ Himmelsgitter** über der Ansicht die Himmelskoordinaten ins Panorama, wie
+**Zeigen ▾ → ⊕ Himmelsgitter** über der Ansicht die Himmelskoordinaten ins Panorama, wie
 Sirils Himmelsgitter: Linien der Rektaszension und Deklination mit Zahlen und
 Kreise mit den Namen der hellsten Sterne, der Messier- und anderer heller
 Deep-Sky-Objekte (beim Hineinzoomen mehr; nur wo ein Foto den Himmel zeigt).
@@ -492,9 +503,9 @@ einzeln an. Die Statuszeile meldet dann *Der Zoom hat sich zwischen den
 Aufnahmen verändert (15–17 mm)*.
 
 **Der sich drehende Himmel.** Der Himmel dreht sich um 15° pro Stunde; Reihen,
-die zehn Minuten auseinander liegen, sehen ihn um 2,5° versetzt. Bei
-RAW-Dateien (sie speichern den Aufnahmezeitpunkt) misst die Verfeinerung diese
-Drehung aus den Sternpaaren zusammen mit den Paaren am Boden, sodass die Kameras
+die zehn Minuten auseinander liegen, sehen ihn um 2,5° versetzt. Wenn die
+Fotos ihren Aufnahmezeitpunkt enthalten (RAW-Dateien, aber auch JPEG, TIFF oder
+PNG mit erhaltenen Kameradaten), misst die Verfeinerung diese Drehung aus den Sternpaaren zusammen mit den Paaren am Boden, sodass die Kameras
 richtig platziert werden. Die Statuszeile meldet *der Himmel drehte sich
 zwischen den Aufnahmen um 14,9°/Stunde*: nahe 15 heißt, es hat geklappt. Beim
 Rendern erscheinen die Sterne aller Bilder so, wie sie in einem Moment standen
@@ -525,17 +536,19 @@ unter dem Menü nennt den Grund.
 dieselbe Verschiebung beschreiben, und ein mittlerer Fehler von 1–2 px.
 
 **Nicht verbundene Bilder:** Ein Bild ohne angenommenes Paar zu den übrigen
-wird in der Liste mit `UNLINKED` markiert und **nicht ins Panorama
-übernommen**, damit es dieses nicht verdirbt. Schalten Sie **show unlinked
-images** (rechte Spalte) ein, um solche Bilder in einer Reihe unter dem
-Panorama anzuzeigen und sie mit **Strg + Ziehen** von Hand zu platzieren.
+wird in der Liste mit `NICHT VERBUNDEN` markiert und **nicht ins Panorama
+übernommen**, damit es dieses nicht verdirbt. Schalten Sie **nicht verbundene
+Bilder zeigen** ein (über dem Bild, nur da, wenn es solche Bilder gibt), um sie
+in einer Reihe unter dem Panorama anzuzeigen und mit **Strg + Ziehen** von Hand
+zu platzieren.
 
 **Kontrollpunkte von Hand.** Wenn zwei Bilder nicht von selbst zueinander
 finden (ein kontrastarmer Himmel, das Gras unter dem Stativ, ein falsch
 zugeordnetes Paar), setzen Sie passende Punkte selbst, wie in PTGui:
 **✚ Kontrollpunkte…** im Bereich Matching öffnet die beiden Bilder des gezeigten
 Paars nebeneinander, jedes mit eigenem Zoom. Andere Bilder wählen Sie mit
-**Links** / **Rechts**. Klicken Sie einen Punkt in einem Bild an, dann denselben
+**Links** / **Rechts**, oder Sie gehen die Paare mit **◀ Paar** und **Paar ▶**
+einzeln durch. Klicken Sie einen Punkt in einem Bild an, dann denselben
 im anderen; **an Sternen einrasten** setzt einen Klick in die Mitte des nächsten
 Sterns. Für das übliche Modell (Homographie) genügen zwei Punkte; setzen Sie
 4–8 über die Überlappung verteilt. Sind genug gesetzt, zeigt eine Linie an jedem
@@ -544,8 +557,24 @@ entfernt ihn), und ein gelbes Kreuz zeigt, wo der Partner eines neuen Punkts
 liegen sollte. Für Punkte am Himmel zwischen Aufnahmen im Abstand von Minuten
 **die Punkte sind Sterne** ankreuzen. **✔ Punkte verwenden** bildet das Paar: es
 ersetzt jedes andere Ergebnis für diese zwei Bilder, bleibt bei erneutem
-Matching erhalten (Re-match pair ersetzt es), wird von der Verfeinerung nie
+Matching erhalten (**Paar neu zuordnen** ersetzt es), wird von der Verfeinerung nie
 verworfen und im Projekt gespeichert.
+
+Sie können auch zuerst mehrere Punkte in einem Bild anklicken und dann dieselben
+Punkte im anderen, in derselben Reihenfolge: Punkte ohne Partner sind gelb und
+nummeriert. Noch nicht verwendete Punkte bleiben erhalten, wenn Sie den Editor
+schließen oder ein anderes Paar zeigen (bis zum Beenden des Programms): Öffnen
+Sie dieselben zwei Bilder wieder, und sie sind da.
+
+**Ihre Punkte entscheiden.** Wo die gesetzten Punkte den automatisch gefundenen
+Paaren widersprechen, folgen die Fotos Ihren Punkten; automatische Paare, die
+dann weit daneben liegen, verwirft die Verfeinerung (bei eingeschaltetem
+**verfeinern**). Die Statuszeile sagt, wie gut Ihre Punkte passen. Liegt ein Foto
+am falschen Platz und bleibt dort, oder bewegt sich stattdessen sein Nachbar,
+setzen Sie Punkte zwischen diesem Foto und **zwei** seiner Nachbarn: Ein Paar
+allein verrät nicht, welches seiner beiden Fotos falsch liegt. Passen Ihre Punkte
+nicht, obwohl jeder in beiden Fotos dasselbe markiert, wenden Sie **Paar
+verwerfen** auf ein falsches Paar dieser Fotos an.
 
 ### 4.4 Schritt 3: Projektion (Projection)
 
@@ -556,7 +585,7 @@ Wie die einzelnen Projektionen aussehen, beschreibt das Kapitel
 |---|---|
 | **Projektionsmenü** | 14 Projektionen, siehe [Projektionen](#6-projektionen) |
 | **Brennweite (× auto)** | Die Brennweite wird aus den Zuordnungen geschätzt. Dieser Regler skaliert sie. Wirkt das Panorama seitlich gestaucht oder gedehnt, probieren Sie Werte zwischen 0,8 und 1,2. |
-| **Gieren (°)** | Dreht das ganze Panorama nach links oder rechts: bestimmt, welche Richtung in der Mitte liegt. Nützlich bei 360°-Panoramen (z. B. damit das Zentrum der Milchstraße in der Mitte statt am Rand liegt). |
+| **Gieren (°)** | Dreht das ganze Panorama nach links oder rechts: bestimmt, welche Richtung in der Mitte liegt. Nützlich bei 360°-Panoramen (z. B. damit das Zentrum der Milchstraße in der Mitte statt am Rand liegt). Geht das Panorama nicht ganz herum und würde eines seiner Enden abgeschnitten am anderen Rand erscheinen, stellt das Programm den Wert selbst ein; ein von Ihnen gesetzter Wert bleibt. |
 | **Neigung (°)** | Neigt das ganze Panorama nach oben oder unten. Damit **begradigen Sie einen gebogenen Horizont** (etwa wenn die Kamera nach unten zeigte). |
 | **Rollen (°)** | Dreht das ganze Panorama. Damit richten Sie einen schiefen Horizont aus. |
 | *Feineinstellung* | Yaw, Pitch und Roll haben je einen Regler, ein Zahlenfeld und **◀ ▶**. Die Regler für Pitch und Roll sind nahe 0° fein (wo Korrekturen meist liegen) und weiter außen grob. Langsames Ziehen am Zahlenfeld ergibt 0,02° pro Pixel; per Klick lässt sich der Wert eintippen; ein Doppelklick setzt 0°. **◀ ▶** gehen in Schritten von 0,1° (mit Umschalt 1°). |
@@ -586,7 +615,10 @@ gezeichnet (mit **Überlagerungen** an), so sieht man ihn gerade werden; die
 Statuszeile sagt, wie weit er daneben lag. Rückgängig (Strg+Z) holt die alten
 Winkel zurück. Der Himmelsrand ist die Silhouette, nicht immer der echte
 Horizont: in einem Panorama schmaler als 90° sähe ein Hang wie eine Neigung
-aus, daher wird dort ein Rollen über 8° nicht angewendet.
+aus, daher wird dort ein Rollen über 8° nicht angewendet. In einem Panorama
+breiter als 200° ist der Horizont ein Kreis um die Kamera: dort gilt der Kreis,
+auf dem die Kanten zwischen Hell und Dunkel der meisten Spalten liegen, sodass
+helles Gras oder ein Weg unter der Silhouette nicht täuscht.
 
 **Den Horizont von Hand markieren.** Wo die Silhouette nicht der Horizont ist
 (Hügel, eine Stadt, Nebel), markieren Sie ihn mit **✎ Horizont von Hand**:
@@ -609,16 +641,16 @@ Planet, Tunnel, Fischauge, stereografisch oder die transversalen Projektionen.
 | **Vorschaugröße (px)** | *Erweitert.* Größe der Vorschau (längere Seite). Größer ist schärfer, aber langsamer. Beim Hineinzoomen werden Details ohnehin nachberechnet (siehe [In der Ansicht navigieren](#5-in-der-ansicht-navigieren)). |
 | **Belichtung (EV)** | Hellt das ganze Panorama auf oder dunkelt es ab, von −3 bis +8 EV (+1 EV = doppelt so hell). Dunkle Astro-Panoramen brauchen oft +1,5 bis +4. |
 | **Helligkeit (Ausw.)** | *Erweitert → Ein Foto korrigieren.* Helligkeitsfaktor der **ausgewählten** Bilder. |
-| **nicht verbundene Bilder zeigen** | *Erweitert.* Zeigt auch nicht verbundene Bilder in einer Reihe unter dem Panorama, zum Platzieren von Hand. |
+| **nicht verbundene Bilder zeigen** | Über dem Bild, nur wenn Bilder nicht verbunden sind. Zeigt sie in einer Reihe unter dem Panorama, zum Platzieren von Hand; solange sie gezeigt werden, sind sie auch in der gespeicherten Datei. |
 | **Automatische Belichtung** | Setzt **Belichtung** anhand der aktuellen Vorschau: typische Helligkeit auf Mittelgrau, ohne mehr als die hellsten 0,5 % (Sterne, Lampen) zu beschneiden. |
-| **Angleichen** | Macht die Fotos dort, wo sie sich überlappen, gleich hell und gleich farbig: Helligkeits- und Farbfaktoren je Foto, berechnet über alle zugeordneten Paare (ausgebrannte Stellen und ziehende Wolken zählen nicht). Handys ändern Belichtung und Weißabgleich von Aufnahme zu Aufnahme, was als fleckiger Himmel sichtbar wird. **nach dem Zuordnen** (anfangs angehakt) macht es nach jedem Zuordnen von selbst, außer bei Fotos des Nachthimmels, wo **◌ Vignettierung** es besser macht. **↺ Wie aufgenommen** nimmt die Faktoren weg. |
+| **Angleichen** | Macht die Fotos dort, wo sie sich überlappen, gleich hell und gleich farbig: Helligkeits- und Farbfaktoren je Foto, gemessen über die ganzen Überlappungen, auch im glatten Himmel (ausgebrannte Stellen und ziehende Wolken zählen nicht). Handys ändern Belichtung und Weißabgleich von Aufnahme zu Aufnahme, was als fleckiger Himmel sichtbar wird. **nach dem Zuordnen** (anfangs angehakt) macht es nach jedem Zuordnen von selbst, außer bei Fotos des Nachthimmels, wo **◌ Vignettierung** es besser macht. **↺ Wie aufgenommen** nimmt die Faktoren weg. |
 | **◌ Vignettierung** | Misst die dunkleren Ecken der Fotos (Vignettierung) in den Überlappungen, zusammen mit der Helligkeit jedes Fotos, und entfernt beides: keine Streifen in klarem blauem oder nächtlichem Himmel, wo sich die Fotos treffen. Ein Verlauf für alle Fotos (ein Objektiv). Erneut klicken schaltet es ab; es wird im Projekt gespeichert. **Vignettierung: Ecken dunkler (EV)** (Erweitert) darunter setzt die Stärke von Hand, auch ohne Messung (dann ein einfacher Abfall); **Vignettierung ±** unter *Ausgewähltes Bild korrigieren* ändert den Anteil eines Fotos (−1 keine, +1 doppelt). **Verläufe je Foto** (eingeschaltet) misst auch den eigenen Verlauf jedes Fotos, eine Seite heller als die andere, und nimmt ihn heraus: für Nähte, wo der Himmel während der Aufnahme auf einer Seite heller wurde (eine Stadt, die Dämmerung, der Mond), für einen Reflex oder ein Objektiv, das auf einer Seite dunkler ist. Nur was die Fotos unterscheidet, wird herausgenommen; der eigene Verlauf des Himmels bleibt (für die spätere Hintergrundextraktion). Die Statuszeile nennt den größten gefundenen Verlauf. |
 | **Verschiebungen zurücksetzen** | Macht alle manuellen Verschiebungen rückgängig. |
 | **Automatisch beschneiden** | Beschneidet das Panorama auf das größte Rechteck, das vollständig von Bildern bedeckt ist, sodass die schwarzen, ausgefransten Ränder verschwinden. Die Vorschau zeigt dann das beschnittene Ergebnis, und **Panorama speichern…** speichert es. Die Statuszeile nennt, wie viel vom Panorama erhalten bleibt. Richten Sie zuerst den Horizont aus (Pitch, Roll); von einem gebogenen Panorama bleibt nur ein schmaler Streifen. |
 | **Zuschnitt aufheben** | Hebt den Beschnitt auf. Der Beschnitt wird auch automatisch aufgehoben, wenn Sie etwas ändern, das die Bilder verschiebt (Projektion, Brennweite, Yaw, Pitch, Roll, Verschiebungen, Zuordnung). |
 | **✂ Zuschnitt** (über der Ansicht) | Den Teil des Panoramas markieren, der bleibt: einen Rahmen aufziehen, an Kanten oder Ecken anpassen, innen ziehen zum Verschieben, dann **✂ Zuschnitt: fertig** (Esc bricht ab). Nur dieser Teil wird berechnet und gespeichert: ein großes Panorama braucht weniger Speicher, und zum bloßen Zuschneiden ist der Tab Nachbearbeitung nicht nötig. Aufheben wie beim automatischen Zuschnitt; er entfällt, wenn sich die Geometrie ändert. |
-| **⬇ Speichern und nachbearbeiten…** (über der Ansicht) | Speichert das Panorama und öffnet es dann im Tab Nachbearbeitung. |
-| **◧ Leere Bereiche füllen** (über der Ansicht) | Füllt leere Ecken und Ränder mit erfundenem Himmel und Boden (automatisch ergänzen), siehe unten. |
+| **⬇ Speichern und nachbearbeiten…** (Speicherkasten unten rechts) | Speichert das Panorama und öffnet es dann im Tab Nachbearbeitung. |
+| **◧ Leere Bereiche füllen** (Schritt 4) | Füllt leere Ecken und Ränder mit erfundenem Himmel und Boden (automatisch ergänzen), siehe unten. |
 | **Nudge ← ↑ ↓ →** | *Erweitert → Ein Foto korrigieren.* Verschiebt das aktuelle Bild um ein Vorschau-Pixel (siehe unten). |
 | **Ausgewähltes Bild korrigieren** | *Erweitert → Ein Foto korrigieren.* Dreht das ausgewählte Bild von Hand um seine eigene Mitte und ergänzt seine Objektivverzeichnung (k1, k2), siehe unten. |
 
@@ -669,8 +701,8 @@ nahtlos ist. Masken gehören zum Bild (sie bleiben an ihrem Platz, wenn Sie die
 Projektion oder den Zuschnitt ändern), lassen sich rückgängig machen und werden
 im Projekt gespeichert.
 
-**Leere Bereiche füllen (Auto-Complete).** **◧ Leere Bereiche füllen** über der
-Ansicht füllt die Teile des Rechtecks, die kein Foto abdeckt (leere Ecken und
+**Leere Bereiche füllen (Auto-Complete).** **◧ Leere Bereiche füllen** in
+Schritt 4 füllt die Teile des Rechtecks, die kein Foto abdeckt (leere Ecken und
 Ränder; innerhalb des Zuschnittrahmens, falls vorhanden), mit erfundenem
 Inhalt, der an die Umgebung anschließt, wie Microsoft ICE es tut: der Himmel
 setzt sich mit seiner Helligkeit und Farbe fort, mit Sternen und Korn aus den
@@ -728,7 +760,7 @@ Sternstackings und der Tab Nachbearbeitung haben dasselbe Menü.
 
 ### 4.7 Rückgängig, Wiederherstellen und Projekte
 
-**Rückgängig / Wiederherstellen:** **Rückgängig** und **Wiederholen** in der Werkzeugleiste
+**Rückgängig / Wiederherstellen:** **↶** und **↷** über der Ansicht
 oder **Strg+Z** und **Strg+Y** (auch **Strg+Umschalt+Z**). Die Statuszeile
 nennt, was rückgängig gemacht wurde, z. B. *„Undone: Pitch (°) 0 → 10“*.
 
@@ -765,8 +797,11 @@ geladen. Verschieben Sie die Fotos zusammen mit der Projektdatei (z. B. den
 ganzen Ordner), werden sie über den relativen Pfad gefunden. Fehlende Dateien
 werden gemeldet und ausgelassen.
 
-Die Datei ist lesbarer Text (TOML-Format). Ihre Größe besteht hauptsächlich aus
-den gespeicherten Zuordnungspunkten: etwa 50 kB pro Bild.
+Die Einstellungen stehen als lesbarer Text in der Datei (TOML-Format); die
+Zuordnungspunkte sind gepackt und brauchen etwa 15 kB pro Bild. Projekte aus
+Versionen vor 0.6 lassen sich weiter öffnen und werden beim erneuten Speichern
+kleiner. Version 0.5 öffnet ein Projekt aus Version 0.6, ordnet die Bilder aber
+neu zu.
 
 ---
 
@@ -775,13 +810,13 @@ den gespeicherten Zuordnungspunkten: etwa 50 kB pro Bild.
 | Aktion | Maus | Tastatur | Schaltfläche |
 |---|---|---|---|
 | Verschieben | mit der **linken** Taste ziehen | Pfeiltasten (Ansichten Image und Pair) | |
-| Hineinzoomen | Mausrad nach oben | `+` | **+** |
-| Herauszoomen | Mausrad nach unten | `-` | **−** |
+| Hineinzoomen | Mausrad nach oben | `+` | **Zeigen ▾ +** |
+| Herauszoomen | Mausrad nach unten | `-` | **Zeigen ▾ −** |
 | Zoom zurücksetzen | | `F`, `0` oder `Pos1` | **Einpassen** |
 | Bild auswählen (Ansicht Panorama) | in seinen Umriss klicken | | |
 | Umrisse, Nummern, Verbindungen ein/aus | | | Schalter **Überlagerungen** |
 | Bild verschieben (Ansicht Panorama) | **Strg + Ziehen** | Pfeiltasten (`Umschalt` = 10 Schritte) | **← ↑ ↓ →** |
-| Rückgängig | | `Strg+Z` | **Rückgängig** |
+| Rückgängig | | `Strg+Z` | **↶** |
 | Wiederherstellen | | `Strg+Y` oder `Strg+Umschalt+Z` | **Wiederholen** |
 
 Die Schaltflächen **Bild + Merkmale**, **Paarzuordnungen** und **Panorama**
@@ -792,7 +827,7 @@ wechseln zwischen den drei Ansichten.
 | Tasten | Panorama-Stitcher | Sterne stacken |
 |---|---|---|
 | `Strg+Enter` | **Alle Schritte ausführen** | **Start** |
-| `P` / `Strg+P` | `P`: **Panoramavorschau** | `Strg+P`: **Schnellvorschau** |
+| `P` / `Strg+P` | `P`: **Vorschau** | `Strg+P`: **Schnellvorschau** |
 | `Strg+S` | Projekt speichern (in die offene Projektdatei sofort; beim ersten Mal mit Namensabfrage) | ebenso |
 | `Strg+Umschalt+S` | **Panorama speichern…** | |
 | `Strg+O` | **Projekt öffnen…** | ebenso |
@@ -881,19 +916,20 @@ und ein Protokoll listet jeden Schritt mit dem, was er getan hat, und seiner
 Dauer.
 
 ```
-┌──────────────────────┬──────────────────────────────────────┬─────────────────────┐
-│ Eingabeliste         │ [Base image] [Result] [Frame report] │ Post-processing     │
-│  Star images, Base,  │ [Fit] [Open project…] [Save project…]│  Background extr.   │
-│  Kalibrierung, Fore- │                                      │  Color calibration  │
-│  ground, Output      │                                      │                     │
-│ Add Remove Clear     │   Basisbild (hier wird der Himmel    │  Colour noise       │
-│ Use as base          │   markiert), Ergebnis oder Bericht   │  Light pollution    │
-│ Einstellungsliste    │                                      │  Brightness, Tone   │
-│ Optionen des         │                                      │  Color space        │
-│ markierten Eintrags  │                                      │  [Save result…]     │
-│                      │                                      │  [Use in Stitcher]  │
-│ [Quick prev.] [Start]│  Statuszeile                         │                     │
-└──────────────────────┴──────────────────────────────────────┴─────────────────────┘
+┌──────────────────────┬───────────────────────────────────┬─────────────────────────┐
+│ Fotos                │ [Basisbild] [Ergebnis]            │ Nach dem Stacken        │
+│  Lights              │ [Bildbericht]                     │  Hintergrund, Farbe     │
+│  Basisbild           │                                   │  Farbrauschen           │
+│  ▸ Darks, Flats …    │   Basisbild (hier den Himmel      │  Lichtverschmutzung     │
+│  Hinzufügen …        │   markieren), Ergebnis wie        │  Helligkeit, Ton …      │
+│  Gruppenoptionen     │   gespeichert, oder Bildbericht   │                         │
+│                      │                                   │ ── immer sichtbar ───   │
+│ Was entstehen soll   │                                   │ Speichern als Name Typ  │
+│  Vorgabe             │                                   │ [Ordner…]               │
+│  Komposition         │                                   │ was die Datei enthält   │
+│  Himmelsregion       │                                   │ [Vorschau] [Start]      │
+│  ▸ Erweitert         │ Statuszeile                       │ [Ergebnis speichern…]   │
+└──────────────────────┴───────────────────────────────────┴─────────────────────────┘
 ```
 
 **Klicken Sie auf einen Eintrag** in der Eingabeliste oder der
@@ -924,17 +960,22 @@ gespeicherte Datei mit ihrer Größe, oder was schiefging. × schließt ihn.
 3. Klicken Sie auf **Schnellvorschau**: ein kleines, schnelles Ergebnis aus
    höchstens 10 Aufnahmen, um die Einstellungen zu prüfen. Es wird nichts
    gespeichert.
-4. Prüfen Sie die Zeile **Speichern als** unter der Eingabeliste: Dateinamen
-   eintippen oder einen vorgeschlagenen Namen in der Liste daneben wählen, in
-   der zweiten Liste den Dateityp, mit **Ordner…** den Ordner (Vorgabe:
-   `stacked.tif` neben der ersten Himmelsaufnahme). Existiert die Datei schon,
-   sagt die Zeile das; **nächster freier Name** hängt eine Nummer an. Darunter zeigt
-   eine Schätzung, wie viel Platz die Aufnahmen beim Stacken brauchen (nach
-   Anzahl und Größe) und ob sie im Speicher oder auf der Festplatte liegen;
-   reicht der Platz nicht, wird sie orange (⚠). Dann klicken Sie auf
-   **Start**.
+4. Sehen Sie sich den Kasten unten rechts an, der immer sichtbar bleibt: Unter
+   **Speichern als** einen Dateinamen (oder einen ganzen Pfad) eintippen oder
+   einen vorgeschlagenen Namen in der Liste daneben wählen, in der zweiten Liste
+   den Dateityp, mit **Ordner…** den Ordner (Vorgabe: `stacked.tif` neben der
+   ersten Himmelsaufnahme). Existiert die Datei schon, heißt die neue
+   `stacked_2.tif`, und der Kasten sagt es (**sie ersetzen** überschreibt die
+   alte). Ein Name, den Sie selbst eingeben oder wählen, bleibt, mit einer
+   Warnung, wenn es ihn schon gibt; **nächster freier Name** hängt eine Nummer
+   an. Das ist in allen Tabs gleich. Ein Satz sagt, was die Datei
+   enthalten wird. Reicht der Platz für die Bilder nicht, erscheint eine orange
+   Zeile (⚠); wie viel sie brauchen, steht im Hinweis, wenn die Maus auf
+   **▶ Start** ruht. Dann klicken Sie auf **▶ Start**.
 5. Passen Sie rechts die Nachbearbeitung an; das Ergebnis ändert sich sofort.
    **Ergebnis speichern…** speichert es erneut mit den neuen Einstellungen.
+   Ist das Ergebnis nicht mehr das, was in der Datei steht, erscheint neben der
+   Taste *seit dem Speichern geändert*.
 
 ### 8.2 Eingabedateien
 
@@ -993,6 +1034,12 @@ Lauf schon vor dem Start mit einer Meldung an: **Halbe Größe** einschalten (ei
 Viertel des Platzes) oder die Ausgabe auf einem Laufwerk mit mehr freiem
 Platz speichern. Auch Master (Dark, Bias, Flat) werden nicht gespeichert.
 
+**Darks, Flats, Bias und das Vordergrundbild** sind unter **Darks, Flats,
+Vordergrund** eingeklappt, mit der Zahl der Dateien im Titel; die Gruppe öffnet
+sich von selbst, wenn solche Dateien dazukommen. **Normalisierung** und
+**Gradient jedes Bildes entfernen** sind unter **Bilder angleichen** eingeklappt,
+unterhalb der Lights.
+
 ### 8.3 Einstellungen
 
 **Komposition** und **Himmelsregion** sind immer sichtbar; die anderen Einstellungen stehen unter **Erweitert ▸**.
@@ -1012,7 +1059,11 @@ Platz speichern. Auch Master (Dark, Bias, Flat) werden nicht gespeichert.
 
 ### 8.4 Die Ansichten
 
-**Ansicht** über dem Basisbild zeigt ein einzelnes Bild gestreckt: Lineare Dateien (FITS, XISF) beginnen automatisch gestreckt, sodass Sie Fokus, Wolken, Nachführung und Bildausschnitt schon vor dem Stacken beurteilen; Log, Asinh und die anderen Modi gibt es auch. Nur die Ansicht: Am Stack ändert sich nichts. Über dem **Ergebnis** steht **Ansicht** zuerst auf **Wie gespeichert**: der Stack so, wie die Datei ihn enthalten wird (eine lineare Datei aufgehellt), und eine Zeile darunter sagt, was die Datei enthalten wird.
+Das Bild wird immer so gezeigt, **wie die Datei es enthalten wird**, und eine
+Zeile unter den Tasten sagt das. Lineare Daten (ein FITS- oder XISF-Bild oder
+ein als **Linear** gespeichertes Ergebnis) wären schwarz, deshalb werden sie
+aufgehellt: Das Häkchen **Nur auf dem Bildschirm aufhellen** schaltet das aus
+und ein. Die Datei ändert sich dadurch nie.
 
 - **Basisbild**: das Bild, an dem ausgerichtet wird; hier wird die
   Himmelsregion eingezeichnet. Ein Klick auf eine Datei in der Eingabeliste
@@ -1033,14 +1084,16 @@ Platz speichern. Auch Master (Dark, Bias, Flat) werden nicht gespeichert.
 
 ### 8.5 Nachbearbeitung
 
-Das rechte Feld heißt **Nach dem Stacken**: Seine Schritte sind in der
-Reihenfolge nummeriert, in der sie laufen. **Stack bearbeiten** wendet sie
+Das rechte Feld heißt **Nach dem Stacken**: Seine Schritte laufen in der
+Reihenfolge, in der sie untereinander stehen. **Stack bearbeiten** wendet sie
 an; **Nur die reinen Stacks speichern** speichert nur die kalibrierten,
 gestackten Daten, linear, für Siril oder PixInsight (mit Filtern den Stack
 jedes Filters für sich).
 
 Wird sofort auf das Ergebnis angewendet; **Start** speichert mit diesen
 Einstellungen, **Ergebnis speichern…** speichert erneut.
+
+Nach einem vollen Lauf erscheinen oben im rechten Feld **✎ In der Nachbearbeitung verwenden** und **⇄ Im Stitcher verwenden**.
 
 | Einstellung | Wirkung |
 |---|---|
@@ -1196,6 +1249,7 @@ Die Schritte laufen immer in dieser Reihenfolge, links von oben nach unten:
 | **Licht** | **Belichtung** (EV), **Kontrast**, **Lichter** (um 75 %), **Mitteltöne** (50 %), **Tiefen** (25 %), **Weiß** und **Schwarz** (die Endpunkte), wie in Fotoprogrammen. **Struktur** holt feine Strukturen heraus (Fels, Gras, die Körnung der Milchstraße) oder glättet sie; **Klarheit** stellt den Kontrast größerer Formen in den Mitteltönen ein (Staubbänder, Wolken); **Dunst entfernen** nimmt Dunst und den Schein der Lichtverschmutzung heraus oder fügt Dunst hinzu, wenn gesenkt. Starke Werte machen dünnen Dunst sehr dunkel, danach also die Farbe des Himmels prüfen. **Struktur**, **Klarheit** und **Dunst entfernen** sind unter *Struktur, Klarheit, Dunst entfernen* eingeklappt (• wenn benutzt). |
 | **Kurven** | Eine Kurve für alle Farben (**RGB**) und je eine für **Rot**, **Grün**, **Blau**. Klicken fügt einen Punkt hinzu, Ziehen verschiebt ihn, Rechtsklick entfernt ihn. Das Histogramm hinter der Kurve zeigt, was in sie hineingeht. • markiert geänderte Kurven. |
 | **Farbe** | **Sättigung** (0 = schwarzweiß) und **Dynamik** (blasse Farben mehr als kräftige). |
+| **Farbmischer** (in Farbe) | **Farbton**, **Sättigung** und **Helligkeit** von acht Farben, jede für sich: Rot, Orange, Gelb, Grün, Aquamarin, Blau, Violett, Magenta; **Alle** zeigt die drei untereinander. Die Schiene jedes Reglers zeigt, was er aus seiner Farbe macht. Benachbarte Farben gehen ineinander über, damit im Himmel keine Kanten entstehen. **◎ Im Bild wählen**, dann im Bild auf einer Farbe nach oben oder unten ziehen: Die Regler der dort gefundenen Farben bewegen sich. Fast graue Bereiche bleiben unverändert, denn die Farbe eines dunklen Himmels ist meist nur Rauschen. Mit **Sättigung** auf 0 bestimmen die Helligkeitsregler, wie hell jede Farbe in Schwarzweiß wird. Ein dunkleres, kräftigeres Blau vertieft den Taghimmel; weniger gesättigtes Orange beruhigt das Licht von Straßenlampen. |
 | **Details** | **Rauschminderung** (glättet flache Bereiche, erhält Kanten und Sterne), **Farbrauschen**, **Sternreduktion** (kleinere Sterne), **Schärfen** (0–5) und sein Radius (0,5–10 px). Radien sind in Pixeln des ganzen Bildes, daher entspricht die Vorschau dem gespeicherten Ergebnis. |
 | **Himmel und Vordergrund** | Eigene Looks für Himmel und Vordergrund, zusätzlich zu allem oben, über eine Maske (siehe unten). **Maske 3**, **4** und **5** fügen eigene Looks hinzu, wo man sie malt. **✚ Maske** fügt sie einzeln hinzu (eine benutzte wird immer gezeigt). |
 
@@ -1227,11 +1281,18 @@ ist, steht „view only" daneben. Erhält die Datei im Nachtmodus lineare Daten 
 **◐ Vergleichen** (gedrückt halten, oder B halten) zeigt den Ausgangspunkt:
 gedreht, zugeschnitten und gestreckt, sonst nichts.
 
-**Speichern** (rechts): **Größe** (volle Größe oder eine längste Seite wie 2048 px
-für Foren), Dateiname und -typ, **JPEG-Qualität**. Die Zeile darunter nennt den
-Speicherbedarf beim Speichern. FITS / XISF erhalten das fertige (gestreckte)
-Bild als 32-Bit-Gleitkomma. **Einstellungen für das nächste Bild behalten** (links) gibt
-mehreren Bildern denselben Look, z. B. den Teilen eines Panoramas.
+**Speichern** (unten rechts, immer sichtbar): Dateiname (auch ein ganzer Pfad),
+Typ und **Ordner…**, ein Satz dazu, was die Datei enthalten wird, mit ihrer
+Größe in Pixeln, **⬇ Speichern** und **Speichern unter…**. Hat sich das Bild
+seitdem geändert, steht dort *seit dem Speichern geändert*. Darüber **Größe der
+Datei**: **Größe** (volle Größe oder eine längste Seite wie 2048 px für Foren),
+**JPEG-Qualität** und die Kameradaten. Wie viel Speicher das Speichern braucht,
+steht im Hinweis, wenn die Maus auf **⬇ Speichern** ruht; reicht er nicht, sagt
+es eine orange Zeile. FITS / XISF erhalten das fertige (gestreckte) Bild als
+32-Bit-Gleitkomma.
+
+**Einstellungen für das nächste Bild behalten** (links) gibt mehreren Bildern
+denselben Look, z. B. den Teilen eines Panoramas.
 
 | Taste | Aktion |
 |---|---|
@@ -1268,7 +1329,7 @@ Abschnitts zeigt, dass sie verwendet werden.
 
 **Masken 3, 4 und 5** (im selben Abschnitt, neben Himmel und Vordergrund) sind anfangs leer und decken nichts ab, bis man sie malt. **✚ Maske** fügt sie einzeln hinzu (eine benutzte wird immer gezeigt). Jede hat einen eigenen Look, der zusätzlich zu den Looks für das ganze Bild, den Himmel und den Vordergrund gilt, nur wo sie gemalt ist: z. B. um einen schlechten Verlauf am Horizont zu beheben oder einen Baum aufzuhellen. Die Maske bei **Bearbeiten:** wählen, mit demselben Pinsel malen (linke Taste = wo ihr Look gilt, rechte Taste = radieren) und ihren Look einstellen; **Füllen** deckt das ganze Bild ab, **Leeren** leert sie. **Maske zeigen** tönt Maske 3 magenta, Maske 4 grün und Maske 5 rot. Im Fisheye-Modus gilt außerhalb des Kreises keine Maske.
 
-**↶ Rückgängig** und **↷ Wiederholen** (Strg+Z, Strg+Y oder Strg+Umschalt+Z) gehen durch
+**↶** (rückgängig) und **↷** (wiederholen) (Strg+Z, Strg+Y oder Strg+Umschalt+Z) gehen durch
 die Änderungen zurück und vor; ein Reglerzug oder ein Pinselstrich zählt als
 ein Schritt, und der Tooltip der Taste sagt, was sie rückgängig macht.
 
@@ -1365,7 +1426,7 @@ aufgenommen, die kräftige die nach dem Deflicker; so sieht man, was er tut.
 
 **Look:** dieselben Licht- und Farbregler wie in der Nachbearbeitung (Belichtung,
 Kontrast, Lichter, Mitteltöne, Schatten, Weiß, Schwarz, Temperatur, Tönung,
-Sättigung, Dynamik), getrennt für **Ganzes Bild** (das ganze Bild), **Himmel**
+Sättigung, Dynamik, Farbmischer), getrennt für **Ganzes Bild** (das ganze Bild), **Himmel**
 (Himmel) und **Vordergrund**. Himmel und Vordergrund kommen zum
 Look des ganzen Bildes hinzu, nur in ihrem Teil der Maske; • markiert
 geänderte Teile. Das gewählte Bild zeigt den Look (**Look zeigen**; aus =
@@ -1578,7 +1639,7 @@ speichern Sie sie als FITS, XISF oder TIFF, nicht als JPEG oder PNG. Bei JPEG un
 Licht wie gemessen: richtig für die Weiterverarbeitung, aber in gewöhnlichen
 Betrachtern fast schwarz. Damit der Bildschirm nicht täuscht:
 
-- **Ansicht: Wie gespeichert** (Voreinstellung in Panorama und Sternstacking) zeigt, was die
+- **Ansicht: Wie gespeichert** (Voreinstellung in Panorama; das Sternstacking zeigt es immer) zeigt, was die
   Datei enthalten wird. Eine lineare Datei wird nur für den Bildschirm
   aufgehellt gezeigt; die Datei bleibt linear.
 - Eine Zeile unter dem Bild sagt, was die Datei enthalten wird: das gestreckte
@@ -1627,9 +1688,9 @@ verrät. Beide Einstellungen werden gemerkt.
 | **FITS-Bilder wirken grün** | Rohdaten von Farbkameras sind nicht weißabgeglichen. Zuerst stacken und farbkalibrieren, oder die Farben des Ergebnisses in Astronomie-Software korrigieren. |
 | **Wenige gelbe Punkte** | **Eckenschwelle** senken; **Max. Merkmale** erhöhen; **Erkennungsgröße** erhöhen. |
 | **Punkte vor allem auf Gras, Himmel oder Rauschen** | **Entrauschen** auf 2–3 erhöhen. |
-| **Bilder mit UNLINKED markiert** | Ansehen: Überlappen sie wirklich mit einem anderen Bild? Aus der Hand fotografiert (Handy): Vorgabe **aus der Hand / Handy / innen** wählen und erneut **Zuordnen**. **Verhältnistest** (0,85–0,9) und **Max. Abstand** (0,4) erhöhen, **Min. Inlier** senken, **Entrauschen** erhöhen, dann erneut **Zuordnen**. Klappt es weiterhin nicht, **nicht verbundene Bilder zeigen** einschalten und die Bilder mit **Strg + Ziehen** platzieren. |
-| **Ein Loch im Zenit, oder Bilder nur mit Himmel UNLINKED** | Die RAW-Dateien verwenden (ihre Brennweite und Aufnahmezeit werden gebraucht), **alle Paare** beibehalten und erneut **Zuordnen**: Bilder nur mit Himmel werden dann über ihre Sterne zugeordnet. Jedes Himmelsbild braucht einige Dutzend Sterne und eine gute Überlappung mit seinen Nachbarn. |
-| **Reihen nach unten (oder der Nadir) UNLINKED** | Boden aus der Nähe verschiebt sich bei der kleinsten Bewegung der Kamera (Parallaxe), und Gras ist nachts vor allem Rauschen. Die Bodenreihen mit einem Panoramakopf aufnehmen, der sich um das Objektiv dreht, oder den Nadir später abdecken. |
+| **Bilder mit `NICHT VERBUNDEN` markiert** | Ansehen: Überlappen sie wirklich mit einem anderen Bild? Aus der Hand fotografiert (Handy): Vorgabe **aus der Hand / Handy / innen** wählen und erneut **Zuordnen**. **Verhältnistest** (0,85–0,9) und **Max. Abstand** (0,4) erhöhen, **Min. Inlier** senken, **Entrauschen** erhöhen, dann erneut **Zuordnen**. Klappt es weiterhin nicht, **nicht verbundene Bilder zeigen** einschalten und die Bilder mit **Strg + Ziehen** platzieren. |
+| **Ein Loch im Zenit, oder Bilder nur mit Himmel `NICHT VERBUNDEN`** | Die RAW-Dateien verwenden (ihre Brennweite und Aufnahmezeit werden gebraucht), **alle Paare** beibehalten und erneut **Zuordnen**: Bilder nur mit Himmel werden dann über ihre Sterne zugeordnet. Jedes Himmelsbild braucht einige Dutzend Sterne und eine gute Überlappung mit seinen Nachbarn. |
+| **Reihen nach unten (oder der Nadir) `NICHT VERBUNDEN`** | Boden aus der Nähe verschiebt sich bei der kleinsten Bewegung der Kamera (Parallaxe), und Gras ist nachts dunkel und vor allem Rauschen. Ausgelassene Fotos werden von selbst noch einmal versucht, mit den schwachen Details der dunklen Stellen. Bleiben trotzdem welche übrig: die Bodenreihen mit einem Panoramakopf aufnehmen, der sich um das Objektiv dreht, oder den Nadir später abdecken. |
 | **Wolken, Wasser oder andere bewegte Dinge** | Sie verändern sich zwischen den Aufnahmen und lassen sich daher nicht zuverlässig zuordnen (Bilder nur mit Wolken bleiben meist unverbunden). Solche Teile schnell nacheinander aufnehmen oder von Hand platzieren. |
 | **Ein falsches Paar wird verwendet** (Linien in alle Richtungen, Bilder am falschen Platz) | Im Menü **Paar** auswählen und **Paar verwerfen** klicken. Mit eingeschaltetem **verfeinern** werden die meisten solchen Paare automatisch verworfen. |
 | **Geisterbilder (doppelte Objekte)** | **verfeinern** eingeschaltet lassen und **Blend → smart** (Standard) verwenden. Verbleibende Probleme stammen von Dingen, die sich zwischen den Aufnahmen verändert haben (z. B. eine Taschenlampe, die nur auf einem Foto leuchtet), oder von **Parallaxe**: Nahe Objekte verschieben sich gegenüber dem Hintergrund, wenn die Kamera nicht um ihr Objektiv (den „Nodalpunkt“) gedreht wird. |
@@ -1714,7 +1775,7 @@ kein Farbbild). `--ignore-orientation` stackt die Bilder so, wie der Sensor sie 
 panocli combine m16_Ha.fits m16_OIII.fits m16_SII.fits --palette SHO --green 0.6 -o m16.fits
 panocli combine rot.fits=R gruen.fits=G blau.fits=B --stretch auto -o rgb.tif
 panocli finish pano.tif --preset "Mein Nachtlook" --long-edge 2048 -o forum.jpg
-panocli finish stack.fits --stretch auto --bgx --colorcal --saturation 1.2 -o ergebnis.tif
+panocli finish stack.fits --stretch auto --bgx --colorcal --saturation 1.2 --mix blue=0,20,-30 -o ergebnis.tif
 panocli timelapse frames/ --fps 25 --resolution 4k --deflicker strong --zoom 10 -o nacht.mp4
 ```
 
@@ -1724,7 +1785,7 @@ Nachbearbeitung gespeicherte Vorgabe; `--look DATEI` liest eine
 Vorgabedatei. Das Format des Zeitraffers folgt dem Ausgabenamen (`.mp4`,
 `.webm`, `.gif`, sonst nummerierte Bilder); MP4 und WebM brauchen ffmpeg.
 
-Weitere Optionen von `finish`: `--texture`, `--clarity` und `--dehaze` (−1 … 1), `--temperature` (−100 … 100, oder in Kelvin wie `3200K`) und `--tint` (−100 … 100), `--sharpen` (0 … 5) mit `--sharpen-radius`, `--bg-rbf` (das RBF-Modell für `--bgx`) und `--fisheye` für den Fisheye-Modus: ohne Wert wird der Bildkreis im Bild gefunden, oder man gibt ihn als `CX,CY,R` an (Anteile der Breite); `--fisheye-black` macht das Außen schwarz. Beim Stacken misst `--bg-fisheye` den Hintergrund nur im Bildkreis.
+Weitere Optionen von `finish`: `--texture`, `--clarity` und `--dehaze` (−1 … 1), `--temperature` (−100 … 100, oder in Kelvin wie `3200K`) und `--tint` (−100 … 100), `--mix FARBE=FARBTON,SÄTTIGUNG,HELLIGKEIT` (der Farbmischer, je −100 … 100; `red`, `orange`, `yellow`, `green`, `aqua`, `blue`, `purple` oder `magenta`; für mehrere Farben wiederholen), `--sharpen` (0 … 5) mit `--sharpen-radius`, `--bg-rbf` (das RBF-Modell für `--bgx`) und `--fisheye` für den Fisheye-Modus: ohne Wert wird der Bildkreis im Bild gefunden, oder man gibt ihn als `CX,CY,R` an (Anteile der Breite); `--fisheye-black` macht das Außen schwarz. Beim Stacken misst `--bg-fisheye` den Hintergrund nur im Bildkreis.
 
 **Kamerafahrt und abgeschnittene Enden eines Zeitraffers:** `--zoom` und `--pan` sind Prozentwerte wie im Tab (`--zoom 10`; ein Wert bis 0.5 gilt als Anteil, `0.1` ist also auch 10 %). `--skip-first N` und `--skip-last N` lassen die ersten und letzten N Bilder aus.
 
@@ -1837,7 +1898,7 @@ Im Modus **☀ Tag** sind die Werkzeuge für den Nachthimmel ausgeblendet. Klick
 **Mein Ergebnis ist schwarz, grau oder flau.**
 Nachtfotos und Astro-Aufnahmen sind *linear*: das Licht, wie es gemessen wurde, und das sieht dunkel aus, bis es gestreckt wird. Klicken Sie auf **Automatisch strecken** (im Tab Panorama auch **Automatische Belichtung**). Eine Datei, gespeichert als **Linear (zur Bearbeitung)** (FITS, XISF, TIFF), sieht in gewöhnlichen Bildbetrachtern dunkel aus; das ist normal, sie ist für die Weiterbearbeitung gedacht. Für ein Bild zum Ansehen speichern Sie **Gestreckt (zum Ansehen)** oder JPEG / PNG. **Ansicht** → **Wie gespeichert** zeigt, was die Datei enthalten wird; siehe [Speichern](#13-speichern).
 
-**Einige Fotos bleiben UNLINKED.**
+**Einige Fotos bleiben `NICHT VERBUNDEN`.**
 Prüfen Sie, ob sich jedes wirklich mit einem Nachbarn überlappt (um ein Drittel oder mehr). Fotos aus der Hand oder vom Handy: Wählen Sie die Vorgabe **aus der Hand / Handy / innen** und dann erneut **Zuordnen**. Bilder nur mit Himmel brauchen die RAW-Dateien und **alle Paare**: Dann werden sie anhand ihrer Sterne zugeordnet. Boden nahe der Kamera verschiebt sich zwischen den Aufnahmen (Parallaxe) und passt womöglich gar nicht. Mehr unter [Fehlerbehebung](#14-fehlerbehebung); als letzter Ausweg **nicht verbundene Bilder zeigen** einschalten und die Bilder mit **Strg+Ziehen** platzieren.
 
 **Mein Stack zeigt kleine farbige Striche oder Punkte.**

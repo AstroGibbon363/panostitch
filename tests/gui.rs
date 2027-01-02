@@ -307,6 +307,35 @@ fn stitcher_tab_end_to_end() {
     assert!(w.app.stitch.t_status().starts_with("Not for this projection"), "{}", w.app.stitch.t_status());
 }
 
+/// Dark ground at night beside something lit: its corners are far weaker than the
+/// strongest one of the photo. Such a photo is left out at first and linked by
+/// the second try (MaG's grass, issue #13).
+#[test]
+fn dark_ground_is_linked_on_the_second_try() {
+    let dir = tempfile::tempdir().unwrap();
+    let d = dir.path().to_string_lossy().to_string();
+    let sc = scene(500, 1400, 11);
+    // Dark where photos 2 and 3 overlap (x 800–1000), lit elsewhere.
+    let sc = Img::from_fn(500, 1400, |y, x| {
+        let p = sc.px[y * 1400 + x];
+        if (780..1020).contains(&x) { p.map(|v| 0.08 + 0.15 * (v - 0.5)) } else { p }
+    });
+    let paths: Vec<String> = (0..3)
+        .map(|k| {
+            let p = pj(&d, &format!("g{k}.tif"));
+            panostitch::io::save_image(&p, &sc.crop(0, 500, k * 400, k * 400 + 600), 95).unwrap();
+            p
+        })
+        .collect();
+    let mut w = Win::new(paths);
+    w.idle("loading");
+    w.app.stitch.t_set_solve(false);
+    w.app.stitch.t_run_all();
+    w.idle("run all");
+    assert!(w.app.stitch.t_status().contains("All images are linked"), "{}\n{:#?}", w.app.stitch.t_status(), w.app.stitch.t_pair_msgs());
+    assert_eq!(w.app.stitch.t_pairs_ok(), 2, "{:#?}", w.app.stitch.t_pair_msgs());
+}
+
 /// Star frames: a field turning around a pole above the frame, a dark ground below the middle.
 fn star_frames(n: usize) -> Vec<Img> {
     let (h, w) = (300usize, 420usize);
@@ -917,4 +946,91 @@ fn zigzag_outline_alternates_sides() {
     assert!(z[0].y.abs() == 3.0 && z[1].y == -z[0].y && (z[1].x - z[0].x - 5.0).abs() < 1e-4, "{z:?}");
     assert!(z[4..8].iter().all(|q| (q.x - 20.0).abs() == 3.0), "the second side: {z:?}");
     assert_eq!(*z.last().unwrap(), pos2(20.0, 20.0));
+}
+
+/// A project keeps the matched pairs exactly, hand-placed ones among them, in a
+/// small file. One of v0.5 or older, with every point as text, opens the same;
+/// one of a newer version, or damaged, is refused and the open photos stay.
+#[test]
+fn projects_keep_the_matches_in_a_small_file() {
+    let dir = tempfile::tempdir().unwrap();
+    let d = dir.path().to_string_lossy().to_string();
+    let sc = scene(500, 1700, 5);
+    let paths: Vec<String> = (0..4)
+        .map(|k| {
+            let p = pj(&d, &format!("pp{k}.png"));
+            panostitch::io::save_panorama(&p, &sc.crop(0, 500, k * 400, k * 400 + 500)).unwrap();
+            p
+        })
+        .collect();
+    let mut w = Win::new(paths);
+    w.idle("loading");
+    w.app.stitch.t_run_all();
+    w.idle("run all");
+    // By hand between two other pairs of the list: its place is kept.
+    let pts = vec![([450.25, 100.5], [50.125, 100.0]), ([480.0, 300.0], [80.0, 300.0]), ([460.0, 450.0], [60.0, 450.0])];
+    w.app.stitch.t_control_points(1, 2, &pts);
+    w.idle("control points");
+    let all = |w: &Win| w.app.stitch.t_pair_results().into_iter().enumerate().map(|(k, r)| (r, w.app.stitch.t_pair_points(k))).collect::<Vec<_>>();
+    let want = all(&w);
+    assert!(want.len() > 3 && want[0].0.3 > 50, "{:?}", w.app.stitch.t_pair_results());
+    let new = w.app.stitch.save_project(&pj(&d, "new")).unwrap();
+    let text = std::fs::read_to_string(&new).unwrap();
+
+    // The same project as v0.5 wrote it.
+    let mut t: toml::Table = text.parse().unwrap();
+    t.remove("matches");
+    t.insert("version".into(), 1.into());
+    let hand = t["pairs"].as_array().unwrap().clone();
+    assert_eq!(hand.len(), 1, "only the pair placed by hand is text");
+    let nums = |v: Vec<f64>| toml::Value::Array(v.into_iter().map(toml::Value::from).collect());
+    let pairs = want.iter().map(|(r, (p1, p2, inl))| {
+        let mut q = hand[0].as_table().unwrap().clone();
+        q.remove("at");
+        q.insert("a".into(), (r.0 as i64 + 1).into());
+        q.insert("b".into(), (r.1 as i64 + 1).into());
+        q.insert("accepted".into(), r.2.into());
+        q.insert("listed".into(), r.2.into());
+        q.insert("manual".into(), ((r.0, r.1) == (1, 2)).into());
+        q.insert("message".into(), r.5.clone().into());
+        q.insert("inliers".into(), toml::Value::Array(inl.iter().map(|&k| (k as i64 + 1).into()).collect()));
+        for (k, v) in [("x1", p1.iter().map(|p| p[0]).collect()), ("y1", p1.iter().map(|p| p[1]).collect()), ("x2", p2.iter().map(|p| p[0]).collect()), ("y2", p2.iter().map(|p| p[1]).collect::<Vec<f64>>())] {
+            q.insert(k.into(), nums(v));
+        }
+        toml::Value::Table(q)
+    });
+    t.insert("pairs".into(), toml::Value::Array(pairs.collect()));
+    let old = pj(&d, "old.panoproj");
+    std::fs::write(&old, toml::to_string(&t).unwrap()).unwrap();
+    assert!(text.len() * 2 < std::fs::metadata(&old).unwrap().len() as usize, "{} bytes, as text {}", text.len(), std::fs::metadata(&old).unwrap().len());
+
+    for p in [&new, &old] {
+        let mut w2 = Win::new(vec![p.clone()]);
+        w2.idle("open project");
+        assert!(w2.app.stitch.t_status().starts_with("Opened"), "{}", w2.app.stitch.t_status());
+        for (a, b) in all(&w2).iter().zip(&want) {
+            assert_eq!(a.0 .0..=a.0 .1, b.0 .0..=b.0 .1, "{p}: another order");
+            // A failed pair that is not listed keeps its message only.
+            if b.0 .2 || p == &old {
+                assert_eq!(a, b, "{p}");
+            } else {
+                assert_eq!(a.0 .5, b.0 .5, "{p}");
+            }
+        }
+        assert_eq!(all(&w2).len(), want.len());
+        assert_eq!(w2.app.stitch.t_manual_pairs(), vec![(1, 2, true, 3)]);
+    }
+
+    // Refused, and what is open stays.
+    let newer = text.replace("version = 2", "version = 3");
+    let packed = text.find("packed = ").unwrap() + 60;
+    let damaged = format!("{}{}{}", &text[..packed], if &text[packed..packed + 1] == "A" { "B" } else { "A" }, &text[packed + 1..]);
+    for (t, why) in [(newer, "newer version"), (damaged, "damaged")] {
+        let p = pj(&d, "bad.ppr");
+        std::fs::write(&p, t).unwrap();
+        w.app.stitch.open_project(&p);
+        w.idle("refused");
+        assert!(w.app.stitch.t_status().contains(why), "{}", w.app.stitch.t_status());
+        assert_eq!(all(&w), want);
+    }
 }

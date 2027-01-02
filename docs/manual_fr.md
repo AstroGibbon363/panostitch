@@ -141,7 +141,7 @@ le point de départ de chaque image du timelapse.
 |---|---|
 | **☀ Jour / ★ Nuit** | **Jour** ne montre que ce dont les photos de jour ont besoin (paysages, villes, intérieurs, timelapses de jour) et masque les outils pour le ciel nocturne : l'onglet Empilement d'étoiles, la résolution astrométrique (plate solving) et la grille du ciel, les modes d'affichage, l'étirement des données linéaires, le fond neutre, la réduction des étoiles, FITS / XISF et l'enregistrement linéaire. **Nuit** montre tout. Masquer ne change aucun réglage : ce qui est masqué continue de fonctionner comme réglé, et une ligne sous les commandes liste ces réglages utilisés (**★ Afficher (Nuit)** bascule). Des photos du ciel nocturne ouvertes en mode Jour proposent de basculer ; ouvrir un projet d'empilement passe en Nuit. **Dégradés par photo** est masqué aussi, et les photos JPEG et de téléphone reçoivent **Exposition automatique** à leur premier aperçu (décochez **au premier aperçu** à côté pour les garder telles que prises). |
 | **Simple** | Omet les commandes avancées. Sans lui, chaque étape a une section repliée **Avancé ▸** avec les réglages rarement utiles : la lecture des RAW et les paramètres d'appariement (Panorama), les options d'empilement hors composition et zone du ciel, le recadrage en chiffres et les courbes (Post-traitement), le mouvement de caméra (Timelapse). Les valeurs masquées restent actives. Dans l'onglet Panorama, il omet aussi les groupes de pré-retouche, **✐ Masques d'image**, **Réinitialiser les décalages**, **Dégradés par photo** et **Focale (× auto)** (chacun revient tant qu'il sert), et en mode Nuit il étire de lui-même le premier aperçu. |
-| **Apparence ▾** | **☼ Clair**, **☾ Sombre** ou **● Nuit rouge** : tout en nuances de rouge sur noir, les images aussi, pour garder les yeux habitués à l'obscurité quand on travaille dehors la nuit (seulement à l'écran : les fichiers enregistrés ne changent pas ; une image montre son canal rouge). **◆ Moderne** : commandes plus arrondies et plus aérées. **Couleur d'accent** : la couleur des boutons, de la sélection et des rails des curseurs, 8 au choix (le bleu est l'apparence d'avant) ; le fond reste clair ou sombre. **Couleurs des repères** : la couleur de la ligne d'horizon, des points clés et étoiles, des points appariés, de la photo sélectionnée, du cadre de recadrage, de la grille du ciel et des traces de satellites, 8 au choix pour chacun : 5 claires pour le ciel nocturne, 3 foncées pour les images claires ou surexposées (une ligne verte se voit mal sur une aurore verte ou de l'herbe) ; **↺ Comme avant** les remet. |
+| **Apparence ▾** | **☼ Clair**, **☾ Sombre** ou **● Nuit rouge** : tout en nuances de rouge sur noir, les images aussi, pour garder les yeux habitués à l'obscurité quand on travaille dehors la nuit (seulement à l'écran : les fichiers enregistrés ne changent pas ; une image montre son canal rouge). **◆ Moderne** : commandes plus arrondies et plus aérées. **Couleur d'accent** : la couleur des boutons, de la sélection et des rails des curseurs, 8 au choix (le bleu est l'apparence d'avant) ; le fond reste clair ou sombre. **Couleurs des repères** : la couleur de la ligne d'horizon, des points clés et étoiles, des points appariés, de la photo sélectionnée, du cadre de recadrage, de la grille du ciel et des traces de satellites, 8 au choix pour chacun : 5 claires pour le ciel nocturne, 3 foncées pour les images claires ou surexposées (une ligne verte se voit mal sur une aurore verte ou de l'herbe) ; **↺ Comme avant** les remet. **Taille du texte** : le texte, les boutons et tout le reste de la fenêtre, de 80 à 200 %, aussi avec **Ctrl** et **+** ou **−** (**Ctrl+0** : retour à 100 %). Quand la barre du haut ne tient plus, elle prend deux lignes. **Sections affichées** : masquez les sections que vous n'utilisez pas (voir [Travailler confortablement](#15-travailler-confortablement)). |
 | **Visite ▾** | La courte visite de l'onglet affiché et la fenêtre d'accueil. |
 | **Langue** | Anglais, tchèque, allemand, espagnol, français ou polonais ; change aussitôt. Le journal du processus d'empilement reste en anglais. |
 | **? Aide** (F1) | Ce manuel, avec sommaire, recherche, liens et Retour. F1 ouvre le chapitre de l'onglet affiché. |
@@ -155,6 +155,13 @@ sous macOS, `%APPDATA%\panostitch` sous Windows.
 
 - **Saisir des valeurs :** chaque curseur a une case numérique à côté.
   Cliquez dedans, tapez une valeur et appuyez sur **Entrée**. Un **double-clic** sur un curseur le ramène à sa valeur par défaut.
+- **Masquer des sections :** clic droit sur le titre d'une section (p. ex.
+  *Courbes* ou *Fisheye*), puis **Masquer cette section**. Une ligne à la fin de la
+  colonne indique ce qui est masqué, avec **Afficher** à côté ; **Apparence ▾ →
+  Sections affichées** les contient toutes. Les sections masquées continuent d'agir
+  telles que réglées (• = quelque chose y est réglé). Les étapes numérotées du
+  panorama, les étapes de l'empilement d'étoiles et les cadres d'enregistrement
+  restent toujours.
 - **Glisser-déposer :** déposez des images ou un dossier sur la fenêtre pour
   les ajouter à l'onglet affiché (le Post-traitement ouvre la première image).
   Un fichier de projet déposé s'ouvre dans son onglet.
@@ -175,7 +182,7 @@ sous macOS, `%APPDATA%\panostitch` sous Windows.
 ```
 ┌──────────────────────┬──────────────────────────────────────┬─────────────────────┐
 │ [Ouvrir…] [Enreg.…]  │ [Image + points] [Correspondances]   │ 3 · Projection      │
-│ Images               │ [Panorama] [+] [−] [Ajuster]         │  projection, Focal, │
+│ Images               │ [Panorama] [Ajuster]                 │  projection, Focal, │
 │  Ajouter Retirer ▲▼  │ Vue, Recadrer, Annuler…              │  Yaw, Pitch, Roll   │
 │  champ de chemin     │                                      │ 4 · Composer        │
 │  liste d'images      │                                      │  fusion, exposition,│
@@ -193,12 +200,15 @@ sous macOS, `%APPDATA%\panostitch` sous Windows.
   l'étape 2 (appariement). La lecture des RAW (**RAW via**, **RAW en
   demi-taille**) et les paramètres d'appariement sont sous **Avancé ▸**.
 - **Milieu :** la vue (**Image + points clés**, **Correspondances de la paire**,
-  **Panorama**) avec le zoom, les **superpositions**, **✂ Recadrer**,
-  **✐ Masques d'image**, **◧ Remplir les zones vides**, **⊕ Grille du ciel**,
-  annuler et rétablir.
-- **Colonne de droite :** l'étape 3 (projection), l'étape 4 (composer) et
-  l'étape 5 (étirement ; en mode Nuit), puis le format, la taille de sortie,
-  l'aperçu et l'enregistrement.
+  **Panorama**) avec les **superpositions**, **✂ Recadrer**, **✐ Masques
+  d'image**, annuler (**↶**) et rétablir (**↷**). **Montrer ▾** contient ce qui
+  est dessiné sur l'image (**▦ Grille**, **⊕ Grille du ciel** et ce qu'elle
+  montre) et les boutons de zoom.
+- **Colonne de droite :** l'étape 3 (projection), l'étape 4 (composer), l'étape 5
+  (étirement ; en mode Nuit) et la taille du fichier. En dessous, le **cadre
+  d'enregistrement** reste toujours visible : le format, une phrase sur ce que
+  contiendra le fichier avec sa taille en pixels, **◐ Aperçu** et
+  **⬇ Enregistrer le panorama…**.
 - **Ligne d'état rouge** (sous la vue) : ce que fait le programme, les résultats
   et les messages d'erreur.
 
@@ -290,7 +300,7 @@ La liste marque chaque entrée :
 | ligne bleue | sélectionnée ; la plus foncée est l'image courante (pour l'affichage, la luminosité et le déplacement) |
 | `R` | image de référence |
 | `4345kp` | nombre de points clés trouvés |
-| `UNLINKED` | l'image n'a pas pu être reliée au panorama (voir [4.3](#43-étape-2--appariement)) |
+| `NON RELIÉE` | l'image n'a pas pu être reliée au panorama (voir [4.3](#43-étape-2--appariement)) |
 
 Les résultats d'appariement sont conservés quand vous réordonnez des images ou
 en retirez d'autres, il n'est donc pas nécessaire d'apparier à nouveau.
@@ -436,7 +446,8 @@ angles entre elles. Ces angles ne changent ni quand l'appareil tourne ni quand
 le ciel tourne, si bien que des images prises à quelques minutes d'écart
 s'apparient quand même. Ces paires portent *(étoiles)* dans le menu **Paire**
 et la ligne d'état les compte. Seules les paires ayant assez d'étoiles dans le
-recouvrement, dont une bonne part correspond, sont acceptées. Quand les
+recouvrement, dont une bonne part correspond, sont acceptées. Quelques dizaines
+d'étoiles suffisent, même entre les nuages. Quand les
 appareils visent très loin l'un de l'autre (une rangée vers le haut, une vers
 le bas), les coins éloignés d'une photo sont derrière l'autre appareil ; seule
 la partie couverte par les correspondances est alors jugée.
@@ -457,7 +468,7 @@ photos avec du paysage restent à l'autre appariement. Moins d'une seconde par
 photo ; **plate solving des photos du ciel** le désactive.
 
 **Grille du ciel.** Avec des photos retrouvées dans le catalogue d'étoiles,
-**⊕ Grille du ciel** au-dessus de la vue trace les coordonnées du ciel sur le
+**Montrer ▾ → ⊕ Grille du ciel** au-dessus de la vue trace les coordonnées du ciel sur le
 panorama, comme la grille céleste de Siril : lignes d'ascension droite et de
 déclinaison avec leurs valeurs, et cercles avec les noms des étoiles les plus
 brillantes, des objets de Messier et d'autres objets du ciel profond brillants
@@ -499,8 +510,9 @@ dans toutes, et l'affinage ajuste chaque focale séparément. La ligne d'état
 indique alors *Le zoom a changé entre les prises (15–17 mm)*.
 
 **Le ciel qui tourne.** Le ciel tourne de 15° par heure : des rangées prises à
-dix minutes d'écart le voient décalé de 2,5°. Avec des fichiers RAW (ils
-enregistrent l'heure de chaque prise), l'affinage mesure cette rotation à
+dix minutes d'écart le voient décalé de 2,5°. Quand les
+photos contiennent leur heure de prise (les fichiers RAW, mais aussi les JPEG,
+TIFF ou PNG qui ont gardé les données de l'appareil), l'affinage mesure cette rotation à
 partir des paires d'étoiles et des paires au sol ensemble, et les appareils
 sont bien placés. La ligne d'état indique *le ciel a tourné de 14,9°/heure
 entre les prises* : proche de 15, c'est réussi. Au rendu, les étoiles de toutes
@@ -532,8 +544,8 @@ pourquoi.
 décrivant toutes le même décalage, et une erreur moyenne de 1–2 px.
 
 **Images non reliées :** une image sans paire acceptée avec les autres est
-marquée `UNLINKED` dans la liste et **laissée hors du panorama**, pour ne pas
-le gâcher. Activez **montrer les images non reliées** (colonne de droite) pour
+marquée `NON RELIÉE` dans la liste et **laissée hors du panorama**, pour ne pas
+le gâcher. Activez **montrer les images non reliées** (au-dessus de l'image, seulement s'il y a de telles images) pour
 afficher ces images sur une rangée sous le panorama et les placer à la main
 avec **Ctrl+glisser**.
 
@@ -542,7 +554,8 @@ seules (un ciel peu contrasté, l'herbe sous le trépied, une paire mal associé
 placez vous-même des points correspondants, comme dans PTGui : **✚ Points de
 contrôle…** dans le panneau d'association ouvre côte à côte les deux images de la
 paire affichée, chacune avec son propre zoom. Choisissez d'autres images avec
-**Gauche** / **Droite**. Cliquez un point dans une image, puis le même point dans
+**Gauche** / **Droite**, ou parcourez les paires une à une avec **◀ Paire** et
+**Paire ▶**. Cliquez un point dans une image, puis le même point dans
 l'autre ; **aimanter aux étoiles** place le clic au centre de l'étoile la plus
 proche. Deux points suffisent pour le modèle habituel (homographie) ; placez-en
 4 à 8 répartis sur le recouvrement. Dès qu'il y en a assez, une ligne à chaque
@@ -551,8 +564,24 @@ le supprime), et une croix jaune indique où devrait se trouver le partenaire
 d'un nouveau point. Cochez **les points sont des étoiles** pour des points dans
 le ciel entre des prises espacées de quelques minutes. **✔ Utiliser les points**
 crée la paire : elle remplace tout autre résultat pour ces deux images, est
-gardée lors d'une nouvelle association (Re-match pair la remplace), n'est jamais
+gardée lors d'une nouvelle association (**Réapparier la paire** la remplace), n'est jamais
 rejetée par l'affinage et est enregistrée dans le projet.
+
+Vous pouvez aussi cliquer d'abord plusieurs points dans une image, puis les mêmes
+points dans l'autre, dans le même ordre : ceux qui attendent leur pendant sont
+jaunes et numérotés. Les points pas encore utilisés sont gardés quand vous fermez
+l'éditeur ou montrez une autre paire (jusqu'à la fermeture du programme) :
+rouvrez les deux mêmes images, ils y sont.
+
+**Vos points décident.** Là où les points que vous avez placés contredisent les
+paires trouvées automatiquement, les photos suivent vos points ; les paires
+automatiques qui sont alors très décalées sont rejetées par l'affinage (avec
+**affiner** activé). La ligne d'état indique la précision de vos points. Si une
+photo est au mauvais endroit et y reste, ou si sa voisine bouge à sa place,
+placez des points entre cette photo et **deux** de ses voisines : une seule paire
+ne peut pas dire laquelle de ses deux photos est mal placée. Si vos points ne
+concordent pas alors que chacun marque la même chose sur les deux photos,
+utilisez **Écarter la paire** sur une mauvaise paire de ces photos.
 
 ### 4.4 Étape 3 : projection
 
@@ -562,7 +591,7 @@ Voir [Projections](#6-projections) pour l'aspect de chacune.
 |---|---|
 | **Menu de projection** | 14 projections, voir [Projections](#6-projections) |
 | **Focale (× auto)** | La focale est estimée à partir des correspondances. Ce curseur la met à l'échelle. Si le panorama semble comprimé ou étiré en largeur, essayez des valeurs entre 0,8 et 1,2. |
-| **Lacet (°)** | Tourne tout le panorama vers la gauche ou la droite : choisit quelle direction est au centre. Utile pour les panoramas à 360° (p. ex. pour mettre le cœur de la Voie lactée au milieu plutôt qu'au bord). |
+| **Lacet (°)** | Tourne tout le panorama vers la gauche ou la droite : choisit quelle direction est au centre. Utile pour les panoramas à 360° (p. ex. pour mettre le cœur de la Voie lactée au milieu plutôt qu'au bord). Le programme le règle de lui-même quand un panorama qui ne fait pas le tour complet aurait une extrémité coupée et affichée à l'autre bord ; une valeur que vous avez choisie est conservée. |
 | **Tangage (°)** | Incline tout le panorama vers le haut ou le bas. Servez-vous-en pour **redresser un horizon courbé** (par exemple si l'appareil visait vers le bas). |
 | **Roulis (°)** | Fait pivoter tout le panorama. Servez-vous-en pour mettre de niveau un horizon penché. |
 | *Réglage fin* | Lacet, tangage et roulis ont chacun un curseur, un champ numérique et **◀ ▶**. Les curseurs de tangage et de roulis sont fins près de 0° (là où sont en général les corrections) et grossiers plus loin. Faites glisser lentement le champ numérique pour 0,02° par pixel, ou cliquez et tapez ; un double-clic met 0°. **◀ ▶** avancent de 0,1° (avec Maj, de 1°). |
@@ -591,7 +620,10 @@ voit devenir droit ; la ligne d'état dit de combien il était décalé. Annuler
 (Ctrl+Z) rend les anciens angles. Le bord du ciel est la silhouette, pas
 toujours le vrai horizon : dans un panorama de moins de 90° une pente du
 terrain ressemblerait à une inclinaison, un roulis de plus de 8° n'y est donc
-pas appliqué.
+pas appliqué. Dans un panorama de plus de 200°, l'horizon est un cercle autour de
+l'appareil : le programme y prend le cercle sur lequel se trouvent les passages du
+clair au sombre du plus grand nombre de colonnes ; l'herbe claire ou un chemin
+sous la silhouette ne le trompent donc pas.
 
 **Marquer l'horizon à la main.** Là où la silhouette n'est pas l'horizon
 (collines, ville, brouillard), **✎ Horizon à la main** permet de le marquer :
@@ -615,16 +647,16 @@ transverses.
 | **Taille de l'aperçu (px)** | *Avancé.* Taille de l'aperçu (plus grand côté). Plus grand est plus net mais plus lent. Zoomer calcule de toute façon le détail (voir [Se déplacer dans la vue](#5-se-déplacer-dans-la-vue)). |
 | **Exposition (EV)** | Éclaircit ou assombrit tout le panorama, de −3 à +8 EV (+1 EV = deux fois plus lumineux). Les panoramas astro sombres demandent souvent +1,5 à +4. |
 | **Luminosité (sél.)** | *Avancé → Corriger une photo.* Facteur de luminosité des images **sélectionnées**. |
-| **montrer les images non reliées** | *Avancé.* Montre aussi les images qui n'ont pas pu être reliées, sur une rangée sous le panorama, pour les placer à la main. |
+| **montrer les images non reliées** | Au-dessus de l'image, seulement si des images ne sont pas reliées. Les montre sur une rangée sous le panorama, pour les placer à la main ; tant qu'elles sont montrées, elles sont aussi dans le fichier enregistré. |
 | **Exposition automatique** | Règle l'**Exposition** d'après l'aperçu actuel : la luminosité typique en gris moyen, sans écrêter plus que les 0,5 % les plus brillants (étoiles, lampes). |
-| **Égaliser** | Rend les photos aussi lumineuses et de même couleur là où elles se recouvrent : facteurs de luminosité et de couleur par photo, calculés sur toutes les paires appariées (les zones brûlées et les nuages qui passent ne comptent pas). Les téléphones changent l'exposition et la balance des blancs d'une vue à l'autre, ce qui donne un ciel en taches. **après l'appariement** (coché au départ) le fait de lui-même après chaque appariement, sauf pour les photos du ciel nocturne, où **◌ Vignetage** le fait mieux. **↺ Telles que prises** retire les facteurs. |
+| **Égaliser** | Rend les photos aussi lumineuses et de même couleur là où elles se recouvrent : facteurs de luminosité et de couleur par photo, mesurés sur tout le recouvrement, ciel uni compris (les zones brûlées et les nuages qui passent ne comptent pas). Les téléphones changent l'exposition et la balance des blancs d'une vue à l'autre, ce qui donne un ciel en taches. **après l'appariement** (coché au départ) le fait de lui-même après chaque appariement, sauf pour les photos du ciel nocturne, où **◌ Vignetage** le fait mieux. **↺ Telles que prises** retire les facteurs. |
 | **◌ Vignetage** | Mesure les coins plus sombres des photos (vignetage) dans les recouvrements, avec la luminosité de chaque photo, et retire les deux : pas de bandes dans un ciel bleu ou nocturne dégagé là où les photos se rejoignent. Une seule courbe pour toutes les photos (un objectif). Cliquer à nouveau le désactive ; il est enregistré dans le projet. **Vignetage : coins plus sombres (EV)** (Avancé) en dessous règle la quantité à la main, même sans mesure (une chute simple alors) ; **Vignetage ±** dans *Corriger l'image choisie* change la part d'une photo (−1 aucune, +1 double). **Dégradés par photo** (activé) mesure aussi le dégradé propre à chaque photo, un côté plus clair que l'autre, et le retire : pour les raccords où le ciel s'est éclairci d'un côté pendant la prise du panorama (une ville, l'aube, la lune), un reflet, ou un objectif plus sombre d'un côté. Seul ce qui fait que les photos ne concordent pas est retiré ; le dégradé propre au ciel reste (pour l'extraction du fond ensuite). La ligne d'état indique le plus fort dégradé trouvé. |
 | **Réinitialiser les décalages** | Annule tous les déplacements manuels. |
 | **Recadrage automatique** | Coupe le panorama au plus grand rectangle entièrement couvert d'images, les bords noirs et irréguliers disparaissent. L'aperçu montre alors le résultat recadré, et **⬇ Enregistrer le panorama…** l'enregistre. La ligne d'état indique quelle part est gardée. Redressez d'abord l'horizon (tangage, roulis) ; un panorama courbé ne laisse qu'un rectangle étroit. |
 | **Annuler le recadrage** | Retire le recadrage. Il est aussi retiré automatiquement quand vous changez quoi que ce soit qui déplace les images (projection, focale, lacet, tangage, roulis, déplacements, appariement). |
 | **✂ Recadrer** (au-dessus de la vue) | Délimitez la partie du panorama à garder : tracez un cadre, ajustez-le par ses bords ou ses coins, faites-le glisser de l'intérieur pour le déplacer, puis **✂ Recadrage : terminé** (Échap annule). Seule cette partie est calculée et enregistrée : un grand panorama demande moins de mémoire, et l'onglet Post-traitement n'est pas nécessaire pour un simple recadrage. Il s'annule comme le recadrage automatique et disparaît quand la géométrie change. |
-| **⬇ Enregistrer et post-traiter…** (au-dessus de la vue) | Enregistre le panorama, puis l'ouvre dans l'onglet Post-traitement. |
-| **◧ Remplir les zones vides** (au-dessus de la vue) | Remplit les coins et bords vides d'un ciel et d'un sol inventés (remplissage automatique), voir plus bas. |
+| **⬇ Enregistrer et post-traiter…** (cadre en bas à droite) | Enregistre le panorama, puis l'ouvre dans l'onglet Post-traitement. |
+| **◧ Remplir les zones vides** (étape 4) | Remplit les coins et bords vides d'un ciel et d'un sol inventés (remplissage automatique), voir plus bas. |
 | **Décaler la sélection ← ↑ ↓ →** | *Avancé → Corriger une photo.* Déplace l'image courante d'un pixel d'aperçu (voir plus bas). |
 | **Corriger l'image choisie** | *Avancé → Corriger une photo.* Tourne à la main l'image choisie autour de son propre centre et ajoute à sa distorsion d'objectif (k1, k2), voir plus bas. |
 
@@ -674,7 +706,7 @@ masques appartiennent à l'image (ils restent en place quand vous changez la
 projection ou le recadrage), s'annulent et sont enregistrés dans le projet.
 
 **Remplir les zones vides (remplissage automatique).** **◧ Remplir les zones
-vides** au-dessus de la vue remplit les parties du rectangle qu'aucune photo ne
+vides** à l'étape 4 remplit les parties du rectangle qu'aucune photo ne
 couvre (coins et bords vides ; dans le cadre de recadrage s'il y en a un) d'un
 contenu inventé qui prolonge les alentours, comme le fait Microsoft ICE : le
 ciel continue avec sa luminosité et sa couleur, avec des étoiles et du grain
@@ -732,8 +764,7 @@ Post-traitement ont le même menu.
 
 ### 4.7 Annuler, rétablir et projets
 
-**Annuler / rétablir :** **↶ Annuler** et **↷ Rétablir** dans la barre
-d'outils, ou **Ctrl+Z** et **Ctrl+Y** (aussi **Ctrl+Maj+Z**). La ligne d'état
+**Annuler / rétablir :** **↶** et **↷** au-dessus de la vue, ou **Ctrl+Z** et **Ctrl+Y** (aussi **Ctrl+Maj+Z**). La ligne d'état
 indique ce qui a été annulé, p. ex. *« Annulé : Tangage (°) 0 → 10 »*.
 
 - Annulable : chaque curseur, menu et interrupteur des réglages ; l'ajout, le
@@ -770,8 +801,11 @@ leurs fichiers. Si vous déplacez les photos avec le fichier de projet (p. ex.
 tout le dossier), elles sont retrouvées par le chemin relatif. Les fichiers
 manquants sont signalés et laissés de côté.
 
-Le fichier est du texte lisible (format TOML). Sa taille vient surtout des
-points de correspondance enregistrés : environ 50 ko par image.
+Les réglages sont dans le fichier sous forme de texte lisible (format TOML) ; les
+points de correspondance sont compressés et prennent environ 15 ko par image. Les
+projets enregistrés avant la version 0.6 s'ouvrent comme avant et deviennent plus
+petits quand vous les enregistrez à nouveau. La version 0.5 ouvre un projet de la
+0.6, mais associe de nouveau les images.
 
 ---
 
@@ -780,13 +814,13 @@ points de correspondance enregistrés : environ 50 ko par image.
 | Action | Souris | Clavier | Bouton |
 |---|---|---|---|
 | Déplacer | glisser avec le bouton **gauche** | flèches (vues Image et Paire) | |
-| Zoomer | molette vers le haut | `+` | **+** |
-| Dézoomer | molette vers le bas | `-` | **−** |
+| Zoomer | molette vers le haut | `+` | **Montrer ▾ +** |
+| Dézoomer | molette vers le bas | `-` | **Montrer ▾ −** |
 | Réinitialiser le zoom | | `F`, `0` ou `Début` | **Ajuster** |
 | Sélectionner une image (vue Panorama) | clic dans son contour | | |
 | Afficher / masquer contours, numéros, liens | | | interrupteur **superpositions** |
 | Déplacer une image (vue Panorama) | **Ctrl + glisser** | flèches (`Maj` = 10 pas) | **← ↑ ↓ →** |
-| Annuler | | `Ctrl+Z` | **↶ Annuler** |
+| Annuler | | `Ctrl+Z` | **↶** |
 | Rétablir | | `Ctrl+Y` ou `Ctrl+Maj+Z` | **↷ Rétablir** |
 
 Les boutons **Image + points clés**, **Correspondances de la paire** et
@@ -797,7 +831,7 @@ Les boutons **Image + points clés**, **Correspondances de la paire** et
 | Touches | Assemblage de panoramas | Empilement d'étoiles |
 |---|---|---|
 | `Ctrl+Entrée` | **▶ Exécuter toutes les étapes** | **▶ Démarrer** |
-| `P` / `Ctrl+P` | `P` : **◐ Aperçu du panorama** | `Ctrl+P` : **◐ Aperçu rapide** |
+| `P` / `Ctrl+P` | `P` : **◐ Aperçu** | `Ctrl+P` : **◐ Aperçu rapide** |
 | `Ctrl+S` | enregistrer le projet (directement dans le fichier ouvert ; la première fois, demande un nom) | idem |
 | `Ctrl+Maj+S` | **⬇ Enregistrer le panorama…** | |
 | `Ctrl+O` | **⇪ Ouvrir un projet…** | idem |
@@ -885,19 +919,20 @@ chaque image est mesurée et notée, un graphique montre les mesures et un
 journal liste chaque étape avec ce qu'elle a fait et sa durée.
 
 ```
-┌──────────────────────┬──────────────────────────────────────┬─────────────────────┐
-│ input list           │ [Base image] [Result] [Frame report] │ Post-processing     │
-│  Star images, Base,  │ [Fit] [Open project…] [Save project…]│  Background extr.   │
-│  calibration, Fore-  │                                      │  Color calibration  │
-│  ground, Output      │                                      │                     │
-│ Add Remove Clear     │   base image (draw the sky here),    │  Colour noise       │
-│ Use as base          │   result, or frame report            │  Light pollution    │
-│ settings list        │                                      │  Brightness, Tone   │
-│ options of the       │                                      │  Color space        │
-│ highlighted entry    │                                      │  [Save result…]     │
-│                      │                                      │  [Use in Stitcher]  │
-│ [Quick prev.] [Start]│  status line                         │                     │
-└──────────────────────┴──────────────────────────────────────┴─────────────────────┘
+┌──────────────────────┬───────────────────────────────────┬─────────────────────────┐
+│ Photos               │ [Image de référence]              │ Après l'empilement      │
+│  Brutes              │ [Résultat] [Rapport]              │  Fond, Couleurs         │
+│  Image de référence  │                                   │  Bruit de couleur       │
+│  ▸ Darks, flats …    │   image de référence (tracez-y    │  Pollution lumineuse    │
+│  Ajouter Retirer     │   le ciel), résultat tel          │  Luminosité …           │
+│  options du groupe   │   qu'enregistré, ou rapport       │                         │
+│                      │                                   │ ── toujours visible ─   │
+│ Que faire            │                                   │ Enregistrer sous …      │
+│  Préréglage          │                                   │ [Dossier…]              │
+│  Composition         │                                   │ contenu du fichier      │
+│  Zone du ciel        │                                   │ [Aperçu] [Démarrer]     │
+│  ▸ Avancé            │ ligne d'état                      │ [Enregistrer …]         │
+└──────────────────────┴───────────────────────────────────┴─────────────────────────┘
 ```
 
 **Cliquez sur une entrée** de la liste des entrées ou de la liste des
@@ -926,18 +961,22 @@ enregistré avec sa taille, ou ce qui n'a pas marché. × le ferme.
    étoiles ne sont cherchées que dans le ciel.
 3. Cliquez sur **◐ Aperçu rapide** : un petit résultat rapide à partir de 10
    images au plus, pour vérifier les réglages. Rien n'est enregistré.
-4. Vérifiez la ligne **Enregistrer sous** sous la liste des entrées : tapez un
-   nom de fichier ou choisissez l'un des noms proposés dans la liste à côté,
-   choisissez le type de fichier dans la deuxième liste, et le dossier avec
-   **Dossier…** (par défaut : `stacked.tif` à côté de la première image
-   d'étoiles). Si le fichier existe déjà, la ligne le signale ; **nom libre
-   suivant** ajoute un numéro. En dessous, une estimation indique l'espace
-   dont les images ont besoin pendant l'empilement (selon leur nombre et leur
-   taille) et si elles restent en mémoire ou sur disque ; elle devient orange
-   (⚠) s'il n'y en a pas assez. Cliquez ensuite sur **▶ Démarrer**.
+4. Regardez le cadre en bas à droite, toujours visible : sous **Enregistrer
+   sous**, tapez un nom de fichier (ou un chemin complet) ou choisissez l'un des
+   noms proposés dans la liste à côté, choisissez le type de fichier dans la
+   deuxième liste, et le dossier avec **Dossier…** (par défaut : `stacked.tif` à
+   côté de la première image d'étoiles). Si le fichier existe déjà, le nouveau
+   s'appelle `stacked_2.tif` et le cadre le signale (**le remplacer** écrit
+   par-dessus l'ancien). Un nom que vous tapez ou choisissez est gardé, avec un
+   avertissement s'il existe ; **nom libre suivant** ajoute un numéro. C'est
+   pareil dans tous les onglets. Une phrase dit ce que
+   contiendra le fichier. Une ligne orange (⚠) apparaît s'il n'y a pas assez
+   d'espace pour les images ; l'espace nécessaire s'affiche quand la souris
+   reste sur **▶ Démarrer**. Cliquez ensuite sur **▶ Démarrer**.
 5. Réglez le post-traitement à droite ; le résultat se met à jour aussitôt.
    Cliquez sur **⬇ Enregistrer le résultat…** pour l'enregistrer à nouveau
-   avec les nouveaux réglages.
+   avec les nouveaux réglages. Quand le résultat n'est plus celui du
+   fichier, *modifié depuis l'enregistrement* apparaît à côté du bouton.
 
 ### 8.2 Fichiers d'entrée
 
@@ -996,6 +1035,12 @@ avant de commencer : activez **Demi-taille** (un quart de l'espace) ou
 enregistrez la sortie sur un disque plus libre. Les maîtres (dark, offset,
 flat) ne sont pas enregistrés non plus.
 
+**Les darks, flats, bias et l'image de premier plan** sont repliés sous **Darks,
+flats, premier plan**, avec le nombre de fichiers dans le titre ; le groupe
+s'ouvre de lui-même quand de tels fichiers arrivent. **Normalisation** et
+**Retirer le gradient de chaque image** sont repliés sous **Uniformiser les
+poses**, sous les brutes.
+
 ### 8.3 Réglages
 
 **Composition** et **Zone du ciel** sont toujours affichés ; les autres réglages sont sous **Avancé ▸**.
@@ -1014,7 +1059,11 @@ flat) ne sont pas enregistrés non plus.
 
 ### 8.4 Les vues
 
-**Vue** au-dessus de l'image de base montre une image seule étirée : les fichiers linéaires (FITS, XISF) commencent étirés automatiquement, pour juger la mise au point, les nuages, le suivi et le cadrage avant l'empilement ; Log, Asinh et les autres modes sont là aussi. Affichage seulement : rien ne change dans l'empilement. Au-dessus du **Résultat**, **Vue** commence sur **Tel qu'enregistré** : la pile telle que le fichier la contiendra (un fichier linéaire montré éclairci), et une ligne dessous dit ce que contiendra le fichier.
+L'image est toujours montrée **telle que le fichier la contiendra**, et une
+ligne sous les boutons le dit. Des données linéaires (une image FITS ou XISF, ou
+un résultat enregistré en **Linéaire**) seraient noires, elles sont donc
+éclaircies : la case **Éclaircir à l'écran seulement** le coupe et le remet. Le
+fichier n'en est jamais changé.
 
 - **Image de référence** : l'image sur laquelle les autres sont alignées ; la
   zone du ciel se dessine ici. Choisissez un fichier dans la liste d'un groupe
@@ -1035,14 +1084,16 @@ flat) ne sont pas enregistrés non plus.
 
 ### 8.5 Post-traitement
 
-Le panneau de droite s'intitule **Après l'empilement** : ses étapes sont
-numérotées dans l'ordre où elles s'appliquent. **Traiter l'empilement** les
+Le panneau de droite s'intitule **Après l'empilement** : ses étapes
+s'appliquent dans l'ordre affiché. **Traiter l'empilement** les
 applique ; **Enregistrer seulement les empilements bruts** n'enregistre que
 les données calibrées et empilées, linéaires, pour Siril ou PixInsight (avec
 des filtres, l'empilement de chaque filtre à part).
 
 Appliqué aussitôt au résultat empilé ; **▶ Démarrer** enregistre avec ces
 réglages, **⬇ Enregistrer le résultat…** enregistre à nouveau.
+
+Après un empilement complet, **✎ Utiliser dans Post-traitement** et **⇄ Utiliser dans l'Assemblage** apparaissent en haut du panneau de droite.
 
 | Réglage | Effet |
 |---|---|
@@ -1199,6 +1250,7 @@ Les étapes s'exécutent toujours dans cet ordre, de haut en bas à gauche :
 | **Lumière** | **Exposition (EV)**, **Contraste**, **Hautes lumières** (vers 75 %), **Tons moyens** (50 %), **Ombres** (25 %), **Blancs** et **Noirs** (les extrémités), comme dans les éditeurs photo. **Texture** fait ressortir la structure fine (roche, herbe, le grain de la Voie lactée) ou la lisse ; **Clarté** règle le contraste des grandes formes dans les tons moyens (bandes de poussière, nuages) ; **Correction du voile** retire le voile et la lueur de la pollution lumineuse, ou ajoute du voile quand on la baisse. Des valeurs fortes assombrissent beaucoup un voile léger : vérifiez ensuite la couleur du ciel. **Texture**, **Clarté** et **Correction du voile** sont repliés sous *Texture, clarté, correction du voile* (• quand ils servent). |
 | **Courbes** | Une courbe pour toutes les couleurs (**RVB**) et une pour chacune : **Rouge**, **Vert**, **Bleu**. Cliquez pour ajouter un point, faites-le glisser pour le déplacer, clic droit pour le retirer. L'histogramme derrière la courbe est celui de ce qui y entre. Un • marque les courbes modifiées. |
 | **Couleur** | **Saturation** (0 = noir et blanc) et **Vibrance** (les couleurs ternes plus que les vives). |
+| **Mélangeur de couleurs** (dans Couleur) | **Teinte**, **Saturation** et **Luminosité** de huit couleurs, chacune à part : rouge, orange, jaune, vert, bleu-vert, bleu, violet, magenta ; **Tout** montre les trois l'une sous l'autre. Le rail de chaque curseur montre ce qu'il fait de sa couleur. Les couleurs voisines se fondent l'une dans l'autre : pas de bords visibles dans un ciel. **◎ Choisir dans l'image**, puis faites glisser vers le haut ou le bas sur une couleur de l'image : les curseurs des couleurs trouvées à cet endroit bougent. Les zones presque grises ne sont pas modifiées, car la couleur d'un ciel sombre est surtout du bruit. Avec la **Saturation** à 0, les curseurs de luminosité règlent la clarté de chaque couleur en noir et blanc. Un bleu plus sombre et plus saturé donne de la profondeur à un ciel de jour ; un orange moins saturé calme la lueur des lampadaires. |
 | **Détail** | **Réduction du bruit** (lisse les zones unies, garde contours et étoiles), **Bruit chromatique**, **Réduction des étoiles** (étoiles plus petites), **Netteté** (0–5) et son rayon (0,5–10 px). Les rayons sont en pixels de l'image entière, l'aperçu correspond donc au résultat enregistré. |
 | **Ciel et premier plan** | Des rendus propres au ciel et au premier plan, en plus de tout ce qui précède, à travers un masque (voir plus bas). Les **Masques 3**, **4** et **5** ajoutent des rendus propres là où vous les peignez. **✚ Masque** les ajoute un à un (un masque utilisé est toujours affiché). |
 
@@ -1230,12 +1282,18 @@ indiqué tant que ce n'est pas Linéaire. En mode Nuit, quand le fichier recevra
 **◐ Comparer** (maintenez-le, ou maintenez B) montre le point de départ :
 tourné, recadré et étiré, rien de plus.
 
-**Enregistrer** (à droite) : **Taille** (réelle, ou un plus grand côté comme
-2048 px pour les forums), nom et type de fichier, **Qualité JPEG**. La ligne
-en dessous indique la mémoire nécessaire à l'enregistrement. FITS / XISF
-reçoivent l'image finie (étirée) en virgule flottante 32 bits. **Garder les
-réglages pour l'image suivante** (à gauche) donne le même rendu à plusieurs
-images, p. ex. les panneaux d'un panorama.
+**Enregistrer** (en bas à droite, toujours visible) : le nom du fichier (un chemin
+complet convient aussi), son type et **Dossier…**, une phrase sur ce que
+contiendra le fichier avec sa taille en pixels, **⬇ Enregistrer** et
+**Enregistrer sous…**. Quand l'image a changé depuis, *modifié depuis
+l'enregistrement* y apparaît. Au-dessus, **Taille du fichier** : **Taille**
+(réelle, ou un plus grand côté comme 2048 px pour les forums), **Qualité JPEG**
+et les données de l'appareil. La mémoire nécessaire s'affiche quand la souris
+reste sur **⬇ Enregistrer** ; une ligne orange dit s'il n'y en a pas assez. FITS
+/ XISF reçoivent l'image finie (étirée) en virgule flottante 32 bits.
+
+**Garder les réglages pour l'image suivante** (à gauche) donne le même rendu à
+plusieurs images, p. ex. les panneaux d'un panorama.
 
 | Touche | Action |
 |---|---|
@@ -1272,7 +1330,7 @@ un • après le nom de la section indique qu'ils sont utilisés.
 
 Les **masques 3, 4 et 5** (dans la même section, à côté de Ciel et Premier plan) sont vides au départ et ne couvrent rien tant que vous ne les peignez pas. **✚ Masque** les ajoute un à un (un masque utilisé est toujours affiché). Chacun a son propre rendu, appliqué en plus des rendus de l'image entière, du ciel et du premier plan, seulement là où il est peint : p. ex. pour corriger un mauvais dégradé à l'horizon ou éclaircir un arbre. Choisissez le masque à **Régler :**, peignez-le avec le même pinceau (bouton gauche = où son rendu s'applique, bouton droit = effacer) et réglez son rendu ; **Remplir** couvre toute l'image, **Vider** le vide. **Montrer le masque** teinte le masque 3 en magenta, le masque 4 en vert et le masque 5 en rouge. En mode fisheye, aucun masque ne s'applique hors du cercle.
 
-**↶ Annuler** et **↷ Rétablir** (Ctrl+Z, Ctrl+Y ou Ctrl+Maj+Z) reculent et
+**↶** (annuler) et **↷** (rétablir) (Ctrl+Z, Ctrl+Y ou Ctrl+Maj+Z) reculent et
 avancent dans les modifications ; un glissement de curseur ou un coup de
 pinceau compte pour une étape, et l'info-bulle du bouton dit ce qu'il annule.
 
@@ -1373,7 +1431,7 @@ après l'anti-scintillement : vous voyez ainsi ce qu'il fait.
 
 **Rendu :** les mêmes curseurs de lumière et de couleur que dans
 Post-traitement (exposition, contraste, hautes lumières, tons moyens, ombres,
-blancs, noirs, température, teinte, saturation, vibrance), réglés séparément
+blancs, noirs, température, teinte, saturation, vibrance, mélangeur de couleurs), réglés séparément
 pour **Toute l'image**, le **Ciel** et le **Premier plan**. Ciel et premier plan
 s'ajoutent au rendu de toute l'image, seulement dans leur partie du masque ; •
 marque les parties modifiées. L'image choisie montre le rendu (**Montrer le
@@ -1590,7 +1648,7 @@ ou TIFF, pas en JPEG ou PNG. Pour JPEG et PNG, le choix n'est pas proposé : ils
 la lumière telle que mesurée : bien pour la suite du traitement, mais presque
 noir dans les visionneuses ordinaires. Pour que l'écran ne trompe pas :
 
-- **Vue : Tel qu'enregistré** (par défaut dans Panorama et Empilement d'étoiles) montre ce
+- **Vue : Tel qu'enregistré** (par défaut dans Panorama ; l'Empilement d'étoiles la montre toujours) montre ce
   que contiendra le fichier. Un fichier linéaire est montré éclairci pour
   l'écran seulement ; le fichier reste linéaire.
 - Une ligne sous l'image dit ce que contiendra le fichier : l'image étirée ou
@@ -1641,9 +1699,9 @@ sont mémorisés.
 | **Les images FITS paraissent vertes** | Les images brutes de caméras couleur ne sont pas équilibrées en blanc. Empilez-les et calibrez les couleurs d'abord, ou corrigez la couleur du résultat dans un logiciel d'astronomie. |
 | **Peu de points clés jaunes** | Baissez le **Seuil des coins** ; montez **Points clés max.** ; montez **Taille de détection (px)**. |
 | **Points clés surtout sur l'herbe, le ciel ou le bruit** | Montez **Débruitage (σ px)** à 2–3. |
-| **Images marquées UNLINKED** | Regardez-les : chevauchent-elles vraiment une autre image ? Photos à main levée (téléphone) : choisissez le préréglage **à main levée / téléphone / intérieur** et **Apparier** de nouveau. Montez **Test du ratio** (0,85–0,9) et **Distance max.** (0,4), baissez **Inliers min.**, montez **Débruitage (σ px)**, puis **Apparier** à nouveau. Si cela échoue encore, activez **montrer les images non reliées** et placez-les avec **Ctrl+glisser**. |
-| **Un trou au zénith, ou des images de ciel seul non reliées (UNLINKED)** | Utilisez les fichiers RAW (leur focale et leur heure de prise sont nécessaires), gardez **toutes les paires** et cliquez de nouveau sur **Apparier** : les images de ciel seul sont alors appariées par leurs étoiles. Chaque image de ciel a besoin de quelques dizaines d'étoiles et d'un bon recouvrement avec ses voisines. |
-| **Rangées vers le bas (ou le nadir) non reliées** | Le sol photographié de près se décale au moindre mouvement de l'appareil (parallaxe), et l'herbe de nuit n'est presque que du bruit. Prenez les rangées du sol avec une tête panoramique qui tourne autour de l'objectif, ou masquez le nadir après coup. |
+| **Images marquées `NON RELIÉE`** | Regardez-les : chevauchent-elles vraiment une autre image ? Photos à main levée (téléphone) : choisissez le préréglage **à main levée / téléphone / intérieur** et **Apparier** de nouveau. Montez **Test du ratio** (0,85–0,9) et **Distance max.** (0,4), baissez **Inliers min.**, montez **Débruitage (σ px)**, puis **Apparier** à nouveau. Si cela échoue encore, activez **montrer les images non reliées** et placez-les avec **Ctrl+glisser**. |
+| **Un trou au zénith, ou des images de ciel seul non reliées (`NON RELIÉE`)** | Utilisez les fichiers RAW (leur focale et leur heure de prise sont nécessaires), gardez **toutes les paires** et cliquez de nouveau sur **Apparier** : les images de ciel seul sont alors appariées par leurs étoiles. Chaque image de ciel a besoin de quelques dizaines d'étoiles et d'un bon recouvrement avec ses voisines. |
+| **Rangées vers le bas (ou le nadir) non reliées** | Le sol photographié de près se décale au moindre mouvement de l'appareil (parallaxe), et l'herbe de nuit est sombre et n'est presque que du bruit. Les photos laissées de côté sont essayées une seconde fois d'elles-mêmes, avec les détails faibles des zones sombres. S'il en reste encore : prenez les rangées du sol avec une tête panoramique qui tourne autour de l'objectif, ou masquez le nadir après coup. |
 | **Nuages, eau ou autres choses qui bougent** | Ils changent d'une prise à l'autre et ne peuvent pas être appariés de façon fiable (les images ne montrant que des nuages restent en général non reliées). Photographiez ces parties vite, l'une après l'autre, ou placez-les à la main. |
 | **Une mauvaise paire est utilisée** (lignes dans tous les sens, images au mauvais endroit) | Sélectionnez-la dans le menu **Paire** et cliquez sur **Écarter la paire**. Avec **affiner** activé, la plupart de ces paires sont rejetées automatiquement. |
 | **Fantômes (objets dédoublés)** | Gardez **affiner** activé et utilisez **Fusion → intelligent** (par défaut). Les problèmes restants viennent de choses qui ont changé entre les prises (p. ex. une lampe allumée sur une seule photo), ou de la **parallaxe** : les objets proches se décalent par rapport au fond quand l'appareil ne tourne pas autour de son objectif (le « point nodal »). |
@@ -1729,7 +1787,7 @@ commande (`panostack OPTIONS LIGHTS…`).
 panocli combine m16_Ha.fits m16_OIII.fits m16_SII.fits --palette SHO --green 0.6 -o m16.fits
 panocli combine rouge.fits=R vert.fits=G bleu.fits=B --stretch auto -o rgb.tif
 panocli finish pano.tif --preset "Mon rendu de nuit" --long-edge 2048 -o forum.jpg
-panocli finish stack.fits --stretch auto --bgx --colorcal --saturation 1.2 -o resultat.tif
+panocli finish stack.fits --stretch auto --bgx --colorcal --saturation 1.2 --mix blue=0,20,-30 -o resultat.tif
 panocli timelapse images/ --fps 25 --resolution 4k --deflicker strong --zoom 10 -o nuit.mp4
 ```
 
@@ -1739,7 +1797,7 @@ Post-traitement ; `--look FICHIER` lit un fichier de préréglage. Le format du
 timelapse suit le nom de sortie (`.mp4`, `.webm`, `.gif`, sinon des images
 numérotées) ; MP4 et WebM demandent ffmpeg.
 
-Autres options de `finish` : `--texture`, `--clarity` et `--dehaze` (−1 … 1), `--temperature` (−100 … 100, ou en kelvins comme `3200K`) et `--tint` (−100 … 100), `--sharpen` (0 … 5) avec `--sharpen-radius`, `--bg-rbf` (le modèle RBF pour `--bgx`), et `--fisheye` pour le mode fisheye : sans valeur, le cercle image est trouvé dans l'image, ou donnez-le sous la forme `CX,CY,R` (fractions de la largeur) ; `--fisheye-black` rend l'extérieur noir. Pour l'empilement, `--bg-fisheye` mesure le fond seulement dans le cercle image.
+Autres options de `finish` : `--texture`, `--clarity` et `--dehaze` (−1 … 1), `--temperature` (−100 … 100, ou en kelvins comme `3200K`) et `--tint` (−100 … 100), `--mix COULEUR=TEINTE,SATURATION,LUMINOSITÉ` (le mélangeur de couleurs, −100 … 100 chacun ; `red`, `orange`, `yellow`, `green`, `aqua`, `blue`, `purple` ou `magenta` ; à répéter pour plusieurs couleurs), `--sharpen` (0 … 5) avec `--sharpen-radius`, `--bg-rbf` (le modèle RBF pour `--bgx`), et `--fisheye` pour le mode fisheye : sans valeur, le cercle image est trouvé dans l'image, ou donnez-le sous la forme `CX,CY,R` (fractions de la largeur) ; `--fisheye-black` rend l'extérieur noir. Pour l'empilement, `--bg-fisheye` mesure le fond seulement dans le cercle image.
 
 **Mouvement de caméra et extrémités coupées d'un timelapse :** `--zoom` et `--pan` sont en pourcentage, comme dans l'onglet (`--zoom 10` ; une valeur jusqu'à 0.5 est lue comme une fraction, `0.1` vaut donc aussi 10 %). `--skip-first N` et `--skip-last N` écartent les N premières et dernières images.
 
@@ -1855,7 +1913,7 @@ En mode **☀ Jour**, les outils pour le ciel nocturne sont masqués. Cliquez su
 **Mon résultat est noir, gris ou terne.**
 Les photos de nuit et les images astronomiques sont *linéaires* : la lumière telle que mesurée, qui paraît sombre tant qu'elle n'est pas étirée. Cliquez sur **Étirement automatique** (dans l'onglet Panorama, aussi **Exposition automatique**). Un fichier enregistré en **Linéaire (pour traitement)** (FITS, XISF, TIFF) paraît sombre dans les visionneuses ordinaires ; c'est normal, il est destiné à la suite du traitement. Pour une image à regarder, enregistrez en **Étirée (pour la visualisation)**, ou en JPEG / PNG. **Vue** → **Tel qu'enregistré** montre ce que contiendra le fichier ; voir [Enregistrer](#13-enregistrer).
 
-**Certaines photos restent UNLINKED.**
+**Certaines photos restent `NON RELIÉE`.**
 Vérifiez que chacune recouvre vraiment une voisine (d'un tiers ou plus). Photos prises à main levée ou au téléphone : choisissez le préréglage **à main levée / téléphone / intérieur** puis à nouveau **Apparier**. Les images ne montrant que le ciel demandent les fichiers RAW et **toutes les paires** : elles sont alors appariées par leurs étoiles. Le sol proche de l'appareil se décale entre les prises (parallaxe) et peut ne pas s'apparier du tout. Plus dans [Dépannage](#14-dépannage) ; en dernier recours, activez **montrer les images non reliées** et placez-les avec **Ctrl+glisser**.
 
 **Mon empilement montre de petits traits ou points colorés.**

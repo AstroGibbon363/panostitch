@@ -1,5 +1,5 @@
-//! The stacking engine's messages (progress, errors, why a frame was left
-//! out) come in English, as the command line shows them; the window shows
+//! The engines' messages (progress, errors, why a frame was left out or two
+//! photos were not linked) come in English, as the command line shows them; the window shows
 //! them translated. Each message is matched against the templates below ({}
 //! stands for a value); a value that is itself a message is translated too.
 
@@ -71,6 +71,68 @@ const TEMPLATES: &[&str] = &[
     "Nothing goes into {}.", // tr
     "The palette needs a {} stack.", // tr
     "{} needs a {} stack.", // tr
+    // Panorama: why two photos were not linked.
+    "only {} inliers (need {})", // tr
+    "{} inliers of {} matches in the overlap is too few to be a real overlap", // tr
+    "the transform folds or strongly distorts the image", // tr
+    "Only {} matches; need ≥ {}. Images may not overlap enough.", // tr
+    "RANSAC found only {} inliers; images may not overlap.", // tr
+    "RANSAC refit lost its inliers", // tr
+    "degenerate homography", // tr
+    "degenerate points", // tr
+    "only {} of {} stars in the overlap match", // tr
+    "the {} matching stars lie too close together", // tr
+    // Files, the timelapse, vignetting and the star catalogue (issue #15: these were shown in English).
+    "File not found: {}", // tr
+    "No such file or directory (os error {})", // tr
+    "Permission denied (os error {})", // tr
+    "No space left on device (os error {})", // tr
+    "Could not decode {}:\n{}", // tr
+    "RAW decoder {} ({}) is not available.", // tr
+    "the FITS file is damaged or incomplete ({})", // tr
+    "{} is tile-compressed (.fz); decompress it first (e.g. with funpack).", // tr
+    "{} contains no image.", // tr
+    "{} is not an XISF file.", // tr
+    "the image data is incomplete.", // tr
+    "damaged image geometry.", // tr
+    "only 2-D images are supported.", // tr
+    "sample format {} is not supported.", // tr
+    "{} image data is not supported (only attachments).", // tr
+    "XISF compression “{}” is not supported.", // tr
+    "The folder {} does not exist: choose another place to save.", // tr
+    "Cannot save into {}: {}. Choose another folder.", // tr
+    "{} is a folder: add a file name.", // tr
+    "Cannot save {}: {}", // tr
+    "Frame {} ({}) has a different size from the first frame.", // tr
+    "Frame {} ({}): {}", // tr
+    "No frames: add them first.", // tr
+    "Every frame is left out: use at least one.", // tr
+    "Choose where to save the video.", // tr
+    "Cannot start ffmpeg ({}): {}", // tr
+    "Cannot write a temporary file in {}: {}", // tr
+    "Cannot write {}: {}", // tr
+    "ffmpeg failed: {}", // tr
+    "ffmpeg stopped: {}", // tr
+    "ffmpeg stopped", // tr
+    "No frame was made.", // tr
+    "The frame is not in the list.", // tr
+    "The frame could not be cleaned up.", // tr
+    "{} is not a timelapse project.", // tr
+    "Reading frame 1 of {}", // tr
+    "Measuring brightness and colour: frame {} of {}", // tr
+    "Looking for hot pixels: frame {} of {}", // tr
+    "Frame {} of {}", // tr
+    "Playing back", // tr
+    "Finishing the file", // tr
+    "Needs two or more matched photos.", // tr
+    "The fit failed.", // tr
+    "The overlaps do not show a plausible vignetting (moving clouds or light?).", // tr
+    "only {} stars found", // tr
+    "only {} stars identified", // tr
+    "no match with the star catalogue (best {} of {} stars)", // tr
+    "no match with the star catalogue ({} of {} stars close, {} px)", // tr
+    "the fit did not converge", // tr
+    "Cannot read {}: {}", // tr
 ];
 
 /// Values of `msg` read with `template` (pieces between the {} in order; the
@@ -102,7 +164,14 @@ pub fn tr_msg(msg: &str) -> String {
         }
     }
     // A value of a message (a mode's name such as "Lens") may be in the table on its own.
-    tr_dyn(msg).map(str::to_string).unwrap_or_else(|| msg.to_string())
+    if let Some(t) = tr_dyn(msg) {
+        return t.to_string();
+    }
+    // "<file>: <message>", "<filter>: <message>".
+    if let Some((head, rest)) = msg.split_once(": ") {
+        return format!("{head}: {}", tr_msg(rest));
+    }
+    msg.to_string()
 }
 
 #[cfg(test)]

@@ -296,10 +296,15 @@ pub fn pick_save_typed(title: &str, default: &str, types: Vec<(String, String)>)
     rx
 }
 
+/// A typed path with a leading ~/ as the home folder.
+pub fn expand_home(s: &str) -> String {
+    let s = s.trim();
+    s.strip_prefix("~/").and_then(|rest| dirs::home_dir().map(|h| h.join(rest).to_string_lossy().to_string())).unwrap_or_else(|| s.to_string())
+}
+
 /// Files under a folder (images only, sorted), or the path itself.
 pub fn expand_paths(s: &str) -> Vec<String> {
-    let s = s.trim();
-    let s = if let Some(rest) = s.strip_prefix("~/") { dirs::home_dir().map(|h| h.join(rest).to_string_lossy().to_string()).unwrap_or_else(|| s.to_string()) } else { s.to_string() };
+    let s = expand_home(s);
     let p = std::path::Path::new(&s);
     if !p.is_dir() {
         return vec![s];

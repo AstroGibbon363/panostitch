@@ -5,7 +5,9 @@
 
 use crate::gui::i18n::tr;
 use super::dialogs::{self, Picked};
+use super::engine_text::tr_msg;
 use super::mask::MaskEditor;
+use super::sections::{self, Sec};
 use super::{image_view, texture, View};
 use crate::finish::{self, identity_curve, FinishParams, Local, Measured, StretchMode, ViewStretch};
 use crate::image::Img;
@@ -113,6 +115,8 @@ pub struct FinishTab {
     view: View,
     status: String,
     out: String,
+    /// The file's name while it is typed.
+    name: super::savebox::FileName,
     /// Settings of the last save.
     saved: Option<Settings>,
     /// The file being saved, and the last one saved (for "Show in folder").
@@ -138,6 +142,9 @@ pub struct FinishTab {
     dialog: Option<(Receiver<Picked>, &'static str)>,
     /// White balance sampling: on, and the rectangle being dragged (image coordinates).
     sampling: bool,
+    /// Colour mixer: picking colours in the picture, and the drag going on.
+    mix_pick: bool,
+    mix_drag: Option<super::mixer::Drag>,
     /// Fisheye mode: drawing the image circle (drag from its centre outwards), and where the drag started (source pixels).
     drawing_circle: bool,
     circle_from: Option<(f64, f64)>,
@@ -190,11 +197,14 @@ impl Default for FinishTab {
             view: View::default(),
             status: tr("Open an image (Ctrl+O), or send a result here from the other tabs.").into(),
             out: String::new(),
+            name: Default::default(),
             saved: None,
             saving_to: None,
             last_saved: None,
             dialog: None,
             sampling: false,
+            mix_pick: false,
+            mix_drag: None,
             drawing_circle: false,
             circle_from: None,
             sample_from: None,
@@ -426,7 +436,13 @@ impl FinishTab {
         let p = std::path::Path::new(path);
         let dir = p.parent().map(|d| d.to_path_buf()).unwrap_or_default();
         let stem = p.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_else(|| "image".into());
-        dir.join(format!("{stem}_final.{}", if linear { "tif" } else { "jpg" })).to_string_lossy().to_string()
+        super::savebox::free_name(&dir, &format!("{stem}_final"), if linear { "tif" } else { "jpg" })
+    }
+
+    /// The name suggested for this image.
+    fn names(&self) -> [String; 1] {
+        let stem = std::path::Path::new(&self.path).file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_else(|| "image".into());
+        [format!("{stem}_final")]
     }
 
     /// Take in what the background jobs sent (also while the tab is not on show).
@@ -437,11 +453,11 @@ impl FinishTab {
                     self.loading = false;
                     match r {
                         Ok(al) => {
-                            self.status = crate::trf!("{} stacks aligned: {}", al.channels.len(), al.notes.iter().map(|n| super::engine_text::tr_msg(n)).collect::<Vec<_>>().join("; "));
+                            self.status = crate::trf!("{} stacks aligned: {}", al.channels.len(), al.notes.iter().map(|n| tr_msg(n)).collect::<Vec<_>>().join("; "));
                             self.chans = Some(al);
                             self.recombine();
                         }
-                        Err(e) => self.status = crate::trf!("Cannot combine: {}", super::engine_text::tr_msg(&e)),
+                        Err(e) => self.status = crate::trf!("Cannot combine: {}", tr_msg(&e)),
                     }
                 }
                 Msg::Combined(r) => {
@@ -461,7 +477,7 @@ impl FinishTab {
                             self.loading = true;
                             let _ = self.tx.send(Msg::Loaded(self.gen, Ok(l)));
                         }
-                        Err(e) => self.status = crate::trf!("Cannot combine: {}", super::engine_text::tr_msg(&e)),
+                        Err(e) => self.status = crate::trf!("Cannot combine: {}", tr_msg(&e)),
                     }
                     if self.combine_again {
                         self.combine_again = false;
@@ -480,6 +496,7 @@ impl FinishTab {
                             // The mask lies on the image; another shape needs a new one.
                             self.mask.fit(l.proxy.w, l.proxy.h);
                             self.status = crate::trf!("Opened {} ({}×{} px){}. Adjust on the left, save on the right.", basename(&l.path), l.full.w, l.full.h, if self.linear { tr(", linear data: stretched automatically") } else { "" });
+                            self.name.suggested();
                             self.out = Self::default_out(&l.path, self.linear);
                             self.path_edit = l.path.clone();
                             self.path = l.path;
@@ -498,7 +515,7 @@ impl FinishTab {
                             self.pending = None;
                             self.cropping = false;
                         }
-                        Err(e) => self.status = crate::trf!("Cannot open: {}", e),
+                        Err(e) => self.status = crate::trf!("Cannot open: {}", tr_msg(&e)),
                     }
                 }
                 Msg::Loaded(..) => {}
@@ -518,7 +535,7 @@ impl FinishTab {
                             self.before_tex = None;
                             self.shown = Some(*pv);
                         }
-                        Err(e) => self.status = crate::trf!("Preview failed: {}", e),
+                        Err(e) => self.status = crate::trf!("Preview failed: {}", tr_msg(&e)),
                     }
                 }
                 Msg::Saved(r) => {
@@ -529,7 +546,7 @@ impl FinishTab {
                             self.saved = Some(*p);
                             self.last_saved = self.saving_to.take();
                         }
-                        Err(e) => self.status = crate::trf!("Not saved: {}", e),
+                        Err(e) => self.status = crate::trf!("Not saved: {}", tr_msg(&e)),
                     }
                 }
             }
@@ -543,7 +560,7 @@ impl FinishTab {
                 let what = *what;
                 self.dialog = None;
                 match r {
-                    Picked::NoTool => self.status = dialogs::NO_DIALOG.into(),
+                    Picked::NoTool => self.status = tr_msg(dialogs::NO_DIALOG),
                     Picked::Files(f) if what == "open" => {
                         if let Some(f) = f.first() {
                             self.open(&f.clone());
@@ -563,7 +580,14 @@ impl FinishTab {
                         }
                         self.chans = None;
                     }
+                    // Folder…: only where to save.
+                    Picked::Save(Some(p)) if what == "output" => {
+                        let p = dialogs::with_image_ext(p.trim(), if self.linear { "tif" } else { "jpg" });
+                        self.name.picked(&self.out, &p);
+                        self.out = p;
+                    }
                     Picked::Save(Some(p)) => {
+                        self.name.picked(&self.out, &p);
                         self.out = p;
                         self.save();
                     }
@@ -718,7 +742,7 @@ impl FinishTab {
         });
         self.status = match r {
             Ok(()) => crate::trf!("Preset “{}” saved: the look without turning, cropping and size.", name),
-            Err(e) => crate::trf!("Preset not saved: {}", e),
+            Err(e) => crate::trf!("Preset not saved: {}", tr_msg(&e.to_string())),
         };
         self.presets = None;
         self.preset_name.clear();
@@ -738,7 +762,7 @@ impl FinishTab {
                 self.mask.set_local(l);
                 self.status = crate::trf!("Preset “{}” applied (Ctrl+Z undoes it).", name);
             }
-            Err(e) => self.status = crate::trf!("Cannot read preset “{}”: {}", name, e),
+            Err(e) => self.status = crate::trf!("Cannot read preset “{}”: {}", name, tr_msg(&e.to_string())),
         }
     }
 
@@ -759,7 +783,7 @@ impl FinishTab {
         } else if self.dialog.is_none() {
             let ext = io::ext_of(&self.out);
             let ext = if ext.is_empty() { if self.linear { "tif" } else { "jpg" } } else { ext.as_str() };
-            self.dialog = Some((dialogs::pick_save_typed(tr("Save result"), &self.out, dialogs::output_types(ext, self.show.night)), "save"));
+            self.dialog = Some((dialogs::pick_save_typed(tr("Save result"), &self.name.to_write(&self.out, &self.names(), &super::savebox::exists), dialogs::output_types(ext, self.show.night)), "save"));
         }
     }
 
@@ -774,9 +798,11 @@ impl FinishTab {
         }
         // A name typed without a type: JPEG, or TIFF for linear data (as the suggested name).
         let out = dialogs::with_image_ext(self.out.trim(), if self.linear { "tif" } else { "jpg" });
+        // An older result keeps its file, unless the user chose the name.
+        let out = self.name.to_write(&out, &self.names(), &super::savebox::exists);
         self.out = out.clone();
         if let Err(e) = crate::sys::check_writable(&out) {
-            self.status = crate::trf!("Not saved: {}", e);
+            self.status = crate::trf!("Not saved: {}", tr_msg(&e));
             return;
         }
         self.saving_to = Some(out.clone());
@@ -867,6 +893,10 @@ impl FinishTab {
             egui::ScrollArea::vertical().id_salt("fl").show(ui, |ui| self.left(ui));
         });
         egui::Panel::right("finish_right").default_size(330.0).size_range(300.0..=600.0).resizable(true).show(ui, |ui| {
+            // What makes the file never scrolls out of view.
+            if self.full.is_some() {
+                egui::Panel::bottom("finish_save").resizable(false).show(ui, |ui| self.save_box(ui));
+            }
             egui::ScrollArea::vertical().id_salt("fr").show(ui, |ui| self.right(ui));
         });
         egui::CentralPanel::default().show(ui, |ui| self.center(ui, ctx));
@@ -891,7 +921,8 @@ impl FinishTab {
         ui.checkbox(&mut self.keep, tr("Keep settings for the next image")).on_hover_text(tr("Give several images (e.g. panorama panels) the same look: open the next one without resetting the adjustments"));
         if self.show.night {
             let open = !self.chan_files.is_empty();
-            egui::CollapsingHeader::new(egui::RichText::new(tr("Combine channels")).strong()).id_salt("fin_combine").default_open(open).show(ui, |ui| self.combine_section(ui));
+            let head = egui::CollapsingHeader::new(egui::RichText::new(tr("Combine channels")).strong()).id_salt("fin_combine").default_open(open);
+            sections::show(ui, Sec::Combine, head, |ui| self.combine_section(ui));
         }
         if self.full.is_some() {
             let list = self.preset_list();
@@ -938,7 +969,7 @@ impl FinishTab {
         let d = FinishParams::default();
         let show = self.show;
 
-        section(ui, tr("Turn and crop"), true, |ui| {
+        section(ui, Sec::Geometry, tr("Turn and crop"), true, |ui| {
             ui.horizontal_wrapped(|ui| {
                 if ui.button("⟲ 90°").clicked() {
                     self.p.quarter = (self.p.quarter + 3) % 4;
@@ -988,14 +1019,14 @@ impl FinishTab {
         });
 
         let on = if self.p.fisheye.is_some() { " •" } else { "" };
-        section_id(ui, "fin_fisheye", &crate::trf!("Fisheye{}", on), false, |ui| self.fisheye_ui(ui));
+        section_id(ui, Sec::Fisheye, "fin_fisheye", &crate::trf!("Fisheye{}", on), false, |ui| self.fisheye_ui(ui));
 
         // Stretching linear data (stacks, FITS): for the night sky.
         if show.night && (self.p.stretch != StretchMode::Off || self.linear) {
-            section(ui, tr("Stretch"), true, |ui| self.stretch_ui(ui));
+            section(ui, Sec::Stretch, tr("Stretch"), true, |ui| self.stretch_ui(ui));
         }
 
-        section(ui, tr("White balance"), true, |ui| {
+        section(ui, Sec::WhiteBalance, tr("White balance"), true, |ui| {
             ui.horizontal_wrapped(|ui| {
                 let t = if self.sampling { tr("◎ Drag over a grey area…") } else { tr("◎ Sample grey") };
                 if ui.selectable_label(self.sampling, t).on_hover_text(tr("Then drag a rectangle over something that should be neutral grey or white (sky background, a cloud, a wall). The colour multipliers are set from it")).clicked() {
@@ -1014,12 +1045,12 @@ impl FinishTab {
             temperature_controls(ui, &mut self.p, "fin_wb");
         });
 
-        section(ui, tr("Light"), true, |ui| {
+        section(ui, Sec::Light, tr("Light"), true, |ui| {
             light_controls(ui, &mut self.p, "fin_tone");
         });
 
         if show.advanced() {
-        section(ui, tr("Curves"), false, |ui| {
+        section(ui, Sec::Curves, tr("Curves"), false, |ui| {
             ui.horizontal_wrapped(|ui| {
                 for (k, l) in [tr("RGB"), tr("Red"), tr("Green"), tr("Blue")].iter().enumerate() {
                     let edited = self.p.curves[k] != identity_curve();
@@ -1044,17 +1075,18 @@ impl FinishTab {
 
         }
 
-        section(ui, tr("Colour"), true, |ui| {
-            colour_controls(ui, &mut self.p, "fin_col");
+        section(ui, Sec::Colour, tr("Colour"), true, |ui| {
+            colour_controls(ui, &mut self.p, "fin_col", Some(&mut self.mix_pick));
         });
 
-        section(ui, tr("Detail"), !self.show.simple, |ui| {
+        section(ui, Sec::Detail, tr("Detail"), !self.show.simple, |ui| {
             detail_controls(ui, &mut self.p, "fin_det", show);
         });
 
         let edited = if self.mask.local.used() { " •" } else { "" };
-        section_id(ui, "fin_local", &crate::trf!("Sky and foreground{}", edited), false, |ui| self.local_ui(ui));
+        section_id(ui, Sec::Local, "fin_local", &crate::trf!("Sky and foreground{}", edited), false, |ui| self.local_ui(ui));
 
+        self.hidden_sections(ui);
         if super::hidden_note(ui, show, &self.night_in_use()) {
             self.want_night = true;
         }
@@ -1063,6 +1095,43 @@ impl FinishTab {
             let keep = (self.p.long_edge, self.p.jpeg_quality);
             self.p = FinishParams::for_input(self.linear);
             (self.p.long_edge, self.p.jpeg_quality) = keep;
+        }
+    }
+
+    /// The line on hidden sections, and what was being done in them on the picture ends.
+    fn hidden_sections(&mut self, ui: &mut egui::Ui) {
+        let (p, d, show) = (&self.p, FinishParams::default(), self.show);
+        let light = |p: &FinishParams| [p.exposure, p.contrast, p.highlights, p.midtones, p.shadows, p.whites, p.blacks, p.texture, p.clarity, p.dehaze];
+        let mut v = vec![];
+        if show.night {
+            v.push((Sec::Combine, self.combined_open));
+        }
+        v.push((Sec::Geometry, (p.quarter, p.flip_h, p.angle, p.crop) != (d.quarter, d.flip_h, d.angle, d.crop)));
+        v.push((Sec::Fisheye, p.fisheye.is_some()));
+        if show.night && (p.stretch != StretchMode::Off || self.linear) {
+            v.push((Sec::Stretch, p.stretch != StretchMode::Off));
+        }
+        v.push((Sec::WhiteBalance, (p.wb, p.neutral_bg, p.temperature, p.tint) != (d.wb, d.neutral_bg, d.temperature, d.tint)));
+        v.push((Sec::Light, light(p) != light(&d)));
+        if show.advanced() {
+            v.push((Sec::Curves, p.curves != d.curves));
+        }
+        v.push((Sec::Colour, (p.saturation, p.vibrance, p.mixer) != (d.saturation, d.vibrance, d.mixer)));
+        v.push((Sec::Detail, (p.noise, p.color_noise, p.star_reduce, p.sharpen) != (d.noise, d.color_noise, d.star_reduce, d.sharpen)));
+        v.push((Sec::Local, self.mask.local.used()));
+        sections::note(ui, &v);
+        let off = |s| sections::hidden(ui.ctx(), s);
+        if off(Sec::WhiteBalance) {
+            self.sampling = false;
+        }
+        if off(Sec::Colour) {
+            self.mix_pick = false;
+        }
+        if off(Sec::Fisheye) {
+            self.drawing_circle = false;
+        }
+        if off(Sec::Local) {
+            self.mask.painting = false;
         }
     }
 
@@ -1106,7 +1175,7 @@ impl FinishTab {
         let q = self.local_look_mut(k);
         light_controls(ui, q, &format!("{id}_light"));
         temperature_controls(ui, q, &format!("{id}_temp"));
-        colour_controls(ui, q, &format!("{id}_col"));
+        colour_controls(ui, q, &format!("{id}_col"), None);
         detail_controls(ui, q, &format!("{id}_det"), show);
         let reset = match k {
             0 => tr("Reset the sky look"),
@@ -1259,7 +1328,7 @@ impl FinishTab {
             }
         }
         ui.separator();
-        ui.heading(tr("Save"));
+        ui.heading(tr("Size of the file"));
         let Some(full) = self.full.clone() else {
             ui.label(egui::RichText::new(tr("Open an image first.")).weak());
             return;
@@ -1291,63 +1360,76 @@ impl FinishTab {
                 ui.end_row();
             }
         });
-        let (ow, oh) = finish::output_size(full.w, full.h, &self.p);
-        ui.label(format!("→ {ow} × {oh} px ({:.1} MP)", (ow * oh) as f64 / 1e6));
-        ui.add_space(4.0);
-        ui.horizontal_wrapped(|ui| {
-            ui.add(egui::TextEdit::singleline(&mut self.out).desired_width(ui.available_width().min(240.0)).hint_text(tr("output file"))).on_hover_text(self.out.as_str());
-            let cur = io::ext_of(&self.out);
-            egui::ComboBox::from_id_salt("fin_fmt").selected_text(if cur.is_empty() { tr("type").to_string() } else { cur.clone() }).show_ui(ui, |ui| {
-                for (e, l) in io::OUTPUT_FORMATS.into_iter().filter(|(e, _)| self.show.night || !io::is_astro(&format!("x.{e}"))) {
-                    if ui.selectable_label(cur == e || (cur == "tiff" && e == "tif") || (cur == "jpeg" && e == "jpg"), l).clicked() {
-                        self.out = io::with_ext(&self.out, e);
-                    }
-                }
-            });
-        });
-        super::path_note(ui, &self.out);
-        if io::is_astro(&self.out) {
-            ui.label(egui::RichText::new(tr("FITS / XISF get the finished (stretched) image here, as 32-bit float.")).weak().size(12.0));
-        }
-        if std::path::Path::new(&self.out).exists() {
-            ui.colored_label(Color32::from_rgb(230, 150, 30), tr("This file exists and will be replaced."));
-        }
-        if self.p.stretch != StretchMode::Off && self.show.night {
-            if let Some(v) = super::save_kind_ui(ui, self.save_linear, &crate::io::ext_of(&self.out)) {
-                self.save_linear = v;
-            }
-            if self.save_linear {
-                ui.weak(tr("Saved linear: only turn and crop, background, colour calibration and white balance are applied."));
-            }
-        }
         super::exif_checkbox(ui);
-        ui.horizontal_wrapped(|ui| {
-            let save = ui.add_enabled(!self.saving, egui::Button::new(egui::RichText::new(tr("⬇ Save")).strong())).on_hover_text(tr("Process the full image and save it (Ctrl+S)"));
-            if save.clicked() {
-                self.save();
-            }
-            if ui.add_enabled(!self.saving, egui::Button::new(tr("Save as…"))).on_hover_text(tr("Choose the file (Ctrl+Shift+S)")).clicked() {
-                self.ask_save();
-            }
-            if let Some(f) = self.last_saved.as_ref().filter(|f| std::path::Path::new(f).exists()) {
-                if ui.button(tr("Show in folder")).on_hover_text(crate::trf!("Last saved: {}", f)).clicked() {
-                    dialogs::show_in_folder(f);
-                }
-            }
-        });
-        let need = self.save_memory(&full);
-        let dir = std::path::Path::new(&self.out).parent().map(|d| d.to_path_buf()).unwrap_or_default();
-        let (mem, _) = crate::sys::free_cached(&dir);
-        let avail = mem - crate::sys::memory_reserve();
-        let txt = crate::trf!("Saving needs ≈ {} of RAM ({} available).", gb(need), gb(avail.max(0.0)));
-        if need > avail {
-            ui.colored_label(Color32::from_rgb(230, 150, 30), crate::trf!("⚠ {} Close other programs or crop first.", txt));
-        } else {
-            ui.label(egui::RichText::new(txt).weak().size(12.0));
-        }
         ui.separator();
         let extra = if self.mask.local.used() { tr(", sky and foreground looks") } else { "" };
         ui.label(egui::RichText::new(crate::trf!("In use: {}{}", finish::summary(&self.p, tr), extra)).weak().size(12.0));
+    }
+
+    /// Always in view under the histogram: the file, what it will hold, and ⬇ Save.
+    fn save_box(&mut self, ui: &mut egui::Ui) {
+        let Some(full) = self.full.clone() else { return };
+        ui.add_space(4.0);
+        let ext = if self.linear { "tif" } else { "jpg" };
+        let names = self.names();
+        let taken: Option<&dyn Fn(&str) -> bool> = if self.saving { None } else { Some(&super::savebox::exists) };
+        if super::savebox::file_row(ui, "fin_out", &mut self.out, &mut self.name, (".", "result", ext), &names, self.show.night, taken) && self.dialog.is_none() {
+            self.dialog = Some((dialogs::pick_save(tr("Save as"), &self.out), "output"));
+        }
+        // Linear or stretched: a choice only for data that is stretched here.
+        let ext = io::ext_of(&self.out);
+        let choice = self.p.stretch != StretchMode::Off && self.show.night && io::holds_linear(&ext);
+        if choice {
+            ui.horizontal_wrapped(|ui| {
+                for (v, t) in [(false, tr("Stretched (for viewing)")), (true, tr("Linear (for processing)"))] {
+                    if ui.radio(self.save_linear == v, t).on_hover_text(super::save_kind_tip(v)).clicked() {
+                        self.save_linear = v;
+                    }
+                }
+            });
+        }
+        let what = if choice && self.save_linear {
+            tr("Saved linear: only turn and crop, background, colour calibration and white balance are applied.")
+        } else if io::is_astro(&self.out) {
+            tr("FITS / XISF get the finished (stretched) image here, as 32-bit float.")
+        } else {
+            tr("The file gets the picture you see.")
+        };
+        let (ow, oh) = finish::output_size(full.w, full.h, &self.p);
+        ui.label(egui::RichText::new(format!("{what} {ow} × {oh} px ({:.1} MP)", (ow * oh) as f64 / 1e6)).size(12.5));
+        // The memory it needs: on the button; here only when there is not enough.
+        let need = self.save_memory(&full);
+        let dir = std::path::Path::new(&self.out).parent().map(|d| d.to_path_buf()).unwrap_or_default();
+        let avail = crate::sys::free_cached(&dir).0 - crate::sys::memory_reserve();
+        let needs = crate::trf!("Saving needs ≈ {} of RAM ({} available).", gb(need), gb(avail.max(0.0)));
+        if need > avail {
+            ui.label(egui::RichText::new(crate::trf!("⚠ {} Close other programs or crop first.", needs)).color(Color32::from_rgb(230, 150, 30)).size(12.5));
+        }
+        ui.add_space(4.0);
+        ui.add_enabled_ui(!self.saving, |ui| {
+            ui.horizontal(|ui| {
+                let big = |t: &str, w: f32| egui::Button::new(egui::RichText::new(t).strong().size(15.0)).min_size(egui::vec2(w, 34.0));
+                if ui.add(big(tr("Save as…"), 105.0)).on_hover_text(tr("Choose the file (Ctrl+Shift+S)")).clicked() {
+                    self.ask_save();
+                }
+                let w = ui.available_width();
+                if ui.add(big(tr("⬇ Save"), w)).on_hover_text(format!("{}\n{needs}", tr("Process the full image and save it (Ctrl+S)"))).clicked() {
+                    self.save();
+                }
+            });
+        });
+        if let Some(f) = self.last_saved.clone().filter(|f| std::path::Path::new(f).exists()) {
+            ui.horizontal_wrapped(|ui| {
+                if ui.button(tr("Show in folder")).on_hover_text(crate::trf!("Last saved: {}", f)).clicked() {
+                    dialogs::show_in_folder(&f);
+                }
+                let now = (self.p.clone(), self.local());
+                if !self.saving && self.saved.as_ref().is_some_and(|s| *s != now) {
+                    ui.colored_label(Color32::from_rgb(230, 150, 30), tr("changed since it was saved"));
+                }
+            });
+        }
+        ui.add_space(4.0);
     }
 
     // ----------------------------------------------------------------------
@@ -1361,14 +1443,15 @@ impl FinishTab {
                 self.view.fit = true;
             }
             if ui.button("1:1").on_hover_text(tr("One preview pixel per screen pixel")).clicked() {
-                self.view.zoom = 1.0;
+                // The view counts in points: several screen pixels with larger text or on a fine screen.
+                self.view.zoom = 1.0 / ctx.pixels_per_point();
             }
             let tip = |v: &Vec<(Snap, String)>, key: &str| format!("{} ({key})", v.last().map(|u| u.1.clone()).unwrap_or_else(|| tr("nothing").into()));
             // A change still settling (the last 0.4 s) can be undone too.
-            if ui.add_enabled(!self.undo.is_empty() || self.pending.is_some(), egui::Button::new(tr("↶ Undo"))).on_hover_text(tip(&self.undo, "Ctrl+Z")).on_disabled_hover_text(tr("Nothing to undo")).clicked() {
+            if ui.add_enabled(!self.undo.is_empty() || self.pending.is_some(), egui::Button::new(" ↶ ")).on_hover_text(format!("{}: {}", tr("Undo"), tip(&self.undo, "Ctrl+Z"))).on_disabled_hover_text(tr("Nothing to undo")).clicked() {
                 self.step(false);
             }
-            if ui.add_enabled(!self.redo.is_empty(), egui::Button::new(tr("↷ Redo"))).on_hover_text(tip(&self.redo, "Ctrl+Y")).on_disabled_hover_text(tr("Nothing to redo")).clicked() {
+            if ui.add_enabled(!self.redo.is_empty(), egui::Button::new(" ↷ ")).on_hover_text(format!("{}: {}", tr("Redo"), tip(&self.redo, "Ctrl+Y"))).on_disabled_hover_text(tr("Nothing to redo")).clicked() {
                 self.step(true);
             }
             let crop_txt = if self.cropping { tr("✂ Crop: done") } else { tr("✂ Crop") };
@@ -1383,7 +1466,6 @@ impl FinishTab {
             let c = ui.button(tr("◐ Compare")).on_hover_text(tr("Hold to see the image before white balance, light, curves, colour and detail (or hold B)"));
             compare = c.is_pointer_button_down_on() || (!ctx.egui_wants_keyboard_input() && ctx.input(|i| i.key_down(egui::Key::B)));
             if self.show.night {
-                ui.separator();
                 super::view_stretch_ui(ui, "fin_disp", &mut self.display, None);
             }
             if self.mask.painting {
@@ -1392,6 +1474,13 @@ impl FinishTab {
             }
             if self.cropping {
                 ui.colored_label(Color32::from_rgb(255, 210, 0), tr("Cropping: the whole image is shown"));
+            }
+            // One thing at a time on the picture.
+            if self.sampling || self.mask.painting || self.cropping || self.drawing_circle {
+                self.mix_pick = false;
+            }
+            if self.mix_pick {
+                ui.colored_label(Color32::from_rgb(255, 210, 0), tr("Colour mixer: drag up or down on a colour in the picture"));
             }
             if self.busy() {
                 ui.spinner();
@@ -1424,7 +1513,7 @@ impl FinishTab {
         if let Some(t) = &ov {
             layers.push((t, b));
         }
-        let shown = image_view(ui, &mut self.view, (w, h), &layers, !self.sampling && !self.mask.painting && !self.cropping && !self.drawing_circle);
+        let shown = image_view(ui, &mut self.view, (w, h), &layers, !self.sampling && !self.mask.painting && !self.cropping && !self.drawing_circle && !self.mix_pick);
         self.mask.input(ui, &shown, src, &geo, out);
         if self.cropping && s.params.crop == [0.0; 4] {
             self.crop_input(ui, &shown, w, h);
@@ -1435,6 +1524,30 @@ impl FinishTab {
         let Some(s) = &self.shown else { return };
         if compare {
             ui.painter().text(shown.rect.left_top() + egui::vec2(8.0, 8.0), egui::Align2::LEFT_TOP, "Before", egui::FontId::proportional(16.0), Color32::WHITE);
+        }
+        if self.mix_pick && !compare {
+            let kind = super::mixer::tab(ctx).min(2);
+            let parts = |p: egui::Pos2| {
+                let (x, y) = shown.to_image(p);
+                finish::mixer_input(&s.prepared, &s.params, x, y, &s.measured).map(crate::mixer::parts)
+            };
+            if shown.resp.drag_started() {
+                // Where the button went down: a drag counts only after a few points.
+                let at = ctx.input(|i| i.pointer.press_origin());
+                self.mix_drag = at.and_then(|p| super::mixer::Drag::new(p.y, parts(p)?, self.p.mixer));
+            }
+            if let (Some(d), Some(p)) = (&self.mix_drag, shown.resp.interact_pointer_pos()) {
+                self.p.mixer = d.at(p.y, kind);
+            }
+            if shown.resp.drag_stopped() {
+                self.mix_drag = None;
+            }
+            if let Some(p) = shown.resp.hover_pos().filter(|_| self.mix_drag.is_none()) {
+                if let Some(w) = parts(p) {
+                    shown.resp.clone().on_hover_text_at_pointer(super::mixer::describe(w));
+                }
+                ctx.set_cursor_icon(egui::CursorIcon::ResizeVertical);
+            }
         }
         if self.sampling {
             let pos = shown.resp.interact_pointer_pos();
@@ -1669,6 +1782,9 @@ fn change_label(a: &Snap, b: &Snap) -> String {
     if (p.saturation, p.vibrance) != (q.saturation, q.vibrance) {
         v.push("colour");
     }
+    if p.mixer != q.mixer {
+        v.push(tr("colour mixer"));
+    }
     if (p.noise, p.color_noise, p.star_reduce, p.sharpen, p.sharpen_radius) != (q.noise, q.color_noise, q.star_reduce, q.sharpen, q.sharpen_radius) {
         v.push("detail");
     }
@@ -1797,23 +1913,23 @@ pub(crate) fn temperature_controls(ui: &mut egui::Ui, p: &mut FinishParams, id: 
     });
 }
 
-/// Saturation and vibrance sliders.
-pub(crate) fn colour_controls(ui: &mut egui::Ui, p: &mut FinishParams, id: &str) {
+/// Saturation and vibrance sliders and the colour mixer (`pick`: see `mixer::controls`).
+pub(crate) fn colour_controls(ui: &mut egui::Ui, p: &mut FinishParams, id: &str, pick: Option<&mut bool>) {
     egui::Grid::new(id).num_columns(2).show(ui, |ui| {
         slider(ui, tr("Saturation"), &mut p.saturation, FinishParams::default().saturation, 0.0..=2.0, tr("All colours: 0 = black and white, 1 = unchanged"));
         slider(ui, tr("Vibrance"), &mut p.vibrance, FinishParams::default().vibrance, -1.0..=1.0, tr("Dull colours more than strong ones (skin, already strong colours stay natural)"));
     });
+    super::mixer::controls(ui, &mut p.mixer, id, pick);
 }
 
-/// A collapsible group of controls.
-pub(crate) fn section(ui: &mut egui::Ui, title: &str, open: bool, add: impl FnOnce(&mut egui::Ui)) {
-    egui::CollapsingHeader::new(egui::RichText::new(title).strong()).default_open(open).show(ui, add);
+/// A collapsible group of controls, which the user can hide.
+pub(crate) fn section(ui: &mut egui::Ui, sec: Sec, title: &str, open: bool, add: impl FnOnce(&mut egui::Ui)) {
+    sections::show(ui, sec, egui::CollapsingHeader::new(egui::RichText::new(title).strong()).default_open(open), add);
 }
 
-/// A section whose title changes (e.g. a • when in use): `id` keeps it open or
-/// closed across the change (egui would take it for another section).
-pub(crate) fn section_id(ui: &mut egui::Ui, id: &str, title: &str, open: bool, add: impl FnOnce(&mut egui::Ui)) {
-    egui::CollapsingHeader::new(egui::RichText::new(title).strong()).id_salt(id).default_open(open).show(ui, add);
+/// The same with an id of its own (for titles that change).
+pub(crate) fn section_id(ui: &mut egui::Ui, sec: Sec, id: &str, title: &str, open: bool, add: impl FnOnce(&mut egui::Ui)) {
+    sections::show(ui, sec, egui::CollapsingHeader::new(egui::RichText::new(title).strong()).id_salt(id).default_open(open), add);
 }
 
 /// A labelled slider (row of a grid), double-click the value to type it.
@@ -1953,6 +2069,10 @@ impl FinishTab {
     }
     pub fn t_set_display(&mut self, v: crate::finish::ViewStretch) {
         self.display = v;
+    }
+    /// The picture open in the tab.
+    pub fn t_path(&self) -> Option<&str> {
+        self.full.is_some().then_some(self.path.as_str())
     }
     pub fn t_status(&self) -> &str {
         &self.status

@@ -138,7 +138,7 @@ timelapse.
 |---|---|
 | **☀ Den / ★ Noc** | **Den** ukazuje jen to, co potřebují denní fotky (krajiny, města, interiéry, denní timelapse), a skryje nástroje pro noční oblohu: kartu Skládání hvězd, astrometrii (plate solving) a mřížku oblohy, režimy zobrazení, roztažení lineárních dat, neutrální pozadí, zmenšení hvězd, FITS / XISF a lineární ukládání. **Noc** ukazuje vše. Skrytím se žádné nastavení nemění: co je skryté, funguje dál, jak bylo nastaveno, a řádek pod ovládáním vypíše taková použitá nastavení (**★ Ukázat (Noc)** přepne). Snímky noční oblohy otevřené v režimu Den nabídnou přepnutí; otevření projektu skládání hvězd přepne na Noc. Skryje se i **Přechody v každé fotce** a fotky JPEG a z telefonu dostanou při prvním náhledu **Automatická expozice** (odškrtněte vedle **při prvním náhledu**, chcete-li je nechat, jak byly vyfoceny). |
 | **Jednoduchý** | Vynechá pokročilé ovládání. Bez něj má každý krok sbalenou sekci **Pokročilé ▸** s málokdy potřebným nastavením: čtení RAW a parametry párování (Panorama), volby skládání hvězd kromě kompozice a oblasti oblohy, ořez v číslech a křivky (Dodatečné úpravy), pohyb kamery (Timelapse). Skryté hodnoty platí dál. Na kartě Panorama vynechá také skupiny předúprav, **✐ Masky snímků**, **Vynulovat posuny**, **Přechody v každé fotce** a **Ohnisko (× auto)** (každé se ukáže, dokud se používá) a v Nočním režimu první náhled sám roztáhne. |
-| **Vzhled ▾** | **☼ Světlý**, **☾ Tmavý** nebo **● Červená noc**: vše v odstínech červené na černé, i obrázky, aby si oči při práci venku v noci zachovaly přivyknutí na tmu (jen na obrazovce: uložené soubory se nemění; obrázek ukazuje svůj červený kanál). **◆ Moderní** vzhled (oblejší, vzdušnější ovládání). **Barva zvýraznění**: barva tlačítek, výběru a drážek posuvníků, 8 na výběr (modrá je vzhled jako dosud); pozadí zůstává světlé nebo tmavé. **Barvy značek**: barva čáry obzoru, klíčových bodů a hvězd, spárovaných bodů, vybrané fotky, rámečku ořezu, mřížky oblohy a stop satelitů, u každé 8 na výběr: 5 světlých pro noční oblohu, 3 tmavé pro světlé, přeexponované snímky (zelená čára je na zelené polární záři nebo trávě špatně vidět); **↺ Jak byly** je vrátí. |
+| **Vzhled ▾** | **☼ Světlý**, **☾ Tmavý** nebo **● Červená noc**: vše v odstínech červené na černé, i obrázky, aby si oči při práci venku v noci zachovaly přivyknutí na tmu (jen na obrazovce: uložené soubory se nemění; obrázek ukazuje svůj červený kanál). **◆ Moderní** vzhled (oblejší, vzdušnější ovládání). **Barva zvýraznění**: barva tlačítek, výběru a drážek posuvníků, 8 na výběr (modrá je vzhled jako dosud); pozadí zůstává světlé nebo tmavé. **Barvy značek**: barva čáry obzoru, klíčových bodů a hvězd, spárovaných bodů, vybrané fotky, rámečku ořezu, mřížky oblohy a stop satelitů, u každé 8 na výběr: 5 světlých pro noční oblohu, 3 tmavé pro světlé, přeexponované snímky (zelená čára je na zelené polární záři nebo trávě špatně vidět); **↺ Jak byly** je vrátí. **Velikost textu**: text, tlačítka a všechno ostatní v okně od 80 do 200 %, také klávesami **Ctrl** a **+** nebo **−** (**Ctrl+0**: zpět na 100 %). Když se horní lišta nevejde, zabere dva řádky. **Zobrazené sekce**: skryjte sekce, které nepoužíváte (viz [Pohodlná práce](#15-pohodlná-práce)). |
 | **Průvodce ▾** | Krátký průvodce zobrazenou kartou a uvítací okno. |
 | **Jazyk** | Angličtina, čeština, němčina, španělština, francouzština nebo polština; přepne hned. Protokol skládání hvězd zůstává anglicky. |
 | **? Nápověda** (F1) | Tato příručka s obsahem, hledáním, odkazy a tlačítkem Zpět. F1 otevře kapitolu zobrazené karty. |
@@ -152,6 +152,12 @@ Linuxu, `~/Library/Application Support/panostitch` na macOS,
 
 - **Zadávání hodnot:** každý posuvník má vedle sebe pole s číslem. Klikněte do
   něj, napište hodnotu a stiskněte **Enter**. **Poklepáním** na posuvník vrátíte výchozí hodnotu.
+- **Skrývání sekcí:** klikněte pravým tlačítkem na nadpis sekce (např. *Křivky*
+  nebo *Fisheye*) a zvolte **Skrýt tuto sekci**. Řádek na konci sloupce vypíše,
+  co je skryté, a vedle je tlačítko **Zobrazit**; všechny sekce jsou ve **Vzhled ▾ →
+  Zobrazené sekce**. Skryté sekce fungují dál tak, jak byly nastavené (• = něco je
+  v nich nastavené). Očíslované kroky panoramatu, kroky skládání hvězd a rámečky
+  pro uložení zůstávají vždy.
 - **Přetažení myší:** přetáhněte snímky nebo složku na okno a přidají se na
   zobrazenou kartu (Dodatečné úpravy otevřou první snímek). Přetažený soubor
   projektu se otevře na své kartě.
@@ -170,7 +176,7 @@ Linuxu, `~/Library/Application Support/panostitch` na macOS,
 ```
 ┌──────────────────────┬──────────────────────────────────────┬─────────────────────┐
 │ [Otevřít…] [Uložit…] │ [Obrázek + body] [Shody párů]        │ 3 · Projekce        │
-│ Obrázky              │ [Panorama] [+] [−] [Přizpůsobit]     │  projekce, Focal,   │
+│ Obrázky              │ [Panorama] [Přizpůsobit]             │  projekce, Focal,   │
 │  Přidat Odebrat ▲▼   │ Pohled, Ořez, Zpět, Znovu            │  Yaw, Pitch, Roll   │
 │  pole pro cestu      │                                      │ 4 · Skládání        │
 │  seznam snímků       │                                      │  prolnutí, expozice,│
@@ -187,11 +193,14 @@ Linuxu, `~/Library/Application Support/panostitch` na macOS,
   **Předvolba**, pak krok 1 (význačné body) a krok 2 (párování). Čtení RAW
   (**RAW přes**, **poloviční velikost**) a parametry párování jsou v sekci
   **Pokročilé ▸**.
-- **Uprostřed:** náhled (**Obrázek + body**, **Shody párů**, **Panorama**)
-  s přiblížením, **překryvy**, **✂ Ořez**, **✐ Masky snímků**, **◧ Doplnit
-  prázdná místa**, **⊕ Mřížka oblohy**, zpět a znovu.
-- **Pravý sloupec:** krok 3 (projekce), krok 4 (skládání) a krok 5 (roztažení;
-  v režimu Noc), pak formát, výstupní velikost, náhled a uložení.
+- **Uprostřed:** náhled (**Obrázek + body**, **Shody párů**, **Panorama**),
+  **překryvy**, **✂ Ořez**, **✐ Masky snímků**, zpět (**↶**) a znovu (**↷**).
+  V **Zobrazit ▾** je to, co se kreslí přes obrázek (**▦ Mřížka**, **⊕ Mřížka
+  oblohy** a co ukazuje), a tlačítka přiblížení.
+- **Pravý sloupec:** krok 3 (projekce), krok 4 (skládání), krok 5 (roztažení;
+  v režimu Noc) a velikost souboru. Pod nimi je stále vidět **rámeček
+  ukládání**: formát, jedna věta o tom, co bude v souboru, s velikostí v
+  pixelech, **◐ Náhled** a **⬇ Uložit panorama…**.
 - **Červený stavový řádek** (pod náhledem): co program dělá, výsledky a chybová
   hlášení.
 
@@ -278,7 +287,7 @@ Značky v seznamu:
 | modrý pruh | vybraný snímek; tmavší je aktuální snímek (pro zobrazení, jas a posouvání) |
 | `R` | referenční snímek |
 | `4345kp` | počet nalezených význačných bodů |
-| `UNLINKED` | snímek se nepodařilo připojit k panoramě (viz [4.3](#43-krok-2-párování-matching)) |
+| `NEPROPOJENÝ` | snímek se nepodařilo připojit k panoramě (viz [4.3](#43-krok-2-párování-matching)) |
 
 Výsledky párování zůstanou zachované, když snímky přeřadíte nebo odstraníte
 jiné snímky. Párovat znovu tedy nemusíte.
@@ -413,7 +422,8 @@ dvojice selžou, porovnají se proto její **hvězdy**: trojúhelníky sousední
 hvězd podle úhlů mezi nimi. Ty se nemění, když se otočí fotoaparát ani když se
 otočí obloha, takže se spárují i snímky pořízené minuty po sobě. Takové dvojice
 mají v menu **Pár** poznámku *(hvězdy)* a stavový řádek je spočítá. Přijmou se
-jen dvojice s dostatkem hvězd v překryvu, z nichž se velká část shoduje.
+jen dvojice s dostatkem hvězd v překryvu, z nichž se velká část shoduje. Stačí
+pár desítek hvězd, i v mezerách mezi mraky.
 U fotoaparátů mířících daleko od sebe (řada nahoru a řada dolů) leží vzdálené
 rohy snímku za druhým fotoaparátem; tam se posuzuje jen část, kterou pokrývají
 shody.
@@ -432,7 +442,7 @@ tyto hvězdy modře. Snímky s krajinou zůstávají na ostatním párování. T
 méně než sekundu na snímek; vypíná se volbou **plate solving snímků oblohy**.
 
 **Mřížka oblohy.** Když jsou snímky nalezené ve hvězdném katalogu, nakreslí
-**⊕ Mřížka oblohy** nad náhledem do panoramatu souřadnice oblohy, jako mřížka v
+**Zobrazit ▾ → ⊕ Mřížka oblohy** nad náhledem do panoramatu souřadnice oblohy, jako mřížka v
 Sirilu: čáry rektascenze a deklinace s čísly a kroužky se jmény nejjasnějších
 hvězd, Messierových a dalších jasných objektů (při přiblížení přibývají; jen
 tam, kde fotky ukazují oblohu). Vychází ze všech hvězd identifikovaných na
@@ -467,8 +477,9 @@ zpřesnění dopasuje každou ohniskovou vzdálenost zvlášť. Stavový řádek
 napíše *Ohnisková vzdálenost se mezi snímky měnila (15–17 mm)*.
 
 **Otáčející se obloha.** Obloha se otáčí o 15° za hodinu, takže řady pořízené
-deset minut po sobě ji vidí posunutou o 2,5°. U souborů RAW (zaznamenávají čas
-pořízení) zpřesnění změří toto otáčení z dvojic podle hvězd spolu s dvojicemi
+deset minut po sobě ji vidí posunutou o 2,5°. Když fotky
+mají zapsaný čas pořízení (soubory RAW, a také JPEG, TIFF nebo PNG, kterým
+zůstaly údaje z fotoaparátu), zpřesnění změří toto otáčení z dvojic podle hvězd spolu s dvojicemi
 na zemi, takže fotoaparáty jsou umístěné správně. Stavový řádek napíše *obloha
 se mezi snímky otáčela o 14,9°/h*: blízko 15 znamená, že se to povedlo. Při
 vykreslení se hvězdy všech snímků ukážou tak, jak byly v jednom okamžiku
@@ -497,15 +508,16 @@ Nabídka **Pár** vypisuje přijaté dvojice s počtem inlierů. Dvojice označe
 popisující stejný posun, a průměrná chyba 1–2 px.
 
 **Nepropojené snímky:** snímek bez přijaté dvojice k ostatním je v seznamu
-označen `UNLINKED` a **do panoramy se nezahrne**, aby ji nepokazil. Zapněte
-**ukázat nepropojené obrázky** (pravý sloupec), aby se takové snímky ukázaly v řadě
+označen `NEPROPOJENÝ` a **do panoramy se nezahrne**, aby ji nepokazil. Zapněte
+**ukázat nepropojené snímky** (nad obrázkem, objeví se, jen když takové snímky jsou), aby se takové snímky ukázaly v řadě
 pod panoramou, a umístěte je ručně pomocí **Ctrl + tažení**.
 
 **Kontrolní body ručně.** Když se dva snímky samy nespojí (málo kontrastní
 obloha, tráva pod stativem, špatně spojený pár), zadejte odpovídající body sami,
 jako v PTGui: **✚ Kontrolní body…** v panelu Párování otevře oba snímky
 zobrazeného páru vedle sebe, každý s vlastním zoomem. Jiné snímky zvolíte
-v **Vlevo** / **Vpravo**. Klikněte na bod v jednom snímku, pak na stejný bod ve
+v **Vlevo** / **Vpravo**, nebo projděte páry jeden po druhém tlačítky **◀ Pár**
+a **Pár ▶**. Klikněte na bod v jednom snímku, pak na stejný bod ve
 druhém; **přichytit na hvězdy** posadí kliknutí na střed nejbližší hvězdy. Pro
 obvyklý model (homografie) stačí dva body; zadejte jich 4–8 rozložených po
 překryvu. Jakmile je bodů dost, čára od každého bodu ukazuje, kam ho klade
@@ -513,8 +525,22 @@ výpočet (dlouhá čára: špatný bod; pravé kliknutí ho smaže), a žlutý 
 ukazuje, kde by měl být protějšek nového bodu. U bodů na obloze mezi snímky
 focenými minuty po sobě zaškrtněte **body jsou hvězdy**. **✔ Použít body**
 vytvoří pár: nahradí jiný výsledek pro tyto dva snímky, zůstane i při novém
-párování (Re-match pair ho nahradí), zpřesnění ho nikdy neodmítne a uloží se
+párování (**Znovu spárovat** ho nahradí), zpřesnění ho nikdy neodmítne a uloží se
 do projektu.
+
+Můžete také nejdřív kliknout na několik bodů v jednom snímku a pak na stejné
+body ve druhém, ve stejném pořadí: body bez protějšku jsou žluté a očíslované.
+Zatím nepoužité body zůstanou, když editor zavřete nebo ukážete jiný pár (do
+ukončení programu): otevřete znovu tytéž dva snímky a budou tam.
+
+**Vaše body rozhodují.** Kde se zadané body neshodnou s páry nalezenými
+automaticky, řídí se snímky vašimi body; automatické páry, které jsou pak daleko
+mimo, zpřesnění odmítne (se zapnutým **zpřesnit**). Stavový řádek řekne, jak
+přesně vaše body sedí. Když snímek leží na špatném místě a zůstane tam, nebo se
+místo něj posune soused, zadejte body mezi tímto snímkem a **dvěma** jeho
+sousedy: z jediného páru nelze poznat, který z jeho dvou snímků je špatně. Pokud
+vaše body nesedí, i když každý označuje na obou snímcích totéž, použijte
+**Zahodit pár** na špatný pár těchto snímků.
 
 ### 4.4 Krok 3: Projekce (Projection)
 
@@ -524,7 +550,7 @@ Jak jednotlivé projekce vypadají, popisuje kapitola [Projekce](#6-projekce).
 |---|---|
 | **Nabídka projekce** | 14 projekcí, viz [Projekce](#6-projekce) |
 | **Ohnisko (× auto)** | Ohnisková vzdálenost se odhadne ze shod. Tento posuvník ji násobí. Vypadá-li panorama do stran stlačená nebo roztažená, zkuste hodnoty 0,8 až 1,2. |
-| **Natočení (°)** | Otočí celou panoramu doleva nebo doprava: určuje, který směr bude uprostřed. Hodí se u 360° panoram (např. aby jádro Mléčné dráhy bylo uprostřed, ne na okraji). |
+| **Natočení (°)** | Otočí celou panoramu doleva nebo doprava: určuje, který směr bude uprostřed. Hodí se u 360° panoram (např. aby jádro Mléčné dráhy bylo uprostřed, ne na okraji). Když panorama nejde dokola a jeden jeho konec by se uřízl a ukázal u druhého okraje, program natočení nastaví sám; hodnota, kterou nastavíte vy, zůstane. |
 | **Sklon (°)** | Nakloní celou panoramu nahoru nebo dolů. Slouží k **narovnání prohnutého horizontu** (například když fotoaparát mířil dolů). |
 | **Naklonění (°)** | Otočí celou panoramu. Slouží k vyrovnání šikmého horizontu. |
 | *Jemné nastavení* | Yaw, pitch a roll mají posuvník, číselné pole a **◀ ▶**. Posuvníky pitch a roll jsou jemné u 0° (kde bývají opravy) a dál hrubší. Pomalým tažením číselného pole je to 0,02° na pixel, kliknutím do něj můžete hodnotu napsat; dvojklik nastaví 0°. **◀ ▶** krokují po 0,1° (se Shiftem po 1°). |
@@ -551,7 +577,9 @@ Nalezený obzor se vykreslí zelenou čarou (se zapnutými **překryvy**), takž
 vidět, jak se narovná; stavový řádek uvede, o kolik byl mimo. Zpět (Ctrl+Z)
 vrátí původní úhly. Okraj oblohy je silueta krajiny, ne vždy skutečný obzor:
 v panoramatu užším než 90° by svah vypadal jako náklon, proto se tam naklonění
-větší než 8° nepoužije.
+větší než 8° nepoužije. V panoramatu širším než 200° je obzor kružnice kolem
+fotoaparátu: tam program vezme kružnici, na které leží přechody ze světla do tmy
+v největším počtu sloupců, takže ho nesplete světlá tráva ani cesta pod obzorem.
 
 **Ruční označení obzoru.** Kde silueta není obzor (kopce, město, mlha),
 **✎ Obzor ručně** ho dovolí označit: klikněte na panoramatu 2 nebo více bodů
@@ -573,16 +601,16 @@ planet, tunel, rybí oko, stereografická ani příčné projekce.
 | **Velikost náhledu (px)** | *Pokročilé.* Velikost náhledu (delší strana). Větší je ostřejší, ale pomalejší. Při přiblížení se detail stejně dopočítá (viz [Pohyb v náhledu](#5-pohyb-v-náhledu)). |
 | **Expozice (EV)** | Zesvětlí nebo ztmaví celou panoramu, od −3 do +8 EV (+1 EV = dvakrát jasnější). Tmavé astro panoramy často potřebují +1,5 až +4. |
 | **Jas (výběr)** | *Pokročilé → Oprava jednoho snímku.* Jasový faktor **vybraných** snímků. |
-| **ukázat nepropojené obrázky** | *Pokročilé.* Ukáže i snímky, které se nepodařilo propojit, v řadě pod panoramou, aby je šlo umístit ručně. |
+| **ukázat nepropojené snímky** | Nad obrázkem, jen když některé snímky nejsou propojené. Ukáže je v řadě pod panoramou, aby je šlo umístit ručně; dokud jsou ukázané, budou i v uloženém souboru. |
 | **Automatická expozice** | Nastaví **Expozice** podle aktuálního náhledu: typický jas na střední šedou, aniž by se přepálilo víc než nejjasnějších 0,5 % (hvězdy, lampy). |
-| **Vyrovnat** | Udělá fotky stejně jasné a stejné barvy tam, kde se překrývají: činitele jasu a barvy pro každou fotku, spočtené ze všech spárovaných dvojic (přepálená místa a pohyblivé mraky se nepočítají). Telefony mění expozici i vyvážení bílé snímek od snímku, což je vidět jako fleky na obloze. **po párování** (zpočátku zaškrtnuté) to udělá samo po každém párování, kromě fotek noční oblohy, kde to lépe udělá **◌ Vinětace**. **↺ Jak vyfoceno** činitele zruší. |
+| **Vyrovnat** | Udělá fotky stejně jasné a stejné barvy tam, kde se překrývají: činitele jasu a barvy pro každou fotku, změřené po celých překryvech, i v hladké obloze (přepálená místa a pohyblivé mraky se nepočítají). Telefony mění expozici i vyvážení bílé snímek od snímku, což je vidět jako fleky na obloze. **po párování** (zpočátku zaškrtnuté) to udělá samo po každém párování, kromě fotek noční oblohy, kde to lépe udělá **◌ Vinětace**. **↺ Jak vyfoceno** činitele zruší. |
 | **◌ Vinětace** | Změří v překryvech tmavší rohy snímků (vinětaci) spolu s jasem každého snímku a obojí odstraní: žádné pruhy na čisté modré nebo noční obloze tam, kde se snímky potkávají. Jeden průběh pro všechny snímky (jeden objektiv). Dalším kliknutím se vypne; ukládá se do projektu. **Vinětace: rohy tmavší (EV)** (Pokročilé) pod tím nastaví míru ručně, i bez měření (pak prostý pokles k rohům); **Vinětace ±** v *Opravit vybraný snímek* změní podíl jednoho snímku (−1 žádná, +1 dvojnásobná). **Přechody v každé fotce** (zapnuto) změří i vlastní přechod jasu každé fotky, jednu stranu jasnější než druhou, a odstraní ho: pro švy tam, kde obloha během focení na jedné straně zjasněla (město, svítání, Měsíc), pro odlesk nebo objektiv tmavší na jedné straně. Odstraní se jen to, v čem se fotky neshodují; přechod oblohy samotné zůstane (pro pozdější extrakci pozadí). Stavový řádek uvede největší nalezený přechod. |
 | **Vynulovat posuny** | Zruší všechna ruční posunutí. |
 | **Automatický ořez** | Ořízne panoramu na největší obdélník, který je celý pokrytý snímky, takže zmizí černé zubaté okraje. Náhled pak ukazuje oříznutý výsledek a **Uložit panorama…** ho uloží. Stavový řádek uvede, kolik panoramy zůstalo. Nejdřív narovnejte horizont (Pitch, Roll); z prohnuté panoramy zbude jen úzký pruh. |
 | **Zrušit ořez** | Zruší ořez. Ořez se zruší i automaticky, když změníte cokoli, co snímky posune (projekci, ohnisko, yaw, pitch, roll, ruční posuny, párování). |
 | **✂ Ořez** (nad náhledem) | Vyznačte na panoramatu část, která zůstane: natáhněte rámeček, jeho hrany a rohy ho upraví, tažením uvnitř ho posunete. Potvrďte **✂ Ořez: hotovo** (Esc zruší). Vykreslí a uloží se jen tato část, takže velké panorama potřebuje méně paměti a kvůli samotnému ořezu nemusíte do záložky Dodatečné úpravy. **Zrušit ořez** ho odstraní; stejně jako automatický ořez zmizí při změně geometrie. |
-| **⬇ Uložit a upravit…** (nad náhledem) | Uloží panorama a pak ho otevře v záložce Dodatečné úpravy. |
-| **◧ Doplnit prázdná místa** (nad náhledem) | Vyplní prázdné rohy a okraje vymyšlenou oblohou a zemí (automatické doplnění), viz níže. |
+| **⬇ Uložit a upravit…** (rámeček vpravo dole) | Uloží panorama a pak ho otevře v záložce Dodatečné úpravy. |
+| **◧ Doplnit prázdná místa** (krok 4) | Vyplní prázdné rohy a okraje vymyšlenou oblohou a zemí (automatické doplnění), viz níže. |
 | **Nudge ← ↑ ↓ →** | *Pokročilé → Oprava jednoho snímku.* Posune aktuální snímek o jeden pixel náhledu (viz níže). |
 | **Opravit vybraný snímek** | *Pokročilé → Oprava jednoho snímku.* Ručně pootočí vybraný snímek kolem jeho středu a přidá k jeho zkreslení objektivu (k1, k2), viz níže. |
 
@@ -625,8 +653,8 @@ obnoví a okraj je měkký, takže změna nemá šev. Masky patří ke snímku (
 na místě i při změně projekce nebo ořezu), jdou vrátit přes Zpět a ukládají se
 do projektu.
 
-**Doplnění prázdných míst (autocomplete).** **◧ Doplnit prázdná místa** nad
-náhledem vyplní části obdélníku, které nepokrývá žádná fotka (prázdné rohy a
+**Doplnění prázdných míst (autocomplete).** **◧ Doplnit prázdná místa** v
+kroku 4 vyplní části obdélníku, které nepokrývá žádná fotka (prázdné rohy a
 okraje; uvnitř ořezového rámečku, pokud je), vymyšleným obsahem, který navazuje
 na okolí, jako to dělá Microsoft ICE: obloha pokračuje svým jasem a barvou,
 s hvězdami a zrnem zkopírovanými z fotek, země svou trávou. Každá malá část
@@ -678,7 +706,7 @@ Dokončení mají stejnou nabídku.
 
 ### 4.7 Zpět, znovu a projekty
 
-**Zpět / znovu:** tlačítka **Zpět** a **Znovu** v liště, nebo **Ctrl+Z** a
+**Zpět / znovu:** šipky **↶** a **↷** nad náhledem, nebo **Ctrl+Z** a
 **Ctrl+Y** (také **Ctrl+Shift+Z**). Stavový řádek uvede, co se vrátilo, např.
 *„Undone: Pitch (°) 0 → 10“*.
 
@@ -711,8 +739,10 @@ Samotné snímky v projektu **nejsou**; načítají se ze svých souborů. Přes
 fotografie spolu se souborem projektu (např. celou složku), najdou se přes
 relativní cestu. Chybějící soubory program ohlásí a vynechá.
 
-Soubor je čitelný text (formát TOML). Jeho velikost tvoří hlavně uložené
-shodné body: asi 50 kB na snímek.
+Nastavení je v souboru jako čitelný text (formát TOML); shodné body jsou
+zabalené a zaberou asi 15 kB na snímek. Projekty uložené před verzí 0.6 se
+otevírají jako dřív a novým uložením se zmenší. Verze 0.5 projekt z verze 0.6
+otevře, ale snímky páruje znovu.
 
 ---
 
@@ -721,13 +751,13 @@ shodné body: asi 50 kB na snímek.
 | Akce | Myš | Klávesnice | Tlačítko |
 |---|---|---|---|
 | Posun | tažení **levým** tlačítkem | šipky (pohledy Image a Pair) | |
-| Přiblížení | kolečko nahoru | `+` | **+** |
-| Oddálení | kolečko dolů | `-` | **−** |
+| Přiblížení | kolečko nahoru | `+` | **Zobrazit ▾ +** |
+| Oddálení | kolečko dolů | `-` | **Zobrazit ▾ −** |
 | Zpět na celek | | `F`, `0` nebo `Home` | **Přizpůsobit** |
 | Výběr snímku (pohled Panorama) | klik do jeho obrysu | | |
 | Zobrazit / skrýt obrysy, čísla, vazby | | | přepínač **překryvy** |
 | Posun snímku (pohled Panorama) | **Ctrl + tažení** | šipky (`Shift` = 10 kroků) | **← ↑ ↓ →** |
-| Zpět | | `Ctrl+Z` | **Zpět** |
+| Zpět | | `Ctrl+Z` | **↶** |
 | Znovu | | `Ctrl+Y` nebo `Ctrl+Shift+Z` | **Znovu** |
 
 Tlačítka **Obrázek + body**, **Shody párů** a **Panorama** přepínají mezi
@@ -738,7 +768,7 @@ třemi pohledy.
 | Klávesy | Skládání panoramat | Skládání hvězd |
 |---|---|---|
 | `Ctrl+Enter` | **Spustit všechny kroky** | **Start** |
-| `P` / `Ctrl+P` | `P`: **Náhled panoramatu** | `Ctrl+P`: **Rychlý náhled** |
+| `P` / `Ctrl+P` | `P`: **Náhled** | `Ctrl+P`: **Rychlý náhled** |
 | `Ctrl+S` | uloží projekt (do otevřeného souboru projektu hned; poprvé se zeptá na název) | totéž |
 | `Ctrl+Shift+S` | **Uložit panorama…** | |
 | `Ctrl+O` | **Otevřít projekt…** | totéž |
@@ -821,19 +851,20 @@ ohodnotí, graf ukáže naměřené hodnoty a protokol vypíše každý krok, co
 jak dlouho trval.
 
 ```
-┌──────────────────────┬──────────────────────────────────────┬─────────────────────┐
-│ seznam vstupů        │ [Base image] [Result] [Frame report] │ Post-processing     │
-│  Star images, Base,  │ [Fit] [Open project…] [Save project…]│  Background extr.   │
-│  kalibrace, Fore-    │                                      │  Color calibration  │
-│  ground, Output      │                                      │                     │
-│ Add Remove Clear     │   základní snímek (zde se kreslí     │  Colour noise       │
-│ Use as base          │   obloha), výsledek nebo report      │  Light pollution    │
-│ seznam nastavení     │                                      │  Brightness, Tone   │
-│ volby zvýrazněné     │                                      │  Color space        │
-│ položky              │                                      │  [Save result…]     │
-│                      │                                      │  [Use in Stitcher]  │
-│ [Quick prev.] [Start]│  stavový řádek                       │                     │
-└──────────────────────┴──────────────────────────────────────┴─────────────────────┘
+┌──────────────────────┬───────────────────────────────────┬─────────────────────────┐
+│ Fotky                │ [Základní snímek] [Výsledek]      │ Po skládání             │
+│  Snímky oblohy       │ [Report snímků]                   │  Pozadí, Barvy          │
+│  Základní snímek     │                                   │  Barevný šum            │
+│  ▸ Darky, flaty …    │   základní snímek (tu se kreslí   │  Světelné znečištění    │
+│  Přidat Odebrat      │   obloha), výsledek, jak se uloží,│  Jas, Tón …             │
+│  volby skupiny       │   nebo report snímků              │                         │
+│                      │                                   │ ── stále vidět ──────   │
+│ Co vytvořit          │                                   │ Uložit jako název typ   │
+│  Předvolba           │                                   │ [Složka…]               │
+│  Kompozice           │                                   │ co bude v souboru       │
+│  Oblast oblohy       │                                   │ [Rychlý náhled] [Start] │
+│  ▸ Pokročilé         │ stavový řádek                     │ [Uložit výsledek…]      │
+└──────────────────────┴───────────────────────────────────┴─────────────────────────┘
 ```
 
 **Klikněte na položku** v seznamu vstupů nebo v seznamu nastavení: pod
@@ -859,16 +890,19 @@ uložený soubor s jeho velikostí, nebo co se pokazilo. × ho zavře.
    masku opravte štětcem. Hvězdy se hledají jen na obloze.
 3. Klikněte na **Rychlý náhled**: malý, rychlý výsledek z nejvýše 10 snímků
    pro kontrolu nastavení. Nic se neukládá.
-4. Zkontrolujte řádek **Uložit jako** pod seznamem vstupů: napište název souboru
-   nebo vyberte navržený název v rozbalovacím seznamu vedle, ve druhém
-   seznamu zvolte typ souboru a tlačítkem **Složka…** složku (výchozí:
-   `stacked.tif` vedle prvního snímku oblohy). Pokud soubor už existuje, řádek
-   to oznámí; **další volný název** přidá číslo. Pod ním je odhad, kolik místa
-   snímky při skládání potřebují (podle počtu a velikosti) a zda zůstanou v
-   paměti, nebo na disku; když místo nestačí, zbarví se oranžově (⚠). Potom
-   klikněte na **Start**.
+4. Podívejte se na rámeček vpravo dole, který je stále vidět: do **Uložit jako**
+   napište název souboru (nebo celou cestu), nebo vyberte navržený název v
+   rozbalovacím seznamu vedle, ve druhém seznamu zvolte typ souboru a tlačítkem
+   **Složka…** složku (výchozí: `stacked.tif` vedle prvního snímku oblohy).
+   Pokud soubor už existuje, nový se bude jmenovat `stacked_2.tif` a rámeček
+   to oznámí (**nahradit ho** přepíše ten starý). Název, který sami napíšete
+   nebo vyberete, zůstane, s upozorněním, pokud už existuje; **další volný
+   název** přidá číslo. Ve všech záložkách je to stejné. Jedna věta říká, co v souboru bude. Když na snímky nestačí místo,
+   objeví se oranžový řádek (⚠); kolik ho potřebují, ukáže myš podržená nad
+   **▶ Start**. Potom klikněte na **▶ Start**.
 5. Upravte dodatečné zpracování vpravo; výsledek se hned aktualizuje.
-   **Uložit výsledek…** ho uloží znovu s novým nastavením.
+   **Uložit výsledek…** ho uloží znovu s novým nastavením. Když už výsledek není
+   to, co je v souboru, objeví se vedle tlačítka *od uložení změněno*.
 
 ### 8.2 Vstupní soubory
 
@@ -923,6 +957,11 @@ ještě před začátkem zastaví se zprávou: zapněte **Poloviční velikost**
 místa) nebo ukládejte výstup na disk s víc volného místa. Ani mastery (dark,
 bias, flat) se neukládají.
 
+**Darky, flaty, biasy a snímek popředí** jsou sbalené pod **Darky, flaty,
+popředí**, s počtem souborů v názvu; skupina se sama otevře, když takové
+soubory přidáte. **Normalizace** a **Odstranit gradient každého snímku** jsou
+sbalené pod **Sjednocení snímků**, pod snímky oblohy.
+
 ### 8.3 Nastavení
 
 **Kompozice** a **Oblast oblohy** jsou vidět vždy; ostatní nastavení jsou v sekci **Pokročilé ▸**.
@@ -942,7 +981,10 @@ bias, flat) se neukládají.
 
 ### 8.4 Zobrazení
 
-**Pohled** nad základním snímkem ukáže jednotlivý snímek roztažený: lineární soubory (FITS, XISF) začínají automaticky roztažené, takže ještě před skládáním posoudíte ostrost, mraky, vedení a záběr; jsou tu i Logaritmus, Asinh a další režimy. Jen pro zobrazení: na stacku se nic nemění. Nad **Výsledek** začíná **Pohled** na **Jak se uloží**: složený snímek tak, jak bude v souboru (lineární soubor zesvětlený), a řádek pod ním říká, co soubor bude obsahovat.
+Obrázek se vždy ukazuje **tak, jak bude v souboru**, a řádek pod tlačítky to
+říká. Lineární data (snímek FITS nebo XISF, nebo výsledek ukládaný jako
+**Lineární**) by byla černá, proto se zesvětlí: zaškrtávátko **Zesvětlit jen na
+obrazovce** to vypíná a zapíná. Soubor se tím nikdy nezmění.
 
 - **Základní snímek**: snímek, ke kterému se ostatní zarovnávají; zde se kreslí
   oblast oblohy. Kliknutím na soubor v seznamu vstupů ho zobrazíte.
@@ -960,13 +1002,15 @@ bias, flat) se neukládají.
 
 ### 8.5 Dodatečné zpracování
 
-Pravý panel má nadpis **Po skládání**: jeho kroky jsou očíslované v pořadí,
-v jakém proběhnou. **Zpracovat stack** je použije; **Uložit jen holé stacky**
+Pravý panel má nadpis **Po skládání**: jeho kroky proběhnou v pořadí,
+v jakém jsou pod sebou. **Zpracovat stack** je použije; **Uložit jen holé stacky**
 uloží jen kalibrovaná složená data, lineárně, pro Siril nebo PixInsight
 (s filtry stack každého filtru zvlášť).
 
 Použije se na výsledek hned; **Start** ukládá s tímto nastavením, **Save
 result…** uloží znovu.
+
+Po celém běhu se nahoře v pravém panelu objeví **✎ Použít v Dodatečných úpravách** a **⇄ Použít ve skládání panoramat**.
 
 | Nastavení | Co dělá |
 |---|---|
@@ -1109,6 +1153,7 @@ Kroky běží vždy v tomto pořadí, vlevo shora dolů:
 | **Světlo** | **Expozice** (EV), **Kontrast**, **Světla** (kolem 75 %), **Středy** (50 %), **Stíny** (25 %), **Bílé** a **Černé** (krajní body), jako ve fotoeditorech. **Textura** zvýrazní jemné struktury (skála, tráva, zrnitost Mléčné dráhy), nebo je vyhladí; **Čistota** nastaví kontrast větších tvarů ve středních tónech (prachové pásy, mraky); **Odstranit opar** odstraní opar a záři světelného smogu, nebo opar přidá, když ho snížíte. Silné hodnoty slabý opar hodně ztmaví, pak zkontrolujte barvu oblohy. **Textura**, **Čistota** a **Odstranit opar** jsou sbalené pod *Textura, čistota, odstranit opar* (• když se používají). |
 | **Křivky** | Jedna křivka pro všechny barvy (**RGB**) a po jedné pro **Červená**, **Zelená**, **Modrá**. Kliknutím přidáte bod, tažením ho posunete, pravým tlačítkem odeberete. Histogram za křivkou je histogram toho, co do ní vstupuje. • označuje změněné křivky. |
 | **Barvy** | **Sytost** (0 = černobílé) a **Živost** (mdlé barvy víc než sytré). |
+| **Mixér barev** (v sekci Barvy) | **Odstín**, **Sytost** a **Jas** osmi barev, každé zvlášť: červená, oranžová, žlutá, zelená, tyrkysová, modrá, fialová, purpurová; **Vše** ukáže všechny tři pod sebou. Drážka každého posuvníku ukazuje, co z barvy udělá. Sousední barvy do sebe plynule přecházejí, takže na obloze nevznikají hrany. **◎ Vybrat v obrázku** a pak táhněte v obrázku na nějaké barvě nahoru nebo dolů: posouvají se posuvníky barev, které tam jsou. Téměř šedá místa zůstávají beze změny, protože barva tmavé oblohy je většinou jen šum. Se **Sytostí** na 0 určují posuvníky jasu, jak světlá bude která barva v černobílém obrázku. Tmavší a sytější modrá prohloubí denní oblohu, méně sytá oranžová zklidní záři pouličních lamp. |
 | **Detaily** | **Redukce šumu** (vyhladí plochá místa, zachová hrany a hvězdy), **Barevný šum**, **Zmenšení hvězd** (menší hvězdy), **Doostřit** (0–5) a jeho poloměr (0,5–10 px). Poloměry jsou v pixelech celého snímku, takže náhled odpovídá uloženému výsledku. |
 | **Obloha a popředí** | Vlastní vzhled pro oblohu a pro popředí, navíc ke všemu výše, přes masku (viz níže). **Maska 3**, **4** a **5** přidají vlastní vzhledy tam, kde je namalujete. **✚ Maska** je přidává po jedné (používaná je vidět vždy). |
 
@@ -1138,11 +1183,17 @@ cokoli měnili. Dokud není zvoleno Linear, svítí „view only". Když v Nočn
 **◐ Porovnat** (podržte ho, nebo podržte B) ukáže výchozí bod: otočeno,
 oříznuto a roztaženo, nic víc.
 
-**Uložit** (vpravo): **Velikost** (plná velikost, nebo delší strana např. 2048 px
-pro fóra), název a typ souboru, **Kvalita JPEG**. Řádek pod tím říká, kolik
-paměti uložení potřebuje. FITS / XISF dostanou hotový (roztažený) snímek jako
-32bitová desetinná čísla. **Ponechat nastavení pro další obrázek** (vlevo) dá
-několika snímkům stejný vzhled, např. dílům panoramy.
+**Uložit** (vpravo dole, stále vidět): název souboru (lze napsat i celou cestu),
+typ a **Složka…**, jedna věta o tom, co bude v souboru, s velikostí v pixelech,
+**⬇ Uložit** a **Uložit jako…**. Když se obrázek od uložení změnil, objeví se tam
+*od uložení změněno*. Nad tím je **Velikost souboru**: **Velikost** (plná
+velikost, nebo delší strana např. 2048 px pro fóra), **Kvalita JPEG** a údaje
+fotoaparátu. Kolik paměti uložení potřebuje, ukáže myš podržená nad **⬇
+Uložit**; když jí není dost, řekne to oranžový řádek. FITS / XISF dostanou
+hotový (roztažený) snímek jako 32bitová desetinná čísla.
+
+**Ponechat nastavení pro další obrázek** (vlevo) dá několika snímkům stejný
+vzhled, např. dílům panoramy.
 
 | Klávesa | Akce |
 |---|---|
@@ -1175,7 +1226,7 @@ stejné úpravy; • za názvem oddílu ukazuje, že se používají.
 
 **Masky 3, 4 a 5** (ve stejné sekci, vedle Oblohy a Popředí) jsou zprvu prázdné a nepokrývají nic, dokud je nenamalujete. **✚ Maska** je přidává po jedné (používaná je vidět vždy). Každá má vlastní vzhled, který platí navíc ke vzhledům celého snímku, oblohy a popředí, jen tam, kde je namalovaná: např. pro opravu špatného přechodu u obzoru nebo zesvětlení jednoho stromu. Masku vyberte u **Upravit:**, namalujte ji stejným štětcem (levé tlačítko = kde platí její vzhled, pravé = gumovat) a nastavte její vzhled; **Vyplnit** pokryje celý snímek, **Vymazat** ji vyprázdní. **Ukázat masku** obarví masku 3 purpurově, masku 4 zeleně a masku 5 červeně. V režimu fisheye neplatí mimo kruh žádná maska.
 
-**↶ Zpět** a **↷ Znovu** (Ctrl+Z, Ctrl+Y nebo Ctrl+Shift+Z) vracejí a
+**↶** (zpět) a **↷** (znovu) (Ctrl+Z, Ctrl+Y nebo Ctrl+Shift+Z) vracejí a
 opakují změny; tažení posuvníku nebo tah štětcem je jeden krok a popisek
 tlačítka říká, co vrátí.
 
@@ -1265,7 +1316,7 @@ odstranění blikání, takže vidíte, co dělá.
 
 **Look (vzhled):** stejné posuvníky světla a barev jako v Dodatečných úpravách
 (expozice, kontrast, světla, střední tóny, stíny, bílé, černé, teplota,
-odstín, sytost, živost), zvlášť pro **Celý snímek**, **Obloha**
+odstín, sytost, živost, mixér barev), zvlášť pro **Celý snímek**, **Obloha**
 (oblohu) a **Popředí**. Obloha a popředí se přidávají k vzhledu
 celého snímku, jen ve své části masky; • označuje změněné části. Vybraný
 snímek ukazuje vzhled (**Ukázat vzhled**; vypnuto = snímek tak, jak je).
@@ -1467,7 +1518,7 @@ ne JPEG nebo PNG. U JPEG a PNG se volba nezobrazuje: ukládají se vždy tak, ja
 naměřeno: vhodné k dalšímu zpracování, ale v běžných prohlížečích skoro černé.
 Aby obrazovka neklamala:
 
-- **Pohled: Jak se uloží** (výchozí v Panoramě a ve Skládání hvězd) ukazuje to, co bude v
+- **Pohled: Jak se uloží** (výchozí v Panoramě; Skládání hvězd ho ukazuje vždy) ukazuje to, co bude v
   souboru. Lineární soubor se ukazuje zesvětlený jen pro obrazovku; soubor
   zůstane lineární.
 - Řádek pod obrazem říká, co bude v souboru: roztažený obraz, nebo lineární
@@ -1513,9 +1564,9 @@ políčka, aby sdílený obrázek neprozradil místo. Obě volby se pamatují.
 | **Snímky FITS jsou zelené** | Surová data barevných kamer nemají vyvážení bílé. Nejdřív je složte a barevně zkalibrujte, nebo barvy výsledku upravte v astronomickém softwaru. |
 | **Málo žlutých bodů** | Snižte **Práh rohů**; zvyšte **Max. počet bodů**; zvyšte **Velikost pro detekci**. |
 | **Body hlavně na trávě, obloze nebo šumu** | Zvyšte **Odšumění** na 2–3. |
-| **Snímky označené UNLINKED** | Prohlédněte si je: opravdu se překrývají s jiným snímkem? Fotky z ruky (mobil): zvolte předvolbu **z ruky / mobil / interiér** a znovu **Spárovat**. Zvyšte **Poměrový test** (0,85–0,9) a **Max. vzdálenost** (0,4), snižte **Min. inlierů**, zvyšte **Odšumění** a znovu klikněte na **Spárovat**. Pokud to nepomůže, zapněte **ukázat nepropojené obrázky** a umístěte je pomocí **Ctrl + tažení**. |
+| **Snímky označené `NEPROPOJENÝ`** | Prohlédněte si je: opravdu se překrývají s jiným snímkem? Fotky z ruky (mobil): zvolte předvolbu **z ruky / mobil / interiér** a znovu **Spárovat**. Zvyšte **Poměrový test** (0,85–0,9) a **Max. vzdálenost** (0,4), snižte **Min. inlierů**, zvyšte **Odšumění** a znovu klikněte na **Spárovat**. Pokud to nepomůže, zapněte **ukázat nepropojené snímky** a umístěte je pomocí **Ctrl + tažení**. |
 | **Díra v zenitu nebo snímky jen s oblohou nepropojené** | Použijte soubory RAW (je potřeba jejich ohnisková vzdálenost a čas pořízení), nechte **všechny páry** a znovu **Spárovat**: snímky jen s oblohou se pak spárují podle hvězd. Každý snímek oblohy potřebuje pár desítek hvězd a dobrý překryv se sousedy. |
-| **Řady mířící dolů (nebo nadir) nepropojené** | Země fotografovaná zblízka se posune při sebemenším pohybu fotoaparátu (paralaxa) a tráva v noci je hlavně šum. Foťte řady se zemí z panoramatické hlavy, která se otáčí kolem objektivu, nebo nadir dodatečně zakryjte. |
+| **Řady mířící dolů (nebo nadir) nepropojené** | Země fotografovaná zblízka se posune při sebemenším pohybu fotoaparátu (paralaxa) a tráva v noci je tmavá a hlavně šum. Vynechané fotky se samy zkusí ještě jednou podle slabých detailů v tmavých místech. Pokud některé stejně zůstanou stranou, foťte řady se zemí z panoramatické hlavy, která se otáčí kolem objektivu, nebo nadir dodatečně zakryjte. |
 | **Mraky, voda nebo jiné pohyblivé věci** | Mezi snímky se mění, takže je nelze spolehlivě spárovat (snímky jen s mraky obvykle zůstanou nepropojené). Takové části foťte rychle po sobě, nebo je umístěte ručně. |
 | **Použila se špatná dvojice** (čáry všemi směry, snímky na špatném místě) | Vyberte ji v nabídce **Pár** a klikněte na **Zahodit pár**. Se zapnutým **zpřesnit** se většina takových dvojic vyřadí automaticky. |
 | **Duchové (zdvojené předměty)** | Nechte zapnuté **zpřesnit** a použijte **Blend → smart** (výchozí). Zbývající problémy pocházejí z věcí, které se mezi snímky změnily (např. svítilna rozsvícená jen na jednom snímku), nebo z **paralaxy**: blízké předměty se vůči pozadí posunou, když se fotoaparát neotáčí kolem objektivu (tzv. nodálního bodu). |
@@ -1598,7 +1649,7 @@ bez barevného obrázku). `--ignore-orientation` skládá snímky tak, jak je za
 panocli combine m16_Ha.fits m16_OIII.fits m16_SII.fits --palette SHO --green 0.6 -o m16.fits
 panocli combine cervena.fits=R zelena.fits=G modra.fits=B --stretch auto -o rgb.tif
 panocli finish pano.tif --preset "Můj noční vzhled" --long-edge 2048 -o forum.jpg
-panocli finish stack.fits --stretch auto --bgx --colorcal --saturation 1.2 -o vysledek.tif
+panocli finish stack.fits --stretch auto --bgx --colorcal --saturation 1.2 --mix blue=0,20,-30 -o vysledek.tif
 panocli timelapse snimky/ --fps 25 --resolution 4k --deflicker strong --zoom 10 -o noc.mp4
 ```
 
@@ -1608,7 +1659,7 @@ za `=`. `--preset` použije předvolbu uloženou v kartě Dodatečné úpravy;
 výstupu (`.mp4`, `.webm`, `.gif`, jinak číslované obrázky); MP4 a WebM
 potřebují ffmpeg.
 
-Další volby `finish`: `--texture`, `--clarity` a `--dehaze` (−1 … 1), `--temperature` (−100 … 100, nebo v kelvinech, např. `3200K`) a `--tint` (−100 … 100), `--sharpen` (0 … 5) s `--sharpen-radius`, `--bg-rbf` (model RBF pro `--bgx`) a `--fisheye` pro režim fisheye: bez hodnoty se obrazový kruh najde ve snímku, nebo ho zadejte jako `CX,CY,R` (zlomky šířky); `--fisheye-black` udělá okolí černým. Při skládání `--bg-fisheye` měří pozadí jen uvnitř obrazového kruhu.
+Další volby `finish`: `--texture`, `--clarity` a `--dehaze` (−1 … 1), `--temperature` (−100 … 100, nebo v kelvinech, např. `3200K`) a `--tint` (−100 … 100), `--mix BARVA=ODSTÍN,SYTOST,JAS` (mixér barev, každé −100 … 100; `red`, `orange`, `yellow`, `green`, `aqua`, `blue`, `purple` nebo `magenta`; pro víc barev zopakujte), `--sharpen` (0 … 5) s `--sharpen-radius`, `--bg-rbf` (model RBF pro `--bgx`) a `--fisheye` pro režim fisheye: bez hodnoty se obrazový kruh najde ve snímku, nebo ho zadejte jako `CX,CY,R` (zlomky šířky); `--fisheye-black` udělá okolí černým. Při skládání `--bg-fisheye` měří pozadí jen uvnitř obrazového kruhu.
 
 **Pohyb kamery a odříznuté konce timelapse:** `--zoom` a `--pan` jsou v procentech jako na kartě (`--zoom 10`; hodnota do 0.5 se bere jako podíl, takže `0.1` je také 10 %). `--skip-first N` a `--skip-last N` vynechají prvních a posledních N snímků.
 
@@ -1720,8 +1771,8 @@ V režimu **☀ Den** jsou nástroje pro noční oblohu skryté. Klikněte vprav
 **Výsledek je černý, šedý nebo mdlý.**
 Noční fotky a astronomické snímky jsou *lineární*: světlo tak, jak bylo naměřeno, a dokud se neroztáhne, vypadá tmavě. Klikněte na **Automatické roztažení** (v kartě Panorama také **Automatická expozice**). Soubor uložený jako **Lineární (ke zpracování)** (FITS, XISF, TIFF) vypadá v běžných prohlížečích tmavě; to je v pořádku, je určený k dalšímu zpracování. Obrázek k prohlížení uložte jako **Roztažené (k prohlížení)** nebo JPEG / PNG. **Pohled** → **Jak se uloží** ukáže, co soubor bude obsahovat; viz [Ukládání](#13-ukládání).
 
-**Některé fotky zůstávají UNLINKED.**
-Zkontrolujte, že se každá opravdu překrývá se sousední (o třetinu nebo víc). Fotky z ruky nebo z mobilu: zvolte předvolbu **z ruky / mobil / interiér** a znovu **Spárovat**. Snímky jen s oblohou potřebují soubory RAW a **všechny páry**: pak se spárují podle hvězd. Zem blízko fotoaparátu se mezi snímky posouvá (paralaxa) a spárovat se nemusí vůbec. Víc v [Řešení problémů](#14-řešení-problémů); jako poslední možnost zapněte **ukázat nepropojené obrázky** a umístěte je pomocí **Ctrl+tažení**.
+**Některé fotky zůstávají `NEPROPOJENÝ`.**
+Zkontrolujte, že se každá opravdu překrývá se sousední (o třetinu nebo víc). Fotky z ruky nebo z mobilu: zvolte předvolbu **z ruky / mobil / interiér** a znovu **Spárovat**. Snímky jen s oblohou potřebují soubory RAW a **všechny páry**: pak se spárují podle hvězd. Zem blízko fotoaparátu se mezi snímky posouvá (paralaxa) a spárovat se nemusí vůbec. Víc v [Řešení problémů](#14-řešení-problémů); jako poslední možnost zapněte **ukázat nepropojené snímky** a umístěte je pomocí **Ctrl+tažení**.
 
 **Ve složeném snímku jsou malé barevné čárky nebo tečky.**
 Horké pixely snímače: zarovnání snímků podle hvězd z každého udělá krátkou červenou, zelenou nebo modrou čárku. Nejlepší je nafotit darky (stejná expozice, ISO a teplota, s krytkou na objektivu) a přidat je. Bez darků je odstraní **Odstranit horké pixely** (Skládání hvězd, pod světlými snímky).

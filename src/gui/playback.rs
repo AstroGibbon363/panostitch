@@ -197,7 +197,7 @@ impl Player {
                             self.copies.insert(path, Arc::new(p));
                         }
                         Err(e) => {
-                            self.message = Some(crate::trf!("Cannot show {}: {}", crate::io::basename(&path), e));
+                            self.message = Some(crate::trf!("Cannot show {}: {}", crate::io::basename(&path), super::engine_text::tr_msg(&e)));
                             self.failed.insert(path);
                         }
                     }
@@ -220,7 +220,7 @@ impl Player {
                 }
                 Msg::Failed(e) => {
                     (self.preparing, self.drawing, self.playing) = (false, false, false);
-                    self.message = Some(crate::trf!("Preview failed: {}", e));
+                    self.message = Some(crate::trf!("Preview failed: {}", super::engine_text::tr_msg(&e)));
                 }
             }
         }
@@ -249,7 +249,7 @@ impl Player {
                         let l = proxy::measure(&c, lk);
                         Ok((c, l))
                     })
-                    .unwrap_or_else(|_| Err("internal error".into()));
+                    .unwrap_or_else(|_| Err(super::timelapse::panic_text()));
                     let (r, l) = match r {
                         Ok((c, l)) => (Ok(c), Some(l)),
                         Err(e) => (Err(e), None),
@@ -277,7 +277,7 @@ impl Player {
             }));
             let _ = tx.send(match r {
                 Ok((p, l)) => Msg::Ready(key, Arc::new(p), lk, l),
-                Err(_) => Msg::Failed("internal error".into()),
+                Err(_) => Msg::Failed(super::timelapse::panic_text()),
             });
         });
     }
@@ -333,7 +333,7 @@ impl Player {
             }));
             let _ = tx.send(match r {
                 Ok(v) => Msg::Drawn(key, v),
-                Err(_) => Msg::Failed("internal error".into()),
+                Err(_) => Msg::Failed(super::timelapse::panic_text()),
             });
         });
     }

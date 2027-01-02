@@ -129,7 +129,7 @@ Post-processing look can be the start of every timelapse frame.
 |---|---|
 | **☀ Day / ★ Night** | **Day** shows only what daylight photos need (landscapes, cities, interiors, day timelapses) and hides the tools for the night sky: the Star stacking tab, plate solving and the sky grid, the display modes, stretching linear data, neutral background, star reduction, FITS / XISF and linear saving. **Night** shows everything. Hiding changes no setting: what is hidden keeps working as it was set, and a line under the controls lists such settings in use (**★ Show (Night)** switches over). Night-sky photos opened in Day mode bring a hint to switch; opening a stacking project switches to Night. **Gradients per photo** is hidden too, and JPEG and phone photos get **Auto exposure** on their first preview (untick **on the first preview** next to it to keep them as shot). |
 | **Simple** | Leaves out the advanced controls. Without it, every step has a collapsed **Advanced ▸** section with the rarely needed settings: RAW reading and the matching parameters (Panorama), the stacking options beyond composition and sky region, the crop in numbers and the curves (Post-processing), the camera move (Timelapse). Hidden values keep working. In the Panorama tab it also leaves out the pre-edit groups, **✐ Source masks**, **Reset moves**, **Gradients per photo** and **Focal (× auto)** (each comes back while in use), and in Night mode it stretches the first preview by itself. |
-| **Appearance ▾** | **☼ Light**, **☾ Dark** or **● Red night**: everything in shades of red on black, the pictures too, to keep your eyes used to the dark when you work outside at night (only the screen: saved files are not changed; a picture shows its red channel). The **◆ Modern** look (rounder, roomier controls). **Accent colour**: the colour of the buttons, the selection and slider rails, 8 to choose from (the blue one is the look as before); the background stays light or dark. **Colours of the marks**: the colour of the horizon line, keypoints and stars, matched points, the selected photo, the crop frame, the sky grid and satellite trails, 8 to choose from each: 5 light ones for night skies, 3 dark ones for bright, overexposed pictures (a green line is hard to see on green northern lights or grass); **↺ As they were** goes back. |
+| **Appearance ▾** | **☼ Light**, **☾ Dark** or **● Red night**: everything in shades of red on black, the pictures too, to keep your eyes used to the dark when you work outside at night (only the screen: saved files are not changed; a picture shows its red channel). The **◆ Modern** look (rounder, roomier controls). **Accent colour**: the colour of the buttons, the selection and slider rails, 8 to choose from (the blue one is the look as before); the background stays light or dark. **Colours of the marks**: the colour of the horizon line, keypoints and stars, matched points, the selected photo, the crop frame, the sky grid and satellite trails, 8 to choose from each: 5 light ones for night skies, 3 dark ones for bright, overexposed pictures (a green line is hard to see on green northern lights or grass); **↺ As they were** goes back. **Text size**: the text, the buttons and everything else in the window from 80 to 200 %, also with **Ctrl** and **+** or **−** (**Ctrl+0**: back to 100 %). When the top bar no longer fits, it takes two rows. **Sections shown**: hide the sections you don't use (see [Working comfortably](#15-working-comfortably)). |
 | **Tour ▾** | The short tour of the tab on show, and the welcome window. |
 | **Language** | English, Czech, German, Spanish, French or Polish; switches at once. The process log of star stacking stays in English. |
 | **? Help** (F1) | This manual, with contents, search, links and Back. F1 opens the chapter of the tab on show. |
@@ -143,6 +143,12 @@ on Linux, `~/Library/Application Support/panostitch` on macOS,
 
 - **Typing values:** every slider has a number box next to it. Click it, type a
   value and press **Enter**. **Double-click** a slider to set it back to its default.
+- **Hiding sections:** right-click the header of a section (e.g. *Curves* or
+  *Fisheye*) and choose **Hide this section**. A line at the end of the column
+  lists what is hidden, with **Show them** next to it; **Appearance ▾ → Sections
+  shown** has them all. Hidden sections keep working as they were set (• = something
+  is set there). The numbered steps of the panorama, the steps of star stacking and
+  the save boxes always stay.
 - **Drag and drop:** drop images or a folder onto the window to add them to
   the tab on show (Post-processing opens the first image). A dropped project
   file opens in its own tab.
@@ -161,7 +167,7 @@ on Linux, `~/Library/Application Support/panostitch` on macOS,
 ```
 ┌──────────────────────┬──────────────────────────────────────┬─────────────────────┐
 │ [Open…] [Save proj.] │ [Image+keypoints] [Pair matches]     │ 3 · Projection      │
-│ Images               │ [Panorama] [+] [−] [Fit] overlays    │  projection, Focal, │
+│ Images               │ [Panorama] [Fit]         overlays    │  projection, Focal, │
 │  Add Remove Clear ▲▼ │ View, Crop, Undo, Redo               │  Yaw, Pitch, Roll   │
 │  path box            │                                      │ 4 · Compose         │
 │  image list          │                                      │  Blend, Exposure,   │
@@ -179,10 +185,13 @@ on Linux, `~/Library/Application Support/panostitch` on macOS,
   files (**RAW via**, **half size**) and the matching parameters are under
   **Advanced ▸**.
 - **Middle:** the view (**Image + keypoints**, **Pair matches**, **Panorama**)
-  with zoom, **overlays**, **✂ Crop**, **✐ Source masks**, **◧ Fill empty
-  areas**, **⊕ Sky grid**, undo and redo.
-- **Right column:** step 3 (projection), step 4 (compose) and step 5 (stretch;
-  Night mode), then the format, the output size, the preview and saving.
+  with **overlays**, **✂ Crop**, **✐ Source masks**, undo (**↶**) and redo
+  (**↷**). **Show ▾** holds what is drawn over the picture (**▦ Grid**,
+  **⊕ Sky grid** and what it shows) and the zoom buttons.
+- **Right column:** step 3 (projection), step 4 (compose), step 5 (stretch;
+  Night mode) and the size of the file. Below them the **save box** is always
+  in view: the format, one sentence on what the file will hold with its size
+  in pixels, **◐ Preview** and **⬇ Save panorama…**.
 - **Red status line** (under the view): what the program is doing, results and
   error messages.
 
@@ -406,7 +415,7 @@ stars, by the angles between them. Those angles stay the same when the camera
 turns and when the sky turns, so frames shot minutes apart still match. Such
 pairs say *(stars)* in the Pair menu and the status line counts them. Only
 pairs with enough stars in their overlap, and a good share of them matching,
-are accepted.
+are accepted. A few dozen stars are enough, also through gaps in the clouds.
 
 **Night skies: plate solving.** Photos that are (nearly) all sky (95 % or
 more, as the program measures it) are found on a star catalogue that comes with
@@ -422,8 +431,8 @@ and circles those stars in blue. Photos with landscape are left to the other
 matching. It takes under a second per photo; **plate solve photos of the sky**
 switches it off.
 
-**Sky grid.** With photos found on the star catalogue, **⊕ Sky grid** above
-the view draws the sky's coordinates on the panorama, as Siril's celestial
+**Sky grid.** With photos found on the star catalogue, **Show ▾ → ⊕ Sky grid**
+above the view draws the sky's coordinates on the panorama, as Siril's celestial
 grid: lines of right ascension and declination with their numbers, and circles
 with the names of the brightest stars and of the Messier and other bright
 deep-sky objects (more of them as you zoom in; only where a photo shows the
@@ -462,8 +471,9 @@ each focal length on its own. The status line then says *The zoom changed
 between the shots (15–17 mm)*.
 
 **The turning sky.** The sky turns 15° an hour, so rows shot ten minutes apart
-see it 2.5° apart. With RAW files (they record when each photo was taken), the
-refinement measures that turning from the star pairs together with the pairs
+see it 2.5° apart. When the photos
+record their time (RAW files do, and JPEG, TIFF or PNG that kept their camera
+data), the refinement measures that turning from the star pairs together with the pairs
 on the ground, so the cameras are placed correctly. The status line says *the
 sky turned 14.9°/hour*: close to 15 means it worked. When rendering, the stars
 of every photo are shown as they were at one moment (the middle of the shoot),
@@ -493,14 +503,15 @@ same shift, and a mean error of 1–2 px.
 
 **Unlinked images:** an image with no accepted pair to the rest is marked
 `UNLINKED` in the list and **left out of the panorama**, so it cannot spoil it.
-Switch on **show unlinked images** (right column) to show such images in a row
+Switch on **show unlinked images** (above the picture, there only when there are such images) to show such images in a row
 below the panorama and place them by hand with **Ctrl+drag**.
 
 **Control points by hand.** When two images do not match on their own (a
 low-contrast sky, the grass under the tripod, a pair matched wrongly), place
 matching points yourself, as in PTGui: **✚ Control points…** in the Matching
 panel opens the two images of the shown pair side by side, each with its own
-zoom. Choose other images with **Left** / **Right**. Click a point in one image,
+zoom. Choose other images with **Left** / **Right**, or go
+through the pairs one by one with **◀ Pair** and **Pair ▶**. Click a point in one image,
 then the same point in the other; **snap to stars** puts a click on the centre
 of the nearest star. Two points are enough for the usual (homography) model;
 use 4–8 spread over the overlap. Once enough are placed, a line from each point
@@ -508,8 +519,23 @@ shows where the fit puts it (a long line: a wrong point; right-click removes
 it), and a yellow cross shows where the partner of a new point should be. Tick
 **the points are stars** for points on the sky between shots minutes apart.
 **✔ Use the points** makes the pair: it replaces any other result for these two
-images, is kept when you match again (Re-match pair replaces it), is never
+images, is kept when you match again (**Re-match pair** replaces it), is never
 rejected by the refinement and is saved in the project.
+
+You can also click several points in one image first and then the same points in
+the other, in the same order: those waiting for a partner are yellow and
+numbered. Points you have not used yet are kept when you close the editor or
+show another pair (until you close the program): open the same two images again
+and they are there.
+
+**Your points decide.** Where the points you placed disagree with the pairs
+found automatically, the photos follow your points; automatic pairs that are
+then far off are rejected by the refinement (with **refine** on). The status
+line says how well your points fit. If a photo lies in the wrong place and it
+stays there, or its neighbour moves instead, place points between that photo and
+**two** of its neighbours: one pair alone cannot tell which of its two photos is
+the wrong one. If your points do not fit although each marks the same thing in
+both photos, **Discard pair** on a wrong pair of these photos.
 
 ### 4.4 Step 3: Projection
 
@@ -519,7 +545,7 @@ See [Projections](#6-projections) for what each one looks like.
 |---|---|
 | **Projection menu** | 14 projections, see [Projections](#6-projections) |
 | **Focal (× auto)** | The focal length is estimated from the matches. This slider scales it. If the panorama looks squeezed or stretched sideways, try values between 0.8 and 1.2. |
-| **Yaw (°)** | Turns the whole panorama left or right: chooses which direction is in the centre. Useful for 360° panoramas (e.g. to put the Milky Way core in the middle instead of at the edge). |
+| **Yaw (°)** | Turns the whole panorama left or right: chooses which direction is in the centre. Useful for 360° panoramas (e.g. to put the Milky Way core in the middle instead of at the edge). The program sets it by itself when a panorama that does not go all the way around would have one of its ends cut off and shown at the other edge; a value you set stays. |
 | **Pitch (°)** | Tilts the whole panorama up or down. Use it to **straighten a curved horizon** (for example if the camera was pointed down). |
 | **Roll (°)** | Rotates the whole panorama. Use it to level a sloping horizon. |
 | *Fine control* | Yaw, pitch and roll each have a slider, a number box and **◀ ▶**. The pitch and roll sliders are fine near 0° (where corrections usually are) and coarse further out. Drag the number box slowly for 0.02° per pixel, or click it and type; a double-click sets 0°. **◀ ▶** step by 0.1° (with Shift by 1°). |
@@ -547,7 +573,10 @@ drawn as a green line (with **overlays** on), so you can see it come out
 straight; the status line says how much it was off. Undo (Ctrl+Z) brings the
 old angles back. The edge of the sky is the skyline, not always the true
 horizon: in a panorama narrower than 90° a slope of the land would look like a
-tilt, so a roll of more than 8° is not applied there.
+tilt, so a roll of more than 8° is not applied there. In a panorama wider than 200°
+the horizon is a circle around the camera: there it takes the circle that the
+edges between light and dark in most columns lie on, so pale grass or a path
+below the skyline does not mislead it.
 
 **Marking the horizon by hand.** Where the skyline is not the horizon (hills,
 a town, fog), **✎ Horizon by hand** lets you mark it: click 2 or more points
@@ -569,16 +598,16 @@ tunnel, fisheye, stereographic or the transverse projections.
 | **Preview size (px)** | *Advanced.* Size of the preview image (longest side). Larger is sharper but slower. Zooming in renders detail anyway (see [Navigating the view](#5-navigating-the-view)). |
 | **Exposure (EV)** | Brightens or darkens the whole panorama, from −3 to +8 EV (+1 EV = twice as bright). Dark astro panoramas often need +1.5 to +4. |
 | **Brightness (sel.)** | *Advanced → Fix one photo.* Brightness factor of the **selected** images. |
-| **show unlinked images** | *Advanced.* Also shows images that could not be linked, in a row below the panorama, for placing by hand. |
+| **show unlinked images** | Above the picture, only when some images are not linked. Shows them in a row below the panorama, for placing by hand; while shown, they are in the saved file too. |
 | **Auto exposure** | Sets **Exposure** from the current preview: typical brightness to middle grey, without clipping more than the brightest 0.5 % (stars, lamps). |
-| **Even out** | Makes the photos equally bright and of the same colour where they overlap: brightness and colour factors per photo, fitted over all matched pairs (burnt-out spots and moving clouds do not count). Phones change exposure and white balance from shot to shot, which shows as a patchy sky. **after matching** (ticked at first) does it by itself after every match, except for night-sky photos, where **◌ Vignetting** does it better. **↺ As shot** takes the factors away. |
+| **Even out** | Makes the photos equally bright and of the same colour where they overlap: brightness and colour factors per photo, measured all over the overlaps, the smooth sky too (burnt-out spots and moving clouds do not count). Phones change exposure and white balance from shot to shot, which shows as a patchy sky. **after matching** (ticked at first) does it by itself after every match, except for night-sky photos, where **◌ Vignetting** does it better. **↺ As shot** takes the factors away. |
 | **◌ Vignetting** | Measures the photos' darker corners (vignetting) where they overlap, together with each photo's brightness, and takes both out: no bands in a clear blue or night sky where the photos meet. One fall-off for all photos (one lens). Click again to switch it off; it is saved in the project. **Vignetting: corners darker (EV)** (Advanced) below sets the amount by hand, also without measuring (a plain fall-off then); **Vignetting ±** in *Correct selected image* changes one photo's share (−1 none, +1 twice). **Gradients per photo** (on by default) also measures each photo's own gradient, one side brighter than the other, and takes it out: for seams where the sky got brighter on one side while you shot the panorama (a town, the dawn, the moon), a flare, or a lens darker on one side. Only what makes the photos disagree is taken out; the sky's own gradient stays (for background extraction later). The status line says the largest gradient found. |
 | **Reset moves** | Undoes all manual moves. |
 | **Auto crop** | Cuts the panorama to the largest rectangle that is completely covered by images, so the black, ragged edges disappear. The preview then shows the cropped result, and **Save panorama…** saves it. The status line says how much of the panorama is kept. Straighten the horizon (Pitch, Roll) first; a bent panorama leaves only a thin rectangle. |
 | **Uncrop** | Removes the crop. The crop is also removed automatically when you change anything that moves the images (projection, focal, yaw, pitch, roll, moves, matching). |
 | **✂ Crop** (above the view) | Draw the part to keep on the panorama: drag a frame, drag its edges or corners to adjust it, drag inside it to move it, and click **✂ Crop: done** (Esc cancels). Only that part is rendered and saved, so a big panorama needs less memory and you don't need the Post-processing tab just to crop. **Uncrop** removes it; like Auto crop, it is removed when the geometry changes. |
-| **⬇ Save & post-process…** (above the view) | Saves the panorama and then opens it in the Post-processing tab. |
-| **◧ Fill empty areas** (above the view) | Fills the empty corners and edges with made-up sky and ground (auto-complete), see below. |
+| **⬇ Save & post-process…** (save box, bottom right) | Saves the panorama and then opens it in the Post-processing tab. |
+| **◧ Fill empty areas** (step 4) | Fills the empty corners and edges with made-up sky and ground (auto-complete), see below. |
 | **Nudge ← ↑ ↓ →** | *Advanced → Fix one photo.* Moves the current image by one preview pixel (see below). |
 | **Correct selected image** | *Advanced → Fix one photo.* Turn the selected image about its own centre and add to its lens distortion (k1, k2) by hand, see below. |
 
@@ -622,8 +651,8 @@ is soft, so the change is seamless. Masks belong to the image (they stay put
 when you change the projection or crop), are undoable and are saved in the
 project.
 
-**Filling the empty areas (auto-complete).** **◧ Fill empty areas** above
-the view fills the parts of the rectangle no photo covers (the empty corners
+**Filling the empty areas (auto-complete).** **◧ Fill empty areas** in
+step 4 fills the parts of the rectangle no photo covers (the empty corners
 and edges; inside the crop frame, if there is one) with made-up content that
 continues what is around them, as Microsoft ICE does: the sky goes on with its
 brightness and colour, with stars and grain copied from the photos, the ground
@@ -676,7 +705,7 @@ stacking result and the Post-processing tab have the same menu.
 
 ### 4.7 Undo, redo and projects
 
-**Undo / redo:** **Undo** and **Redo** in the toolbar, or **Ctrl+Z** and
+**Undo / redo:** **↶** and **↷** above the view, or **Ctrl+Z** and
 **Ctrl+Y** (also **Ctrl+Shift+Z**). The status line says what was undone, e.g.
 *"Undone: Pitch (°) 0 → 10"*.
 
@@ -709,8 +738,10 @@ files. If you move the photos together with the project file (e.g. the whole
 folder), they are still found through the relative path. Missing files are
 reported and left out.
 
-The file is readable text (TOML format). Its size is mostly the stored match
-points: about 50 kB per image.
+The settings in the file are readable text (TOML format); the match points are
+packed, which takes about 15 kB per image. Projects saved before v0.6 open as
+before and get smaller when you save them again. v0.5 can open a project
+saved by v0.6, but it matches the photos again.
 
 ---
 
@@ -719,13 +750,13 @@ points: about 50 kB per image.
 | Action | Mouse | Keyboard | Button |
 |---|---|---|---|
 | Pan | drag with **left** button | arrow keys (Image and Pair views) | |
-| Zoom in | scroll up | `+` | **+** |
-| Zoom out | scroll down | `-` | **−** |
+| Zoom in | scroll up | `+` | **Show ▾ +** |
+| Zoom out | scroll down | `-` | **Show ▾ −** |
 | Reset zoom | | `F`, `0` or `Home` | **Fit** |
 | Select image (Panorama view) | click inside its outline | | |
 | Show / hide outlines, numbers, links | | | **overlays** switch |
 | Move image (Panorama view) | **Ctrl + drag** | arrow keys (`Shift` = 10 steps) | **← ↑ ↓ →** |
-| Undo | | `Ctrl+Z` | **Undo** |
+| Undo | | `Ctrl+Z` | **↶** |
 | Redo | | `Ctrl+Y` or `Ctrl+Shift+Z` | **Redo** |
 
 The **Image + keypoints**, **Pair matches** and **Panorama** buttons switch
@@ -736,7 +767,7 @@ between the three views.
 | Keys | Panorama stitcher | Star stacking |
 |---|---|---|
 | `Ctrl+Enter` | **Run all steps** | **Start** |
-| `P` / `Ctrl+P` | `P`: **Preview panorama** | `Ctrl+P`: **Quick preview** |
+| `P` / `Ctrl+P` | `P`: **Preview** | `Ctrl+P`: **Quick preview** |
 | `Ctrl+S` | save the project (to the open project file at once; the first time, asks for a name) | same |
 | `Ctrl+Shift+S` | **Save panorama…** | |
 | `Ctrl+O` | **Open project…** | same |
@@ -816,19 +847,20 @@ a chart shows the measures, and a log lists each step with what it did and how
 long it took.
 
 ```
-┌──────────────────────┬──────────────────────────────────────┬─────────────────────┐
-│ input list           │ [Base image] [Result] [Frame report] │ Post-processing     │
-│  Star images, Base,  │ [Fit] [Open project…] [Save project…]│  Background extr.   │
-│  calibration, Fore-  │                                      │  Color calibration  │
-│  ground, Output      │                                      │                     │
-│ Add Remove Clear     │   base image (draw the sky here),    │  Colour noise       │
-│ Use as base          │   result, or frame report            │  Light pollution    │
-│ settings list        │                                      │  Brightness, Tone   │
-│ options of the       │                                      │  Color space        │
-│ highlighted entry    │                                      │  [Save result…]     │
-│                      │                                      │  [Use in Stitcher]  │
-│ [Quick prev.] [Start]│  status line                         │                     │
-└──────────────────────┴──────────────────────────────────────┴─────────────────────┘
+┌──────────────────────┬───────────────────────────────────┬─────────────────────────┐
+│ Photos               │ [Base frame] [Result]             │ After stacking          │
+│  Light frames        │ [Frame report]                    │  Background, Colour     │
+│  Base frame          │                                   │  Colour noise           │
+│  ▸ Darks, flats …    │   base frame (draw the sky here), │  Light pollution        │
+│  Add Remove Clear    │   the result as it will be saved, │  Brightness, Tone …     │
+│  options of the group│   or the frame report             │                         │
+│                      │                                   │ ── always in view ───   │
+│ What to make         │                                   │ Save as  name  type     │
+│  Preset              │                                   │ [Folder…]               │
+│  Composition         │                                   │ what the file will hold │
+│  Sky region          │                                   │ [Quick preview] [Start] │
+│  ▸ Advanced          │ status line                       │ [Save result…]          │
+└──────────────────────┴───────────────────────────────────┴─────────────────────────┘
 ```
 
 **Click an entry** in the input list or the settings list: its options and an
@@ -855,16 +887,19 @@ it.
    mask with the brush. Stars are searched for only in the sky.
 3. Click **Quick preview**: a small, fast result from up to 10 frames, to check
    the settings. Nothing is saved.
-4. Check the **Save as** row under the input list: type a file name or pick
-   one of the suggested names in the dropdown next to it, choose the file
-   type in the second dropdown, and the folder with **Folder…** (default:
-   `stacked.tif` next to the first star image). If the file already exists, the
-   row says so; **next free name** adds a number. Below it, an estimate shows
-   how much space the frames need while stacking (from their number and
-   size) and whether they are kept in memory or on disk; it turns orange (⚠)
-   when there is not enough. Then click **Start**.
+4. Look at the box at the bottom right, which is always in view: under **Save
+   as** type a file name (or a whole path), or pick one of the suggested names
+   in the dropdown next to it, choose the file type in the second dropdown, and
+   the folder with **Folder…** (default: `stacked.tif` next to the first star
+   image). When that file already exists, the new one is called `stacked_2.tif`,
+   and the box says so (**replace it** writes over the old one). A name you
+   type or pick yourself is kept, with a warning if it exists; **next free
+   name** adds a number. It is the same in every tab. One sentence says what the file will hold. An orange line (⚠)
+   appears when there is not enough space for the frames; how much they need
+   is shown when the mouse rests on **▶ Start**. Then click **▶ Start**.
 5. Adjust the post-processing on the right; the result updates at once. Click
-   **Save result…** to save it again with the new settings.
+   **Save result…** to save it again with the new settings. When the result is no longer what the file holds,
+   *changed since it was saved* appears next to that button.
 
 ### 8.2 Input files
 
@@ -919,6 +954,11 @@ is not enough room for it, the run stops with a message before it starts:
 switch on **Half size** (a quarter of the space) or save the output on a disk
 with more free space. Masters (dark, bias, flat) are not saved either.
 
+**Darks, flats, bias and the foreground image** are folded under **Darks, flats,
+foreground**, with the number of files in the title; the group opens by itself
+when such files are added. **Normalisation** and **Remove each frame's
+gradient** are folded under **Even out the frames**, below the light frames.
+
 ### 8.3 Settings
 
 **Composition** and **Sky region** are always shown; the other settings are under **Advanced ▸**.
@@ -938,7 +978,10 @@ with more free space. Masters (dark, bias, flat) are not saved either.
 
 ### 8.4 The views
 
-**View** above the base frame shows a single frame stretched: linear files (FITS, XISF) start auto-stretched, so you can judge focus, clouds, tracking and framing before stacking; Log, Asinh and the other modes are there too. View only: nothing changes in the stack. Above the **Result**, **View** starts at **As saved**: the stack as the file will hold it (a linear file shown brightened), and a line under it says what the file will hold.
+The picture is always shown **as the file will hold it**, and a line under the
+buttons says so. Linear data (a FITS or XISF frame, or a result saved as
+**Linear**) would look black, so it is brightened: the tick **Brighten on the
+screen only** turns that off and on. It never changes the file.
 
 - **Base image**: the frame the others are aligned to; the sky region is drawn
   here. Choose a file in a group's dropdown to see it.
@@ -956,13 +999,15 @@ with more free space. Masters (dark, bias, flat) are not saved either.
 
 ### 8.5 Post-processing
 
-The right panel is titled **After stacking**: its steps are numbered in the
-order they run. **Process the stack** applies them; **Save the plain stacks
+The right panel is titled **After stacking**: its steps run in the order
+shown. **Process the stack** applies them; **Save the plain stacks
 only** saves just the calibrated, stacked data, linear, for Siril or
 PixInsight (with filters, each filter's stack on its own).
 
 Applied to the stacked result at once; **Start** saves with these settings,
 **Save result…** saves again.
+
+After a full run, **✎ Use in Post-processing** and **⇄ Use in the Stitcher** appear at the top of the right panel.
 
 | Setting | What it does |
 |---|---|
@@ -1109,6 +1154,7 @@ The steps always run in this order, top to bottom on the left:
 | **Light** | **Exposure** (EV), **Contrast**, **Highlights** (around 75 %), **Midtones** (50 %), **Shadows** (25 %), **Whites** and **Blacks** (the end points), as in photo editors. **Texture** brings out fine structure (rock, grass, the Milky Way's grain) or smooths it; **Clarity** sets the contrast of larger shapes in the midtones (dust lanes, clouds); **Dehaze** takes out haze and the glow of light pollution, or adds haze when lowered. Strong Dehaze darkens a thin haze a lot, so check the sky's colour after. **Texture**, **Clarity** and **Dehaze** are folded under *Texture, clarity, dehaze* (• when in use). |
 | **Curves** | One curve for all colours (**RGB**) and one each for **Red**, **Green**, **Blue**. Click to add a point, drag to move it, right-click to remove it. The histogram behind the curve is of what goes into it. A • marks the curves you changed. |
 | **Colour** | **Saturation** (0 = black and white) and **Vibrance** (dull colours more than strong ones). |
+| **Colour mixer** (in Colour) | **Hue**, **Saturation** and **Brightness** of eight colours, each on its own: red, orange, yellow, green, aqua, blue, purple, magenta; **All** shows the three under each other. The rail of each slider shows what it makes of its colour. Neighbouring colours blend into each other, so no edges appear in a sky. **◎ Pick in the picture**, then drag up or down on a colour in the picture: the sliders of the colours found there move. Nearly grey areas are left alone, as the colour of a dark sky is mostly noise. With **Saturation** at 0 the brightness sliders set how light each colour comes out in black and white. Blue darker and more saturated deepens a day sky; orange less saturated calms the glow of street lights. |
 | **Detail** | **Noise reduction** (smooths flat areas, keeps edges and stars), **Colour noise**, **Star reduction** (smaller stars), **Sharpen** (0–5) and its radius (0.5–10 px). Radii are in pixels of the full image, so the preview matches the saved result. |
 | **Sky and foreground** | Looks of their own for the sky and the foreground, on top of everything above, through a mask (see below). **Mask 3**, **4** and **5** add looks of their own where you paint them. **✚ Mask** adds them one at a time (one in use is always shown). |
 
@@ -1140,11 +1186,17 @@ Linear. In Night mode, when the file will hold linear data (**Linear (for proces
 **◐ Compare** (hold it, or hold B) shows the starting point: turned, cropped
 and stretched, nothing else.
 
-**Save** (right): **Size** (full, or a longest side such as 2048 px for
-forums), file name and type, **JPEG quality**. The line below says how much
-memory saving needs. FITS / XISF get the finished (stretched) image as 32-bit
-float. **Keep settings for the next image** (left) gives several images the
-same look, e.g. the panels of a panorama.
+**Save** (bottom right, always in view): the file's name (a whole path can be
+typed too), type and **Folder…**, one sentence on what the file will hold with
+its size in pixels, **⬇ Save** and **Save as…**. When the picture has changed
+since, *changed since it was saved* appears there. **Size of the file**, above
+it: **Size** (full, or a longest side such as 2048 px for forums), **JPEG
+quality** and the camera data. The memory saving needs is shown when the mouse
+rests on **⬇ Save**; an orange line says when there is not enough. FITS / XISF
+get the finished (stretched) image as 32-bit float.
+
+**Keep settings for the next image** (left) gives several images the same look,
+e.g. the panels of a panorama.
 
 | Key | Action |
 |---|---|
@@ -1178,7 +1230,7 @@ stays in place when you turn or crop. The saved file gets the same looks; a
 
 **Masks 3, 4 and 5** (in the same section, next to Sky and Foreground) are empty at first and cover nothing until you paint them. **✚ Mask** adds them one at a time (one in use is always shown). Each has a look of its own, applied on top of the whole-frame, sky and foreground looks, only where it is painted: e.g. to fix a bad gradient at the horizon or brighten one tree. Choose the mask under **Adjust:**, paint it with the same brush (left button = where its look applies, right button = erase) and set its look; **Fill** covers the whole image, **Clear** empties it. **Show mask** tints mask 3 magenta, mask 4 green and mask 5 red. In fisheye mode no mask applies outside the circle.
 
-**↶ Undo** and **↷ Redo** (Ctrl+Z, Ctrl+Y or Ctrl+Shift+Z) step back and
+**↶** (undo) and **↷** (redo) (Ctrl+Z, Ctrl+Y or Ctrl+Shift+Z) step back and
 forward through the changes; a slider drag or a brush stroke counts as one
 step, and the button's tooltip says what it undoes.
 
@@ -1271,7 +1323,7 @@ does.
 
 **Look:** the same light and colour sliders as in Post-processing (exposure,
 contrast, highlights, midtones, shadows, whites, blacks, temperature, tint,
-saturation, vibrance), set separately for the **Whole frame**, the **Sky**
+saturation, vibrance, colour mixer), set separately for the **Whole frame**, the **Sky**
 and the **Foreground**. Sky and foreground come on top of the whole-frame
 look, only inside their part of the mask; • marks the parts you changed. The
 selected frame shows the look (**Show the look**; off shows the frame as it
@@ -1476,7 +1528,7 @@ JPEG or PNG. For JPEG and PNG the choice is not shown: they are always saved as 
 right for further processing, but almost black in ordinary viewers. So that the
 screen does not mislead:
 
-- **View: As saved** (the default in Panorama and Star stacking) shows what the file
+- **View: As saved** (the default in Panorama; Star stacking always shows it) shows what the file
   will hold. A linear file is shown brightened for the screen only; the file
   stays linear.
 - A line under the picture says what the file will hold: the stretched picture
@@ -1525,7 +1577,7 @@ not give the place away. Both choices are remembered.
 | **Keypoints mostly on grass, sky or noise** | Raise **Denoise** to 2–3. |
 | **Images marked UNLINKED** | Look at them: do they really overlap another image? Photos taken by hand (a phone): choose the **handheld / phone / indoors** preset and **Match** again. Raise **Ratio test** (0.85–0.9) and **Max distance** (0.4), lower **Min. inliers**, raise **Denoise**, then **Match** again. If it still fails, switch on **show unlinked images** and place them with **Ctrl+drag**. |
 | **A hole at the zenith, or sky-only frames UNLINKED** | Use the RAW files (their focal length and capture time are needed), keep **all pairs**, and **Match** again: sky-only frames are then matched by their stars. Each sky frame needs a few dozen stars and a good overlap with its neighbours. |
-| **Rows looking down (or the nadir) UNLINKED** | Ground shot from close by shifts with the smallest movement of the camera (parallax), and grass at night is mostly noise. Shoot the ground rows from a panoramic head that turns around the lens, or patch the nadir later. |
+| **Rows looking down (or the nadir) UNLINKED** | Ground shot from close by shifts with the smallest movement of the camera (parallax), and grass at night is dark and mostly noise. Photos left out are tried once more by themselves, with the weak details of the dark parts. If some still stay out: shoot the ground rows from a panoramic head that turns around the lens, or patch the nadir later. |
 | **Clouds, water, or other moving things** | They change between shots, so they cannot be matched reliably (frames showing only clouds usually stay unlinked). Shoot such parts quickly one after another, or place them by hand. |
 | **A wrong pair is used** (lines in all directions, images in the wrong place) | Select it in the **Pair** menu and click **Discard pair**. With **refine** on, most such pairs are rejected automatically. |
 | **Ghosting (doubled objects)** | Keep **refine** on and use **Blend → smart** (default). Remaining problems come from things that changed between shots (e.g. a torch switched on in only one photo), or from **parallax**: close objects shift against the background when the camera is not rotated around its lens (the "nodal point"). |
@@ -1609,7 +1661,7 @@ LIGHTS…`).
 panocli combine m16_Ha.fits m16_OIII.fits m16_SII.fits --palette SHO --green 0.6 -o m16.fits
 panocli combine red.fits=R green.fits=G blue.fits=B --stretch auto -o rgb.tif
 panocli finish pano.tif --preset "My night look" --long-edge 2048 -o forum.jpg
-panocli finish stack.fits --stretch auto --bgx --colorcal --saturation 1.2 -o out.tif
+panocli finish stack.fits --stretch auto --bgx --colorcal --saturation 1.2 --mix blue=0,20,-30 -o out.tif
 panocli timelapse frames/ --fps 25 --resolution 4k --deflicker strong --zoom 10 -o night.mp4
 ```
 
@@ -1618,7 +1670,7 @@ A stack's filter comes from its FILTER keyword or name, or is given after `=`.
 reads a preset file. The timelapse's format follows the output name (`.mp4`,
 `.webm`, `.gif`, else numbered images); MP4 and WebM need ffmpeg.
 
-More `finish` options: `--texture`, `--clarity` and `--dehaze` (−1 … 1), `--temperature` (−100 … 100, or kelvin such as `3200K`) and `--tint` (−100 … 100), `--sharpen` (0 … 5) with `--sharpen-radius`, `--bg-rbf` (the RBF model for `--bgx`), and `--fisheye` for fisheye mode: without a value the image circle is found in the image, or give it as `CX,CY,R` (fractions of the width); `--fisheye-black` makes the outside black. For stacking, `--bg-fisheye` measures the background inside the image circle only.
+More `finish` options: `--texture`, `--clarity` and `--dehaze` (−1 … 1), `--temperature` (−100 … 100, or kelvin such as `3200K`) and `--tint` (−100 … 100), `--mix COLOUR=HUE,SATURATION,BRIGHTNESS` (the colour mixer, −100 … 100 each; `red`, `orange`, `yellow`, `green`, `aqua`, `blue`, `purple` or `magenta`; repeat it for more colours), `--sharpen` (0 … 5) with `--sharpen-radius`, `--bg-rbf` (the RBF model for `--bgx`), and `--fisheye` for fisheye mode: without a value the image circle is found in the image, or give it as `CX,CY,R` (fractions of the width); `--fisheye-black` makes the outside black. For stacking, `--bg-fisheye` measures the background inside the image circle only.
 
 **Camera move and cut ends of a timelapse:** `--zoom` and `--pan` are in percent, as in the tab (`--zoom 10`; a value up to 0.5 is read as a fraction, so `0.1` is 10 % too). `--skip-first N` and `--skip-last N` leave out the first and last N frames.
 

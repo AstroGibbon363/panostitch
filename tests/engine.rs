@@ -709,6 +709,30 @@ fn sky_alignment_moves_only_the_stars() {
     assert_eq!(same.px, plain.px);
 }
 
+/// Issue #12: the sky's turning needs the capture times. They were read from RAW
+/// files only, so a panorama of JPEGs showed Orion twice, 2.5° apart.
+#[test]
+fn capture_time_of_jpeg_tiff_and_png() {
+    let d = tempfile::tempdir().unwrap();
+    let img = Img::filled(64, 96, [0.2; 3]);
+    for ext in ["jpg", "tif", "png"] {
+        let save = |name: &str, date: Option<&str>, sub: Option<&str>| {
+            let p = d.path().join(format!("{name}.{ext}")).to_string_lossy().to_string();
+            let mut x = io::Exif::default();
+            x.ifd0.push(io::meta::Entry::ascii(0x0110, "Camera"));
+            x.exif.extend(date.map(|t| io::meta::Entry::ascii(0x9003, t)));
+            x.exif.extend(sub.map(|t| io::meta::Entry::ascii(0x9291, t)));
+            io::save_image_with(&p, &img, 95, &io::Meta::new(io::Profile::Srgb, Some(x))).unwrap();
+            io::shot_info(&p)
+        };
+        let a = save("a", Some("2025:12:14 22:12:38"), None).time.unwrap_or_else(|| panic!("{ext}: no capture time"));
+        let b = save("b", Some("2025:12:14 22:22:22"), Some("50")).time.unwrap();
+        assert!((b - a - 584.5).abs() < 1e-6, "{ext}: {} s apart", b - a);
+        assert_eq!(save("none", None, None).time, None, "{ext}");
+        assert_eq!(save("unset", Some("0000:00:00 00:00:00"), None).time, None, "{ext}");
+    }
+}
+
 /// The glow around a bright star moves with the star when the sky is turned: it
 /// is not part of the background, which stays with the ground.
 #[test]

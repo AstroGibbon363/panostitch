@@ -504,7 +504,11 @@ fn stack_one(cfg: &StackConfig, preview: bool, progress: Progress, loader: Optio
     let base_fwhm = infos[base_i].fwhm;
     if mode == Mode::AlignOnly {
         if !preview {
-            let outdir = dir.join("aligned");
+            let used = |p: &Path| std::fs::read_dir(p).is_ok_and(|mut d| d.next().is_some());
+            let mut outdir = dir.join("aligned");
+            if cfg.new_folder && used(&outdir) {
+                outdir = (2..10_000).map(|k| dir.join(format!("aligned_{k}"))).find(|p| !used(p)).unwrap_or(outdir);
+            }
             std::fs::create_dir_all(&outdir).map_err(|e| e.to_string())?;
             let ext = if is_astro(&cfg.output) { format!(".{}", crate::io::ext_of(&cfg.output)) } else { ".tif".to_string() };
             // 32-bit float for FITS / XISF, 16-bit TIFF otherwise (3 colours).

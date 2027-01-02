@@ -173,6 +173,13 @@ pub fn load_plain_oriented(path: &str, orient: bool) -> Result<Img, String> {
     Ok(from_dynamic(dyn_img))
 }
 
+/// The orientation a JPEG, PNG or TIFF is tagged with (only its header is read).
+pub(crate) fn plain_orientation(path: &str) -> Option<image::metadata::Orientation> {
+    use image::ImageDecoder;
+    let reader = image::ImageReader::open(path).ok()?.with_guessed_format().ok()?;
+    reader.into_decoder().ok()?.orientation().ok()
+}
+
 pub fn from_dynamic(dyn_img: image::DynamicImage) -> Img {
     let (w, h) = (dyn_img.width() as usize, dyn_img.height() as usize);
     let f = dyn_img.into_rgb32f();

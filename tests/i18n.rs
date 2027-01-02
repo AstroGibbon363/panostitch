@@ -9,6 +9,9 @@ use panostitch::gui::App;
 use std::collections::{HashMap, HashSet};
 use std::time::Instant;
 
+/// The language is global: one test at a time changes it.
+static LANG: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
 /// The text of the string literal starting at `s` (after the opening quote), unescaped.
 fn literal(s: &str) -> Option<String> {
     let mut out = String::new();
@@ -149,6 +152,30 @@ fn every_text_is_translated() {
     assert_eq!(i18n::fill("{} of {}", &[&3, &"x"]), "3 of x");
 }
 
+/// A message that names a control in quotes (“show unlinked images”) names it
+/// as the window does, in every language (issue #9).
+#[test]
+fn messages_name_controls_as_the_window_does() {
+    // The name without symbols before it, and dots or a menu arrow after it.
+    let bare = |s: &str| s.trim_start_matches(|c: char| !c.is_alphanumeric() && c != '(').trim_end_matches([' ', '.', '…', '▾', ':']).to_lowercase();
+    let mut wrong = Vec::new();
+    let mut checked = 0;
+    for l in Lang::ALL.into_iter().filter(|l| *l != Lang::En) {
+        let table = i18n::table_of(l);
+        for (en, text) in &table {
+            for name in en.split('“').skip(1).filter_map(|s| s.split('”').next()) {
+                let labels: Vec<&str> = table.iter().filter(|(e, _)| bare(e) == bare(name) && !bare(e).is_empty()).map(|(_, t)| *t).collect();
+                checked += !labels.is_empty() as usize;
+                if !labels.is_empty() && !labels.iter().any(|t| text.to_lowercase().contains(&bare(t))) {
+                    wrong.push(format!("{l:?}: “{name}” is {labels:?} in the window, but the message says {text:?}"));
+                }
+            }
+        }
+    }
+    assert!(checked > 20, "only {checked} names found in the messages");
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
 #[test]
 fn manual_links_lead_somewhere() {
     let numbers = |l: Lang| -> Vec<String> { sections(help::manual_text(l)).iter().filter(|s| s.level == 2).filter_map(|s| s.title.split_once(". ").map(|x| x.0.to_string())).collect() };
@@ -171,6 +198,7 @@ fn manual_links_lead_somewhere() {
 
 #[test]
 fn help_window_and_languages() {
+    let _one = LANG.lock().unwrap_or_else(|e| e.into_inner());
     let dir = tempfile::tempdir().unwrap();
     std::env::set_var("PANOSTITCH_CONFIG", dir.path());
     std::env::set_var("PANOSTITCH_LANG", "en");
@@ -212,8 +240,81 @@ fn help_window_and_languages() {
     assert_eq!(tm("something new"), "something new");
     // A value that is a name in the table (the kind of distortion correction).
     assert_eq!(tm("Correcting distortion (Lens)…"), format!("Oprava zkreslení ({})…", i18n::tr("Lens")));
+    // A file's name before the message; the system's own words inside one.
+    assert_eq!(tm("m31.fits: the FITS file is damaged or incomplete (no BITPIX)"), "m31.fits: soubor FITS je poškozený nebo neúplný (no BITPIX)");
+    assert_eq!(tm("Cannot save a.tif: No space left on device (os error 28)"), "Nelze uložit a.tif: na disku není místo (chyba systému 28)");
+    for c in [panostitch::timelapse::NO_FFMPEG, panostitch::gui::dialogs::NO_DIALOG] {
+        assert_ne!(tm(c), c);
+    }
+    // Why two photos were not linked (issue #15).
+    for m in [
+        "only 7 inliers (need 20)",
+        "12 inliers of 90 matches in the overlap is too few to be a real overlap",
+        "the transform folds or strongly distorts the image",
+        "Only 3 matches; need ≥ 4. Images may not overlap enough.",
+        "RANSAC found only 3 inliers; images may not overlap.",
+        "RANSAC refit lost its inliers",
+        "only 9 of 80 stars in the overlap match",
+    ] {
+        assert_ne!(tm(m), m, "not translated");
+        for n in m.split(|c: char| !c.is_ascii_digit()).filter(|n| !n.is_empty()) {
+            assert!(tm(m).contains(n), "{m:?} lost {n}: {:?}", tm(m));
+        }
+    }
     i18n::set_lang(Lang::En);
     assert_eq!(tm("alignment failed: too few stars"), "alignment failed: too few stars");
+}
+
+/// What the engines report (errors and progress) is shown in the window's
+/// language too (#15): each such text in their code has a template.
+#[test]
+fn engine_messages_are_translated() {
+    let _one = LANG.lock().unwrap_or_else(|e| e.into_inner());
+    // Programming errors and details a user can do nothing with.
+    const INTERNAL: [&str; 21] = [
+        "internal error", "bad buffer", "bad frame", "ffmpeg is not running", "DLT needs", "SVD failed", "no points", "no output", "bad compression", "damaged data",
+        "the header is cut short", "the data is cut short", "image size", "BITPIX", "failed to start", "built-in decoder", "unsupported file", "Temporary file", "GIF", "produced no output", "7 failed7",
+    ];
+    let mut files: Vec<std::path::PathBuf> = ["src/timelapse.rs", "src/finish.rs", "src/sys.rs"].iter().map(Into::into).collect();
+    for d in ["src/io", "src/stitcher", "src/stacker", "src/timelapse"] {
+        files.extend(std::fs::read_dir(d).unwrap().map(|e| e.unwrap().path()).filter(|p| p.extension().is_some_and(|e| e == "rs")));
+    }
+    i18n::set_lang(Lang::Cs);
+    let (mut missing, mut seen) = (Vec::new(), 0);
+    for f in files {
+        let src = std::fs::read_to_string(&f).unwrap();
+        let src = src.split("#[cfg(test)]").next().unwrap();
+        for pat in ["Err(\"", "Err(format!(\"", "ok_or(\"", "ok_or_else(|| format!(\"", "map_err(|e| format!(\"", "map_err(|_| format!(\"", "fail(format!(\"", "progress(&format!(\"", "progress(\""] {
+            for (at, _) in src.match_indices(pat) {
+                let text = literal(&src[at + pat.len()..]).unwrap();
+                // Values: a number for each {…}.
+                let (mut msg, mut depth) = (String::new(), 0);
+                for c in text.chars() {
+                    match c {
+                        '{' => depth += 1,
+                        '}' => {
+                            depth -= 1;
+                            msg.push('7');
+                        }
+                        c if depth == 0 => msg.push(c),
+                        _ => {}
+                    }
+                }
+                if msg.chars().filter(|c| c.is_alphabetic()).count() < 3 || INTERNAL.iter().any(|i| msg.contains(i))
+                    // Put together from parts that have templates; only for other programs using the library.
+                    || text.contains("{what}") || text == "Need at least two images." {
+                    continue;
+                }
+                seen += 1;
+                if panostitch::gui::engine_text::tr_msg(&msg) == msg {
+                    missing.push(format!("{}: {text}", f.display()));
+                }
+            }
+        }
+    }
+    i18n::set_lang(Lang::En);
+    assert!(seen > 60, "only {seen} messages found: does the test still read the code?");
+    assert!(missing.is_empty(), "no template in engine_text.rs for:\n{}", missing.join("\n"));
 }
 
 /// `cargo test --test i18n -- --ignored dump`: the texts still missing from the table, one per line.

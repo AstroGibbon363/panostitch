@@ -123,6 +123,15 @@ fn pano_from_the_command_line() {
     assert_eq!(w2, w);
     assert_eq!(std::fs::read_dir(cfg.path()).unwrap().count(), 0, "settings written by the command line");
 
+    // Any size, not only steps of 5 % from 10 % up.
+    for (pct, want) in [("33", 429), ("6", 78)] {
+        let o = pj(d, &format!("size{pct}.png"));
+        let (ok, t) = panocli(&["pano", &pj(d, "shots"), "--projection", "rectilinear", "--size", pct, "--quiet", "-o", &o], cfg.path());
+        assert!(ok, "{t}");
+        let (w, _) = size_of(&o);
+        assert!((w as f64 / want as f64 - 1.0).abs() < 0.03, "--size {pct}: {w} px wide, not about {want}");
+    }
+
     // The other options: a preset, blending, vignetting by hand, angles, fill, horizon.
     let out3 = pj(d, "options.png");
     let (ok, t) = panocli(&["pano", &pj(d, "shots"), "--preset", "day", "--blend", "feather", "--no-gradients", "--corners", "0.5", "--yaw", "5", "--roll", "1", "--auto-horizon", "--fill", "--size", "40", "-o", &out3], cfg.path());
@@ -226,6 +235,15 @@ fn stack_combine_finish_from_the_command_line() {
     assert!(ok, "{t}");
     let i = panostitch::io::load_plain(&warm).unwrap();
     assert_eq!(i.at(1, 1), [0.0; 3], "not black outside the circle");
+    // The colour mixer: twice for two colours; wrong values say what is expected.
+    let mixed = d.join("mixed.png").to_string_lossy().to_string();
+    let (ok, t) = panocli(&["finish", &fin, "--mix", "blue=0,-100,-50", "--mix", "Red=20,-100,0", "-o", &mixed], cfg.path());
+    assert!(ok, "{t}");
+    assert!(panostitch::io::load_plain(&mixed).unwrap().px != panostitch::io::load_plain(&fin).unwrap().px, "--mix changed nothing");
+    for (v, say) in [("teal=0,0,0", "no colour teal"), ("blue=1,2", "expected COLOUR="), ("blue", "expected COLOUR=")] {
+        let (ok, t) = panocli(&["finish", &fin, "--mix", v, "-o", &mixed], cfg.path());
+        assert!(!ok && t.contains(say), "{v}: {t}");
+    }
     let (ok, t) = panocli(&["finish", &fin, "--temperature", "warm"], cfg.path());
     assert!(!ok && t.contains("--temperature"), "{t}");
     // --fisheye without a circle looks for one: an ordinary picture has none.
@@ -418,4 +436,36 @@ fn options_win_and_failures_are_reported() {
     let off = |p: &str| std::fs::read_to_string(p).unwrap().lines().any(|l| l.replace(' ', "") == "gradients_per_photo=false");
     assert!(off(&p1), "the first project has gradients per photo on");
     assert!(off(&p2), "panocli turned the project's gradients per photo back on");
+}
+
+/// Portrait JPEG frames, stored sideways with an orientation tag as cameras do,
+/// are stacked upright like RAW ones; --ignore-orientation keeps them as stored.
+#[test]
+fn portrait_jpeg_frames_are_stacked_upright() {
+    let cfg = tempfile::tempdir().unwrap();
+    let dir = tempfile::tempdir().unwrap();
+    let d = dir.path();
+    std::fs::create_dir(d.join("lights")).unwrap();
+    for (k, img) in star_frames(4).into_iter().enumerate() {
+        let p = pj(d, &format!("lights/l{k}.jpg"));
+        panostitch::io::save_image(&p, &img, 98).unwrap();
+        // APP1 Exif segment, big-endian TIFF with one entry: Orientation (0x0112) = 6.
+        let mut bytes = std::fs::read(&p).unwrap();
+        let mut seg = b"Exif\x00\x00MM\x00\x2a\x00\x00\x00\x08".to_vec();
+        seg.extend([0, 1, 0x01, 0x12, 0, 3, 0, 0, 0, 1, 0, 6, 0, 0, 0, 0, 0, 0]);
+        let len = (seg.len() + 2) as u16;
+        let mut app1 = vec![0xFF, 0xE1, (len >> 8) as u8, len as u8];
+        app1.extend(seg);
+        bytes.splice(2..2, app1);
+        std::fs::write(&p, &bytes).unwrap();
+    }
+    let lights = pj(d, "lights");
+    for (more, want) in [(None, (300, 420)), (Some("--ignore-orientation"), (420, 300))] {
+        let out = pj(d, &format!("out{}.png", more.is_some()));
+        let mut a = vec!["stack", lights.as_str(), "--mode", "accumulation", "--all-sky", "-o", out.as_str()];
+        a.extend(more);
+        let (ok, t) = panocli(&a, cfg.path());
+        assert!(ok, "{t}");
+        assert_eq!(size_of(&out), want, "{more:?}\n{t}");
+    }
 }

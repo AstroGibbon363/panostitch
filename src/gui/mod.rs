@@ -13,8 +13,12 @@ mod i18n_pl;
 mod i18n_table;
 pub mod logo;
 pub mod mask;
+mod matchpack;
+pub mod mixer;
 pub mod notes;
 pub mod playback;
+pub mod savebox;
+pub mod sections;
 pub mod stack;
 pub mod stitch;
 pub mod timelapse;
@@ -164,7 +168,9 @@ pub fn view_stretch_ui(ui: &mut egui::Ui, id: &str, v: &mut crate::finish::ViewS
         }
     }).response.on_hover_text(tr("How the picture is shown on the screen, as Siril's display modes. Only the screen changes, never the file. Low and High set the range of values shown."));
     let as_processed = processed.as_deref().copied().unwrap_or(false);
-    if !as_processed && v.has_range() {
+    // Shown as it is saved there is no range to set (unless one was set before).
+    let as_is = !offers_processed && v.plain();
+    if !as_processed && !as_is && v.has_range() {
         ui.spacing_mut().slider_width = 90.0;
         let tip = tr("Low: values below it are shown black. High: values above it are shown white. For faint linear data try High around 0.01–0.1.");
         // slider + its value (up to "0.00001") + its name
@@ -216,32 +222,6 @@ pub fn save_kind_tip(linear: bool) -> &'static str {
     } else {
         tr("Stretched: the image as shown, brightened and ready to view and share. Further processing works less well on it.")
     }
-}
-
-/// The choice between saving the linear data and the stretched image, with
-/// its explanation. Returns the new choice when it was changed.
-pub fn save_kind_ui(ui: &mut egui::Ui, linear: bool, ext: &str) -> Option<bool> {
-    if !crate::io::holds_linear(ext) {
-        // The choice does not apply: say so instead of offering it.
-        ui.label(egui::RichText::new(tr("JPEG and PNG are always saved as shown (stretched). To save the linear data, choose FITS, XISF or TIFF.")).weak().size(12.0));
-        return None;
-    }
-    let mut pick = None;
-    ui.horizontal_wrapped(|ui| {
-        ui.label(tr("Save"));
-        // Radio buttons: a highlighted label next to a plain one did not read as a choice.
-        if ui.radio(linear, tr("Linear (for processing)")).on_hover_text(save_kind_tip(true)).clicked() {
-            pick = Some(true);
-        }
-        if ui.radio(!linear, tr("Stretched (for viewing)")).on_hover_text(save_kind_tip(false)).clicked() {
-            pick = Some(false);
-        }
-    });
-    ui.label(egui::RichText::new(save_kind_tip(linear)).weak().size(12.0));
-    if matches!(ext, "tif" | "tiff") {
-        ui.label(egui::RichText::new(tr("TIFF: stretched unless you choose Linear. A linear TIFF looks almost black in ordinary viewers; Siril, PixInsight and the Post-processing tab read it.")).weak().size(12.0));
-    }
-    pick
 }
 
 /// The file name and its folder under a path field, which shows only the
@@ -431,7 +411,14 @@ pub struct Prefs {
     /// The colour of each kind of mark drawn over the pictures (index into
     /// `MARK_COLOURS`, in the order of `Mark::ALL`).
     pub marks: [u8; Mark::N],
+    /// Size of the text and everything else in the window, in percent (`TEXT_SIZES`).
+    pub text: u8,
+    /// The sections the user has hidden (see `sections`).
+    pub hidden: u32,
 }
+
+/// The sizes of the text offered, in percent.
+pub const TEXT_SIZES: std::ops::RangeInclusive<u8> = 80..=200;
 
 /// A kind of mark drawn over the pictures, in a colour the user can change
 /// (a green horizon is hard to see on green northern lights or grass).
@@ -662,6 +649,14 @@ pub fn advanced(ui: &mut egui::Ui, show: Show, id: &str, add: impl FnOnce(&mut e
     egui::CollapsingHeader::new(egui::RichText::new(tr("Advanced")).weak()).id_salt(id).default_open(false).show(ui, add);
 }
 
+/// The scrolling steps of a right column, back at the top when a report (shown
+/// there) has just arrived.
+pub fn to_report(area: egui::ScrollArea, has: bool, seen: &mut bool) -> egui::ScrollArea {
+    let new = has && !*seen;
+    *seen = has;
+    if new { area.vertical_scroll_offset(0.0) } else { area }
+}
+
 /// One line under a tab's controls in Day mode: which night settings are in
 /// use although hidden. Returns true when "show" is clicked (switch to Night).
 pub fn hidden_note(ui: &mut egui::Ui, show: Show, in_use: &[&str]) -> bool {
@@ -766,6 +761,9 @@ pub struct App {
     pub tour: tour::Tour,
     /// Open each tab's tour at its first opening (the real window; not the headless tests).
     auto_tours: bool,
+    /// Widths of the top bar's two parts in the last frame: the tabs, and the
+    /// settings on the right (on a row of their own when both do not fit).
+    bar: [f32; 2],
 }
 
 impl App {
@@ -787,9 +785,11 @@ impl App {
         if headless() {
             // The command line: every tool shown, messages in English.
             (prefs.night, prefs.simple, prefs.lang) = (true, false, i18n::Lang::En);
+            (prefs.text, prefs.hidden) = (100, 0);
         }
         apply_style(ctx, prefs);
-        let mut app = Self { tab: Tab::Stitch, prefs, stitch: stitch::StitchTab::default(), stack: stack::StackTab::default(), finish: finish::FinishTab::default(), timelapse: timelapse::TimelapseTab::default(), confirm_close: None, allow_close: false, help: help::Help::default(), welcome: welcome::Welcome::default(), night_hint_closed: false, tour: tour::Tour::default(), auto_tours: false };
+        ctx.set_zoom_factor(prefs.text as f32 / 100.0);
+        let mut app = Self { tab: Tab::Stitch, prefs, stitch: stitch::StitchTab::default(), stack: stack::StackTab::default(), finish: finish::FinishTab::default(), timelapse: timelapse::TimelapseTab::default(), confirm_close: None, allow_close: false, help: help::Help::default(), welcome: welcome::Welcome::default(), night_hint_closed: false, tour: tour::Tour::default(), auto_tours: false, bar: [0.0; 2] };
         i18n::set_lang(app.prefs.lang);
         if !headless() {
             app.restore_from(&config_dir().join(REMEMBERED));
@@ -1036,81 +1036,121 @@ impl App {
         apply_style(ctx, self.prefs);
     }
 
+    /// The top bar's left part: the tabs and Recent projects.
+    fn bar_tabs(&mut self, ui: &mut egui::Ui) {
+        ui.selectable_value(&mut self.tab, Tab::Stitch, egui::RichText::new(tr("Panorama stitcher")).strong());
+        // Star stacking is for the night sky only: not in Day mode.
+        if self.prefs.night {
+            ui.selectable_value(&mut self.tab, Tab::Stack, egui::RichText::new(tr("Star stacking (landscape / trails)")).strong());
+        }
+        ui.selectable_value(&mut self.tab, Tab::Finish, egui::RichText::new(tr("Post-processing")).strong());
+        ui.selectable_value(&mut self.tab, Tab::Timelapse, egui::RichText::new(tr("Timelapse")).strong());
+        ui.add_space(12.0);
+        let mut open = None;
+        ui.menu_button(tr("Recent projects"), |ui| {
+            let v = recent_projects();
+            if v.is_empty() {
+                ui.weak(tr("None yet: projects you open or save appear here."));
+            }
+            for p in v {
+                let tab = project_tab(&p).map(|t| t.title()).unwrap_or("");
+                if ui.button(format!("{}  ({tab})", crate::io::basename(&p))).on_hover_text(&p).clicked() {
+                    open = Some(p);
+                    ui.close();
+                }
+            }
+        });
+        if let Some(p) = open {
+            self.open_project(&p);
+        }
+    }
+
+    /// The top bar's right part (from the right): help, language, tour, modes, appearance.
+    fn bar_settings(&mut self, ui: &mut egui::Ui) {
+        let ctx = ui.ctx().clone();
+        let before = self.prefs;
+        if ui.button(format!("? {}", tr("Help"))).on_hover_text(tr("The manual (F1: the chapter of this tab)")).clicked() {
+            self.help.show_chapter(self.prefs.lang, None);
+        }
+        egui::ComboBox::from_id_salt("ui_lang").selected_text(tr(self.prefs.lang.name())).width(90.0).show_ui(ui, |ui| {
+            for l in i18n::Lang::ALL {
+                ui.selectable_value(&mut self.prefs.lang, l, tr(l.name()));
+            }
+        });
+        ui.menu_button(tr("Tour ▾"), |ui| {
+            if ui.button(crate::trf!("This tab: {}", self.tab.title())).clicked() {
+                self.tour.open(self.tab.tour());
+                ui.close();
+            }
+            if ui.button(tr("Welcome: language, Day or Night, the tabs")).clicked() {
+                self.welcome.open();
+                ui.close();
+            }
+        });
+        ui.checkbox(&mut self.prefs.simple, tr("Simple")).on_hover_text(tr("Leave out the advanced controls"));
+        ui.selectable_value(&mut self.prefs.night, true, tr("★ Night")).on_hover_text(tr("Everything, with the tools for the night sky: star stacking, plate solving, stretching linear data, FITS / XISF"));
+        ui.selectable_value(&mut self.prefs.night, false, tr("☀ Day")).on_hover_text(tr("Only what daylight photos need (landscapes, cities, day timelapses): the night-sky tools are hidden. Nothing is switched off or reset"));
+        let menu = egui::containers::menu::MenuButton::new(tr("Appearance ▾"));
+        // Stays open while things are tried, until a click outside it.
+        menu.config(egui::containers::menu::MenuConfig::new().close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)).ui(ui, |ui| {
+            theme_ui(ui, &mut self.prefs);
+            ui.separator();
+            ui.checkbox(&mut self.prefs.modern, tr("◆ Modern"));
+            text_size_ui(ui, &mut self.prefs.text);
+            ui.add_enabled_ui(!self.prefs.red, |ui| {
+                ui.horizontal(|ui| {
+                    ui.label(tr("Accent colour:"));
+                    accent_ui(ui, &mut self.prefs.accent);
+                });
+            });
+            // Stays open while colours are chosen, until a click outside it.
+            egui::containers::menu::SubMenuButton::new(tr("Colours of the marks"))
+                .config(egui::containers::menu::MenuConfig::new().close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside))
+                .ui(ui, |ui| marks_ui(ui, &mut self.prefs.marks));
+            egui::containers::menu::SubMenuButton::new(tr("Sections shown"))
+                .config(egui::containers::menu::MenuConfig::new().close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside))
+                .ui(ui, |ui| sections::menu(ui));
+        });
+        if self.prefs != before {
+            apply_style(&ctx, self.prefs);
+            ctx.set_zoom_factor(self.prefs.text as f32 / 100.0);
+            save_prefs(self.prefs);
+            i18n::set_lang(self.prefs.lang);
+        }
+        self.bar[1] = ui.min_rect().width();
+    }
+
+    /// Ctrl and +, − or 0 (egui's own shortcuts) change the size of the text as
+    /// Appearance ▾ does: kept with the settings, within the sizes offered.
+    fn text_size(&mut self, ctx: &egui::Context) {
+        let now = (ctx.zoom_factor() * 100.0).round() as i32;
+        if now != self.prefs.text as i32 {
+            self.prefs.text = now.clamp(*TEXT_SIZES.start() as i32, *TEXT_SIZES.end() as i32) as u8;
+            ctx.set_zoom_factor(self.prefs.text as f32 / 100.0);
+            save_prefs(self.prefs);
+        }
+    }
+
     /// One frame of the window.
     pub fn frame(&mut self, ui: &mut egui::Ui) {
         let ctx = ui.ctx().clone();
+        self.text_size(&ctx);
+        sections::set(&ctx, self.prefs.hidden);
         egui::Panel::top("tabs").show(ui, |ui| {
-            ui.horizontal(|ui| {
-                ui.selectable_value(&mut self.tab, Tab::Stitch, egui::RichText::new(tr("Panorama stitcher")).strong());
-                // Star stacking is for the night sky only: not in Day mode.
-                if self.prefs.night {
-                    ui.selectable_value(&mut self.tab, Tab::Stack, egui::RichText::new(tr("Star stacking (landscape / trails)")).strong());
-                }
-                ui.selectable_value(&mut self.tab, Tab::Finish, egui::RichText::new(tr("Post-processing")).strong());
-                ui.selectable_value(&mut self.tab, Tab::Timelapse, egui::RichText::new(tr("Timelapse")).strong());
-                ui.add_space(12.0);
-                let mut open = None;
-                ui.menu_button(tr("Recent projects"), |ui| {
-                    let v = recent_projects();
-                    if v.is_empty() {
-                        ui.weak(tr("None yet: projects you open or save appear here."));
-                    }
-                    for p in v {
-                        let tab = project_tab(&p).map(|t| t.title()).unwrap_or("");
-                        if ui.button(format!("{}  ({tab})", crate::io::basename(&p))).on_hover_text(&p).clicked() {
-                            open = Some(p);
-                            ui.close();
-                        }
-                    }
+            if self.bar[0] + self.bar[1] + 8.0 <= ui.available_width() {
+                ui.horizontal(|ui| {
+                    self.bar_tabs(ui);
+                    self.bar[0] = ui.min_rect().width();
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| self.bar_settings(ui));
                 });
-                if let Some(p) = open {
-                    self.open_project(&p);
+            } else {
+                // A small window, or large text: two rows.
+                let r = ui.horizontal_wrapped(|ui| self.bar_tabs(ui)).response.rect;
+                if r.height() < 1.6 * ui.spacing().interact_size.y {
+                    self.bar[0] = r.width();
                 }
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    let before = self.prefs;
-                    if ui.button(format!("? {}", tr("Help"))).on_hover_text(tr("The manual (F1: the chapter of this tab)")).clicked() {
-                        self.help.show_chapter(self.prefs.lang, None);
-                    }
-                    egui::ComboBox::from_id_salt("ui_lang").selected_text(tr(self.prefs.lang.name())).width(90.0).show_ui(ui, |ui| {
-                        for l in i18n::Lang::ALL {
-                            ui.selectable_value(&mut self.prefs.lang, l, tr(l.name()));
-                        }
-                    });
-                    ui.menu_button(tr("Tour ▾"), |ui| {
-                        if ui.button(crate::trf!("This tab: {}", self.tab.title())).clicked() {
-                            self.tour.open(self.tab.tour());
-                            ui.close();
-                        }
-                        if ui.button(tr("Welcome: language, Day or Night, the tabs")).clicked() {
-                            self.welcome.open();
-                            ui.close();
-                        }
-                    });
-                    ui.checkbox(&mut self.prefs.simple, tr("Simple")).on_hover_text(tr("Leave out the advanced controls"));
-                    ui.selectable_value(&mut self.prefs.night, true, tr("★ Night")).on_hover_text(tr("Everything, with the tools for the night sky: star stacking, plate solving, stretching linear data, FITS / XISF"));
-                    ui.selectable_value(&mut self.prefs.night, false, tr("☀ Day")).on_hover_text(tr("Only what daylight photos need (landscapes, cities, day timelapses): the night-sky tools are hidden. Nothing is switched off or reset"));
-                    ui.menu_button(tr("Appearance ▾"), |ui| {
-                        theme_ui(ui, &mut self.prefs);
-                        ui.separator();
-                        ui.checkbox(&mut self.prefs.modern, tr("◆ Modern"));
-                        ui.add_enabled_ui(!self.prefs.red, |ui| {
-                            ui.horizontal(|ui| {
-                                ui.label(tr("Accent colour:"));
-                                accent_ui(ui, &mut self.prefs.accent);
-                            });
-                        });
-                        // Stays open while colours are chosen, until a click outside it.
-                        egui::containers::menu::SubMenuButton::new(tr("Colours of the marks"))
-                            .config(egui::containers::menu::MenuConfig::new().close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside))
-                            .ui(ui, |ui| marks_ui(ui, &mut self.prefs.marks));
-                    });
-                    if self.prefs != before {
-                        apply_style(&ctx, self.prefs);
-                        save_prefs(self.prefs);
-                        i18n::set_lang(self.prefs.lang);
-                    }
-                });
-            });
+                ui.horizontal(|ui| ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| self.bar_settings(ui)));
+            }
         });
         // Files dragged onto the window.
         let dropped: Vec<String> = ctx.input(|i| i.raw.dropped_files.iter().map(|f| f.path().to_string_lossy().to_string()).filter(|p| !p.is_empty()).collect());
@@ -1213,6 +1253,13 @@ impl App {
             Tab::Stack => self.stack.ui(ui, &ctx),
             Tab::Finish => self.finish.ui(ui, &ctx),
             Tab::Timelapse => self.timelapse.ui(ui, &ctx),
+        }
+        // Sections hidden or shown again in this frame.
+        let hidden = sections::get(&ctx);
+        if hidden != self.prefs.hidden {
+            self.prefs.hidden = hidden;
+            save_prefs(self.prefs);
+            ctx.request_repaint();
         }
         // F1: the manual at the chapter of the tab on show.
         if ctx.input(|i| i.key_pressed(egui::Key::F1)) {
@@ -1342,6 +1389,24 @@ pub fn theme_ui(ui: &mut egui::Ui, p: &mut Prefs) {
     });
 }
 
+/// Smaller, larger, and back to 100 %.
+fn text_size_ui(ui: &mut egui::Ui, text: &mut u8) {
+    ui.horizontal(|ui| {
+        let tip = tr("The text, the buttons and everything else in the window, smaller or larger. Also with Ctrl and + or −; Ctrl+0: back to 100 %");
+        ui.label(tr("Text size:")).on_hover_text(tip);
+        if ui.add_enabled(*text > *TEXT_SIZES.start(), egui::Button::new(" − ")).on_hover_text(tip).clicked() {
+            *text = (*text - 10).max(*TEXT_SIZES.start());
+        }
+        ui.label(format!("{text} %"));
+        if ui.add_enabled(*text < *TEXT_SIZES.end(), egui::Button::new(" + ")).on_hover_text(tip).clicked() {
+            *text = (*text + 10).min(*TEXT_SIZES.end());
+        }
+        if *text != 100 && ui.button("↺").on_hover_text("100 %").clicked() {
+            *text = 100;
+        }
+    });
+}
+
 /// The accent colour swatches.
 fn accent_ui(ui: &mut egui::Ui, accent: &mut u8) {
     for (i, (name, col)) in ACCENTS.iter().enumerate() {
@@ -1416,7 +1481,9 @@ fn load_prefs() -> Prefs {
     let marks = t.get("marks").and_then(|v| v.as_table());
     let marks = Mark::ALL.map(|m| marks.and_then(|t| t.get(m.key())).and_then(|v| v.as_str()).and_then(|n| MARK_COLOURS.iter().position(|c| c.0.eq_ignore_ascii_case(n))).map(|i| i as u8).unwrap_or(m.default_colour()));
     let accent = t.get("accent").and_then(|v| v.as_str()).and_then(|n| ACCENTS.iter().position(|c| c.0.eq_ignore_ascii_case(n))).unwrap_or(0) as u8;
-    Prefs { dark: b("dark") || b("red"), red: b("red"), accent, modern: b("modern"), simple: b("simple"), night: on("night"), welcome: on("welcome"), tours: on("tours"), tours_seen: t.get("tours_seen").and_then(|v| v.as_integer()).unwrap_or(0) as u8, lang, marks }
+    let text = t.get("text_size").and_then(|v| v.as_integer()).unwrap_or(100).clamp(*TEXT_SIZES.start() as i64, *TEXT_SIZES.end() as i64) as u8;
+    let hidden = t.get("hidden").and_then(|v| v.as_array()).map(|v| sections::from_names(v.iter().filter_map(|n| n.as_str()))).unwrap_or(0);
+    Prefs { dark: b("dark") || b("red"), red: b("red"), accent, modern: b("modern"), simple: b("simple"), night: on("night"), welcome: on("welcome"), tours: on("tours"), tours_seen: t.get("tours_seen").and_then(|v| v.as_integer()).unwrap_or(0) as u8, lang, marks, text, hidden }
 }
 /// The marks' colours for ui.toml (by name, so the file is readable).
 fn marks_toml(marks: &[u8; Mark::N]) -> String {
@@ -1433,7 +1500,7 @@ fn save_prefs(p: Prefs) {
     }
     let dir = config_dir();
     let _ = std::fs::create_dir_all(&dir);
-    let _ = std::fs::write(dir.join("ui.toml"), format!("dark = {}\nred = {}\naccent = \"{}\"\nmodern = {}\nsimple = {}\nnight = {}\nwelcome = {}\ntours = {}\ntours_seen = {}\nlang = \"{}\"\nkeep_exif = {}\nkeep_gps = {}\nkelvin = {}\n", p.dark, p.red, ACCENTS[(p.accent as usize).min(ACCENTS.len() - 1)].0.to_lowercase(), p.modern, p.simple, p.night, p.welcome, p.tours, p.tours_seen, p.lang.code(), keep_exif(), keep_gps(), kelvin()) + &marks_toml(&p.marks));
+    let _ = std::fs::write(dir.join("ui.toml"), format!("dark = {}\nred = {}\naccent = \"{}\"\nmodern = {}\nsimple = {}\nnight = {}\nwelcome = {}\ntours = {}\ntours_seen = {}\nlang = \"{}\"\nkeep_exif = {}\nkeep_gps = {}\nkelvin = {}\ntext_size = {}\nhidden = {:?}\n", p.dark, p.red, ACCENTS[(p.accent as usize).min(ACCENTS.len() - 1)].0.to_lowercase(), p.modern, p.simple, p.night, p.welcome, p.tours, p.tours_seen, p.lang.code(), keep_exif(), keep_gps(), kelvin(), p.text, sections::to_names(p.hidden)) + &marks_toml(&p.marks));
 }
 
 /// Whether saved images keep the camera data (EXIF) of their source photo
@@ -1662,7 +1729,7 @@ mod style_tests {
     fn the_chosen_look_wins_over_the_system_theme() {
         for (dark, system) in [(true, egui::Theme::Light), (false, egui::Theme::Dark)] {
             let ctx = egui::Context::default();
-            let p = Prefs { dark, red: false, accent: 0, modern: true, simple: false, night: true, welcome: false, tours: false, tours_seen: 0, lang: i18n::Lang::En, marks: Mark::defaults() };
+            let p = Prefs { dark, red: false, accent: 0, modern: true, simple: false, night: true, welcome: false, tours: false, tours_seen: 0, lang: i18n::Lang::En, marks: Mark::defaults(), text: 100, hidden: 0 };
             apply_style(&ctx, p);
             for _ in 0..2 {
                 let input = egui::RawInput { system_theme: Some(system), ..Default::default() };

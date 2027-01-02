@@ -135,7 +135,7 @@ del timelapse.
 |---|---|
 | **☀ Día / ★ Noche** | **Día** muestra solo lo que necesitan las fotos diurnas (paisajes, ciudades, interiores, timelapses de día) y oculta las herramientas para el cielo nocturno: la pestaña Apilado de estrellas, la astrometría (plate solving) y la cuadrícula celeste, los modos de visualización, el estirado de datos lineales, el fondo neutro, la reducción de estrellas, FITS / XISF y el guardado lineal. **Noche** lo muestra todo. Ocultar no cambia ningún ajuste: lo oculto sigue funcionando como estaba, y una línea bajo los controles lista esos ajustes en uso (**★ Mostrar (Noche)** cambia de modo). Las fotos del cielo nocturno abiertas en modo Día ofrecen cambiar; abrir un proyecto de apilado pasa a Noche. También se oculta **Degradados por foto**, y las fotos JPEG y de móvil reciben **Exposición automática** en su primera vista previa (desmarque **en la primera vista previa** al lado para dejarlas como se tomaron). |
 | **Simple** | Omite los controles avanzados. Sin él, cada paso tiene una sección plegada **Avanzado ▸** con los ajustes que rara vez se necesitan: la lectura de RAW y los parámetros de emparejado (Panorámica), las opciones de apilado aparte de composición y región del cielo, el recorte en números y las curvas (Posprocesado), el movimiento de cámara (Timelapse). Los valores ocultos siguen valiendo. En la pestaña Panorama también omite los grupos de preedición, **✐ Máscaras de imagen**, **Restablecer desplazamientos**, **Degradados por foto** y **Focal (× auto)** (cada uno vuelve mientras se usa), y en modo Noche estira por sí solo la primera vista previa. |
-| **Apariencia ▾** | **☼ Claro**, **☾ Oscuro** o **● Noche roja**: todo en tonos de rojo sobre negro, también las imágenes, para que la vista siga adaptada a la oscuridad al trabajar fuera de noche (solo en pantalla: los archivos guardados no cambian; una imagen muestra su canal rojo). **◆ Moderno**: controles más redondeados y espaciosos. **Color de acento**: el color de los botones, la selección y los carriles de los deslizadores, 8 a elegir (el azul es la apariencia de antes); el fondo sigue claro u oscuro. **Colores de las marcas**: el color de la línea del horizonte, los puntos clave y estrellas, los puntos emparejados, la foto seleccionada, el marco de recorte, la cuadrícula celeste y las estelas de satélites, 8 a elegir para cada uno: 5 claros para el cielo nocturno, 3 oscuros para imágenes claras o sobreexpuestas (una línea verde se ve mal sobre una aurora verde o hierba); **↺ Como estaban** los restablece. |
+| **Apariencia ▾** | **☼ Claro**, **☾ Oscuro** o **● Noche roja**: todo en tonos de rojo sobre negro, también las imágenes, para que la vista siga adaptada a la oscuridad al trabajar fuera de noche (solo en pantalla: los archivos guardados no cambian; una imagen muestra su canal rojo). **◆ Moderno**: controles más redondeados y espaciosos. **Color de acento**: el color de los botones, la selección y los carriles de los deslizadores, 8 a elegir (el azul es la apariencia de antes); el fondo sigue claro u oscuro. **Colores de las marcas**: el color de la línea del horizonte, los puntos clave y estrellas, los puntos emparejados, la foto seleccionada, el marco de recorte, la cuadrícula celeste y las estelas de satélites, 8 a elegir para cada uno: 5 claros para el cielo nocturno, 3 oscuros para imágenes claras o sobreexpuestas (una línea verde se ve mal sobre una aurora verde o hierba); **↺ Como estaban** los restablece. **Tamaño del texto**: el texto, los botones y todo lo demás de la ventana, del 80 al 200 %, también con **Ctrl** y **+** o **−** (**Ctrl+0**: vuelve al 100 %). Cuando la barra superior ya no cabe, ocupa dos filas. **Secciones visibles**: oculte las secciones que no use (véase [Trabajar con comodidad](#15-trabajar-con-comodidad)). |
 | **Recorrido ▾** | El recorrido breve de la pestaña mostrada y la ventana de bienvenida. |
 | **Idioma** | Inglés, checo, alemán, español, francés o polaco; cambia al instante. El registro del proceso de apilado sigue en inglés. |
 | **? Ayuda** (F1) | Este manual, con índice, búsqueda, enlaces y Atrás. F1 abre el capítulo de la pestaña mostrada. |
@@ -149,6 +149,13 @@ macOS, `%APPDATA%\panostitch` en Windows.
 
 - **Escribir valores:** cada deslizador tiene una casilla numérica al lado.
   Haga clic en ella, escriba un valor y pulse **Intro**. Un **doble clic** en un deslizador lo devuelve a su valor por defecto.
+- **Ocultar secciones:** haga clic derecho en el título de una sección (p. ej.
+  *Curvas* u *Ojo de pez*) y elija **Ocultar esta sección**. Una línea al final de
+  la columna indica lo que está oculto, con **Mostrar** al lado; en **Apariencia ▾ →
+  Secciones visibles** están todas. Las secciones ocultas siguen funcionando tal
+  como se ajustaron (• = hay algo ajustado en ellas). Los pasos numerados del
+  panorama, los pasos del apilado de estrellas y los cuadros de guardado siempre se
+  quedan.
 - **Arrastrar y soltar:** suelte imágenes o una carpeta sobre la ventana para
   añadirlas a la pestaña mostrada (el Posprocesado abre la primera imagen). Un
   archivo de proyecto soltado se abre en su pestaña.
@@ -168,7 +175,7 @@ macOS, `%APPDATA%\panostitch` en Windows.
 ```
 ┌──────────────────────┬──────────────────────────────────────┬─────────────────────┐
 │ [Abrir…] [Guardar…]  │ [Imagen + puntos] [Coincidencias]    │ 3 · Proyección      │
-│ Imágenes             │ [Panorámica] [+] [−] [Ajustar]       │  proyección, Focal, │
+│ Imágenes             │ [Panorámica] [Ajustar]               │  proyección, Focal, │
 │  Añadir Quitar ▲▼    │ Vista, Recortar, Deshacer            │  Yaw, Pitch, Roll   │
 │  casilla de ruta     │                                      │ 4 · Componer        │
 │  lista de imágenes   │                                      │  fusión, exposición,│
@@ -186,12 +193,15 @@ macOS, `%APPDATA%\panostitch` en Windows.
   (emparejado). La lectura de RAW (**RAW con**, **RAW a medio tamaño**) y los
   parámetros de emparejado están en **Avanzado ▸**.
 - **Centro:** la vista (**Imagen + puntos clave**, **Coincidencias del par**,
-  **Panorámica**) con zoom, **superposiciones**, **✂ Recortar**, **✐ Máscaras
-  de imagen**, **◧ Rellenar zonas vacías**, **⊕ Cuadrícula celeste**, deshacer
-  y rehacer.
-- **Columna derecha:** el paso 3 (proyección), el paso 4 (componer) y el paso 5
-  (estirado; en modo Noche), luego el formato, el tamaño de salida, la vista
-  previa y el guardado.
+  **Panorámica**) con **superposiciones**, **✂ Recortar**, **✐ Máscaras de
+  imagen**, deshacer (**↶**) y rehacer (**↷**). **Mostrar ▾** contiene lo que se
+  dibuja sobre la imagen (**▦ Cuadrícula**, **⊕ Cuadrícula celeste** y lo que
+  muestra) y los botones de zoom.
+- **Columna derecha:** el paso 3 (proyección), el paso 4 (componer), el paso 5
+  (estirado; en modo Noche) y el tamaño del archivo. Debajo, el **recuadro de
+  guardado** está siempre visible: el formato, una frase sobre lo que tendrá el
+  archivo con su tamaño en píxeles, **◐ Vista previa** y **⬇ Guardar
+  panorámica…**.
 - **Línea de estado roja** (bajo la vista): qué está haciendo el programa,
   resultados y mensajes de error.
 
@@ -281,7 +291,7 @@ La lista marca cada entrada:
 | línea azul | seleccionada; la más oscura es la imagen actual (para ver, brillo y mover) |
 | `R` | imagen de referencia |
 | `4345kp` | número de puntos clave encontrados |
-| `UNLINKED` | la imagen no se pudo conectar a la panorámica (ver [4.3](#43-paso-2-emparejado)) |
+| `SIN ENLAZAR` | la imagen no se pudo conectar a la panorámica (ver [4.3](#43-paso-2-emparejado)) |
 
 Los resultados del emparejado se conservan al reordenar imágenes o quitar
 otras, así que no hay que volver a emparejar.
@@ -422,7 +432,8 @@ Esos ángulos no cambian al girar la cámara ni al girar el cielo, así que
 emparejan incluso tomas hechas con minutos de diferencia. Esos pares llevan
 *(estrellas)* en el menú **Par** y la línea de estado los cuenta. Solo se
 aceptan pares con suficientes estrellas en el solapamiento y una buena parte de
-ellas coincidiendo. Cuando las cámaras apuntan muy separadas (una fila hacia
+ellas coincidiendo. Bastan unas docenas de estrellas, también entre las nubes.
+Cuando las cámaras apuntan muy separadas (una fila hacia
 arriba y otra hacia abajo), las esquinas lejanas de una foto quedan detrás de
 la otra cámara; ahí solo se juzga la parte que cubren las coincidencias.
 
@@ -442,7 +453,7 @@ otro emparejamiento. Tarda menos de un segundo por foto; **plate solving de las
 fotos del cielo** lo desactiva.
 
 **Cuadrícula celeste.** Con fotos halladas en el catálogo estelar,
-**⊕ Cuadrícula celeste** sobre la vista dibuja las coordenadas del cielo en la
+**Mostrar ▾ → ⊕ Cuadrícula celeste** sobre la vista dibuja las coordenadas del cielo en la
 panorámica, como la cuadrícula celeste de Siril: líneas de ascensión recta y
 declinación con sus valores, y círculos con los nombres de las estrellas más
 brillantes, de los objetos Messier y otros objetos de cielo profundo brillantes
@@ -483,8 +494,9 @@ y el refinado ajusta cada distancia focal por separado. La línea de estado
 dice entonces *El zoom cambió entre las tomas (15–17 mm)*.
 
 **El cielo que gira.** El cielo gira 15° por hora, así que filas tomadas con
-diez minutos de diferencia lo ven desplazado 2,5°. Con archivos RAW (guardan la
-hora de cada toma), el refinado mide ese giro a partir de los pares por
+diez minutos de diferencia lo ven desplazado 2,5°. Si las fotos
+guardan su hora (los archivos RAW, y también JPEG, TIFF o PNG que conservan los
+datos de la cámara), el refinado mide ese giro a partir de los pares por
 estrellas junto con los pares del suelo, y las cámaras quedan bien colocadas.
 La línea de estado dice *el cielo giró 14,9°/hora entre las tomas*: cerca de 15
 significa que funcionó. Al componer, las estrellas de todas las fotos se
@@ -516,8 +528,8 @@ menú dice por qué.
 mismo desplazamiento, y un error medio de 1–2 px.
 
 **Imágenes no enlazadas:** una imagen sin ningún par aceptado con el resto se
-marca `UNLINKED` en la lista y **queda fuera de la panorámica**, para que no la
-estropee. Active **mostrar imágenes no enlazadas** (columna derecha) para ver
+marca `SIN ENLAZAR` en la lista y **queda fuera de la panorámica**, para que no la
+estropee. Active **mostrar imágenes no enlazadas** (encima de la imagen; solo aparece si hay imágenes así) para ver
 esas imágenes en una fila bajo la panorámica y colocarlas a mano con
 **Ctrl+arrastrar**.
 
@@ -526,7 +538,8 @@ cielo de poco contraste, la hierba bajo el trípode, un par mal emparejado),
 coloque usted los puntos que se corresponden, como en PTGui: **✚ Puntos de
 control…** en el panel de emparejado abre las dos imágenes del par mostrado una
 al lado de la otra, cada una con su propio zoom. Elija otras imágenes con
-**Izquierda** / **Derecha**. Haga clic en un punto de una imagen y luego en el
+**Izquierda** / **Derecha**, o recorra los pares uno a uno con **◀ Par** y
+**Par ▶**. Haga clic en un punto de una imagen y luego en el
 mismo punto de la otra; **ajustar a estrellas** lleva el clic al centro de la
 estrella más cercana. Para el modelo habitual (homografía) bastan dos puntos;
 ponga 4–8 repartidos por el solapamiento. Con suficientes puntos, una línea en
@@ -535,8 +548,24 @@ derecho lo quita), y una cruz amarilla indica dónde debería estar la pareja de
 un punto nuevo. Marque **los puntos son estrellas** para puntos en el cielo
 entre tomas separadas por minutos. **✔ Usar los puntos** crea el par: sustituye
 cualquier otro resultado de estas dos imágenes, se conserva al emparejar de nuevo
-(Re-match pair lo sustituye), el refinado nunca lo descarta y se guarda en el
+(**Reemparejar par** lo sustituye), el refinado nunca lo descarta y se guarda en el
 proyecto.
+
+También puede hacer clic primero en varios puntos de una imagen y después en los
+mismos puntos de la otra, en el mismo orden: los que esperan pareja son amarillos
+y llevan número. Los puntos aún no usados se conservan al cerrar el editor o
+mostrar otro par (hasta cerrar el programa): abra de nuevo las mismas dos
+imágenes y ahí estarán.
+
+**Sus puntos deciden.** Donde los puntos que usted colocó no coinciden con los
+pares hallados automáticamente, las fotos siguen sus puntos; los pares
+automáticos que entonces quedan muy desviados los descarta el refinado (con
+**refinar** activado). La línea de estado dice lo bien que encajan sus puntos. Si
+una foto está en el sitio equivocado y sigue ahí, o se mueve su vecina en su
+lugar, ponga puntos entre esa foto y **dos** de sus vecinas: un solo par no puede
+decir cuál de sus dos fotos es la errónea. Si sus puntos no encajan aunque cada
+uno marque lo mismo en ambas fotos, use **Descartar par** en un par erróneo de
+estas fotos.
 
 ### 4.4 Paso 3: proyección
 
@@ -546,7 +575,7 @@ Vea [Proyecciones](#6-proyecciones) para saber cómo es cada una.
 |---|---|
 | **Menú de proyección** | 14 proyecciones, ver [Proyecciones](#6-proyecciones) |
 | **Focal (× auto)** | La focal se estima a partir de las coincidencias. Este deslizador la escala. Si la panorámica parece comprimida o estirada a lo ancho, pruebe valores entre 0,8 y 1,2. |
-| **Guiñada (°)** | Gira toda la panorámica a izquierda o derecha: elige qué dirección queda en el centro. Útil en panorámicas de 360° (p. ej. para poner el núcleo de la Vía Láctea en el centro y no en el borde). |
+| **Guiñada (°)** | Gira toda la panorámica a izquierda o derecha: elige qué dirección queda en el centro. Útil en panorámicas de 360° (p. ej. para poner el núcleo de la Vía Láctea en el centro y no en el borde). El programa la ajusta solo cuando una panorámica que no da la vuelta completa quedaría con un extremo cortado y mostrado en el otro borde; un valor puesto por usted se conserva. |
 | **Cabeceo (°)** | Inclina toda la panorámica arriba o abajo. Úselo para **enderezar un horizonte curvado** (por ejemplo si la cámara apuntaba hacia abajo). |
 | **Alabeo (°)** | Gira toda la panorámica sobre sí misma. Úselo para nivelar un horizonte inclinado. |
 | *Control fino* | Guiñada, cabeceo y alabeo tienen cada uno un deslizador, un campo numérico y **◀ ▶**. Los deslizadores de cabeceo y alabeo son finos cerca de 0° (donde suelen estar las correcciones) y gruesos más lejos. Arrastre el campo numérico despacio para 0,02° por píxel, o haga clic y escriba; un doble clic pone 0°. **◀ ▶** avanzan 0,1° (con Mayús, 1°). |
@@ -575,7 +604,10 @@ sitio donde allí es recto. El horizonte hallado se dibuja en verde (con las
 cuánto se desviaba. Deshacer (Ctrl+Z) recupera los ángulos anteriores. El borde
 del cielo es la silueta, no siempre el horizonte real: en una panorámica de
 menos de 90° una pendiente del terreno parecería una inclinación, por eso allí
-no se aplica un alabeo de más de 8°.
+no se aplica un alabeo de más de 8°. En una panorámica de más de 200° el
+horizonte es un círculo alrededor de la cámara: ahí se toma el círculo en el que
+están los pasos de claro a oscuro de la mayoría de las columnas, así que la hierba
+clara o un camino bajo la silueta no lo engañan.
 
 **Marcar el horizonte a mano.** Donde la silueta no es el horizonte (colinas,
 una ciudad, niebla), **✎ Horizonte a mano** permite marcarlo: haga clic en 2 o
@@ -599,16 +631,16 @@ transversas.
 | **Tamaño de vista previa (px)** | *Avanzado.* Tamaño de la vista previa (lado mayor). Más grande es más nítido pero más lento. Al hacer zoom se renderiza el detalle de todos modos (ver [Moverse por la vista](#5-moverse-por-la-vista)). |
 | **Exposición (EV)** | Aclara u oscurece toda la panorámica, de −3 a +8 EV (+1 EV = el doble de brillo). Las panorámicas astronómicas oscuras suelen necesitar de +1,5 a +4. |
 | **Brillo (sel.)** | *Avanzado → Corregir una foto.* Factor de brillo de las imágenes **seleccionadas**. |
-| **mostrar imágenes no enlazadas** | *Avanzado.* Muestra también las imágenes que no se pudieron enlazar, en una fila bajo la panorámica, para colocarlas a mano. |
+| **mostrar imágenes no enlazadas** | Encima de la imagen, solo si hay imágenes sin enlazar. Las muestra en una fila bajo la panorámica, para colocarlas a mano; mientras se muestran, también están en el archivo guardado. |
 | **Exposición automática** | Fija la **Exposición** a partir de la vista previa actual: el brillo típico a gris medio, sin recortar más del 0,5 % más brillante (estrellas, farolas). |
-| **Igualar** | Hace las fotos igual de luminosas y del mismo color donde se solapan: factores de brillo y de color por foto, calculados sobre todos los pares emparejados (las zonas quemadas y las nubes que pasan no cuentan). Los móviles cambian la exposición y el balance de blancos de una toma a otra, lo que se ve como un cielo a manchas. **tras emparejar** (marcado al principio) lo hace por sí solo tras cada emparejamiento, salvo en fotos del cielo nocturno, donde **◌ Viñeteo** lo hace mejor. **↺ Como se tomaron** quita los factores. |
+| **Igualar** | Hace las fotos igual de luminosas y del mismo color donde se solapan: factores de brillo y de color por foto, medidos en todo el solapamiento, también en el cielo liso (las zonas quemadas y las nubes que pasan no cuentan). Los móviles cambian la exposición y el balance de blancos de una toma a otra, lo que se ve como un cielo a manchas. **tras emparejar** (marcado al principio) lo hace por sí solo tras cada emparejamiento, salvo en fotos del cielo nocturno, donde **◌ Viñeteo** lo hace mejor. **↺ Como se tomaron** quita los factores. |
 | **◌ Viñeteo** | Mide las esquinas más oscuras de las fotos (viñeteo) en los solapes, junto con el brillo de cada foto, y quita ambos: sin bandas en un cielo azul o nocturno despejado donde se unen las fotos. Una sola caída para todas las fotos (un objetivo). Otro clic lo desactiva; se guarda en el proyecto. **Viñeteo: esquinas más oscuras (EV)** (Avanzado) debajo fija la cantidad a mano, también sin medir (entonces una caída simple); **Viñeteo ±** en *Corregir la imagen elegida* cambia la parte de una foto (−1 ninguna, +1 el doble). **Degradados por foto** (activado) mide también el degradado propio de cada foto, un lado más claro que el otro, y lo quita: para costuras donde el cielo se aclaró por un lado mientras se tomaba el panorama (una ciudad, el amanecer, la luna), un destello o un objetivo más oscuro por un lado. Solo se quita lo que hace que las fotos no coincidan; el degradado propio del cielo se queda (para la extracción de fondo después). La línea de estado indica el mayor degradado encontrado. |
 | **Restablecer desplazamientos** | Deshace todos los desplazamientos manuales. |
 | **Recorte automático** | Recorta la panorámica al mayor rectángulo cubierto por completo por imágenes, así desaparecen los bordes negros e irregulares. La vista previa muestra entonces el resultado recortado, y **⬇ Guardar panorámica…** lo guarda. La línea de estado dice cuánto se conserva. Enderece antes el horizonte (cabeceo, alabeo); una panorámica curvada deja solo un rectángulo estrecho. |
 | **Quitar recorte** | Quita el recorte. El recorte también se quita solo cuando cambia algo que mueve las imágenes (proyección, focal, guiñada, cabeceo, alabeo, desplazamientos, emparejado). |
 | **✂ Recortar** (sobre la vista) | Marque la parte de la panorámica que se queda: arrastre un marco, ajústelo por sus bordes o esquinas, arrastre dentro para moverlo y pulse **✂ Recorte: hecho** (Esc cancela). Solo esa parte se calcula y se guarda: una panorámica grande necesita menos memoria y no hace falta la pestaña Posprocesado solo para recortar. Se quita como el recorte automático y desaparece al cambiar la geometría. |
-| **⬇ Guardar y posprocesar…** (sobre la vista) | Guarda la panorámica y la abre después en la pestaña Posprocesado. |
-| **◧ Rellenar zonas vacías** (sobre la vista) | Rellena las esquinas y bordes vacíos con cielo y suelo inventados (autocompletar), ver abajo. |
+| **⬇ Guardar y posprocesar…** (recuadro de abajo a la derecha) | Guarda la panorámica y la abre después en la pestaña Posprocesado. |
+| **◧ Rellenar zonas vacías** (paso 4) | Rellena las esquinas y bordes vacíos con cielo y suelo inventados (autocompletar), ver abajo. |
 | **Mover la seleccionada ← ↑ ↓ →** | *Avanzado → Corregir una foto.* Mueve la imagen actual un píxel de vista previa (ver abajo). |
 | **Corregir la imagen elegida** | *Avanzado → Corregir una foto.* Gira a mano la imagen elegida en torno a su propio centro y suma a su distorsión del objetivo (k1, k2), ver abajo. |
 
@@ -656,8 +688,8 @@ cambio no deja costura. Las máscaras pertenecen a la imagen (se quedan en su
 sitio al cambiar la proyección o el recorte), se pueden deshacer y se guardan en
 el proyecto.
 
-**Rellenar zonas vacías (autocompletar).** **◧ Rellenar zonas vacías** sobre la
-vista rellena las partes del rectángulo que ninguna foto cubre (esquinas y
+**Rellenar zonas vacías (autocompletar).** **◧ Rellenar zonas vacías** en el
+paso 4 rellena las partes del rectángulo que ninguna foto cubre (esquinas y
 bordes vacíos; dentro del marco de recorte si lo hay) con contenido inventado
 que continúa lo que hay alrededor, como hace Microsoft ICE: el cielo sigue con
 su brillo y color, con estrellas y grano copiados de las fotos, el suelo con su
@@ -714,8 +746,7 @@ Posprocesado tienen el mismo menú.
 
 ### 4.7 Deshacer, rehacer y proyectos
 
-**Deshacer / rehacer:** **↶ Deshacer** y **↷ Rehacer** en la barra de
-herramientas, o **Ctrl+Z** y **Ctrl+Y** (también **Ctrl+Mayús+Z**). La línea de
+**Deshacer / rehacer:** **↶** y **↷** sobre la vista, o **Ctrl+Z** y **Ctrl+Y** (también **Ctrl+Mayús+Z**). La línea de
 estado dice qué se deshizo, p. ej. *«Deshecho: Cabeceo (°) 0 → 10»*.
 
 - Se puede deshacer: cada deslizador, menú e interruptor de los ajustes;
@@ -751,8 +782,11 @@ fotos junto con el archivo de proyecto (p. ej. toda la carpeta), se siguen
 encontrando por la ruta relativa. Los archivos que falten se indican y se
 omiten.
 
-El archivo es texto legible (formato TOML). Su tamaño se debe sobre todo a los
-puntos de coincidencia guardados: unos 50 kB por imagen.
+Los ajustes están en el archivo como texto legible (formato TOML); los puntos de
+coincidencia van comprimidos y ocupan unos 15 kB por imagen. Los proyectos
+guardados antes de la versión 0.6 se abren igual que antes y se reducen al
+guardarlos de nuevo. La versión 0.5 abre un proyecto de la 0.6, pero vuelve a
+emparejar las imágenes.
 
 ---
 
@@ -761,13 +795,13 @@ puntos de coincidencia guardados: unos 50 kB por imagen.
 | Acción | Ratón | Teclado | Botón |
 |---|---|---|---|
 | Desplazar | arrastrar con el botón **izquierdo** | flechas (vistas Imagen y Par) | |
-| Acercar | rueda hacia arriba | `+` | **+** |
-| Alejar | rueda hacia abajo | `-` | **−** |
+| Acercar | rueda hacia arriba | `+` | **Mostrar ▾ +** |
+| Alejar | rueda hacia abajo | `-` | **Mostrar ▾ −** |
 | Restablecer zoom | | `F`, `0` o `Inicio` | **Ajustar** |
 | Seleccionar imagen (vista Panorámica) | clic dentro de su contorno | | |
 | Mostrar / ocultar contornos, números, enlaces | | | interruptor **superposiciones** |
 | Mover imagen (vista Panorámica) | **Ctrl + arrastrar** | flechas (`Mayús` = 10 pasos) | **← ↑ ↓ →** |
-| Deshacer | | `Ctrl+Z` | **↶ Deshacer** |
+| Deshacer | | `Ctrl+Z` | **↶** |
 | Rehacer | | `Ctrl+Y` o `Ctrl+Mayús+Z` | **↷ Rehacer** |
 
 Los botones **Imagen + puntos clave**, **Coincidencias del par** y
@@ -778,7 +812,7 @@ Los botones **Imagen + puntos clave**, **Coincidencias del par** y
 | Teclas | Unión de panorámicas | Apilado de estrellas |
 |---|---|---|
 | `Ctrl+Intro` | **▶ Ejecutar todos los pasos** | **▶ Iniciar** |
-| `P` / `Ctrl+P` | `P`: **◐ Vista previa de la panorámica** | `Ctrl+P`: **◐ Vista previa rápida** |
+| `P` / `Ctrl+P` | `P`: **◐ Vista previa** | `Ctrl+P`: **◐ Vista previa rápida** |
 | `Ctrl+S` | guardar el proyecto (directamente en el archivo abierto; la primera vez pide un nombre) | igual |
 | `Ctrl+Mayús+S` | **⬇ Guardar panorámica…** | |
 | `Ctrl+O` | **⇪ Abrir proyecto…** | igual |
@@ -867,19 +901,20 @@ mide y puntúa, un gráfico muestra las medidas y un registro lista cada paso co
 lo que hizo y cuánto tardó.
 
 ```
-┌──────────────────────┬──────────────────────────────────────┬─────────────────────┐
-│ input list           │ [Base image] [Result] [Frame report] │ Post-processing     │
-│  Star images, Base,  │ [Fit] [Open project…] [Save project…]│  Background extr.   │
-│  calibration, Fore-  │                                      │  Color calibration  │
-│  ground, Output      │                                      │                     │
-│ Add Remove Clear     │   base image (draw the sky here),    │  Colour noise       │
-│ Use as base          │   result, or frame report            │  Light pollution    │
-│ settings list        │                                      │  Brightness, Tone   │
-│ options of the       │                                      │  Color space        │
-│ highlighted entry    │                                      │  [Save result…]     │
-│                      │                                      │  [Use in Stitcher]  │
-│ [Quick prev.] [Start]│  status line                         │                     │
-└──────────────────────┴──────────────────────────────────────┴─────────────────────┘
+┌──────────────────────┬───────────────────────────────────┬─────────────────────────┐
+│ Fotos                │ [Toma base] [Resultado]           │ Después del apilado     │
+│  Lights              │ [Informe de tomas]                │  Fondo, Color           │
+│  Toma base           │                                   │  Ruido de color         │
+│  ▸ Darks, flats …    │   toma base (dibuje aquí el       │  Contaminación lum.     │
+│  Añadir Quitar       │   cielo), resultado tal como se   │  Brillo, Tono …         │
+│  opciones del grupo  │   guardará, o informe de tomas    │                         │
+│                      │                                   │ ── siempre visible ──   │
+│ Qué crear            │                                   │ Guardar como …          │
+│  Preajuste           │                                   │ [Carpeta…]              │
+│  Composición         │                                   │ qué tendrá el archivo   │
+│  Región del cielo    │                                   │ [Vista prev.] [Iniciar] │
+│  ▸ Avanzado          │ línea de estado                   │ [Guardar resultado…]    │
+└──────────────────────┴───────────────────────────────────┴─────────────────────────┘
 ```
 
 **Haga clic en una entrada** de la lista de entradas o de la lista de ajustes:
@@ -908,18 +943,22 @@ el archivo guardado con su tamaño, o qué salió mal. × lo cierra.
    se buscan en el cielo.
 3. Haga clic en **◐ Vista previa rápida**: un resultado pequeño y rápido de
    hasta 10 tomas, para comprobar los ajustes. No se guarda nada.
-4. Revise la fila **Guardar como** bajo la lista de entradas: escriba un nombre
-   de archivo o elija uno de los nombres sugeridos en la lista de al lado,
-   elija el tipo de archivo en la segunda lista y la carpeta con **Carpeta…**
-   (por defecto: `stacked.tif` junto a la primera toma de estrellas). Si el
-   archivo ya existe, la fila lo dice; **siguiente nombre libre** añade un
-   número. Debajo, una estimación muestra cuánto espacio necesitan las tomas
-   durante el apilado (según su número y tamaño) y si se guardan en memoria o
-   en disco; se vuelve naranja (⚠) si no hay suficiente. Luego haga clic en
-   **▶ Iniciar**.
+4. Mire el recuadro de abajo a la derecha, siempre visible: en **Guardar como**
+   escriba un nombre de archivo (o una ruta completa) o elija uno de los nombres
+   sugeridos en la lista de al lado, elija el tipo de archivo en la segunda
+   lista y la carpeta con **Carpeta…** (por defecto: `stacked.tif` junto a la
+   primera toma de estrellas). Si el archivo ya existe, el nuevo se llama
+   `stacked_2.tif` y el recuadro lo dice (**reemplazarlo** escribe sobre el
+   anterior). Un nombre que usted escriba o elija se mantiene, con un aviso si
+   ya existe; **siguiente nombre libre** añade un número. Es igual en todas las
+   pestañas. Una frase dice qué tendrá el
+   archivo. Si no hay espacio suficiente para las tomas aparece una línea
+   naranja (⚠); cuánto necesitan se ve al dejar el ratón sobre **▶ Iniciar**.
+   Luego haga clic en **▶ Iniciar**.
 5. Ajuste el posprocesado a la derecha; el resultado se actualiza al momento.
    Haga clic en **⬇ Guardar resultado…** para guardarlo de nuevo con los
-   ajustes nuevos.
+   ajustes nuevos. Cuando el resultado ya no es el del archivo, junto al
+   botón aparece *cambiado desde que se guardó*.
 
 ### 8.2 Archivos de entrada
 
@@ -976,6 +1015,12 @@ de empezar: active **Medio tamaño** (una cuarta parte del espacio) o guarde la
 salida en un disco con más espacio libre. Los masters (dark, bias, flat)
 tampoco se guardan.
 
+**Los darks, flats, bias y la imagen de primer plano** están plegados bajo
+**Darks, flats, primer plano**, con el número de archivos en el título; el grupo
+se abre solo cuando se añaden esos archivos. **Normalización** y **Quitar el
+gradiente de cada toma** están plegados bajo **Igualar las tomas**, debajo de
+los lights.
+
 ### 8.3 Ajustes
 
 **Composición** y **Región del cielo** se muestran siempre; los demás ajustes están en **Avanzado ▸**.
@@ -994,7 +1039,11 @@ tampoco se guardan.
 
 ### 8.4 Las vistas
 
-**Vista** sobre la toma base muestra una toma suelta estirada: los archivos lineales (FITS, XISF) empiezan con estirado automático, así puede juzgar el enfoque, las nubes, el seguimiento y el encuadre antes de apilar; también están Log, Asinh y los demás modos. Solo la vista: el apilado no cambia. Sobre el **Resultado**, **Vista** empieza en **Como se guarda**: el apilado tal como lo tendrá el archivo (un archivo lineal se muestra aclarado), y una línea debajo dice qué tendrá el archivo.
+La imagen se muestra siempre **tal como la tendrá el archivo**, y una línea bajo
+los botones lo dice. Los datos lineales (una toma FITS o XISF, o un resultado
+guardado como **Lineal**) se verían negros, por eso se aclaran: la casilla
+**Aclarar solo en pantalla** lo quita y lo pone. El archivo nunca cambia por
+ello.
 
 - **Toma base**: la toma a la que se alinean las demás; aquí se dibuja la
   región del cielo. Elija un archivo en la lista de un grupo para verlo.
@@ -1013,14 +1062,16 @@ tampoco se guardan.
 
 ### 8.5 Posprocesado
 
-El panel derecho se titula **Después del apilado**: sus pasos están
-numerados en el orden en que se aplican. **Procesar el apilado** los aplica;
+El panel derecho se titula **Después del apilado**: sus pasos se
+aplican en el orden en que aparecen. **Procesar el apilado** los aplica;
 **Guardar solo los apilados en bruto** guarda solo los datos calibrados y
 apilados, lineales, para Siril o PixInsight (con filtros, el apilado de cada
 filtro por separado).
 
 Se aplica al resultado apilado al instante; **▶ Iniciar** guarda con estos
 ajustes, **⬇ Guardar resultado…** guarda de nuevo.
+
+Tras un apilado completo aparecen arriba en el panel derecho **✎ Usar en Posprocesado** y **⇄ Usar en la unión de panorámicas**.
 
 | Ajuste | Qué hace |
 |---|---|
@@ -1171,6 +1222,7 @@ Los pasos siempre se ejecutan en este orden, de arriba abajo a la izquierda:
 | **Luz** | **Exposición (EV)**, **Contraste**, **Luces** (en torno al 75 %), **Medios tonos** (50 %), **Sombras** (25 %), **Blancos** y **Negros** (los extremos), como en los editores de fotos. **Textura** resalta la estructura fina (roca, hierba, el grano de la Vía Láctea) o la suaviza; **Claridad** ajusta el contraste de las formas mayores en los medios tonos (bandas de polvo, nubes); **Eliminar neblina** quita la neblina y el resplandor de la contaminación lumínica, o añade neblina si se baja. Los valores fuertes oscurecen mucho la neblina fina: revise después el color del cielo. **Textura**, **Claridad** y **Eliminar neblina** están plegados en *Textura, claridad, eliminar neblina* (• cuando se usan). |
 | **Curvas** | Una curva para todos los colores (**RGB**) y una para cada uno: **Rojo**, **Verde**, **Azul**. Clic para añadir un punto, arrastrar para moverlo, clic derecho para quitarlo. El histograma tras la curva es de lo que entra en ella. Un • marca las curvas que cambió. |
 | **Color** | **Saturación** (0 = blanco y negro) e **Intensidad** (los colores apagados más que los fuertes). |
+| **Mezclador de color** (en Color) | **Tono**, **Saturación** y **Brillo** de ocho colores, cada uno por separado: rojo, naranja, amarillo, verde, aguamarina, azul, morado, magenta; **Todo** muestra los tres uno debajo de otro. El carril de cada deslizador muestra lo que hace con su color. Los colores vecinos se funden entre sí, así que no aparecen bordes en el cielo. **◎ Elegir en la imagen** y después arrastre hacia arriba o hacia abajo sobre un color de la imagen: se mueven los deslizadores de los colores que hay ahí. Las zonas casi grises no se tocan, porque el color de un cielo oscuro es sobre todo ruido. Con la **Saturación** a 0, los deslizadores de brillo fijan lo claro que sale cada color en blanco y negro. Un azul más oscuro y saturado da profundidad a un cielo de día; un naranja menos saturado calma el resplandor de las farolas. |
 | **Detalle** | **Reducción de ruido** (suaviza zonas lisas, conserva bordes y estrellas), **Ruido de color**, **Reducción de estrellas** (estrellas más pequeñas), **Enfocar** (0–5) y su radio (0,5–10 px). Los radios están en píxeles de la imagen completa, así la vista previa coincide con el resultado guardado. |
 | **Cielo y primer plano** | Aspectos propios para el cielo y el primer plano, encima de todo lo anterior, mediante una máscara (ver abajo). Las **Máscaras 3**, **4** y **5** añaden aspectos propios donde las pinte. **✚ Máscara** las añade de una en una (una en uso se muestra siempre). |
 
@@ -1202,12 +1254,18 @@ muestra «solo vista». En modo Noche, cuando el archivo reciba datos lineales (
 **◐ Comparar** (manténgalo pulsado, o mantenga B) muestra el punto de partida:
 girado, recortado y estirado, nada más.
 
-**Guardar** (derecha): **Tamaño** (completo, o un lado mayor como 2048 px para
-foros), nombre y tipo de archivo, **Calidad JPEG**. La línea de debajo dice
-cuánta memoria necesita el guardado. FITS / XISF reciben la imagen terminada
-(estirada) en coma flotante de 32 bits. **Mantener ajustes para la siguiente
-imagen** (izquierda) da a varias imágenes el mismo aspecto, p. ej. los paneles
-de una panorámica.
+**Guardar** (abajo a la derecha, siempre visible): el nombre del archivo (también
+una ruta completa), su tipo y **Carpeta…**, una frase sobre lo que tendrá el
+archivo con su tamaño en píxeles, **⬇ Guardar** y **Guardar como…**. Si la imagen
+ha cambiado desde entonces, ahí aparece *cambiado desde que se guardó*. Encima,
+**Tamaño del archivo**: **Tamaño** (completo, o un lado mayor como 2048 px para
+foros), **Calidad JPEG** y los datos de la cámara. La memoria que necesita el
+guardado se ve al dejar el ratón sobre **⬇ Guardar**; una línea naranja avisa si
+no alcanza. FITS / XISF reciben la imagen terminada (estirada) en coma flotante
+de 32 bits.
+
+**Mantener ajustes para la siguiente imagen** (izquierda) da a varias imágenes
+el mismo aspecto, p. ej. los paneles de una panorámica.
 
 | Tecla | Acción |
 |---|---|
@@ -1243,7 +1301,7 @@ mismos aspectos; un • tras el nombre de la sección indica que están en uso.
 
 Las **máscaras 3, 4 y 5** (en la misma sección, junto a Cielo y Primer plano) están vacías al principio y no cubren nada hasta que las pinte. **✚ Máscara** las añade de una en una (una en uso se muestra siempre). Cada una tiene su propio aspecto, aplicado además de los aspectos de toda la toma, del cielo y del primer plano, solo donde está pintada: p. ej. para corregir un mal degradado en el horizonte o aclarar un árbol. Elija la máscara en **Ajustar:**, píntela con el mismo pincel (botón izquierdo = donde se aplica su aspecto, derecho = borrar) y ajuste su aspecto; **Rellenar** cubre toda la imagen, **Vaciar** la vacía. **Mostrar máscara** tiñe la máscara 3 de magenta, la 4 de verde y la 5 de rojo. En modo ojo de pez no se aplica ninguna máscara fuera del círculo.
 
-**↶ Deshacer** y **↷ Rehacer** (Ctrl+Z, Ctrl+Y o Ctrl+Mayús+Z) van hacia atrás
+**↶** (deshacer) y **↷** (rehacer) (Ctrl+Z, Ctrl+Y o Ctrl+Mayús+Z) van hacia atrás
 y hacia delante por los cambios; arrastrar un deslizador o un trazo de pincel
 cuenta como un paso, y la ayuda emergente del botón dice qué deshace.
 
@@ -1342,7 +1400,7 @@ hace.
 
 **Aspecto:** los mismos deslizadores de luz y color que en Posprocesado
 (exposición, contraste, luces, medios tonos, sombras, blancos, negros,
-temperatura, matiz, saturación, intensidad), ajustados por separado para
+temperatura, matiz, saturación, intensidad, mezclador de color), ajustados por separado para
 **Toda la toma**, el **Cielo** y el **Primer plano**. Cielo y primer plano van
 encima del aspecto de toda la toma, solo dentro de su parte de la máscara; •
 marca las partes que cambió. La toma seleccionada muestra el aspecto
@@ -1555,7 +1613,7 @@ XISF o TIFF, no como JPEG o PNG. Para JPEG y PNG no se muestra la elección: se 
 midió: adecuado para seguir procesando, pero casi negro en los visores
 corrientes. Para que la pantalla no engañe:
 
-- **Vista: Como se guarda** (por defecto en Panorámica y Apilado de estrellas) muestra lo
+- **Vista: Como se guarda** (por defecto en Panorámica; Apilado de estrellas la muestra siempre) muestra lo
   que tendrá el archivo. Un archivo lineal se muestra aclarado solo en la
   pantalla; el archivo sigue lineal.
 - Una línea bajo la imagen dice qué tendrá el archivo: la imagen estirada o los
@@ -1604,9 +1662,9 @@ que una imagen compartida no revele el lugar. Ambas elecciones se recuerdan.
 | **Las imágenes FITS se ven verdes** | Las tomas RAW de cámaras a color no tienen balance de blancos. Apílelas y calibre el color antes, o corrija el color del resultado en software de astronomía. |
 | **Pocos puntos clave amarillos** | Baje el **Umbral de esquinas**; suba **Puntos clave máx.**; suba **Tamaño de detección (px)**. |
 | **Puntos clave sobre todo en hierba, cielo o ruido** | Suba **Reducir ruido (σ px)** a 2–3. |
-| **Imágenes marcadas UNLINKED** | Mírelas: ¿se solapan de verdad con otra imagen? Fotos a mano (móvil): elija el ajuste **a mano / móvil / interiores** y vuelva a **Emparejar**. Suba **Prueba de razón** (0,85–0,9) y **Distancia máx.** (0,4), baje **Inliers mín.**, suba **Reducir ruido (σ px)** y pulse **Emparejar** otra vez. Si sigue fallando, active **mostrar imágenes no enlazadas** y colóquelas con **Ctrl+arrastrar**. |
-| **Un agujero en el cenit, o tomas solo de cielo sin enlazar (UNLINKED)** | Use los archivos RAW (se necesitan su distancia focal y su hora), mantenga **todos los pares** y pulse **Emparejar** de nuevo: las tomas solo de cielo se emparejan entonces por sus estrellas. Cada toma de cielo necesita unas decenas de estrellas y un buen solapamiento con sus vecinas. |
-| **Filas hacia abajo (o el nadir) sin enlazar** | El suelo fotografiado de cerca se desplaza con el menor movimiento de la cámara (paralaje), y la hierba de noche es sobre todo ruido. Haga las filas del suelo con un cabezal panorámico que gire alrededor del objetivo, o tape el nadir después. |
+| **Imágenes marcadas `SIN ENLAZAR`** | Mírelas: ¿se solapan de verdad con otra imagen? Fotos a mano (móvil): elija el ajuste **a mano / móvil / interiores** y vuelva a **Emparejar**. Suba **Prueba de razón** (0,85–0,9) y **Distancia máx.** (0,4), baje **Inliers mín.**, suba **Reducir ruido (σ px)** y pulse **Emparejar** otra vez. Si sigue fallando, active **mostrar imágenes no enlazadas** y colóquelas con **Ctrl+arrastrar**. |
+| **Un agujero en el cenit, o tomas solo de cielo sin enlazar (`SIN ENLAZAR`)** | Use los archivos RAW (se necesitan su distancia focal y su hora), mantenga **todos los pares** y pulse **Emparejar** de nuevo: las tomas solo de cielo se emparejan entonces por sus estrellas. Cada toma de cielo necesita unas decenas de estrellas y un buen solapamiento con sus vecinas. |
+| **Filas hacia abajo (o el nadir) sin enlazar** | El suelo fotografiado de cerca se desplaza con el menor movimiento de la cámara (paralaje), y la hierba de noche es oscura y sobre todo ruido. Las fotos omitidas se prueban solas una vez más, con los detalles débiles de las zonas oscuras. Si aún queda alguna fuera: haga las filas del suelo con un cabezal panorámico que gire alrededor del objetivo, o tape el nadir después. |
 | **Nubes, agua u otras cosas que se mueven** | Cambian entre tomas, así que no se pueden emparejar de forma fiable (las tomas con solo nubes suelen quedar sin enlazar). Haga esas partes rápido, una tras otra, o colóquelas a mano. |
 | **Se usa un par erróneo** (líneas en todas direcciones, imágenes en el sitio equivocado) | Selecciónelo en el menú **Par** y haga clic en **Descartar par**. Con **refinar** activado, la mayoría de esos pares se descartan solos. |
 | **Fantasmas (objetos duplicados)** | Mantenga **refinar** activado y use **Fusión → inteligente** (por defecto). Los problemas restantes vienen de cosas que cambiaron entre tomas (p. ej. una linterna encendida en una sola foto), o del **paralaje**: los objetos cercanos se desplazan contra el fondo cuando la cámara no gira alrededor de su objetivo (el «punto nodal»). |
@@ -1692,7 +1750,7 @@ fotogramas y el registro del proceso. `panostack` es la misma orden
 panocli combine m16_Ha.fits m16_OIII.fits m16_SII.fits --palette SHO --green 0.6 -o m16.fits
 panocli combine rojo.fits=R verde.fits=G azul.fits=B --stretch auto -o rgb.tif
 panocli finish pano.tif --preset "Mi look nocturno" --long-edge 2048 -o foro.jpg
-panocli finish stack.fits --stretch auto --bgx --colorcal --saturation 1.2 -o resultado.tif
+panocli finish stack.fits --stretch auto --bgx --colorcal --saturation 1.2 --mix blue=0,20,-30 -o resultado.tif
 panocli timelapse fotogramas/ --fps 25 --resolution 4k --deflicker strong --zoom 10 -o noche.mp4
 ```
 
@@ -1702,7 +1760,7 @@ Posprocesado; `--look ARCHIVO` lee un archivo de preajuste. El formato del
 timelapse sigue al nombre de salida (`.mp4`, `.webm`, `.gif`, si no imágenes
 numeradas); MP4 y WebM necesitan ffmpeg.
 
-Más opciones de `finish`: `--texture`, `--clarity` y `--dehaze` (−1 … 1), `--temperature` (−100 … 100, o en kelvin como `3200K`) y `--tint` (−100 … 100), `--sharpen` (0 … 5) con `--sharpen-radius`, `--bg-rbf` (el modelo RBF para `--bgx`), y `--fisheye` para el modo ojo de pez: sin valor, el círculo de imagen se busca en la imagen, o se da como `CX,CY,R` (fracciones del ancho); `--fisheye-black` pone el exterior en negro. Al apilar, `--bg-fisheye` mide el fondo solo dentro del círculo de imagen.
+Más opciones de `finish`: `--texture`, `--clarity` y `--dehaze` (−1 … 1), `--temperature` (−100 … 100, o en kelvin como `3200K`) y `--tint` (−100 … 100), `--mix COLOR=TONO,SATURACIÓN,BRILLO` (el mezclador de color, −100 … 100 cada uno; `red`, `orange`, `yellow`, `green`, `aqua`, `blue`, `purple` o `magenta`; repítalo para más colores), `--sharpen` (0 … 5) con `--sharpen-radius`, `--bg-rbf` (el modelo RBF para `--bgx`), y `--fisheye` para el modo ojo de pez: sin valor, el círculo de imagen se busca en la imagen, o se da como `CX,CY,R` (fracciones del ancho); `--fisheye-black` pone el exterior en negro. Al apilar, `--bg-fisheye` mide el fondo solo dentro del círculo de imagen.
 
 **Movimiento de cámara y extremos cortados de un timelapse:** `--zoom` y `--pan` van en porcentaje, como en la pestaña (`--zoom 10`; un valor de hasta 0.5 se lee como fracción, así que `0.1` también es 10 %). `--skip-first N` y `--skip-last N` omiten las primeras y las últimas N tomas.
 
@@ -1816,7 +1874,7 @@ En el modo **☀ Día** las herramientas para el cielo nocturno están ocultas. 
 **Mi resultado sale negro, gris o apagado.**
 Las fotos nocturnas y las tomas astronómicas son *lineales*: la luz tal como se midió, que se ve oscura hasta que se estira. Haga clic en **Estirado automático** (en la pestaña Panorama también **Exposición automática**). Un archivo guardado como **Lineal (para procesar)** (FITS, XISF, TIFF) se ve oscuro en los visores normales; es normal, está pensado para seguir procesándolo. Para una imagen que mirar, guarde **Estirada (para ver)**, o JPEG / PNG. **Vista** → **Como se guarda** muestra lo que contendrá el archivo; vea [Guardar](#13-guardar).
 
-**Algunas fotos se quedan UNLINKED.**
+**Algunas fotos se quedan `SIN ENLAZAR`.**
 Compruebe que cada una se solapa de verdad con una vecina (un tercio o más). Fotos a mano o con el móvil: elija el preajuste **a mano / móvil / interiores** y otra vez **Emparejar**. Las tomas solo de cielo necesitan los archivos RAW y **todos los pares**: así se emparejan por sus estrellas. El suelo cercano a la cámara se desplaza entre tomas (paralaje) y puede no emparejarse en absoluto. Más en [Solución de problemas](#14-solución-de-problemas); como último recurso, active **mostrar imágenes no enlazadas** y colóquelas con **Ctrl+arrastrar**.
 
 **Mi apilado muestra pequeños trazos o puntos de color.**

@@ -9,6 +9,7 @@ pub mod stacker;
 pub mod gui;
 pub mod sys;
 pub mod finish;
+pub mod mixer;
 pub mod denoise;
 pub mod fill;
 pub mod timelapse;

@@ -1,5 +1,94 @@
 # Changes
 
+## v0.6.0 (in development)
+
+### Star stacking: one place to save, less to scroll
+- **The save box stays in view** at the bottom right: the name, type and folder, **one sentence on what the file will hold**, and **◐ Quick preview** and **▶ Start**. They were at the end of the left column, out of sight on a laptop's screen.
+- **Left: Photos, then What to make.** Darks, flats, bias and the foreground image are folded under one line with their number and open by themselves when some are added. Normalisation and the frames' gradient are folded under **Even out the frames**. The preset, the composition and the sky region are in view at 1280 × 720.
+- **The picture is always shown as it will be saved.** The View menu is gone from this tab; linear data has one tick, **Brighten on the screen only**.
+- **"Changed since it was saved"** shows next to **⬇ Save result…** when the picture is no longer what the file holds.
+- A whole path can be typed as the file's name. **✎ Use in Post-processing** and **⇄ Use in the Stitcher** appear once there is a saved result.
+
+### Panorama: the same save box, a clear row above the picture
+- **The save box** at the bottom right, always in view: the format, stretched or linear, what the file will hold with its size in pixels, **◐ Preview**, **⬇ Save panorama…** and **⬇ Save & post-process…**. How much memory and disk it needs shows on the button, and in the box only when there is not enough. The output size and the camera data are under **Size of the file**, above it.
+- **Two rows of buttons above the picture instead of four:** the grid, the sky grid with its choices and the zoom buttons are in one menu, **Show ▾**, which stays open while you tick; **◧ Fill empty areas** is next to **Auto crop**; undo and redo are **↶ ↷**.
+- The report of a finished job shows at the top of the right column.
+- **Photos that could not be linked are named above the picture** (issue #9), with **show unlinked images** and **✚ Control points…** next to them, also in Simple. The tick was in a closed Advanced section, and the Czech message called it by another name. The message after matching is right about them when they are shown, and writes 45–51 instead of every number. ✚ Control points there opens with such a photo beside its linked neighbour.
+
+### Post-processing and Timelapse: a colour mixer
+- **Hue, saturation and brightness of eight colours, each on its own** (red, orange, yellow, green, aqua, blue, purple, magenta), under **Colour → Colour mixer**; also for the sky, the foreground and each mask apart. Each slider's rail shows what it makes of its colour. Neighbouring colours blend into each other, so a sky gets no edges, and nearly grey areas are left alone: in a dark sky their colour is mostly noise.
+- **◎ Pick in the picture:** drag up or down on a colour in the picture, and the sliders of the colours found there move.
+- With the saturation at 0 the mixer sets how light each colour comes out in black and white.
+- On the command line: `panocli finish … --mix blue=0,20,-30`.
+
+### The window: larger text, fewer sections
+- **Text size** in Appearance ▾, from 80 to 200 %, also with Ctrl and + or −; it is remembered. The top bar takes two rows when it does not fit into one.
+- **Hide the sections you don't use:** right-click a section's header, or tick them in **Appearance ▾ → Sections shown**. A line at the end of the column says what is hidden and brings it back. What is set in a hidden section keeps working.
+- Appearance ▾ stays open while you try things.
+- **1:1** in Post-processing shows one pixel of the preview per pixel of the screen on high-resolution screens too (it showed it enlarged there).
+
+### Panorama: matching finds what it missed
+- **Every pair is matched much more surely.** The step that looks for the common shift of two photos (RANSAC) fitted it to four points at a time, and with exactly four the fit was wrong, since v0.3. It lived off lucky hits: in a test, 218 of 1005 true matches were found, now all. Pairs have more points, and some that were "not linked" now are.
+- **A photo with good links is no longer left out because they disagree.** Ground near the camera shifts between the shots, so its links differ by some pixels and all were rejected; the strongest now stays.
+- **Pairs of pure sky matched by their features count as stars** where the sky turned between the two shots and the star pattern agrees, so the turning is measured right.
+
+- **Photos of the sky are linked by their stars much more surely** (issue #17). The common turn of two photos was looked for with 3000 random tries, where often only one in 90 000 hits it. Now every pair of like triangles of stars is tried. A panorama of 74 photos under broken clouds went from 24 to 263 star links, with one photo left out instead of five, and the turning of its sky is found; two all-sky panoramas got 33 and 63 % more. Checked against the star catalogue, the photos lie as precisely as before. Specks crowded into one small spot no longer link two photos by chance.
+
+### Panorama: night panoramas around the whole horizon
+- **The turning sky is measured with JPEG, TIFF and PNG photos too** (issue #12), when they kept their camera data. Only RAW files had their capture time read, so in a panorama from JPEGs shot over 20 minutes Orion was 2.5° off between the rows, or showed twice.
+- **Dark ground is linked** (issue #13): grass or a path at night next to one lit thing had no features at all, as their threshold is measured by the strongest corner of the photo. Photos left out are now tried once more with the weak details; photos that link at once are matched as before.
+- **The glow of bright stars moves with them** when the sky is turned. It stayed behind as a pale spot beside Jupiter, Capella or Procyon (RAW files too).
+- **No gap at the ends of a 360° panorama:** up to a few degrees straight behind could stay black, with light smeared over the ground beside it. The left and right ends now meet.
+- **The ends of a wide panorama are not cut off** (issue #20). The view was centred on the reference photo, so when that one was not in the middle, a strip of one end showed at the opposite edge. The view is now turned so that the gap lies behind, and the status line says by how much. A yaw or a reference photo you chose stays, and so does a panorama that goes all the way around.
+- **Night panoramas of many photos need less memory:** finding the stars worked on as many photos at once as the processor has threads (about 11 GB with 24), and pre-editing kept the old and the new version of every photo until all were done. With 50 photos of 24 MP and 24 GB of memory the system could close PanoStitch. Both now keep to the free memory.
+
+### Panorama: control points no longer disappear (issue #11)
+- **Click the points in any order:** several in one photo first, then the same ones in the other. They wait, yellow and numbered, for their partners. Before, each click replaced the one before it, so only the last was left.
+- **Points not used yet are kept** when the editor is closed or shows other photos, and the message says so. They were dropped without a word.
+- **◀ Pair and Pair ▶** go through the pairs one by one; the **Pair** menu moves the open editor too.
+- **The points stay on their photos** when a photo is moved or removed while the editor is open. They were counted by position and ended up on other photos.
+- **✔ Use the points** waits until a matching under way is done, which used to throw the new pair away.
+
+### Panorama: control points decide (issue #10)
+- **Photos follow the points you place.** They were weighed like any other points, 4 to 8 against the hundreds of an automatic pair, so a photo in the wrong place moved by a fraction of a pixel; without the refinement, and with the other models, they had no effect at all. A pair placed by hand now counts for more than the automatic pairs around it, and automatic pairs that are then far off are rejected.
+- **The status line says how well your points fit,** and when they do not, which pair to look at. Points that mark different things in the two photos are reported and do not decide.
+
+### Panorama: no colour step in the sky (issue #14)
+- **Even out looks at the whole overlap** of two photos. It compared them only at their matched points, which at dusk lie on trees and houses and not in the sky, where the step shows; in a 360° night panorama the colour came out no better than as shot. In four test panoramas the difference left between neighbouring photos is now 1.4 to 6 times smaller. Also in day panoramas, where it runs by itself after matching.
+
+### Panorama: Auto horizon on wide panoramas
+- **⟷ Auto horizon levels panoramas wider than 200° in one press,** in every projection that can show a straight horizon. It took the strongest edge between light and dark in each column; with pale grass over dark gravel under a night sky that was the edge of the gravel, so it refused ("that does not look right"), or needed several presses. It now looks for the circle around the camera that the most columns agree on. Narrower panoramas are levelled as before.
+
+### Panorama: small project files
+- **Project files are much smaller:** two real ones, of 120 and 112 night photos, went from 62.8 and 91.9 MB to 1.9 and 1.4 MB, and open faster. Each point was written as text in every pair it belongs to; now each photo's points are stored once, packed, and the pairs refer to them. Nothing is lost: the pictures come out byte for byte the same. The settings stay readable text.
+- **Older projects open as before** and get small when saved again. v0.5 opens a v0.6 project with its settings, but matches the photos again. A damaged project, or one from a newer version, is refused with the reason, and the open panorama stays as it is.
+
+### Messages (issue #15)
+- **Saving a panorama works fully in every language.** In all but English, since v0.4, there was no report after saving, **⬇ Save & post-process…** saved the file but did not open it in Post-processing, and **✎ Post-process** did not appear. The program looked for the English word "Saved" in its own message.
+- **Errors, and the progress of the video, are told in your language** in all four tabs: files that cannot be read or written, a full disk, a missing ffmpeg or file dialog, photos not found on the star catalogue, vignetting that could not be measured. They were in English.
+- **A damaged FITS file is named** in the message; before, it said only "Truncated FITS data".
+- **No hints that do not fit:** Simple no longer sends you to the Pair menu, which it does not have; a click on the picture in Star stacking asks for a sky region only while that setting is open; a cancelled stack or video is no longer reported as an error.
+- **Why a pair failed is told in your language,** as are the mark of an unlinked photo in the list and the notes on loading, missing files and memory. They were in English everywhere.
+- **Photos left out come first** in the report of the matching, before the figures, and the note on the automatic stretch no longer replaces that report.
+- **The number of accepted pairs is right** when photos were found on the star catalogue: it said "558 of 6216 pairs accepted (625 of them by their stars)".
+- **Night photos that differ in brightness or colour** are named with the difference and the buttons that even them out, as that is not done by itself at night.
+
+### Fixes
+- **Portrait JPEG, TIFF and PNG frames are stacked upright,** as RAW ones are. They came out lying on their side. A sky region drawn on such frames in an older project has to be drawn again (or tick **Ignore EXIF orientation**).
+- **`panocli pano --size` takes any value.** It was rounded to steps of 5 %, and never below 10 %, so `--size 33` gave 35 %.
+
+### File names: the same rule in every tab
+- **A name PanoStitch suggests never replaces a file.** If `stacked.tif` is there, the new one is `stacked_2.tif`; the same for `panorama`, `timelapse` and Post-processing's `…_final`, also when you save twice in a row. The save box says which name it will be, and **replace it** writes over the old file instead.
+- **A name you typed or picked yourself is kept,** with a warning if the file exists.
+- **Numbered images** (Timelapse) and **Align only** (Star stacking) wrote over older images without a word; they follow the rule too.
+
+### Post-processing: the same save box, one row of buttons
+- **The save box** at the bottom right: name, type, folder, what the file will hold with its size, **⬇ Save** and **Save as…**; *changed since it was saved* tells when the picture has moved on.
+- **One row of buttons** above the picture instead of three: Low and High of the **View** menu show only for a view that has a range, not for the picture as saved.
+
+### Timelapse
+- **Removing satellites leaves clouds alone** (also in v0.5.0): a drifting cloud got dark speckled holes at its front, because it is brighter there than in the frames before and after, as a satellite is. Only narrow streaks are taken out now; a trail across a cloud is filled with the cloud's brightness.
+
 ## v0.5.0 (in development)
 
 What has changed since v0.5.0-beta1.

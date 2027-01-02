@@ -135,7 +135,7 @@ punktem wyjścia każdej klatki timelapse.
 |---|---|
 | **☀ Dzień / ★ Noc** | **Dzień** pokazuje tylko to, czego potrzebują zdjęcia dzienne (krajobrazy, miasta, wnętrza, dzienne timelapse), i ukrywa narzędzia do nocnego nieba: kartę Stackowanie gwiazd, astrometrię (plate solving) i siatkę nieba, tryby wyświetlania, rozciąganie danych liniowych, neutralne tło, zmniejszanie gwiazd, FITS / XISF i zapis liniowy. **Noc** pokazuje wszystko. Ukrycie nie zmienia żadnego ustawienia: to, co ukryte, działa dalej tak, jak ustawiono, a wiersz pod kontrolkami wymienia takie używane ustawienia (**★ Pokaż (Noc)** przełącza). Zdjęcia nocnego nieba otwarte w trybie Dzień proponują przełączenie; otwarcie projektu stackowania przełącza na Noc. Ukryte jest też **Gradienty w każdym zdjęciu**, a zdjęcia JPEG i z telefonu dostają **Automatyczna ekspozycja** przy pierwszym podglądzie (odznacz obok **przy pierwszym podglądzie**, by zostawić je takie, jak zrobione). |
 | **Prosty** | Pomija zaawansowane kontrolki. Bez niego każdy krok ma zwiniętą sekcję **Zaawansowane ▸** z rzadko potrzebnymi ustawieniami: odczyt RAW i parametry dopasowania (Panorama), opcje stackowania poza kompozycją i obszarem nieba, kadrowanie w liczbach i krzywe (Obróbka), ruch kamery (Timelapse). Ukryte wartości dalej działają. Na karcie Panorama pomija też grupy wstępnej edycji, **✐ Maski zdjęć**, **Resetuj przesunięcia**, **Gradienty w każdym zdjęciu** i **Ogniskowa (× auto)** (każde wraca, gdy jest używane), a w trybie Nocnym sam rozciąga pierwszy podgląd. |
-| **Wygląd ▾** | **☼ Jasny**, **☾ Ciemny** lub **● Czerwona noc**: wszystko w odcieniach czerwieni na czarnym tle, także obrazy, aby oczy pozostały przyzwyczajone do ciemności podczas pracy nocą na zewnątrz (tylko na ekranie: zapisane pliki się nie zmieniają; obraz pokazuje swój kanał czerwony). **◆ Nowoczesny**: bardziej zaokrąglone, przestronniejsze kontrolki. **Kolor akcentu**: kolor przycisków, zaznaczenia i szyn suwaków, 8 do wyboru (niebieski to dotychczasowy wygląd); tło pozostaje jasne lub ciemne. **Kolory oznaczeń**: kolor linii horyzontu, punktów kluczowych i gwiazd, dopasowanych punktów, zaznaczonego zdjęcia, ramki kadrowania, siatki nieba i śladów satelitów, po 8 do wyboru: 5 jasnych do nocnego nieba, 3 ciemne do jasnych, prześwietlonych zdjęć (zieloną linię słabo widać na zielonej zorzy lub trawie); **↺ Jak były** je przywraca. |
+| **Wygląd ▾** | **☼ Jasny**, **☾ Ciemny** lub **● Czerwona noc**: wszystko w odcieniach czerwieni na czarnym tle, także obrazy, aby oczy pozostały przyzwyczajone do ciemności podczas pracy nocą na zewnątrz (tylko na ekranie: zapisane pliki się nie zmieniają; obraz pokazuje swój kanał czerwony). **◆ Nowoczesny**: bardziej zaokrąglone, przestronniejsze kontrolki. **Kolor akcentu**: kolor przycisków, zaznaczenia i szyn suwaków, 8 do wyboru (niebieski to dotychczasowy wygląd); tło pozostaje jasne lub ciemne. **Kolory oznaczeń**: kolor linii horyzontu, punktów kluczowych i gwiazd, dopasowanych punktów, zaznaczonego zdjęcia, ramki kadrowania, siatki nieba i śladów satelitów, po 8 do wyboru: 5 jasnych do nocnego nieba, 3 ciemne do jasnych, prześwietlonych zdjęć (zieloną linię słabo widać na zielonej zorzy lub trawie); **↺ Jak były** je przywraca. **Rozmiar tekstu**: tekst, przyciski i wszystko inne w oknie od 80 do 200 %, także klawiszami **Ctrl** i **+** lub **−** (**Ctrl+0**: powrót do 100 %). Gdy górny pasek się nie mieści, zajmuje dwa wiersze. **Widoczne sekcje**: ukryj sekcje, których nie używasz (zob. [Wygodna praca](#15-wygodna-praca)). |
 | **Przewodnik ▾** | Krótki przewodnik po pokazanej karcie i okno powitalne. |
 | **Język** | Angielski, czeski, niemiecki, hiszpański, francuski lub polski; zmienia się od razu. Dziennik procesu stackowania zostaje po angielsku. |
 | **? Pomoc** (F1) | Ten podręcznik, ze spisem treści, wyszukiwaniem, linkami i Wstecz. F1 otwiera rozdział pokazanej karty. |
@@ -149,6 +149,12 @@ w Linuksie, `~/Library/Application Support/panostitch` w macOS,
 
 - **Wpisywanie wartości:** każdy suwak ma obok pole liczbowe. Kliknij je,
   wpisz wartość i naciśnij **Enter**. **Dwukrotne kliknięcie** suwaka przywraca jego wartość domyślną.
+- **Ukrywanie sekcji:** kliknij prawym przyciskiem nagłówek sekcji (np. *Krzywe*
+  lub *Rybie oko*) i wybierz **Ukryj tę sekcję**. Wiersz na końcu kolumny podaje,
+  co jest ukryte, a obok jest **Pokaż**; wszystkie są w **Wygląd ▾ → Widoczne
+  sekcje**. Ukryte sekcje działają dalej tak, jak je ustawiono (• = coś jest w nich
+  ustawione). Numerowane kroki panoramy, kroki składania gwiazd i pola zapisu
+  zawsze pozostają.
 - **Przeciągnij i upuść:** upuść zdjęcia lub folder na okno, aby dodać je do
   pokazanej karty (Obróbka otwiera pierwsze zdjęcie). Upuszczony plik projektu
   otwiera się na swojej karcie.
@@ -167,7 +173,7 @@ w Linuksie, `~/Library/Application Support/panostitch` w macOS,
 ```
 ┌──────────────────────┬──────────────────────────────────────┬─────────────────────┐
 │ [Otwórz…] [Zapisz…]  │ [Obraz + punkty] [Dopasowania par]   │ 3 · Projekcja       │
-│ Zdjęcia              │ [Panorama] [+] [−] [Dopasuj]         │  projekcja, Focal,  │
+│ Zdjęcia              │ [Panorama] [Dopasuj]                 │  projekcja, Focal,  │
 │  Dodaj Usuń ▲▼       │ Widok, Kadruj, Cofnij…               │  Yaw, Pitch, Roll   │
 │  pole ścieżki        │                                      │ 4 · Składanie       │
 │  lista zdjęć         │                                      │  mieszanie,         │
@@ -185,10 +191,13 @@ w Linuksie, `~/Library/Application Support/panostitch` w macOS,
   (dopasowanie). Odczyt RAW (**RAW przez**, **RAW w połowie rozmiaru**)
   i parametry dopasowania są w **Zaawansowane ▸**.
 - **Środek:** widok (**Obraz + punkty**, **Dopasowania par**, **Panorama**)
-  z powiększeniem, **nakładkami**, **✂ Kadruj**, **✐ Maski zdjęć**,
-  **◧ Wypełnij puste miejsca**, **⊕ Siatka nieba**, cofnij i ponów.
-- **Prawa kolumna:** krok 3 (projekcja), krok 4 (składanie) i krok 5
-  (rozciąganie; w trybie Noc), potem format, rozmiar wyniku, podgląd i zapis.
+  z **nakładkami**, **✂ Kadruj**, **✐ Maski zdjęć**, cofnij (**↶**) i ponów
+  (**↷**). W **Pokaż ▾** jest to, co jest rysowane na obrazie (**▦ Siatka**,
+  **⊕ Siatka nieba** i co ona pokazuje), oraz przyciski powiększenia.
+- **Prawa kolumna:** krok 3 (projekcja), krok 4 (składanie), krok 5
+  (rozciąganie; w trybie Noc) i rozmiar pliku. Pod nimi zawsze widoczna jest
+  **ramka zapisu**: format, jedno zdanie o tym, co będzie w pliku, z jego
+  rozmiarem w pikselach, **◐ Podgląd** i **⬇ Zapisz panoramę…**.
 - **Czerwony wiersz stanu** (pod widokiem): co program robi, wyniki i
   komunikaty o błędach.
 
@@ -278,7 +287,7 @@ Lista oznacza każdy wpis:
 | niebieska linia | zaznaczone; ciemniejsze to bieżące zdjęcie (do oglądania, jasności i przesuwania) |
 | `R` | zdjęcie odniesienia |
 | `4345kp` | liczba znalezionych punktów |
-| `UNLINKED` | zdjęcia nie udało się połączyć z panoramą (zob. [4.3](#43-krok-2-dopasowanie)) |
+| `NIEPOŁĄCZONE` | zdjęcia nie udało się połączyć z panoramą (zob. [4.3](#43-krok-2-dopasowanie)) |
 
 Wyniki dopasowania są zachowywane, gdy zmieniasz kolejność lub usuwasz inne
 zdjęcia, więc nie trzeba dopasowywać od nowa.
@@ -416,7 +425,8 @@ gwiazd, według kątów między nimi. Te kąty nie zmieniają się, gdy obraca s
 aparat ani gdy obraca się niebo, więc dopasowują się nawet klatki zrobione w
 odstępie minut. Takie pary mają w menu **Para** dopisek *(gwiazdy)*, a pasek
 stanu je liczy. Akceptowane są tylko pary z wystarczającą liczbą gwiazd w
-części wspólnej, z których spora część pasuje. Gdy aparaty celują daleko od
+części wspólnej, z których spora część pasuje. Wystarczy kilkadziesiąt gwiazd,
+także w przerwach między chmurami. Gdy aparaty celują daleko od
 siebie (rząd w górę i rząd w dół), dalekie rogi zdjęcia leżą za drugim
 aparatem; wtedy oceniana jest tylko część pokryta dopasowaniami.
 
@@ -435,7 +445,7 @@ niebiesko. Zdjęcia z krajobrazem zostają dla zwykłego dopasowania. Trwa poni�
 sekundy na zdjęcie; wyłącza się je opcją **plate solving zdjęć nieba**.
 
 **Siatka nieba.** Gdy zdjęcia zostały odnalezione w katalogu gwiazd,
-**⊕ Siatka nieba** nad podglądem rysuje na panoramie współrzędne nieba, jak
+**Pokaż ▾ → ⊕ Siatka nieba** nad podglądem rysuje na panoramie współrzędne nieba, jak
 siatka niebieska w Sirilu: linie rektascensji i deklinacji z wartościami oraz
 okręgi z nazwami najjaśniejszych gwiazd, obiektów Messiera i innych jasnych
 obiektów głębokiego nieba (więcej po przybliżeniu; tylko tam, gdzie zdjęcie
@@ -473,8 +483,9 @@ a dopracowanie dopasowuje każdą ogniskową osobno. Pasek stanu pisze wtedy *Zo
 zmieniał się między zdjęciami (15–17 mm)*.
 
 **Obracające się niebo.** Niebo obraca się o 15° na godzinę, więc rzędy
-zrobione w odstępie dziesięciu minut widzą je przesunięte o 2,5°. W plikach RAW
-(zapisują czas każdego ujęcia) dopracowanie mierzy ten obrót z par gwiazd
+zrobione w odstępie dziesięciu minut widzą je przesunięte o 2,5°. Gdy zdjęcia
+mają zapisany czas wykonania (pliki RAW, a także JPEG, TIFF lub PNG, które
+zachowały dane aparatu), dopracowanie mierzy ten obrót z par gwiazd
 razem z parami na ziemi, więc aparaty są rozmieszczone poprawnie. Pasek stanu
 pisze *niebo obracało się między zdjęciami o 14,9°/godz.*: blisko 15 znaczy, że
 się udało. Przy renderowaniu gwiazdy wszystkich zdjęć są pokazane tak, jak były
@@ -505,8 +516,8 @@ Menu **Para** wymienia zaakceptowane pary z liczbą inlierów. Pary oznaczone
 opisujące to samo przesunięcie, i średni błąd 1–2 px.
 
 **Niepołączone zdjęcia:** zdjęcie bez żadnej zaakceptowanej pary z resztą jest
-oznaczone `UNLINKED` na liście i **pominięte w panoramie**, żeby jej nie
-zepsuło. Włącz **pokaż niepołączone zdjęcia** (prawa kolumna), by pokazać takie
+oznaczone `NIEPOŁĄCZONE` na liście i **pominięte w panoramie**, żeby jej nie
+zepsuło. Włącz **pokaż niepołączone zdjęcia** (nad obrazem; widać je tylko, gdy są takie zdjęcia), by pokazać takie
 zdjęcia w rzędzie pod panoramą i rozmieścić je ręcznie przez
 **Ctrl+przeciąganie**.
 
@@ -514,7 +525,8 @@ zdjęcia w rzędzie pod panoramą i rozmieścić je ręcznie przez
 kontrastowe niebo, trawa pod statywem, źle dopasowana para), ustaw odpowiadające
 sobie punkty sam, jak w PTGui: **✚ Punkty kontrolne…** w panelu dopasowania
 otwiera oba zdjęcia pokazanej pary obok siebie, każde z własnym powiększeniem.
-Inne zdjęcia wybierzesz w **Lewe** / **Prawe**. Kliknij punkt na jednym
+Inne zdjęcia wybierzesz w **Lewe** / **Prawe**, możesz też przejść przez pary po
+kolei przyciskami **◀ Para** i **Para ▶**. Kliknij punkt na jednym
 zdjęciu, potem ten sam punkt na drugim; **przyciągaj do gwiazd** stawia
 kliknięcie w środku najbliższej gwiazdy. Dla zwykłego modelu (homografia)
 wystarczą dwa punkty; ustaw 4–8 rozłożonych na części wspólnej. Gdy jest ich
@@ -523,8 +535,22 @@ linia: zły punkt; prawy klik go usuwa), a żółty krzyżyk pokazuje, gdzie pow
 być partner nowego punktu. Dla punktów na niebie między zdjęciami robionymi
 w odstępie minut zaznacz **punkty to gwiazdy**. **✔ Użyj punktów** tworzy parę:
 zastępuje każdy inny wynik dla tych dwóch zdjęć, zostaje przy ponownym
-dopasowaniu (Re-match pair ją zastępuje), udokładnienie nigdy jej nie odrzuca
+dopasowaniu (**Dopasuj parę ponownie** ją zastępuje), udokładnienie nigdy jej nie odrzuca
 i zapisuje się w projekcie.
+
+Możesz też najpierw kliknąć kilka punktów na jednym zdjęciu, a potem te same
+punkty na drugim, w tej samej kolejności: punkty bez pary są żółte i ponumerowane.
+Punkty jeszcze nieużyte zostają, gdy zamkniesz edytor lub pokażesz inną parę (do
+zamknięcia programu): otwórz ponownie te same dwa zdjęcia, a będą na miejscu.
+
+**Twoje punkty decydują.** Tam, gdzie ustawione punkty nie zgadzają się z parami
+znalezionymi automatycznie, zdjęcia idą za Twoimi punktami; pary automatyczne,
+które są wtedy daleko, odrzuca udokładnienie (z włączonym **dopracuj**). Pasek
+stanu podaje, jak dobrze pasują Twoje punkty. Jeśli zdjęcie leży w złym miejscu
+i tam zostaje albo zamiast niego przesuwa się sąsiad, ustaw punkty między tym
+zdjęciem a **dwoma** jego sąsiadami: jedna para nie powie, które z jej dwóch
+zdjęć leży źle. Jeśli punkty nie pasują, choć każdy oznacza to samo na obu
+zdjęciach, użyj **Odrzuć parę** na złej parze tych zdjęć.
 
 ### 4.4 Krok 3: projekcja
 
@@ -534,7 +560,7 @@ Zob. [Projekcje](#6-projekcje), jak wygląda każda z nich.
 |---|---|
 | **Menu projekcji** | 14 projekcji, zob. [Projekcje](#6-projekcje) |
 | **Ogniskowa (× auto)** | Ogniskowa jest szacowana z dopasowań. Ten suwak ją skaluje. Jeśli panorama wygląda na ściśniętą lub rozciągniętą w poziomie, spróbuj wartości między 0,8 a 1,2. |
-| **Odchylenie (°)** | Obraca całą panoramę w lewo lub w prawo: wybiera, który kierunek jest w środku. Przydatne w panoramach 360° (np. by umieścić centrum Drogi Mlecznej pośrodku zamiast przy krawędzi). |
+| **Odchylenie (°)** | Obraca całą panoramę w lewo lub w prawo: wybiera, który kierunek jest w środku. Przydatne w panoramach 360° (np. by umieścić centrum Drogi Mlecznej pośrodku zamiast przy krawędzi). Program ustawia je sam, gdy panorama nie obejmuje pełnego koła, a jeden z jej końców zostałby ucięty i pokazany przy drugiej krawędzi; wartość ustawiona przez ciebie zostaje. |
 | **Pochylenie (°)** | Pochyla całą panoramę w górę lub w dół. Użyj, by **wyprostować wygięty horyzont** (np. gdy aparat był skierowany w dół). |
 | **Przechył (°)** | Obraca całą panoramę. Użyj, by wypoziomować przekrzywiony horyzont. |
 | *Dokładne ustawianie* | Odchylenie, pochylenie i przechył mają suwak, pole liczbowe i **◀ ▶**. Suwaki pochylenia i przechyłu są dokładne w pobliżu 0° (gdzie zwykle są poprawki) i zgrubne dalej. Przeciągaj pole liczbowe powoli, by zmieniać o 0,02° na piksel, albo kliknij i wpisz; dwukrotne kliknięcie ustawia 0°. **◀ ▶** zmieniają o 0,1° (z Shiftem o 1°). |
@@ -563,7 +589,10 @@ prosty. Znaleziony horyzont jest rysowany na zielono (z włączonymi
 przesunięty. Cofnij (Ctrl+Z) przywraca dawne kąty. Krawędź nieba to sylwetka,
 nie zawsze prawdziwy horyzont: w panoramie węższej niż 90° zbocze terenu
 wyglądałoby jak przechylenie, dlatego przechył ponad 8° nie jest tam
-stosowany.
+stosowany. W panoramie szerszej niż 200° horyzont jest okręgiem wokół aparatu:
+tam program bierze okrąg, na którym leżą przejścia od jasnego do ciemnego w
+największej liczbie kolumn, więc jasna trawa czy droga poniżej sylwetki go nie
+mylą.
 
 **Ręczne zaznaczanie horyzontu.** Tam, gdzie sylwetka nie jest horyzontem
 (wzgórza, miasto, mgła), **✎ Horyzont ręcznie** pozwala go zaznaczyć: kliknij
@@ -587,16 +616,16 @@ poprzecznych.
 | **Rozmiar podglądu (px)** | *Zaawansowane.* Rozmiar podglądu (dłuższy bok). Większy jest ostrzejszy, ale wolniejszy. Przy powiększaniu szczegóły i tak są renderowane (zob. [Poruszanie się w widoku](#5-poruszanie-się-w-widoku)). |
 | **Ekspozycja (EV)** | Rozjaśnia lub przyciemnia całą panoramę, od −3 do +8 EV (+1 EV = dwa razy jaśniej). Ciemne panoramy astro często potrzebują +1,5 do +4. |
 | **Jasność (zazn.)** | *Zaawansowane → Popraw jedno zdjęcie.* Współczynnik jasności **zaznaczonych** zdjęć. |
-| **pokaż niepołączone zdjęcia** | *Zaawansowane.* Pokazuje też zdjęcia, których nie udało się połączyć, w rzędzie pod panoramą, do ręcznego rozmieszczenia. |
+| **pokaż niepołączone zdjęcia** | Nad obrazem, tylko gdy jakieś zdjęcia nie są połączone. Pokazuje je w rzędzie pod panoramą, do ręcznego rozmieszczenia; dopóki są pokazane, są też w zapisanym pliku. |
 | **Automatyczna ekspozycja** | Ustawia **Ekspozycję** z bieżącego podglądu: typowa jasność na średnią szarość, bez przepalania więcej niż najjaśniejszych 0,5 % (gwiazdy, lampy). |
-| **Wyrównaj** | Sprawia, że zdjęcia są równie jasne i tego samego koloru tam, gdzie się nakładają: współczynniki jasności i koloru dla każdego zdjęcia, liczone ze wszystkich dopasowanych par (przepalone miejsca i przesuwające się chmury się nie liczą). Telefony zmieniają ekspozycję i balans bieli z ujęcia na ujęcie, co widać jako niebo w plamy. **po dopasowaniu** (na początku zaznaczone) robi to samo po każdym dopasowaniu, z wyjątkiem zdjęć nocnego nieba, gdzie **◌ Winietowanie** robi to lepiej. **↺ Jak zrobione** usuwa współczynniki. |
+| **Wyrównaj** | Sprawia, że zdjęcia są równie jasne i tego samego koloru tam, gdzie się nakładają: współczynniki jasności i koloru dla każdego zdjęcia, mierzone na całych nakładających się obszarach, także na gładkim niebie (przepalone miejsca i przesuwające się chmury się nie liczą). Telefony zmieniają ekspozycję i balans bieli z ujęcia na ujęcie, co widać jako niebo w plamy. **po dopasowaniu** (na początku zaznaczone) robi to samo po każdym dopasowaniu, z wyjątkiem zdjęć nocnego nieba, gdzie **◌ Winietowanie** robi to lepiej. **↺ Jak zrobione** usuwa współczynniki. |
 | **◌ Winietowanie** | Mierzy w nakładkach ciemniejsze rogi zdjęć (winietowanie) razem z jasnością każdego zdjęcia i usuwa jedno i drugie: bez pasów na czystym niebieskim lub nocnym niebie tam, gdzie zdjęcia się stykają. Jeden spadek dla wszystkich zdjęć (jeden obiektyw). Ponowne kliknięcie wyłącza; zapisuje się w projekcie. **Winietowanie: rogi ciemniejsze (EV)** (Zaawansowane) poniżej ustawia wielkość ręcznie, także bez pomiaru (wtedy prosty spadek); **Winietowanie ±** w *Popraw wybrane zdjęcie* zmienia udział jednego zdjęcia (−1 brak, +1 podwójnie). **Gradienty w każdym zdjęciu** (włączone) mierzą też własny gradient każdego zdjęcia, jedną stronę jaśniejszą od drugiej, i go usuwają: dla szwów tam, gdzie niebo pojaśniało z jednej strony podczas robienia panoramy (miasto, świt, Księżyc), dla odblasku albo obiektywu ciemniejszego z jednej strony. Usuwane jest tylko to, czym zdjęcia się różnią; własny gradient nieba zostaje (dla późniejszej ekstrakcji tła). Linia stanu podaje największy znaleziony gradient. |
 | **Resetuj przesunięcia** | Cofa wszystkie ręczne przesunięcia. |
 | **Automatyczne kadrowanie** | Przycina panoramę do największego prostokąta całkowicie pokrytego zdjęciami, więc znikają czarne, postrzępione brzegi. Podgląd pokazuje wtedy przycięty wynik, a **⬇ Zapisz panoramę…** go zapisuje. Pasek stanu podaje, ile panoramy zostaje. Najpierw wyprostuj horyzont (pochylenie, przechył); wygięta panorama zostawia tylko wąski prostokąt. |
 | **Usuń kadrowanie** | Usuwa kadrowanie. Kadrowanie znika też samo, gdy zmienisz coś, co przesuwa zdjęcia (projekcja, ogniskowa, odchylenie, pochylenie, przechył, przesunięcia, dopasowanie). |
 | **✂ Kadruj** (nad widokiem) | Zaznacz część panoramy, która zostaje: przeciągnij ramkę, dopasuj ją krawędziami lub rogami, przeciągnij wewnątrz, by ją przesunąć, i kliknij **✂ Kadrowanie: gotowe** (Esc anuluje). Liczona i zapisywana jest tylko ta część: duża panorama potrzebuje mniej pamięci, a do samego kadrowania nie trzeba karty Obróbka. Usuwa się je jak automatyczne kadrowanie; znika przy zmianie geometrii. |
-| **⬇ Zapisz i obrób…** (nad widokiem) | Zapisuje panoramę, a potem otwiera ją w karcie Obróbka. |
-| **◧ Wypełnij puste miejsca** (nad widokiem) | Wypełnia puste rogi i krawędzie wymyślonym niebem i ziemią (autouzupełnianie), zob. niżej. |
+| **⬇ Zapisz i obrób…** (ramka w prawym dolnym rogu) | Zapisuje panoramę, a potem otwiera ją w karcie Obróbka. |
+| **◧ Wypełnij puste miejsca** (krok 4) | Wypełnia puste rogi i krawędzie wymyślonym niebem i ziemią (autouzupełnianie), zob. niżej. |
 | **Przesuń zaznaczone ← ↑ ↓ →** | *Zaawansowane → Popraw jedno zdjęcie.* Przesuwa bieżące zdjęcie o jeden piksel podglądu (zob. niżej). |
 | **Popraw wybrane zdjęcie** | *Zaawansowane → Popraw jedno zdjęcie.* Ręcznie obraca wybrane zdjęcie wokół jego środka i dodaje do jego dystorsji obiektywu (k1, k2), zob. niżej. |
 
@@ -643,7 +672,7 @@ należą do zdjęcia (zostają na miejscu przy zmianie projekcji czy kadrowania)
 można je cofnąć i zapisują się w projekcie.
 
 **Wypełnianie pustych miejsc (autouzupełnianie).** **◧ Wypełnij puste
-miejsca** nad widokiem wypełnia części prostokąta, których nie pokrywa żadne
+miejsca** w kroku 4 wypełnia części prostokąta, których nie pokrywa żadne
 zdjęcie (puste rogi i krawędzie; wewnątrz ramki kadrowania, jeśli jest),
 wymyśloną treścią przedłużającą otoczenie, jak robi to Microsoft ICE: niebo
 ciągnie się dalej ze swoją jasnością i kolorem, z gwiazdami i ziarnem
@@ -699,7 +728,7 @@ mają to samo menu.
 
 ### 4.7 Cofanie, ponawianie i projekty
 
-**Cofanie / ponawianie:** **↶ Cofnij** i **↷ Ponów** na pasku narzędzi albo
+**Cofanie / ponawianie:** **↶** i **↷** nad widokiem albo
 **Ctrl+Z** i **Ctrl+Y** (także **Ctrl+Shift+Z**). Pasek stanu mówi, co cofnięto,
 np. *„Cofnięto: Pochylenie (°) 0 → 10”*.
 
@@ -735,8 +764,10 @@ Projekt przechowuje:
 zdjęcia razem z plikiem projektu (np. cały folder), nadal zostaną znalezione
 przez ścieżkę względną. Brakujące pliki są zgłaszane i pomijane.
 
-Plik to czytelny tekst (format TOML). Jego rozmiar to głównie zapisane punkty
-dopasowań: około 50 kB na zdjęcie.
+Ustawienia są w pliku czytelnym tekstem (format TOML); punkty dopasowań są
+spakowane i zajmują około 15 kB na zdjęcie. Projekty zapisane przed wersją 0.6
+otwierają się jak dotąd, a po ponownym zapisaniu są mniejsze. Wersja 0.5 otworzy
+projekt z wersji 0.6, ale dopasuje zdjęcia od nowa.
 
 ---
 
@@ -745,13 +776,13 @@ dopasowań: około 50 kB na zdjęcie.
 | Czynność | Mysz | Klawiatura | Przycisk |
 |---|---|---|---|
 | Przesuwanie | przeciąganie **lewym** przyciskiem | strzałki (widoki Obraz i Para) | |
-| Powiększenie | kółko w górę | `+` | **+** |
-| Pomniejszenie | kółko w dół | `-` | **−** |
+| Powiększenie | kółko w górę | `+` | **Pokaż ▾ +** |
+| Pomniejszenie | kółko w dół | `-` | **Pokaż ▾ −** |
 | Reset powiększenia | | `F`, `0` lub `Home` | **Dopasuj** |
 | Zaznaczenie zdjęcia (widok Panorama) | klik wewnątrz jego obrysu | | |
 | Pokaż / ukryj obrysy, numery, połączenia | | | przełącznik **nakładki** |
 | Przesunięcie zdjęcia (widok Panorama) | **Ctrl + przeciąganie** | strzałki (`Shift` = 10 kroków) | **← ↑ ↓ →** |
-| Cofnij | | `Ctrl+Z` | **↶ Cofnij** |
+| Cofnij | | `Ctrl+Z` | **↶** |
 | Ponów | | `Ctrl+Y` lub `Ctrl+Shift+Z` | **↷ Ponów** |
 
 Przyciski **Obraz + punkty**, **Dopasowania par** i **Panorama** przełączają
@@ -762,7 +793,7 @@ między trzema widokami.
 | Klawisze | Łączenie panoram | Stackowanie gwiazd |
 |---|---|---|
 | `Ctrl+Enter` | **▶ Wykonaj wszystkie kroki** | **▶ Start** |
-| `P` / `Ctrl+P` | `P`: **◐ Podgląd panoramy** | `Ctrl+P`: **◐ Szybki podgląd** |
+| `P` / `Ctrl+P` | `P`: **◐ Podgląd** | `Ctrl+P`: **◐ Szybki podgląd** |
 | `Ctrl+S` | zapisz projekt (od razu do otwartego pliku; za pierwszym razem pyta o nazwę) | tak samo |
 | `Ctrl+Shift+S` | **⬇ Zapisz panoramę…** | |
 | `Ctrl+O` | **⇪ Otwórz projekt…** | tak samo |
@@ -849,19 +880,20 @@ jest mierzona i oceniana, wykres pokazuje pomiary, a dziennik wymienia każdy
 krok z tym, co zrobił i ile trwał.
 
 ```
-┌──────────────────────┬──────────────────────────────────────┬─────────────────────┐
-│ input list           │ [Base image] [Result] [Frame report] │ Post-processing     │
-│  Star images, Base,  │ [Fit] [Open project…] [Save project…]│  Background extr.   │
-│  calibration, Fore-  │                                      │  Color calibration  │
-│  ground, Output      │                                      │                     │
-│ Add Remove Clear     │   base image (draw the sky here),    │  Colour noise       │
-│ Use as base          │   result, or frame report            │  Light pollution    │
-│ settings list        │                                      │  Brightness, Tone   │
-│ options of the       │                                      │  Color space        │
-│ highlighted entry    │                                      │  [Save result…]     │
-│                      │                                      │  [Use in Stitcher]  │
-│ [Quick prev.] [Start]│  status line                         │                     │
-└──────────────────────┴──────────────────────────────────────┴─────────────────────┘
+┌──────────────────────┬───────────────────────────────────┬─────────────────────────┐
+│ Zdjęcia              │ [Klatka bazowa] [Wynik]           │ Po stackowaniu          │
+│  Lighty              │ [Raport klatek]                   │  Tło, Kolory            │
+│  Klatka bazowa       │                                   │  Szum koloru            │
+│  ▸ Darki, flaty …    │   klatka bazowa (tu rysuje się    │  Zanieczyszcz. światłem │
+│  Dodaj Usuń          │   niebo), wynik jak w pliku,      │  Jasność, Ton …         │
+│  opcje grupy         │   lub raport klatek               │                         │
+│                      │                                   │ ── zawsze widoczne ──   │
+│ Co zrobić            │                                   │ Zapisz jako nazwa typ   │
+│  Ustawienie          │                                   │ [Folder…]               │
+│  Kompozycja          │                                   │ co będzie w pliku       │
+│  Obszar nieba        │                                   │ [Podgląd] [Start]       │
+│  ▸ Zaawansowane      │ wiersz stanu                      │ [Zapisz wynik…]         │
+└──────────────────────┴───────────────────────────────────┴─────────────────────────┘
 ```
 
 **Kliknij wpis** na liście wejść lub liście ustawień: pod listami pojawią się
@@ -888,16 +920,19 @@ trwało, rozmiar wyniku i zapisany plik z jego rozmiarem albo co poszło źle.
    popraw maskę pędzlem. Gwiazdy są szukane tylko na niebie.
 3. Kliknij **◐ Szybki podgląd**: mały, szybki wynik z najwyżej 10 klatek, do
    sprawdzenia ustawień. Nic nie jest zapisywane.
-4. Sprawdź wiersz **Zapisz jako** pod listą wejść: wpisz nazwę pliku lub wybierz
-   jedną z proponowanych nazw z listy obok, wybierz typ pliku z drugiej listy,
-   a folder przyciskiem **Folder…** (domyślnie: `stacked.tif` obok pierwszego
-   zdjęcia gwiazd). Jeśli plik już istnieje, wiersz o tym mówi; **następna
-   wolna nazwa** dodaje numer. Pod nim szacunek pokazuje, ile miejsca klatki
-   potrzebują podczas stackowania (z ich liczby i rozmiaru) i czy są trzymane w
-   pamięci, czy na dysku; zmienia się na pomarańczowo (⚠), gdy miejsca jest za
-   mało. Potem kliknij **▶ Start**.
+4. Spójrz na ramkę w prawym dolnym rogu, która jest zawsze widoczna: w **Zapisz
+   jako** wpisz nazwę pliku (lub całą ścieżkę) albo wybierz jedną z
+   proponowanych nazw z listy obok, wybierz typ pliku z drugiej listy, a folder
+   przyciskiem **Folder…** (domyślnie: `stacked.tif` obok pierwszego zdjęcia
+   gwiazd). Jeśli plik już istnieje, nowy nazywa się `stacked_2.tif`, a ramka o
+   tym mówi (**zastąp go** zapisuje na miejsce starego). Nazwa, którą sam
+   wpiszesz lub wybierzesz, zostaje, z ostrzeżeniem, jeśli już istnieje;
+   **następna wolna nazwa** dodaje numer. Tak samo jest w każdej karcie. Jedno zdanie mówi, co będzie w pliku. Gdy na klatki brakuje
+   miejsca, pojawia się pomarańczowy wiersz (⚠); ile go potrzebują, widać po
+   zatrzymaniu myszy na **▶ Start**. Potem kliknij **▶ Start**.
 5. Ustaw obróbkę po prawej; wynik aktualizuje się od razu. Kliknij
-   **⬇ Zapisz wynik…**, by zapisać go ponownie z nowymi ustawieniami.
+   **⬇ Zapisz wynik…**, by zapisać go ponownie z nowymi ustawieniami. Gdy wynik nie jest już
+   tym, co jest w pliku, obok przycisku pojawia się *zmieniony od zapisania*.
 
 ### 8.2 Pliki wejściowe
 
@@ -953,6 +988,11 @@ przed startem: włącz **Połowa rozmiaru** (ćwierć miejsca) albo zapisz wynik
 dysku z większą ilością wolnego miejsca. Mastery (dark, bias, flat) też nie są
 zapisywane.
 
+**Darki, flaty, biasy i zdjęcie pierwszego planu** są zwinięte pod **Darki,
+flaty, pierwszy plan**, z liczbą plików w tytule; grupa otwiera się sama, gdy
+dodasz takie pliki. **Normalizacja** i **Usuń gradient każdej klatki** są
+zwinięte pod **Wyrównanie klatek**, pod lightami.
+
 ### 8.3 Ustawienia
 
 **Kompozycja** i **Obszar nieba** są zawsze widoczne; pozostałe ustawienia są w **Zaawansowane ▸**.
@@ -971,7 +1011,10 @@ zapisywane.
 
 ### 8.4 Widoki
 
-**Widok** nad klatką bazową pokazuje pojedynczą klatkę rozciągniętą: pliki liniowe (FITS, XISF) zaczynają rozciągnięte automatycznie, więc przed stackowaniem ocenisz ostrość, chmury, prowadzenie i kadr; są też Log, Asinh i pozostałe tryby. Tylko widok: w stosie nic się nie zmienia. Nad **Wynik** **Widok** zaczyna od **Jak zostanie zapisany**: stos taki, jaki będzie w pliku (plik liniowy pokazany rozjaśniony), a linia pod nim mówi, co będzie w pliku.
+Obraz jest zawsze pokazany **tak, jak będzie w pliku**, a wiersz pod przyciskami
+o tym mówi. Dane liniowe (klatka FITS lub XISF albo wynik zapisywany jako
+**Liniowy**) byłyby czarne, więc są rozjaśniane: pole **Rozjaśnij tylko na
+ekranie** to wyłącza i włącza. Plik nigdy się od tego nie zmienia.
 
 - **Klatka bazowa**: klatka, do której wyrównywane są pozostałe; tu rysuje się
   obszar nieba. Wybierz plik z listy grupy, by go zobaczyć.
@@ -990,13 +1033,15 @@ zapisywane.
 
 ### 8.5 Obróbka
 
-Prawy panel ma tytuł **Po stackowaniu**: jego kroki są ponumerowane
-w kolejności, w jakiej działają. **Przetwórz stos** je stosuje; **Zapisz
+Prawy panel ma tytuł **Po stackowaniu**: jego kroki działają
+w kolejności, w jakiej są pokazane. **Przetwórz stos** je stosuje; **Zapisz
 tylko surowe stosy** zapisuje tylko skalibrowane, zestackowane dane,
 liniowo, dla Siril lub PixInsight (z filtrami stos każdego filtra osobno).
 
 Stosowana od razu do stackowanego wyniku; **▶ Start** zapisuje z tymi
 ustawieniami, **⬇ Zapisz wynik…** zapisuje ponownie.
+
+Po pełnym stackowaniu u góry prawego panelu pojawiają się **✎ Użyj w Obróbce** i **⇄ Użyj w Łączeniu panoram**.
 
 | Ustawienie | Co robi |
 |---|---|
@@ -1144,6 +1189,7 @@ Kroki zawsze wykonywane są w tej kolejności, od góry do dołu po lewej:
 | **Światło** | **Ekspozycja (EV)**, **Kontrast**, **Światła** (około 75 %), **Półtony** (50 %), **Cienie** (25 %), **Biele** i **Czernie** (punkty końcowe), jak w edytorach zdjęć. **Tekstura** wydobywa drobne struktury (skała, trawa, ziarno Drogi Mlecznej) lub je wygładza; **Przejrzystość** ustawia kontrast większych kształtów w półtonach (pasma pyłu, chmury); **Usuń zamglenie** usuwa zamglenie i poświatę zanieczyszczenia światłem, a po zmniejszeniu dodaje zamglenie. Silne wartości mocno przyciemniają lekkie zamglenie, więc potem sprawdź kolor nieba. **Tekstura**, **Przejrzystość** i **Usuń zamglenie** są zwinięte pod *Tekstura, przejrzystość, usuń zamglenie* (• gdy używane). |
 | **Krzywe** | Jedna krzywa dla wszystkich kolorów (**RGB**) i po jednej dla **Czerwony**, **Zielony**, **Niebieski**. Kliknij, by dodać punkt, przeciągnij, by go przesunąć, prawy przycisk, by usunąć. Histogram za krzywą dotyczy tego, co do niej wchodzi. • oznacza zmienione krzywe. |
 | **Kolor** | **Nasycenie** (0 = czarno-białe) i **Jaskrawość** (matowe kolory bardziej niż mocne). |
+| **Mikser kolorów** (w sekcji Kolor) | **Odcień**, **Nasycenie** i **Jasność** ośmiu kolorów, każdego osobno: czerwony, pomarańczowy, żółty, zielony, akwamaryna, niebieski, fioletowy, purpurowy; **Wszystko** pokazuje wszystkie trzy jedno pod drugim. Szyna każdego suwaka pokazuje, co zrobi on ze swoim kolorem. Sąsiednie kolory płynnie przechodzą w siebie, więc na niebie nie powstają krawędzie. **◎ Wybierz na zdjęciu**, a potem przeciągnij w górę lub w dół po kolorze na zdjęciu: przesuwają się suwaki znalezionych tam kolorów. Prawie szare miejsca pozostają bez zmian, bo kolor ciemnego nieba to głównie szum. Przy **Nasyceniu** równym 0 suwaki jasności określają, jak jasny będzie każdy kolor w czerni i bieli. Ciemniejszy, bardziej nasycony niebieski pogłębia dzienne niebo; mniej nasycony pomarańczowy uspokaja łunę latarni. |
 | **Szczegóły** | **Redukcja szumu** (wygładza płaskie obszary, zachowuje krawędzie i gwiazdy), **Szum kolorowy**, **Redukcja gwiazd** (mniejsze gwiazdy), **Wyostrz** (0–5) i jego promień (0,5–10 px). Promienie są w pikselach pełnego obrazu, więc podgląd odpowiada zapisanemu wynikowi. |
 | **Niebo i pierwszy plan** | Osobny wygląd nieba i pierwszego planu, na dodatek do wszystkiego powyżej, przez maskę (zob. niżej). **Maska 3**, **4** i **5** dodają własne wyglądy tam, gdzie je namalujesz. **✚ Maska** dodaje je po jednej (używana jest zawsze widoczna). |
 
@@ -1175,11 +1221,17 @@ Liniowy. Gdy w trybie Nocnym plik dostanie dane liniowe (**Liniowy (do obróbki)
 **◐ Porównaj** (przytrzymaj go albo przytrzymaj B) pokazuje punkt wyjścia:
 obrócony, przycięty i rozciągnięty, nic więcej.
 
-**Zapis** (po prawej): **Rozmiar** (pełny lub dłuższy bok, np. 2048 px na
-fora), nazwa i typ pliku, **Jakość JPEG**. Wiersz poniżej mówi, ile pamięci
-wymaga zapis. FITS / XISF dostają gotowy (rozciągnięty) obraz jako 32-bitowe
-liczby zmiennoprzecinkowe. **Zachowaj ustawienia dla następnego obrazu** (po
-lewej) daje kilku obrazom ten sam wygląd, np. fragmentom panoramy.
+**Zapis** (w prawym dolnym rogu, zawsze widoczny): nazwa pliku (można też wpisać
+całą ścieżkę), typ i **Folder…**, jedno zdanie o tym, co będzie w pliku, z jego
+rozmiarem w pikselach, **⬇ Zapisz** i **Zapisz jako…**. Gdy obraz zmienił się od
+zapisu, pojawia się tam *zmieniony od zapisania*. Powyżej **Rozmiar pliku**:
+**Rozmiar** (pełny lub dłuższy bok, np. 2048 px na fora), **Jakość JPEG** i dane
+aparatu. Ile pamięci wymaga zapis, widać po zatrzymaniu myszy na **⬇ Zapisz**;
+gdy jest jej za mało, mówi o tym pomarańczowy wiersz. FITS / XISF dostają gotowy
+(rozciągnięty) obraz jako 32-bitowe liczby zmiennoprzecinkowe.
+
+**Zachowaj ustawienia dla następnego obrazu** (po lewej) daje kilku obrazom ten
+sam wygląd, np. fragmentom panoramy.
 
 | Klawisz | Działanie |
 |---|---|
@@ -1215,7 +1267,7 @@ sekcji pokazuje, że jest w użyciu.
 
 **Maski 3, 4 i 5** (w tej samej sekcji, obok Nieba i Pierwszego planu) są na początku puste i nic nie pokrywają, dopóki ich nie namalujesz. **✚ Maska** dodaje je po jednej (używana jest zawsze widoczna). Każda ma własny wygląd, działający na dodatek do wyglądów całej klatki, nieba i pierwszego planu, tylko tam, gdzie jest namalowana: np. by poprawić zły gradient przy horyzoncie albo rozjaśnić jedno drzewo. Wybierz maskę przy **Ustaw:**, namaluj ją tym samym pędzlem (lewy przycisk = gdzie działa jej wygląd, prawy = gumka) i ustaw jej wygląd; **Wypełnij** pokrywa cały obraz, **Wyczyść** ją opróżnia. **Pokaż maskę** barwi maskę 3 na purpurowo, maskę 4 na zielono i maskę 5 na czerwono. W trybie rybiego oka poza kołem nie działa żadna maska.
 
-**↶ Cofnij** i **↷ Ponów** (Ctrl+Z, Ctrl+Y lub Ctrl+Shift+Z) przechodzą wstecz
+**↶** (cofnij) i **↷** (ponów) (Ctrl+Z, Ctrl+Y lub Ctrl+Shift+Z) przechodzą wstecz
 i naprzód przez zmiany; przeciągnięcie suwaka lub pociągnięcie pędzlem to
 jeden krok, a podpowiedź przycisku mówi, co cofa.
 
@@ -1308,7 +1360,7 @@ zrobiono, gruba po deflickerze, więc widać, co on robi.
 
 **Wygląd:** te same suwaki światła i koloru co w Obróbce (ekspozycja,
 kontrast, światła, półtony, cienie, biele, czernie, temperatura, odcień,
-nasycenie, jaskrawość), ustawiane osobno dla **Cała klatka**, **Niebo** i
+nasycenie, jaskrawość, mikser kolorów), ustawiane osobno dla **Cała klatka**, **Niebo** i
 **Pierwszy plan**. Niebo i pierwszy plan działają na dodatek do wyglądu całej
 klatki, tylko w swojej części maski; • oznacza zmienione części. Wybrana
 klatka pokazuje wygląd (**Pokaż wygląd**; wyłączone pokazuje klatkę bez zmian).
@@ -1516,7 +1568,7 @@ poziomów: zapisuj je jako FITS, XISF lub TIFF, nie JPEG ani PNG. Dla JPEG i PNG
 zostało zmierzone: dobre do dalszej obróbki, ale w zwykłych przeglądarkach
 prawie czarne. Żeby ekran nie wprowadzał w błąd:
 
-- **Widok: Jak zostanie zapisany** (domyślnie w Panoramie i Stackowaniu gwiazd) pokazuje to, co
+- **Widok: Jak zostanie zapisany** (domyślnie w Panoramie; Stackowanie gwiazd pokazuje go zawsze) pokazuje to, co
   będzie w pliku. Plik liniowy jest pokazany rozjaśniony tylko na ekranie; plik
   zostaje liniowy.
 - Linia pod obrazem mówi, co będzie w pliku: rozciągnięty obraz czy dane
@@ -1563,9 +1615,9 @@ udostępniony obraz nie zdradzał miejsca. Oba wybory są zapamiętywane.
 | **Obrazy FITS są zielone** | Surowe klatki z kamer kolorowych nie mają balansu bieli. Najpierw je zestackuj i skalibruj kolory albo popraw kolor wyniku w programie astronomicznym. |
 | **Mało żółtych punktów** | Obniż **Próg narożników**; zwiększ **Maks. punktów**; zwiększ **Rozmiar wykrywania (px)**. |
 | **Punkty głównie na trawie, niebie lub szumie** | Zwiększ **Odszumianie (σ px)** do 2–3. |
-| **Zdjęcia oznaczone UNLINKED** | Obejrzyj je: czy naprawdę zachodzą na inne zdjęcie? Zdjęcia z ręki (telefon): wybierz ustawienie **z ręki / telefon / wnętrza** i ponownie **Dopasuj**. Zwiększ **Test proporcji** (0,85–0,9) i **Maks. odległość** (0,4), obniż **Min. inlierów**, zwiększ **Odszumianie (σ px)**, potem znów **Dopasuj**. Jeśli dalej się nie udaje, włącz **pokaż niepołączone zdjęcia** i rozmieść je przez **Ctrl+przeciąganie**. |
-| **Dziura w zenicie lub klatki z samym niebem niepołączone (UNLINKED)** | Użyj plików RAW (potrzebne są ich ogniskowa i czas wykonania), zostaw **wszystkie pary** i znów kliknij **Dopasuj**: klatki z samym niebem są wtedy dopasowywane po gwiazdach. Każda klatka nieba potrzebuje kilkudziesięciu gwiazd i dobrego zachodzenia na sąsiednie. |
-| **Rzędy skierowane w dół (lub nadir) niepołączone** | Ziemia fotografowana z bliska przesuwa się przy najmniejszym ruchu aparatu (paralaksa), a trawa nocą to głównie szum. Fotografuj rzędy z ziemią z głowicy panoramicznej obracającej się wokół obiektywu albo zasłoń nadir później. |
+| **Zdjęcia oznaczone `NIEPOŁĄCZONE`** | Obejrzyj je: czy naprawdę zachodzą na inne zdjęcie? Zdjęcia z ręki (telefon): wybierz ustawienie **z ręki / telefon / wnętrza** i ponownie **Dopasuj**. Zwiększ **Test proporcji** (0,85–0,9) i **Maks. odległość** (0,4), obniż **Min. inlierów**, zwiększ **Odszumianie (σ px)**, potem znów **Dopasuj**. Jeśli dalej się nie udaje, włącz **pokaż niepołączone zdjęcia** i rozmieść je przez **Ctrl+przeciąganie**. |
+| **Dziura w zenicie lub klatki z samym niebem niepołączone (`NIEPOŁĄCZONE`)** | Użyj plików RAW (potrzebne są ich ogniskowa i czas wykonania), zostaw **wszystkie pary** i znów kliknij **Dopasuj**: klatki z samym niebem są wtedy dopasowywane po gwiazdach. Każda klatka nieba potrzebuje kilkudziesięciu gwiazd i dobrego zachodzenia na sąsiednie. |
+| **Rzędy skierowane w dół (lub nadir) niepołączone** | Ziemia fotografowana z bliska przesuwa się przy najmniejszym ruchu aparatu (paralaksa), a trawa nocą jest ciemna i to głównie szum. Pominięte zdjęcia są same próbowane jeszcze raz, według słabych szczegółów w ciemnych miejscach. Jeśli mimo to któreś zostaną: fotografuj rzędy z ziemią z głowicy panoramicznej obracającej się wokół obiektywu albo zasłoń nadir później. |
 | **Chmury, woda lub inne ruchome rzeczy** | Zmieniają się między ujęciami, więc nie da się ich pewnie dopasować (klatki z samymi chmurami zwykle zostają niepołączone). Fotografuj takie części szybko jedna po drugiej albo rozmieść je ręcznie. |
 | **Używana jest zła para** (linie we wszystkich kierunkach, zdjęcia w złym miejscu) | Wybierz ją w menu **Para** i kliknij **Odrzuć parę**. Z włączonym **dopracuj** większość takich par jest odrzucana automatycznie. |
 | **Duchy (podwojone obiekty)** | Zostaw włączone **dopracuj** i użyj **Mieszanie → inteligentne** (domyślnie). Pozostałe problemy wynikają z rzeczy, które zmieniły się między ujęciami (np. latarka włączona tylko na jednym zdjęciu), albo z **paralaksy**: bliskie obiekty przesuwają się względem tła, gdy aparat nie obraca się wokół obiektywu („punkt nodalny”). |
@@ -1649,7 +1701,7 @@ i dziennik przetwarzania. `panostack` to to samo polecenie
 panocli combine m16_Ha.fits m16_OIII.fits m16_SII.fits --palette SHO --green 0.6 -o m16.fits
 panocli combine czerwony.fits=R zielony.fits=G niebieski.fits=B --stretch auto -o rgb.tif
 panocli finish pano.tif --preset "Mój nocny wygląd" --long-edge 2048 -o forum.jpg
-panocli finish stack.fits --stretch auto --bgx --colorcal --saturation 1.2 -o wynik.tif
+panocli finish stack.fits --stretch auto --bgx --colorcal --saturation 1.2 --mix blue=0,20,-30 -o wynik.tif
 panocli timelapse klatki/ --fps 25 --resolution 4k --deflicker strong --zoom 10 -o noc.mp4
 ```
 
@@ -1659,7 +1711,7 @@ podany po `=`. `--preset` używa presetu zapisanego w karcie Obróbka;
 (`.mp4`, `.webm`, `.gif`, w przeciwnym razie numerowane obrazy); MP4 i WebM
 wymagają ffmpeg.
 
-Więcej opcji `finish`: `--texture`, `--clarity` i `--dehaze` (−1 … 1), `--temperature` (−100 … 100 lub w kelwinach, np. `3200K`) i `--tint` (−100 … 100), `--sharpen` (0 … 5) z `--sharpen-radius`, `--bg-rbf` (model RBF dla `--bgx`) oraz `--fisheye` dla trybu rybiego oka: bez wartości koło obrazu jest znajdowane na obrazie, albo podaj je jako `CX,CY,R` (ułamki szerokości); `--fisheye-black` zaczernia otoczenie. Przy stackowaniu `--bg-fisheye` mierzy tło tylko wewnątrz koła obrazu.
+Więcej opcji `finish`: `--texture`, `--clarity` i `--dehaze` (−1 … 1), `--temperature` (−100 … 100 lub w kelwinach, np. `3200K`) i `--tint` (−100 … 100), `--mix KOLOR=ODCIEŃ,NASYCENIE,JASNOŚĆ` (mikser kolorów, każde −100 … 100; `red`, `orange`, `yellow`, `green`, `aqua`, `blue`, `purple` lub `magenta`; powtórz dla kolejnych kolorów), `--sharpen` (0 … 5) z `--sharpen-radius`, `--bg-rbf` (model RBF dla `--bgx`) oraz `--fisheye` dla trybu rybiego oka: bez wartości koło obrazu jest znajdowane na obrazie, albo podaj je jako `CX,CY,R` (ułamki szerokości); `--fisheye-black` zaczernia otoczenie. Przy stackowaniu `--bg-fisheye` mierzy tło tylko wewnątrz koła obrazu.
 
 **Ruch kamery i odcięte końce timelapse’u:** `--zoom` i `--pan` podaje się w procentach, jak na karcie (`--zoom 10`; wartość do 0.5 jest czytana jako ułamek, więc `0.1` to też 10 %). `--skip-first N` i `--skip-last N` pomijają pierwsze i ostatnie N klatek.
 
@@ -1773,7 +1825,7 @@ W trybie **☀ Dzień** narzędzia do nocnego nieba są ukryte. Kliknij **★ No
 **Wynik jest czarny, szary albo mdły.**
 Zdjęcia nocne i klatki astronomiczne są *liniowe*: światło takie, jak zostało zmierzone, które wygląda ciemno, dopóki się go nie rozciągnie. Kliknij **Automatyczne rozciągnięcie** (w karcie Panorama także **Automatyczna ekspozycja**). Plik zapisany jako **Liniowy (do obróbki)** (FITS, XISF, TIFF) wygląda ciemno w zwykłych przeglądarkach; to normalne, jest przeznaczony do dalszej obróbki. Obraz do oglądania zapisz jako **Rozciągnięty (do oglądania)** albo JPEG / PNG. **Widok** → **Jak zostanie zapisany** pokazuje, co znajdzie się w pliku; zobacz [Zapisywanie](#13-zapisywanie).
 
-**Niektóre zdjęcia zostają UNLINKED.**
+**Niektóre zdjęcia zostają `NIEPOŁĄCZONE`.**
 Sprawdź, czy każde naprawdę zachodzi na sąsiednie (o jedną trzecią lub więcej). Zdjęcia z ręki lub z telefonu: wybierz ustawienie **z ręki / telefon / wnętrza** i ponownie **Dopasuj**. Klatki z samym niebem potrzebują plików RAW i **wszystkie pary**: wtedy są dopasowywane po gwiazdach. Ziemia blisko aparatu przesuwa się między ujęciami (paralaksa) i może się wcale nie dopasować. Więcej w [Rozwiązywaniu problemów](#14-rozwiązywanie-problemów); w ostateczności włącz **pokaż niepołączone zdjęcia** i umieść je przez **Ctrl+przeciągnij**.
 
 **Na stacku są małe kolorowe kreski lub kropki.**

@@ -1,7 +1,8 @@
-//! The "Star stacking" tab, modelled on Sequator: input files on the top left,
-//! the processing settings below; on the right the post-processing (applied
-//! live to the result); in the middle the base image (where the sky region is
-//! drawn), the result, and the frame report.
+//! The "Star stacking" tab: on the left the photos, below them what to make of
+//! them; on the right the steps after stacking (applied live to the result) and,
+//! always in view under them, the save box (name, kind of file, what it will
+//! hold, Quick preview and Start); in the middle the base image (where the sky
+//! region is drawn), the result as the file will hold it, and the frame report.
 //!
 //! Base image view: in "Boundary line" / "Gradient" mode drag a line along the
 //! horizon; in "Irregular mask" mode paint the sky with the left button, erase
@@ -29,9 +30,9 @@ const WB: [(io::WhiteBalance, &str); 3] = [(io::WhiteBalance::Camera, "Camera"),
 use crate::stacker::STACK_PRESETS;
 
 /// Sequator's names for the input groups (simple mode; also the keys of the explanations).
-const GROUPS: [&str; 8] = ["Star images", "Base image", "Noise images", "Bias images", "Vignetting images", "Flat-dark images", "Foreground image", "Output"]; // tr
+const GROUPS: [&str; 7] = ["Star images", "Base image", "Noise images", "Bias images", "Vignetting images", "Flat-dark images", "Foreground image"]; // tr
 /// The usual names (normal mode).
-const GROUPS_STD: [&str; 8] = ["Light frames", "Base frame", "Dark frames", "Bias frames", "Flat field frames", "Flat-dark frames", "Foreground image", "Output"]; // tr
+const GROUPS_STD: [&str; 7] = ["Light frames", "Base frame", "Dark frames", "Bias frames", "Flat field frames", "Flat-dark frames", "Foreground image"]; // tr
 
 fn group_name(g: usize, simple: bool) -> &'static str {
     tr(if simple { GROUPS[g] } else { GROUPS_STD[g] })
@@ -58,7 +59,8 @@ enum Msg {
     Post(u64, PostResult),
     /// The live post-processing could not be done (e.g. the palette needs a filter that is missing).
     PostErr(u64, String),
-    Status(String),
+    /// The result was saved again (what it was saved with, the status).
+    Saved(u64, String),
     Error(String),
 }
 
@@ -99,18 +101,20 @@ pub struct StackTab {
     raw_filter: std::collections::HashMap<String, String>,
     /// The frame shown is grey (a mono camera's).
     shown_grey: bool,
-    /// How the base frame / a chosen light is shown (view only): AutoStretch for
-    /// linear files until the user picks a mode; and the mode its texture was made with.
-    base_view: crate::finish::ViewStretch,
-    base_view_user: bool,
-    base_tex_view: Option<crate::finish::ViewStretch>,
+    /// The base frame / a chosen light is shown brightened (view only): linear
+    /// files, unless the user chose; and what its texture was made with.
+    base_bright: bool,
+    base_bright_user: bool,
+    base_tex_bright: Option<bool>,
     /// Show the options that do not apply to mono / filter data too.
     show_all: bool,
     post: Option<PostResult>,
     post_key: u64,
-    /// The result's display mode (Siril-like), or as processed.
-    disp_view: crate::finish::ViewStretch,
-    disp_processed: bool,
+    /// A result that will be saved linear is shown brightened (else as dark as the file).
+    res_bright: bool,
+    /// What the result was last saved with (save_fingerprint), and what the run going saves with.
+    file_fp: Option<u64>,
+    run_fp: u64,
     post_busy: bool,
     show_bg: bool,
     /// Picking an area of the result for the manual colour calibration (true: the white reference), and the drag's start (fractions).
@@ -124,13 +128,15 @@ pub struct StackTab {
     run_info: Option<(std::time::Instant, String)>,
     /// Summary of the last run.
     report: Option<super::JobReport>,
+    /// A report has been scrolled to (the right column goes to its top when one arrives).
+    report_seen: bool,
     loading: bool,
     cancel: Arc<AtomicBool>,
     progress: Arc<Mutex<Progress>>,
     status: String,
     pathbox: String,
     /// The output name while it is being typed (it may be empty meanwhile).
-    name_edit: Option<String>,
+    name: super::savebox::FileName,
     tx: Sender<Msg>,
     rx: Receiver<Msg>,
     dialog: Option<(Receiver<Picked>, &'static str)>,
@@ -141,9 +147,10 @@ pub struct StackTab {
     /// The highlighted settings entry (None: the options of the highlighted file group).
     setting: Option<usize>,
     project: Option<String>,
+    /// Files in the folded groups (darks, flats …) when last drawn: they open when some arrive.
+    more_n: usize,
     /// Fingerprint of the setup last saved to (or opened from) a project file.
     saved_fp: Option<u64>,
-    /// Which note (notes.rs key) explains the last setting touched; translated when drawn.
     /// Which note (notes.rs key) explains the last setting touched; translated when drawn.
     post_note: &'static str,
 }
@@ -154,11 +161,11 @@ impl Default for StackTab {
         let mut cfg = StackConfig::default();
         cfg.sky.gradient = 0.1;
         Self {
-            run_info: None, report: None, to_stitcher: vec![], to_finish: vec![], files: Default::default(), group: 0, cfg, shown: None, preview_note: None, disp: None, frame_dims: None, disp_tex: None, overlay_tex: None,
-            aux: false, show_stars: false, brush: 5.0, view: ViewKind::Base, vstate: View::default(), result: None, raw_small: None, chan_small: None, raw_filter: Default::default(), shown_grey: false, show_all: false, base_view: Default::default(), base_view_user: false, base_tex_view: None,
-            post: None, post_key: 0, disp_view: Default::default(), disp_processed: true, post_busy: false, show_bg: false, show_samples: false, cal_pick: None, cal_drag: None, res_tex: None, running: false, loading: false,
+            run_info: None, report: None, report_seen: false, to_stitcher: vec![], to_finish: vec![], files: Default::default(), group: 0, cfg, shown: None, preview_note: None, disp: None, frame_dims: None, disp_tex: None, overlay_tex: None,
+            aux: false, show_stars: false, brush: 5.0, view: ViewKind::Base, vstate: View::default(), result: None, raw_small: None, chan_small: None, raw_filter: Default::default(), shown_grey: false, show_all: false, base_bright: false, base_bright_user: false, base_tex_bright: None,
+            post: None, post_key: 0, res_bright: true, file_fp: None, run_fp: 0, more_n: 0, post_busy: false, show_bg: false, show_samples: false, cal_pick: None, cal_drag: None, res_tex: None, running: false, loading: false,
             cancel: Arc::new(AtomicBool::new(false)), progress: Arc::new(Mutex::new(Progress::default())),
-            status: tr("Add light frames to begin. Choose a group, then Add… (or type a path).").into(), pathbox: String::new(), name_edit: None, tx, rx, dialog: None,
+            status: tr("Add light frames to begin. Choose a group, then Add… (or type a path).").into(), pathbox: String::new(), name: Default::default(), tx, rx, dialog: None,
             show: Default::default(), autorun_done: false, running_preview: false, setting: None, project: None, saved_fp: None, post_note: "Tone",
         }
     }
@@ -187,6 +194,8 @@ impl StackTab {
 
     fn settings(&self) -> StackConfig {
         let mut c = self.cfg.clone();
+        // The window never writes over older aligned frames.
+        c.new_folder = true;
         c.stars = self.files[0].clone();
         c.base = self.files[1].first().cloned();
         c.darks = self.files[2].clone();
@@ -203,9 +212,6 @@ impl StackTab {
             self.status = tr("Wait until the stacking has finished, then drop the files again.").into();
             return;
         }
-        if self.group == 7 {
-            self.group = 0;
-        }
         self.add(ps);
     }
 
@@ -214,10 +220,6 @@ impl StackTab {
             return;
         }
         let g = self.group;
-        if g == 7 {
-            self.cfg.output = ps[0].clone();
-            return;
-        }
         let ps: Vec<String> = ps.into_iter().filter(|p| !self.files[g].contains(p)).collect();
         // Files added as light frames go to their own group when their header or
         // name says they are darks, flats, bias or flat-darks (a whole night's folder).
@@ -263,7 +265,8 @@ impl StackTab {
         }
         if self.cfg.output.is_empty() {
             if let Some(f) = self.files[0].first() {
-                self.cfg.output = std::path::Path::new(f).parent().unwrap_or(std::path::Path::new(".")).join("stacked.tif").to_string_lossy().to_string();
+                self.name.suggested();
+                self.cfg.output = super::savebox::free_name(std::path::Path::new(f).parent().unwrap_or(std::path::Path::new(".")), "stacked", "tif");
             }
         }
         self.status = crate::trf!("Added {} file(s) to {}.", n, group_name(g, self.show.simple)) + &moved;
@@ -343,7 +346,7 @@ impl StackTab {
             });
             let _ = tx.send(match r {
                 Ok((hw, img)) => Msg::Preview(p, Arc::new(img), hw),
-                Err(e) => Msg::Error(crate::trf!("Cannot preview {}: {}", basename(&p), e)),
+                Err(e) => Msg::Error(crate::trf!("Cannot preview {}: {}", basename(&p), super::engine_text::tr_msg(&e))),
             });
         });
     }
@@ -364,12 +367,22 @@ impl StackTab {
             return;
         }
         if !preview && self.cfg.output.is_empty() {
-            self.status = tr("Set the output file first (Output).").into();
+            self.status = tr("Enter a file name first (“Save as”).").into();
             return;
         }
         if !preview {
+            // An older result keeps its file, unless the user chose the name. That alone
+            // does not make a saved project a changed one.
+            let out = self.next_out();
+            if out != self.cfg.output {
+                let same = !self.unsaved();
+                self.cfg.output = out;
+                if same {
+                    self.saved_fp = Some(self.fingerprint());
+                }
+            }
             if let Err(e) = crate::sys::check_writable(&self.cfg.output) {
-                self.status = e;
+                self.status = super::engine_text::tr_msg(&e);
                 return;
             }
         }
@@ -384,6 +397,7 @@ impl StackTab {
             }
         }
         let cfg = self.settings();
+        self.run_fp = self.save_fingerprint();
         self.running = true;
         self.running_preview = preview;
         let calib: Vec<String> = [(cfg.darks.len(), tr("darks")), (cfg.flats.len(), tr("flats")), (cfg.bias.len(), tr("biases")), (cfg.flatdarks.len(), tr("flat darks"))]
@@ -523,9 +537,22 @@ fn stack_report(r: &StackResult, secs: f64, calib: &str, nlights: usize) -> supe
     }
 
     fn post_fingerprint(&self) -> u64 {
-        let c = &self.cfg;
-        hash_str(&format!("{:?}{:?}{:?}{:?}{:?}{:?}{:?}{:?}{:?}{:?}{:?}{:?}{:?}{:?}{:?}{:?}{}{:?}{:?}{:?}{:?}", c.bg_model, c.bg_samples, c.bg_smooth, c.bg_tolerance, c.color_cal, c.manual_cal.temperature, c.manual_cal.tint, c.manual_cal.background, c.manual_cal.white, c.bg_extraction, c.color_calibration, c.color_noise, c.light_pollution, c.enhance_stars, c.auto_brightness, c.hdr, c.tone.name(), c.stretch, c.color_space, c.sky.mode, self.raw_small.as_ref().map(|r| r.0.w)))
-            ^ hash_str(&format!("{:?}{}{}{}{}", c.combine, c.plain, self.chan_small.is_some(), c.bg_strength, c.bg_fisheye))
+        fingerprint_of(&self.cfg, self.chan_small.is_some(), self.raw_small.as_ref().map(|r| r.0.w))
+    }
+
+    /// What the saved file depends on (after the stack itself): to tell whether
+    /// the result changed since it was saved. Values measured by the program and
+    /// settings that are not in the file do not count.
+    fn save_fingerprint(&self) -> u64 {
+        let (mut c, d) = (self.cfg.clone(), StackConfig::default());
+        let linear = c.plain || c.saves_linear(&self.out_path());
+        if c.stretch.auto {
+            (c.stretch.black, c.stretch.mid, c.stretch.white, c.stretch.ghs_sp) = (d.stretch.black, d.stretch.mid, d.stretch.white, d.stretch.ghs_sp);
+        }
+        if linear {
+            (c.tone, c.hdr, c.color_space, c.stretch) = (d.tone, d.hdr, d.color_space, d.stretch);
+        }
+        fingerprint_of(&c, false, None) ^ linear as u64
     }
 
     /// Take in what the background jobs sent (also while the tab is not on show).
@@ -536,9 +563,9 @@ fn stack_report(r: &StackResult, secs: f64, calib: &str, nlights: usize) -> supe
                     self.loading = false;
                     self.shown_grey = io::is_grey(&img);
                     // Linear data (FITS / XISF) looks black as it is: shown auto-stretched,
-                    // unless a display mode was chosen.
-                    if !self.base_view_user {
-                        self.base_view.mode = if io::is_astro(&p) { crate::finish::Display::AutoStretch } else { crate::finish::Display::Linear };
+                    // unless the user chose.
+                    if !self.base_bright_user {
+                        self.base_bright = io::is_astro(&p);
                     }
                     self.frame_dims = Some((p.clone(), hw));
                     self.shown = Some(p);
@@ -570,6 +597,7 @@ fn stack_report(r: &StackResult, secs: f64, calib: &str, nlights: usize) -> supe
                             let _ = m;
                         }
                     }
+                    self.file_fp = (!r.saved.is_empty()).then_some(self.run_fp);
                     self.result = Some(Arc::new(*r));
                     self.post = None;
                     self.post_key = 0;
@@ -600,7 +628,10 @@ fn stack_report(r: &StackResult, secs: f64, calib: &str, nlights: usize) -> supe
                     self.post_key = key;
                     self.status = crate::trf!("Error: {}", super::engine_text::tr_msg(&e));
                 }
-                Msg::Status(s) => self.status = s,
+                Msg::Saved(fp, s) => {
+                    self.file_fp = Some(fp);
+                    self.status = s;
+                }
                 Msg::Error(e) => {
                     self.preview_note = None; // the error says more
                     let cancelled = e == "Cancelled.";
@@ -616,7 +647,7 @@ fn stack_report(r: &StackResult, secs: f64, calib: &str, nlights: usize) -> supe
                     self.running = false;
                     self.loading = false;
                     self.post_busy = false;
-                    self.status = crate::trf!("Error: {}", e);
+                    self.status = if cancelled { e } else { crate::trf!("Error: {}", e) };
                 }
             }
         }
@@ -644,12 +675,15 @@ fn stack_report(r: &StackResult, secs: f64, calib: &str, nlights: usize) -> supe
                 let what = *what;
                 self.dialog = None;
                 match r {
-                    Picked::NoTool => self.status = dialogs::NO_DIALOG.into(),
-                    Picked::Save(Some(p)) if what == "output" => self.cfg.output = p,
+                    Picked::NoTool => self.status = super::engine_text::tr_msg(dialogs::NO_DIALOG),
+                    Picked::Save(Some(p)) if what == "output" => {
+                        self.name.picked(&self.out_path(), &p);
+                        self.cfg.output = p;
+                    }
                     Picked::Save(Some(p)) if what == "result" => self.save_result(p),
                     Picked::Save(Some(p)) if what == "saveproj" => match self.save_project(&p) {
                         Ok(p) => self.status = crate::trf!("Saved project {}.", p),
-                        Err(e) => self.status = crate::trf!("Error: {}", e),
+                        Err(e) => self.status = crate::trf!("Error: {}", super::engine_text::tr_msg(&e)),
                     },
                     Picked::Files(ps) if what == "openproj" => {
                         if let Some(p) = ps.first() {
@@ -932,7 +966,7 @@ fn stack_report(r: &StackResult, secs: f64, calib: &str, nlights: usize) -> supe
                 self.status = s;
                 self.saved_fp = Some(self.fingerprint());
             }
-            Err(e) => self.status = e,
+            Err(e) => self.status = super::engine_text::tr_msg(&e),
         }
     }
 
@@ -996,6 +1030,7 @@ fn stack_report(r: &StackResult, secs: f64, calib: &str, nlights: usize) -> supe
             }
             None => String::new(),
         };
+        self.name.suggested();
         self.apply_settings(&d);
         let num = |v: &Value| v.as_float().or(v.as_integer().map(|i| i as f64));
         self.cfg.sky.line = d.get("sky_line").and_then(|v| v.as_array()).map(|a| a.iter().filter_map(num).collect::<Vec<f64>>()).filter(|a| a.len() == 4).map(|a| (a[0], a[1], a[2], a[3]));
@@ -1018,20 +1053,20 @@ fn stack_report(r: &StackResult, secs: f64, calib: &str, nlights: usize) -> supe
         self.view = ViewKind::Base;
         self.show_preview(self.base());
         let counts: String = (2..7).filter(|&g| !self.files[g].is_empty()).map(|g| format!(", {} {}", self.files[g].len(), group_name(g, self.show.simple).to_lowercase())).collect();
-        Ok(crate::trf!("Opened {}: {} light frames{}.{}", basename(path), self.files[0].len(), counts, if missing.is_empty() { String::new() } else { format!(" Missing files: {}.", missing.join(", ")) }))
+        Ok(crate::trf!("Opened {}: {} light frames{}.{}", basename(path), self.files[0].len(), counts, if missing.is_empty() { String::new() } else { crate::trf!(" Missing files: {}.", missing.join(", ")) }))
     }
 
     fn save_result(&mut self, p: String) {
         let Some(r) = self.result.clone() else { return };
         let mut cfg = self.settings();
         cfg.output = p.clone();
-        let tx = self.tx.clone();
+        let (tx, fp) = (self.tx.clone(), self.save_fingerprint());
         self.status = crate::trf!("Saving {}…", basename(&p));
         crate::sys::background(move || {
             let linear = cfg.saves_linear(&p);
             let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| save_result(&r, &cfg))).unwrap_or_else(|_| Err(tr("internal error (panic)").into()));
             let _ = tx.send(match r {
-                Ok(_) => Msg::Status(crate::trf!("Saved {}{}", p, if !linear { "." } else if io::is_astro(&p) { tr(" (linear 32-bit).") } else { tr(" (linear).") })),
+                Ok(_) => Msg::Saved(fp, crate::trf!("Saved {}{}", p, if !linear { "." } else if io::is_astro(&p) { tr(" (linear 32-bit).") } else { tr(" (linear).") })),
                 Err(e) => Msg::Error(e),
             });
         });
@@ -1089,7 +1124,7 @@ fn stack_report(r: &StackResult, secs: f64, calib: &str, nlights: usize) -> supe
             if let Some(p) = self.project.clone() {
                 self.status = match self.save_project(&p) {
                     Ok(p) => crate::trf!("Saved project {}.", p),
-                    Err(e) => crate::trf!("Error: {}", e),
+                    Err(e) => crate::trf!("Error: {}", super::engine_text::tr_msg(&e)),
                 };
                 return;
             }
@@ -1155,11 +1190,14 @@ fn stack_report(r: &StackResult, secs: f64, calib: &str, nlights: usize) -> supe
             }
         }
         self.shortcuts(ctx);
-        egui::Panel::left("stack_left").default_size(470.0).size_range(400.0..=750.0).resizable(true).show(ui, |ui| {
+        egui::Panel::left("stack_left").default_size(400.0).size_range(360.0..=750.0).resizable(true).show(ui, |ui| {
             egui::ScrollArea::vertical().id_salt("kl").show(ui, |ui| self.left(ui));
         });
         egui::Panel::right("stack_right").default_size(340.0).size_range(300.0..=600.0).resizable(true).show(ui, |ui| {
-            egui::ScrollArea::vertical().id_salt("kr").show(ui, |ui| self.right(ui));
+            // Where and what to save, Quick preview and Start stay in view; the steps scroll above them.
+            egui::Panel::bottom("stack_save").resizable(false).show(ui, |ui| self.save_box(ui));
+            let steps = egui::ScrollArea::vertical().id_salt("kr").auto_shrink([false, false]);
+            super::to_report(steps, self.report.is_some(), &mut self.report_seen).show(ui, |ui| self.right(ui));
         });
         egui::CentralPanel::default().show(ui, |ui| self.center(ui, ctx));
     }
@@ -1306,26 +1344,12 @@ fn stack_report(r: &StackResult, secs: f64, calib: &str, nlights: usize) -> supe
 
     /// The output path split into folder, name (without extension) and extension, with defaults.
     fn out_parts(&self) -> (String, String, String) {
-        let def_dir = || self.files[0].first().and_then(|f| std::path::Path::new(f).parent()).map(|d| d.to_string_lossy().to_string()).unwrap_or_else(|| ".".into());
-        if self.cfg.output.is_empty() {
-            return (def_dir(), "stacked".into(), "tif".into());
-        }
-        let p = std::path::Path::new(&self.cfg.output);
-        let dir = p.parent().map(|d| d.to_string_lossy().to_string()).filter(|d| !d.is_empty()).unwrap_or_else(def_dir);
-        let stem = p.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_else(|| "stacked".into());
-        let ext = match io::ext_of(&self.cfg.output).as_str() {
-            "" => "tif".to_string(),
-            "tiff" => "tif".to_string(),
-            "jpeg" => "jpg".to_string(),
-            e => e.to_string(),
-        };
-        (dir, stem, ext)
+        super::savebox::parts(&self.cfg.output, (&self.def_dir(), "stacked", "tif"))
     }
 
-    fn set_out(&mut self, dir: &str, stem: &str, ext: &str) {
-        let clean: String = stem.trim().chars().map(|c| if "/\\:*?\"<>|".contains(c) { '_' } else { c }).collect();
-        let stem = if clean.is_empty() { "stacked" } else { clean.as_str() };
-        self.cfg.output = std::path::Path::new(dir).join(format!("{stem}.{ext}")).to_string_lossy().to_string();
+    /// Next to the light frames.
+    fn def_dir(&self) -> String {
+        self.files[0].first().and_then(|f| std::path::Path::new(f).parent()).map(|d| d.to_string_lossy().to_string()).unwrap_or_else(|| ".".into())
     }
 
     /// Names to offer for the output file.
@@ -1400,97 +1424,180 @@ fn stack_report(r: &StackResult, secs: f64, calib: &str, nlights: usize) -> supe
         Some((store, aligned))
     }
 
-    /// Always-visible output choice: folder, file name (with suggestions) and file type.
-    fn output_row(&mut self, ui: &mut egui::Ui) {
-        let (dir, stem0, ext) = self.out_parts();
-        let mut stem = self.name_edit.clone().unwrap_or(stem0);
-        ui.horizontal_wrapped(|ui| {
-            ui.label(egui::RichText::new(tr("Save as")).strong());
-            let r = ui.add(egui::TextEdit::singleline(&mut stem).desired_width(150.0).hint_text(tr("file name")));
-            if r.has_focus() {
-                self.name_edit = Some(stem.clone());
-                if !stem.trim().is_empty() {
-                    self.set_out(&dir, &stem, &ext);
-                }
-            } else if self.name_edit.take().is_some() || r.lost_focus() {
-                self.set_out(&dir, &stem, &ext);
-            }
-            let mut pick: Option<String> = None;
-            egui::ComboBox::from_id_salt("outname").selected_text("").width(18.0).height(400.0).show_ui(ui, |ui| {
-                ui.weak(tr("Suggested names"));
-                for n in self.name_suggestions() {
-                    if ui.selectable_label(n == stem, &n).clicked() {
-                        pick = Some(n);
-                    }
-                }
-            }).response.on_hover_text(tr("Suggested file names"));
-            if let Some(n) = pick {
-                self.set_out(&dir, &n, &ext);
-            }
-            ui.label(".");
-            let mut new_ext: Option<&str> = None;
-            egui::ComboBox::from_id_salt("outext").selected_text(ext.as_str()).width(55.0).show_ui(ui, |ui| {
-                for (e, d) in io::OUTPUT_FORMATS {
-                    if ui.selectable_label(ext == e, format!("{e}   {d}")).clicked() {
-                        new_ext = Some(e);
-                    }
-                }
-            }).response.on_hover_text(io::OUTPUT_FORMATS.iter().find(|f| f.0 == ext).map(|f| f.1).unwrap_or(tr("file type")));
-            if let Some(e) = new_ext {
-                self.set_out(&dir, &stem, e);
-            }
-            if ui.button(tr("Folder…")).on_hover_text(crate::trf!("Saved in {}", dir)).clicked() && self.dialog.is_none() {
-                let d = if self.cfg.output.is_empty() { std::path::Path::new(&dir).join(format!("{stem}.{ext}")).to_string_lossy().to_string() } else { self.cfg.output.clone() };
-                self.dialog = Some((dialogs::pick_save(tr("Output"), &d), "output"));
-            }
-        });
-        if let Some((store, aligned)) = self.work_needs() {
-            let (mem, disk) = crate::sys::free_cached(std::path::Path::new(&dir));
-            let in_ram = store < 0.5 * mem;
-            let disk_need = aligned + if in_ram { 0.0 } else { store + 2e9_f64.max(0.02 * store) };
-            let disk_ok = disk.is_none_or(|d| disk_need <= d as f64);
-            let disk_free = disk.map(|d| crate::trf!("{} free here", gb(d as f64))).unwrap_or_else(|| tr("free space unknown").into());
-            let mut text = crate::trf!("Frames need ≈ {}: {}", gb(store), if in_ram { crate::trf!("kept in memory ({} free)", gb(mem)) } else { crate::trf!("too big for memory ({} free), kept on disk here ({})", gb(mem), disk_free) });
-            if aligned > 0.0 {
-                text += &crate::trf!("; aligned frames ≈ {} on disk ({})", gb(aligned), disk_free);
-            }
-            if disk_ok {
-                ui.weak(text);
-            } else {
-                ui.colored_label(Color32::from_rgb(220, 120, 0), crate::trf!("⚠ {}. Not enough space: switch on Half size (RAW conversion) or Merge 4 pixels, use fewer frames, or choose a folder on a bigger disk.", text));
-            }
-        }
-        let exists = !self.cfg.output.is_empty() && std::path::Path::new(&self.cfg.output).exists();
-        ui.horizontal_wrapped(|ui| {
-            ui.weak(crate::trf!("in {}", dir));
-            if exists {
-                ui.colored_label(Color32::from_rgb(200, 120, 0), tr("– exists, will be replaced"));
-                if ui.small_button(tr("next free name")).clicked() {
-                    let base = stem.trim_end_matches(|c: char| c.is_ascii_digit()).trim_end_matches('_').to_string();
-                    if let Some(n) = (2..10_000).map(|k| format!("{base}_{k}")).find(|n| !std::path::Path::new(&dir).join(format!("{n}.{ext}")).exists()) {
-                        self.set_out(&dir, &n, &ext);
-                    }
-                }
-            }
-        });
+    /// The output file, also before one is set.
+    fn out_path(&self) -> String {
+        if self.cfg.output.is_empty() { "stacked.tif".into() } else { self.cfg.output.clone() }
     }
 
-    fn left(&mut self, ui: &mut egui::Ui) {
-        ui.heading(tr("Input"));
-        // One row per group: status dot, name, and a dropdown with its files
-        // (hundreds of light frames do not fit in a list).
+    /// Whether a run to `p` would write over an older one: its file, or the folder of a
+    /// time-lapse. Align only always makes a folder of its own.
+    fn taken(&self) -> impl Fn(&str) -> bool + 'static {
+        let (align, frames) = (self.cfg.align_mode == AlignMode::AlignOnly, self.cfg.timelapse.0);
+        move |p: &str| {
+            if align {
+                false
+            } else if frames {
+                std::path::Path::new(&format!("{}_timelapse", std::path::Path::new(p).with_extension("").to_string_lossy())).exists()
+            } else {
+                super::savebox::exists(p)
+            }
+        }
+    }
+
+    /// The file the next run writes.
+    fn next_out(&self) -> String {
+        self.name.to_write(&self.out_path(), &self.name_suggestions(), &self.taken())
+    }
+
+    /// Always in view under the steps: the file's name, type and folder, what it
+    /// will hold, and the buttons that make it.
+    fn save_box(&mut self, ui: &mut egui::Ui) {
+        ui.add_space(4.0);
+        self.output_row(ui);
+        let out = self.out_path();
+        let linear = self.cfg.saves_linear(&out);
+        if !self.cfg.plain && io::holds_linear(&io::ext_of(&out)) {
+            ui.horizontal_wrapped(|ui| {
+                for (v, t) in [(false, tr("Stretched (for viewing)")), (true, tr("Linear (for processing)"))] {
+                    if ui.radio(linear == v, t).on_hover_text(super::save_kind_tip(v)).clicked() {
+                        self.cfg.save_linear = Some(v);
+                    }
+                }
+            });
+        }
+        // One sentence: what the file will hold.
+        let what = if self.cfg.align_mode == AlignMode::AlignOnly || self.cfg.timelapse.0 {
+            tr("Several files are saved, in a folder of their own there.")
+        } else if self.cfg.plain {
+            tr("The file gets the plain stack: linear, without the steps above.")
+        } else if linear {
+            tr("The file gets the light as measured: dark in ordinary viewers, best for further processing.")
+        } else {
+            tr("The file gets the picture you see.")
+        };
+        ui.label(egui::RichText::new(what).size(12.5)).on_hover_text(super::notes::note("Output"));
+        let (space, space_ok) = self.space_note();
+        if !space_ok {
+            ui.label(egui::RichText::new(&space).color(Color32::from_rgb(220, 120, 0)).size(12.5));
+        }
+        ui.add_space(4.0);
+        ui.horizontal(|ui| {
+            let w = (ui.available_width() - ui.spacing().item_spacing.x) / 2.0;
+            let big = |t: &str| egui::Button::new(egui::RichText::new(t).strong().size(15.0)).min_size(egui::vec2(w, 34.0));
+            // While a run is going, its own button cancels it; the other one waits.
+            let (rp, rs) = (self.running && self.running_preview, self.running && !self.running_preview);
+            let tip = if rp { tr("Esc").to_string() } else { format!("{} ({})", tr("Stacks up to 10 frames at low resolution, to check the settings. Saves nothing."), tr("Ctrl+P")) };
+            if ui.add_enabled(!rs, big(if rp { tr("Cancel") } else { tr("◐ Quick preview") })).on_hover_text(tip).clicked() {
+                self.run(true);
+            }
+            let tip = if rs { tr("Esc").to_string() } else { format!("{} ({})\n{space}", tr("Stacks all frames and saves the file."), tr("Ctrl+Enter")) };
+            if ui.add_enabled(!rp, big(if rs { tr("Cancel") } else { tr("▶ Start") })).on_hover_text(tip.trim_end().to_string()).clicked() {
+                self.run(false);
+            }
+        });
+        // A full result can be saved again; say so when it no longer is what the file holds.
+        if !self.running && self.result.as_ref().is_some_and(|r| !r.preview) {
+            ui.horizontal_wrapped(|ui| {
+                if ui.button(tr("⬇ Save result…")).on_hover_text(tr("Saves the result again with the steps above, without stacking again.")).clicked() && self.dialog.is_none() {
+                    self.dialog = Some((dialogs::pick_save(tr("Save result"), &self.name.to_write(&out, &self.name_suggestions(), &super::savebox::exists)), "result"));
+                }
+                if self.file_fp != Some(self.save_fingerprint()) {
+                    ui.colored_label(Color32::from_rgb(230, 150, 30), tr("changed since it was saved"));
+                }
+            });
+        }
+        ui.add_space(4.0);
+    }
+
+    /// The space the frames need while stacking (empty when not known), and whether there is enough.
+    fn space_note(&self) -> (String, bool) {
+        let Some((store, aligned)) = self.work_needs() else { return (String::new(), true) };
+        let (mem, disk) = crate::sys::free_cached(std::path::Path::new(&self.out_parts().0));
+        let in_ram = store < 0.5 * mem;
+        let disk_need = aligned + if in_ram { 0.0 } else { store + 2e9_f64.max(0.02 * store) };
+        let disk_ok = disk.is_none_or(|d| disk_need <= d as f64);
+        let disk_free = disk.map(|d| crate::trf!("{} free here", gb(d as f64))).unwrap_or_else(|| tr("free space unknown").into());
+        let mut text = crate::trf!("Frames need ≈ {}: {}", gb(store), if in_ram { crate::trf!("kept in memory ({} free)", gb(mem)) } else { crate::trf!("too big for memory ({} free), kept on disk here ({})", gb(mem), disk_free) });
+        if aligned > 0.0 {
+            text += &crate::trf!("; aligned frames ≈ {} on disk ({})", gb(aligned), disk_free);
+        }
+        if !disk_ok {
+            text = crate::trf!("⚠ {}. Not enough space: switch on Half size (RAW conversion) or Merge 4 pixels, use fewer frames, or choose a folder on a bigger disk.", text);
+        }
+        (text, disk_ok)
+    }
+
+    /// The output's name (with suggestions; a full path can be typed too), type and folder.
+    fn output_row(&mut self, ui: &mut egui::Ui) {
+        let (def, names) = (self.def_dir(), self.name_suggestions());
+        let taken = self.taken();
+        let taken: Option<&dyn Fn(&str) -> bool> = if self.running { None } else { Some(&taken) };
+        if super::savebox::file_row(ui, "stack_out", &mut self.cfg.output, &mut self.name, (&def, "stacked", "tif"), &names, true, taken) && self.dialog.is_none() {
+            let d = if self.cfg.output.is_empty() { super::savebox::joined(&def, "stacked", "tif", "stacked") } else { self.cfg.output.clone() };
+            self.dialog = Some((dialogs::pick_save(tr("Save as"), &d), "output"));
+        }
+    }
+
+    /// The options of the highlighted group of files.
+    fn group_options(&mut self, ui: &mut egui::Ui) {
+        ui.label(egui::RichText::new(group_name(self.group, self.show.simple)).strong().size(15.0));
+        if [0, 2, 3, 4, 5].contains(&self.group) {
+            self.filter_choice(ui, self.group);
+        }
+        // An emergency measure for frames without darks: with darks they take the hot pixels out.
+        if self.group == 0 && self.files[2].is_empty() {
+            ui.checkbox(&mut self.cfg.hot_pixels, tr("Take out hot pixels")).on_hover_text(tr("Without dark frames, aligning the frames turns each hot pixel of the sensor into a short coloured streak. On: what sticks out at the same place in most frames (the stars move between them) is taken out of every frame before stacking. Only for frames without darks; once darks are added, they do this."));
+        }
+        match self.group {
+            // Normalisation and the frames' gradients: advanced (shown in Simple only while in use).
+            0 if !self.show.simple || self.cfg.normalize != Normalize::Off || self.cfg.frame_gradient => {
+                // Folded, with the choice in its title; open while in use.
+                let used = self.cfg.normalize != Normalize::Off || self.cfg.frame_gradient;
+                let on = if self.cfg.normalize == Normalize::Off && self.cfg.frame_gradient { tr("On") } else { tr(self.cfg.normalize.name()) };
+                egui::CollapsingHeader::new(crate::trf!("Even out the frames: {}", on)).id_salt("stack_norm").default_open(used).show(ui, |ui| {
+                    ui.horizontal(|ui| {
+                        ui.label(tr("Normalisation"));
+                        egui::ComboBox::from_id_salt("normalize").selected_text(tr(self.cfg.normalize.name())).show_ui(ui, |ui| {
+                            for &n in Normalize::ALL {
+                                ui.selectable_value(&mut self.cfg.normalize, n, tr(n.name())).on_hover_text(normalize_tip(n));
+                            }
+                        });
+                    })
+                    .response
+                    .on_hover_text(normalize_tip(self.cfg.normalize));
+                    ui.label(egui::RichText::new(normalize_tip(self.cfg.normalize)).weak().size(12.0));
+                    ui.checkbox(&mut self.cfg.frame_gradient, tr("Remove each frame's gradient")).on_hover_text(tr("Before stacking, a plane (a gradient of the first order, as Siril's subsky 1) is fitted to the sky of every frame and taken out, keeping its mean level. For light pollution that changes from frame to frame (a moving Moon, the town lights going out, a sky turning over a glow), which the stacked image could not lose any more. Stars and objects are left out of the fit. On landscapes only the sky region is corrected."));
+                });
+            }
+            4 => {
+                ui.checkbox(&mut self.cfg.homogenize_vignetting, tr("Homogenize vignetting"));
+            }
+            6 => {
+                ui.checkbox(&mut self.cfg.foreground.match_brightness, tr("Match brightness to the stacked ground"));
+                super::dflt(ui.add(egui::Slider::new(&mut self.cfg.foreground.ev, -3.0..=3.0).step_by(0.1).text(tr("Exposure (EV)"))), &mut self.cfg.foreground.ev, StackConfig::default().foreground.ev);
+            }
+            _ => {}
+        }
+        // The first lines of the explanation; all of it on hover (it pushed
+        // "What to make" out of a small window).
+        let note = super::notes::note(GROUPS[self.group]);
+        let short = note.split("\n\n").next().unwrap_or(note).trim_end();
+        let r = ui.label(egui::RichText::new(if short.len() < note.trim_end().len() { format!("{short} …") } else { short.to_string() }).weak().size(12.5));
+        if short.len() < note.trim_end().len() {
+            r.on_hover_text(note);
+        }
+    }
+
+    /// One row per group: status dot, name, and a dropdown with its files
+    /// (hundreds of light frames do not fit in a list).
+    fn group_rows(&mut self, ui: &mut egui::Ui, groups: &[usize]) {
         let base = self.base();
         let mut show: Option<String> = None;
         let mut new_base: Option<Option<String>> = None;
-        egui::Grid::new("inputs").num_columns(3).spacing([6.0, 4.0]).show(ui, |ui| {
-            let mono = self.mono_data();
-            for g in 0..8 {
-                // The foreground image belongs to landscapes (shown while one is set).
-                if g == 6 && mono && self.files[6].is_empty() {
-                    continue;
-                }
-                let n = if g < 7 { self.files[g].len() } else { usize::from(!self.cfg.output.is_empty()) };
-                let dot = if (g == 0 || g == 7) && n == 0 { Color32::RED } else if n > 0 || (g == 1 && base.is_some()) { Color32::from_rgb(0, 170, 0) } else { Color32::GRAY };
+        egui::Grid::new(("inputs", groups[0])).num_columns(3).min_col_width(10.0).spacing([6.0, 4.0]).show(ui, |ui| {
+            for &g in groups {
+                let n = self.files[g].len();
+                let dot = if g == 0 && n == 0 { Color32::RED } else if n > 0 || (g == 1 && base.is_some()) { Color32::from_rgb(0, 170, 0) } else { Color32::GRAY };
                 ui.colored_label(dot, "●");
                 let name = group_name(g, self.show.simple);
                 let t = if [0, 2, 3, 4, 5].contains(&g) && n > 0 { format!("{name} ({n})") } else { name.to_string() };
@@ -1516,9 +1623,6 @@ fn stack_report(r: &StackResult, secs: f64, calib: &str, nlights: usize) -> supe
                                 }
                             }
                         });
-                    }
-                    7 => {
-                        ui.label(if self.cfg.output.is_empty() { "–".to_string() } else { basename(&self.cfg.output) });
                     }
                     _ if n == 0 => {
                         ui.weak("–");
@@ -1546,8 +1650,6 @@ fn stack_report(r: &StackResult, secs: f64, calib: &str, nlights: usize) -> supe
                 ui.end_row();
             }
         });
-        self.filter_lines(ui);
-        self.output_row(ui);
         if let Some(b) = new_base {
             self.files[1] = b.iter().cloned().collect();
             if let Some(b) = &b {
@@ -1564,20 +1666,35 @@ fn stack_report(r: &StackResult, secs: f64, calib: &str, nlights: usize) -> supe
             self.view = ViewKind::Base;
             self.show_preview(Some(f));
         }
+    }
+
+    fn left(&mut self, ui: &mut egui::Ui) {
+        ui.horizontal_wrapped(|ui| {
+            if ui.button(tr("⇪ Open project…")).on_hover_text(tr("Ctrl+O")).clicked() {
+                self.ask_open_project();
+            }
+            if ui.button(tr("⬇ Save project…")).on_hover_text(tr("Ctrl+S saves to the open project at once")).clicked() {
+                self.ask_save_project(false);
+            }
+        });
+        ui.heading(tr("Photos"));
+        self.group_rows(ui, &[0, 1]);
+        // Darks, flats, bias and the foreground: folded until there are some.
+        // The foreground image belongs to landscapes (shown while one is set).
+        let more: Vec<usize> = (2..7).filter(|&g| g != 6 || !self.mono_data() || !self.files[6].is_empty()).collect();
+        let n: usize = more.iter().map(|&g| self.files[g].len()).sum();
+        let arrived = n > self.more_n;
+        self.more_n = n;
+        let title = crate::trf!("Darks, flats, foreground ({})", n);
+        egui::CollapsingHeader::new(title).id_salt("stack_more").open(arrived.then_some(true)).show(ui, |ui| self.group_rows(ui, &more));
+        self.filter_lines(ui);
         ui.horizontal_wrapped(|ui| {
             if ui.button(tr("Add…")).clicked() && self.dialog.is_none() {
-                if self.group == 7 {
-                    let d = if self.cfg.output.is_empty() { "stacked.tif".to_string() } else { self.cfg.output.clone() };
-                    self.dialog = Some((dialogs::pick_save(tr("Output"), &d), "output"));
-                } else {
-                    self.dialog = Some((dialogs::pick_images(), "add"));
-                }
+                self.dialog = Some((dialogs::pick_images(), "add"));
             }
             if ui.button(tr("Remove")).clicked() {
                 let g = self.group;
-                if g == 7 {
-                    self.cfg.output.clear();
-                } else if let Some(s) = self.shown.clone().filter(|s| self.files[g].contains(s)) {
+                if let Some(s) = self.shown.clone().filter(|s| self.files[g].contains(s)) {
                     self.files[g].retain(|p| *p != s);
                     if g == 0 {
                         self.files[1].retain(|p| *p != s);
@@ -1589,13 +1706,9 @@ fn stack_report(r: &StackResult, secs: f64, calib: &str, nlights: usize) -> supe
             }
             if ui.button(tr("Clear")).clicked() {
                 let g = self.group;
-                if g == 7 {
-                    self.cfg.output.clear();
-                } else {
-                    self.files[g].clear();
-                    if g == 0 {
-                        self.files[1].clear();
-                    }
+                self.files[g].clear();
+                if g == 0 {
+                    self.files[1].clear();
                 }
                 self.show_preview(self.base());
             }
@@ -1617,12 +1730,15 @@ fn stack_report(r: &StackResult, secs: f64, calib: &str, nlights: usize) -> supe
             if t.to_lowercase().ends_with(PROJECT_EXT) {
                 self.open_project(&dialogs::expand_paths(&t)[0]);
             } else {
-                let ps = if self.group == 7 { vec![t] } else { dialogs::expand_paths(&t) };
-                self.add(ps);
+                self.add(dialogs::expand_paths(&t));
             }
+        }
+        if self.setting.is_none() {
+            self.group_options(ui);
         }
         // The settings list: click an entry to see its options below.
         ui.separator();
+        ui.heading(tr("What to make"));
         ui.horizontal_wrapped(|ui| {
             ui.label(egui::RichText::new(tr("Preset")).strong());
             egui::ComboBox::from_id_salt("stackpreset").selected_text(tr("choose…")).width(220.0).show_ui(ui, |ui| {
@@ -1693,61 +1809,17 @@ fn stack_report(r: &StackResult, secs: f64, calib: &str, nlights: usize) -> supe
             let open = self.setting.is_some_and(|k| k > 2);
             egui::CollapsingHeader::new(egui::RichText::new(tr("Advanced")).weak()).id_salt("stack_adv").open(open.then_some(true)).show(ui, |ui| row_list(ui, &more, &mut self.setting));
         }
-        ui.separator();
         const TITLES: [&str; 10] = ["", "Composition", "Sky region", "Sigma clipping", "Frame rejection", "RAW conversion", "Reduce dynamic noises", "Reduce distor. effects", "Merge 4 pixels", "Time-lapse"]; // tr
-        let title = match self.setting {
-            Some(k) => tr(TITLES[k]),
-            None => group_name(self.group, self.show.simple),
-        };
-        ui.label(egui::RichText::new(title).strong().size(16.0));
+        if let Some(k) = self.setting {
+            ui.add_space(6.0);
+            ui.label(egui::RichText::new(tr(TITLES[k])).strong().size(15.0));
+        }
         let note = |ui: &mut egui::Ui, n: &str| {
             ui.label(egui::RichText::new(super::notes::note(n)).weak().size(12.5));
         };
         let nstars = self.files[0].len();
         match self.setting {
-            None => {
-                if [0, 2, 3, 4, 5].contains(&self.group) {
-                    self.filter_choice(ui, self.group);
-                }
-                // An emergency measure for frames without darks: with darks they take the hot pixels out.
-                if self.group == 0 && self.files[2].is_empty() {
-                    ui.checkbox(&mut self.cfg.hot_pixels, tr("Take out hot pixels")).on_hover_text(tr("Without dark frames, aligning the frames turns each hot pixel of the sensor into a short coloured streak. On: what sticks out at the same place in most frames (the stars move between them) is taken out of every frame before stacking. Only for frames without darks; once darks are added, they do this."));
-                }
-                match self.group {
-                    // Normalisation and the frames' gradients: advanced (shown in Simple only while in use).
-                    0 if !self.show.simple || self.cfg.normalize != Normalize::Off || self.cfg.frame_gradient => {
-                        ui.horizontal(|ui| {
-                            ui.label(tr("Normalisation"));
-                            egui::ComboBox::from_id_salt("normalize").selected_text(tr(self.cfg.normalize.name())).show_ui(ui, |ui| {
-                                for &n in Normalize::ALL {
-                                    ui.selectable_value(&mut self.cfg.normalize, n, tr(n.name())).on_hover_text(normalize_tip(n));
-                                }
-                            });
-                        })
-                        .response
-                        .on_hover_text(normalize_tip(self.cfg.normalize));
-                        ui.label(egui::RichText::new(normalize_tip(self.cfg.normalize)).weak().size(12.0));
-                        ui.checkbox(&mut self.cfg.frame_gradient, tr("Remove each frame's gradient")).on_hover_text(tr("Before stacking, a plane (a gradient of the first order, as Siril's subsky 1) is fitted to the sky of every frame and taken out, keeping its mean level. For light pollution that changes from frame to frame (a moving Moon, the town lights going out, a sky turning over a glow), which the stacked image could not lose any more. Stars and objects are left out of the fit. On landscapes only the sky region is corrected."));
-                    }
-                    4 => {
-                        ui.checkbox(&mut self.cfg.homogenize_vignetting, tr("Homogenize vignetting"));
-                    }
-                    6 => {
-                        ui.checkbox(&mut self.cfg.foreground.match_brightness, tr("Match brightness to the stacked ground"));
-                        super::dflt(ui.add(egui::Slider::new(&mut self.cfg.foreground.ev, -3.0..=3.0).step_by(0.1).text(tr("Exposure (EV)"))), &mut self.cfg.foreground.ev, StackConfig::default().foreground.ev);
-                    }
-                    7 => {
-                        ui.label(tr("Saved as (edit the full path here, or use the Save as row on the left):"));
-                        ui.add(egui::TextEdit::singleline(&mut self.cfg.output).hint_text(tr("output file (.tif / .png / .jpg / .fits / .xisf)")).desired_width(ui.available_width().min(420.0)));
-                        super::path_note(ui, &self.cfg.output);
-                        if !self.cfg.output.is_empty() && std::path::Path::new(&self.cfg.output).exists() {
-                            ui.colored_label(Color32::from_rgb(200, 120, 0), tr("This file exists and will be replaced."));
-                        }
-                    }
-                    _ => {}
-                }
-                note(ui, GROUPS[self.group]);
-            }
+            None => {}
             Some(1) => {
                 let c = &mut self.cfg;
                 egui::Grid::new("compo").num_columns(2).show(ui, |ui| {
@@ -1898,18 +1970,32 @@ fn stack_report(r: &StackResult, secs: f64, calib: &str, nlights: usize) -> supe
                 note(ui, "Time-lapse");
             }
         }
-        ui.separator();
-        ui.horizontal_wrapped(|ui| {
-            let big = |t: &str| egui::Button::new(egui::RichText::new(t).strong().size(15.0)).min_size(egui::vec2(180.0, 36.0));
-            // While a run is going, its own button cancels it; the other one waits.
-            let (rp, rs) = (self.running && self.running_preview, self.running && !self.running_preview);
-            if ui.add_enabled(!rs, big(if rp { tr("Cancel") } else { tr("◐ Quick preview") })).on_hover_text(if rp { tr("Esc") } else { tr("Ctrl+P") }).clicked() {
-                self.run(true);
+    }
+
+    /// Where a saved result can go on to (nothing before there is one).
+    fn next_steps(&mut self, ui: &mut egui::Ui) {
+        if self.running || self.result.as_ref().is_none_or(|r| r.preview || r.saved.is_empty()) {
+            return;
+        }
+        let plain = self.cfg.plain;
+        if ui.button(tr("✎ Use in Post-processing")).on_hover_text(tr("Open the saved result in the Post-processing tab: crop, stretch, curves, colour, noise")).clicked() {
+            match &self.result {
+                Some(r) if !r.preview && !r.saved.is_empty() => self.to_finish.push(result_file(r, plain).unwrap_or_else(|| r.saved[0].clone())),
+                _ => self.status = tr("Press Start first: the saved result goes to Post-processing.").into(),
             }
-            if ui.add_enabled(!rp, big(if rs { tr("Cancel") } else { tr("▶ Start") })).on_hover_text(if rs { tr("Esc") } else { tr("Ctrl+Enter") }).clicked() {
-                self.run(false);
+        }
+        if ui.button(tr("⇄ Use in the Stitcher (panorama panel)")).clicked() {
+            match &self.result {
+                Some(r) if !r.preview && result_file(r, plain).is_some() => {
+                    let f = result_file(r, plain).unwrap();
+                    self.to_stitcher.push(f.clone());
+                    self.status = crate::trf!("{} added to the Stitcher. Stack the next panel here (same settings, a new output name), add it too, then stitch them there.", basename(&f));
+                }
+                Some(r) if r.saved.len() > 1 => self.status = tr("This run saved several files (time-lapse / align only); the Stitcher takes one stacked panel.").into(),
+                _ => self.status = tr("Press Start first: the saved result goes to the Stitcher.").into(),
             }
-        });
+        }
+        ui.add_space(6.0);
     }
 
     fn right(&mut self, ui: &mut egui::Ui) {
@@ -1919,6 +2005,7 @@ fn stack_report(r: &StackResult, secs: f64, calib: &str, nlights: usize) -> supe
             }
             ui.add_space(6.0);
         }
+        self.next_steps(ui);
         ui.heading(tr("After stacking"));
         // Plain stacks are for Siril / PixInsight users: not in Simple (unless chosen).
         if !self.show.simple || self.cfg.plain {
@@ -1956,11 +2043,6 @@ fn stack_report(r: &StackResult, secs: f64, calib: &str, nlights: usize) -> supe
         let advanced = self.show.advanced();
         let mut changed: Option<&'static str> = None;
         let mut comb_changed = false;
-        let mut step = 0usize;
-        let mut num = |t: &str| {
-            step += 1;
-            format!("{step} · {t}")
-        };
         if !plain {
         let c = &mut self.cfg;
         let mut ch = |r: egui::Response, n: &'static str| {
@@ -1969,7 +2051,7 @@ fn stack_report(r: &StackResult, secs: f64, calib: &str, nlights: usize) -> supe
             }
         };
         if !simple {
-            ch(ui.checkbox(&mut c.bg_extraction.0, num(tr("Background extraction"))), "Background extraction");
+            ch(ui.checkbox(&mut c.bg_extraction.0, tr("Background extraction")), "Background extraction");
             if c.bg_extraction.0 {
                 let mut pc = c.bg_strength * 100.0;
                 let r = super::dflt(ui.add(egui::Slider::new(&mut pc, 0.0..=100.0).step_by(5.0).suffix(" %").text(tr("Strength"))), &mut pc, 100.0).on_hover_text(tr("How much of the gradient found is taken out: lower when a large nebula or galaxy gets darkened around (the model took part of it for background)"));
@@ -2014,7 +2096,7 @@ fn stack_report(r: &StackResult, secs: f64, calib: &str, nlights: usize) -> supe
             }
         }
         if combines {
-            ui.label(egui::RichText::new(num(tr("Combine the filters"))).strong());
+            ui.label(egui::RichText::new(tr("Combine the filters")).strong());
             let (ch_, picked) = super::combine::controls(ui, &mut c.combine, &have, &auto, advanced, "stack");
             if picked {
                 // Colour calibration makes the background grey and stars white: right
@@ -2024,7 +2106,7 @@ fn stack_report(r: &StackResult, secs: f64, calib: &str, nlights: usize) -> supe
             comb_changed = ch_;
         }
         if !simple && !grey {
-            ch(ui.checkbox(&mut c.color_calibration, num(tr("Color calibration"))), "Color calibration");
+            ch(ui.checkbox(&mut c.color_calibration, tr("Color calibration")), "Color calibration");
             if c.color_calibration {
                 egui::Grid::new("calm").num_columns(2).show(ui, |ui| {
                     combo(ui, tr("Mode"), &mut c.color_cal, ColorCal::ALL, |v| v.name());
@@ -2050,7 +2132,7 @@ fn stack_report(r: &StackResult, secs: f64, calib: &str, nlights: usize) -> supe
                     ch(super::dflt(ui.add(egui::Slider::new(&mut c.manual_cal.tint, -1.0..=1.0).step_by(0.01).text(tr("Tint"))), &mut c.manual_cal.tint, StackConfig::default().manual_cal.tint), "Color calibration");
                 }
             }
-            ch(ui.checkbox(&mut c.color_noise.0, num(tr("Reduce colour noise"))), "Reduce colour noise");
+            ch(ui.checkbox(&mut c.color_noise.0, tr("Reduce colour noise")), "Reduce colour noise");
             if c.color_noise.0 {
                 ch(super::dflt(ui.add(egui::Slider::new(&mut c.color_noise.1, 5.0..=100.0).step_by(5.0).text(tr("Strength"))), &mut c.color_noise.1, StackConfig::default().color_noise.1), "Reduce colour noise");
             }
@@ -2058,7 +2140,7 @@ fn stack_report(r: &StackResult, secs: f64, calib: &str, nlights: usize) -> supe
         let before = c.light_pollution.filter;
         // A landscape tool (background extraction does it for deep sky): shown while in use.
         if !mono || c.light_pollution.filter != Pollution::Off {
-            let lp_label = num(tr("Light pollution"));
+            let lp_label = tr("Light pollution");
             egui::Grid::new("lp").num_columns(2).show(ui, |ui| {
                 combo(ui, &lp_label, &mut c.light_pollution.filter, Pollution::ALL, |v| v.name());
             });
@@ -2084,7 +2166,7 @@ fn stack_report(r: &StackResult, secs: f64, calib: &str, nlights: usize) -> supe
             }
         }
         if !simple {
-            ch(ui.checkbox(&mut c.enhance_stars.0, num(tr("Enhance star light"))), "Enhance star light");
+            ch(ui.checkbox(&mut c.enhance_stars.0, tr("Enhance star light")), "Enhance star light");
             if c.enhance_stars.0 {
                 ch(super::dflt(ui.add(egui::Slider::new(&mut c.enhance_stars.1, 0.0..=100.0).step_by(1.0).text(tr("Strength"))), &mut c.enhance_stars.1, StackConfig::default().enhance_stars.1), "Enhance star light");
             }
@@ -2102,7 +2184,7 @@ fn stack_report(r: &StackResult, secs: f64, calib: &str, nlights: usize) -> supe
             }
         }
         let (t0, c0) = (c.tone, c.color_space);
-        let tone_label = num(tr("Tone"));
+        let tone_label = tr("Tone");
         egui::Grid::new("tone").num_columns(2).show(ui, |ui| {
             combo(ui, &tone_label, &mut c.tone, Tone::ALL, |v| v.name());
             if !grey && (!simple || c.color_space != ColorSpace::Srgb) {
@@ -2158,43 +2240,6 @@ fn stack_report(r: &StackResult, secs: f64, calib: &str, nlights: usize) -> supe
         if let Some(n) = changed {
             self.post_note = n;
         }
-        // What the file holds: the linear data or the stretched image.
-        let out = if self.cfg.output.is_empty() { "stacked.tif".to_string() } else { self.cfg.output.clone() };
-        let linear = self.cfg.saves_linear(&out);
-        if !plain {
-            if let Some(v) = super::save_kind_ui(ui, linear, &io::ext_of(&out)) {
-                self.cfg.save_linear = Some(v);
-            }
-        }
-        ui.horizontal_wrapped(|ui| {
-            if ui.button(tr("⬇ Save result…")).clicked() && self.dialog.is_none() {
-                match &self.result {
-                    None => self.status = tr("Nothing to save yet: press Start.").into(),
-                    Some(r) if r.preview => self.status = tr("This is a quick preview (small); press Start for the full-size result.").into(),
-                    _ => {
-                        let d = if self.cfg.output.is_empty() { "stacked.tif".into() } else { self.cfg.output.clone() };
-                        self.dialog = Some((dialogs::pick_save(tr("Save result"), &d), "result"));
-                    }
-                }
-            }
-        });
-        if ui.button(tr("⇄ Use in the Stitcher (panorama panel)")).clicked() {
-            match &self.result {
-                Some(r) if !r.preview && result_file(r, plain).is_some() => {
-                    let f = result_file(r, plain).unwrap();
-                    self.to_stitcher.push(f.clone());
-                    self.status = crate::trf!("{} added to the Stitcher. Stack the next panel here (same settings, a new output name), add it too, then stitch them there.", basename(&f));
-                }
-                Some(r) if r.saved.len() > 1 => self.status = tr("This run saved several files (time-lapse / align only); the Stitcher takes one stacked panel.").into(),
-                _ => self.status = tr("Press Start first: the saved result goes to the Stitcher.").into(),
-            }
-        }
-        if ui.button(tr("✎ Use in Post-processing")).on_hover_text(tr("Open the saved result in the Post-processing tab: crop, stretch, curves, colour, noise")).clicked() {
-            match &self.result {
-                Some(r) if !r.preview && !r.saved.is_empty() => self.to_finish.push(result_file(r, plain).unwrap_or_else(|| r.saved[0].clone())),
-                _ => self.status = tr("Press Start first: the saved result goes to Post-processing.").into(),
-            }
-        }
         ui.label(egui::RichText::new(super::notes::note(self.post_note)).weak().size(12.5));
     }
 
@@ -2209,23 +2254,18 @@ fn stack_report(r: &StackResult, secs: f64, calib: &str, nlights: usize) -> supe
             if ui.button(tr("Fit")).on_hover_text("F").clicked() {
                 self.vstate.fit = true;
             }
-            if self.view == ViewKind::Result {
+            // Linear data is dark: shown brightened, on the screen only.
+            let linear = self.cfg.plain || self.cfg.saves_linear(&self.out_path());
+            let bright = match self.view {
+                ViewKind::Base if self.disp.is_some() => Some(&mut self.base_bright),
+                ViewKind::Result if self.result.is_some() && linear => Some(&mut self.res_bright),
+                _ => None,
+            };
+            if let Some(b) = bright {
                 ui.separator();
-                super::view_stretch_ui(ui, "stack_disp", &mut self.disp_view, Some(&mut self.disp_processed));
-            }
-            if self.view == ViewKind::Base && self.disp.is_some() {
-                ui.separator();
-                // A single frame stretched to judge it before stacking (view only).
-                if super::view_stretch_ui(ui, "base_disp", &mut self.base_view, None) {
-                    self.base_view_user = true;
+                if ui.checkbox(b, tr("Brighten on the screen only")).on_hover_text(tr("Linear data looks dark until it is stretched. This brightens it here so you can judge it; the file stays as it is.")).changed() && self.view == ViewKind::Base {
+                    self.base_bright_user = true;
                 }
-            }
-            ui.add_space(30.0);
-            if ui.button(tr("⇪ Open project…")).on_hover_text(tr("Ctrl+O")).clicked() {
-                self.ask_open_project();
-            }
-            if ui.button(tr("⬇ Save project…")).on_hover_text(tr("Ctrl+S saves to the open project at once")).clicked() {
-                self.ask_save_project(false);
             }
         });
         let avail = ui.available_size();
@@ -2250,11 +2290,11 @@ fn stack_report(r: &StackResult, secs: f64, calib: &str, nlights: usize) -> supe
             return;
         };
         ui.label(format!("{}: {}", if self.shown == self.base() { tr("Base frame") } else { tr("Preview") }, self.shown.as_deref().map(basename).unwrap_or_default()));
-        if self.disp_tex.is_none() || self.base_tex_view != Some(self.base_view) {
-            let shown = crate::finish::display_view(&disp, self.base_view, &disp);
+        if self.disp_tex.is_none() || self.base_tex_bright != Some(self.base_bright) {
+            let shown = if self.base_bright { super::linear_shown(&disp) } else { (*disp).clone() };
             let img = if self.aux { shown.map(|c| [(3.0 * c[0].max(0.0).powf(0.7)).min(1.0), (3.0 * c[1].max(0.0).powf(0.7)).min(1.0), (3.0 * c[2].max(0.0).powf(0.7)).min(1.0)]) } else { shown };
             self.disp_tex = Some(texture(ctx, "base", &img));
-            self.base_tex_view = Some(self.base_view);
+            self.base_tex_bright = Some(self.base_bright);
         }
         // Overlay: hatching over everything that is not sky.
         let (mh, mw) = self.mask_size();
@@ -2337,7 +2377,7 @@ fn stack_report(r: &StackResult, secs: f64, calib: &str, nlights: usize) -> supe
                         }
                     }
                 }
-                SkyMode::None if s.resp.clicked() => self.status = tr("Choose a sky region mode (Sky region) to draw on the preview.").into(),
+                SkyMode::None if s.resp.clicked() && self.setting == Some(2) => self.status = tr("Choose a sky region mode (Sky region) to draw on the preview.").into(),
                 _ => {}
             }
         }
@@ -2364,22 +2404,26 @@ fn stack_report(r: &StackResult, secs: f64, calib: &str, nlights: usize) -> supe
         };
         let showing_bg = self.show_bg && self.post.as_ref().is_some_and(|p| p.background.is_some());
         ui.label(format!("{}{}: {}", if showing_bg { tr("Removed background") } else { tr("Result") }, if r.preview { tr(" (quick preview)") } else { "" }, r.saved.last().map(|s| basename(s)).unwrap_or_else(|| tr("not saved").into())));
-        let out = if self.cfg.output.is_empty() { "stacked.tif".to_string() } else { self.cfg.output.clone() };
-        let lin_file = !self.cfg.plain && self.cfg.saves_linear(&out);
-        if !showing_bg && !self.cfg.plain {
-            super::saved_caption(ui, lin_file, self.disp_processed);
+        let plain = self.cfg.plain;
+        let lin_file = plain || self.cfg.saves_linear(&self.out_path());
+        if !showing_bg {
+            let t = match (lin_file, self.res_bright) {
+                (false, _) => tr("Shown as it will be saved: the stretched picture."),
+                (true, true) => tr("The file will hold the linear data (unstretched, dark in ordinary viewers). Shown brightened for the screen only."),
+                (true, false) => tr("The file will hold the linear data. Shown as dark as an ordinary viewer shows it."),
+            };
+            ui.label(egui::RichText::new(t).weak().size(12.0));
         }
-        let key = self.post_key ^ (showing_bg as u64) ^ if self.disp_processed { (lin_file as u64) << 7 } else { self.disp_view.key().rotate_left(3) | 1 };
+        let key = self.post_key ^ (showing_bg as u64) ^ ((lin_file as u64) << 7) ^ ((self.res_bright as u64) << 8);
         if self.res_tex.as_ref().is_none_or(|(k, _)| *k != key) {
-            let img = match &self.post {
-                Some(p) if showing_bg => p.background.clone().unwrap(),
-                // A display mode shows the linear result, as Siril does.
-                Some(p) if !self.disp_processed => crate::finish::display_view(&p.linear, self.disp_view, &p.linear),
-                // As saved: a linear file is the linear data, brightened for the screen.
-                Some(p) if lin_file => super::linear_shown(&p.linear),
-                Some(p) => p.image.clone(),
-                None if !self.disp_processed => crate::finish::display_view(&r.image, self.disp_view, &r.image),
-                None => r.image.clone(),
+            let linear = |img: &Img| if self.res_bright { super::linear_shown(img) } else { img.clone() };
+            let img = match (&self.post, &self.raw_small) {
+                (Some(p), _) if showing_bg => p.background.clone().unwrap(),
+                // Plain stacks: the stack itself (of filters: their combination, each is saved on its own).
+                (_, Some((raw, _, _))) if plain && r.channels.is_none() => linear(raw),
+                (Some(p), _) if lin_file => linear(&p.linear),
+                (Some(p), _) => p.image.clone(),
+                (None, _) => r.image.clone(),
             };
             self.res_tex = Some((key, texture(ctx, "result", &img)));
         }
@@ -2546,9 +2590,9 @@ impl StackTab {
     pub fn t_report(&self) -> Option<&super::JobReport> {
         self.report.as_ref()
     }
-    /// Show the Result view in a display mode of its own (not "As saved").
-    pub fn t_set_display(&mut self, v: crate::finish::ViewStretch) {
-        (self.disp_view, self.disp_processed, self.view) = (v, false, ViewKind::Result);
+    /// Show the Result view, linear data brightened or not.
+    pub fn t_show_result(&mut self, bright: bool) {
+        (self.res_bright, self.view) = (bright, ViewKind::Result);
     }
     pub fn t_status(&self) -> &str {
         &self.status
@@ -2557,6 +2601,9 @@ impl StackTab {
         self.group = group;
         self.setting = None;
         self.add(ps);
+    }
+    pub fn t_clear(&mut self, group: usize) {
+        self.files[group].clear();
     }
     pub fn t_cfg(&mut self) -> &mut StackConfig {
         &mut self.cfg
@@ -2602,6 +2649,12 @@ fn normalize_tip(n: Normalize) -> &'static str {
         Normalize::Multiplicative => tr("Each frame is scaled to the base frame's sky level: for frames of other exposures or nights (a thin cloud, other ISO) that otherwise leave rectangular borders. As the former “Unify exposure”."),
         Normalize::AdditiveScaling => tr("Shifted to the base frame's level and scaled to its spread, as Siril's default for stacking with rejection: the sigma clipping then compares like with like."),
     }
+}
+
+/// The settings the live post-processing depends on.
+fn fingerprint_of(c: &StackConfig, combined: bool, width: Option<usize>) -> u64 {
+    hash_str(&format!("{:?}{:?}{:?}{:?}{:?}{:?}{:?}{:?}{:?}{:?}{:?}{:?}{:?}{:?}{:?}{:?}{}{:?}{:?}{:?}{:?}", c.bg_model, c.bg_samples, c.bg_smooth, c.bg_tolerance, c.color_cal, c.manual_cal.temperature, c.manual_cal.tint, c.manual_cal.background, c.manual_cal.white, c.bg_extraction, c.color_calibration, c.color_noise, c.light_pollution, c.enhance_stars, c.auto_brightness, c.hdr, c.tone.name(), c.stretch, c.color_space, c.sky.mode, width))
+        ^ hash_str(&format!("{:?}{}{}{}{}", c.combine, c.plain, combined, c.bg_strength, c.bg_fisheye))
 }
 
 /// The file a run's result is in: the combined image of filters (with plain

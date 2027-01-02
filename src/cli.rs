@@ -155,6 +155,8 @@ const FINISH_HELP: &str = "panocli finish IMAGE [options]
   --texture X, --clarity X, --dehaze X   (−1…1)
   --temperature X (−100…100, or kelvin: 3200K), --tint X (−100…100)
   --saturation X (0…2), --vibrance X (−1…1)
+  --mix COLOUR=HUE,SATURATION,BRIGHTNESS   (−100…100 each; repeat for more colours)
+                     red, orange, yellow, green, aqua, blue, purple or magenta
   --noise X, --color-noise X, --star-reduce X (0…1), --sharpen X (0…5), --sharpen-radius PX
   --rotate DEG, --quarter N (90° turns), --mirror
   --long-edge PX     export size (0 = full), --jpeg-quality Q
@@ -1020,6 +1022,15 @@ fn finish_opt(opt: &str, a: &mut Args, p: &mut crate::finish::FinishParams, look
         "--tint" => p.tint = crate::finish::tint_from_slider(a.num(opt)?),
         "--saturation" => p.saturation = a.num(opt)?.clamp(0.0, 2.0),
         "--vibrance" => p.vibrance = c(a.num(opt)?),
+        "--mix" => {
+            let v = a.value(opt)?;
+            let wrong = || format!("{opt}: expected COLOUR=HUE,SATURATION,BRIGHTNESS, e.g. blue=0,-20,-40, not {v}");
+            let (name, n) = v.split_once('=').ok_or_else(wrong)?;
+            let i = crate::mixer::COLOURS.iter().position(|c| c.0.eq_ignore_ascii_case(name.trim())).ok_or_else(|| format!("{opt}: no colour {name} ({})", crate::mixer::COLOURS.map(|c| c.0).join(", ")))?;
+            let n: Vec<f64> = n.split(',').map(|x| x.trim().parse::<f64>()).collect::<Result<_, _>>().map_err(|_| wrong())?;
+            let [h, s, b] = n[..] else { return Err(wrong()) };
+            p.mixer[i] = [h, s, b].map(|x| c(x / 100.0));
+        }
         "--noise" => p.noise = a.num(opt)?.clamp(0.0, 1.0),
         "--color-noise" => p.color_noise = a.num(opt)?.clamp(0.0, 1.0),
         "--star-reduce" => p.star_reduce = a.num(opt)?.clamp(0.0, 1.0),

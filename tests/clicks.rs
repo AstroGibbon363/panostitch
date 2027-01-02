@@ -15,6 +15,7 @@ struct W {
     ctx: egui::Context,
     app: App,
     t: f64,
+    size: egui::Vec2,
     nodes: Vec<(NodeId, Node)>,
 }
 
@@ -48,13 +49,25 @@ fn rect_of(n: &Node) -> Option<egui::Rect> {
     Some(egui::Rect::from_min_max(egui::pos2(b.x0 as f32, b.y0 as f32), egui::pos2(b.x1 as f32, b.y1 as f32)))
 }
 
+/// The colours are one setting for the whole program: a window opened by another
+/// test (they run in parallel) sets them back. Held by the tests that change them.
+static STYLE: std::sync::Mutex<()> = std::sync::Mutex::new(());
+fn style_lock() -> std::sync::MutexGuard<'static, ()> {
+    STYLE.lock().unwrap_or_else(|e| e.into_inner())
+}
+
 impl W {
     fn new(paths: Vec<String>) -> Self {
+        let _style = style_lock();
+        Self::open(paths)
+    }
+    /// `new` for a test that holds the lock itself.
+    fn open(paths: Vec<String>) -> Self {
         test_config();
         let ctx = egui::Context::default();
         ctx.enable_accesskit();
         let app = App::with_context(&ctx, paths);
-        let mut w = Self { ctx, app, t: 0.0, nodes: vec![] };
+        let mut w = Self { ctx, app, t: 0.0, size: egui::vec2(1700.0, 1000.0), nodes: vec![] };
         w.frames(3);
         w
     }
@@ -63,7 +76,7 @@ impl W {
     }
     fn frame_with(&mut self, input: egui::RawInput, dt: f64) {
         self.t += dt;
-        let input = egui::RawInput { screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1700.0, 1000.0))), time: Some(self.t), ..input };
+        let input = egui::RawInput { screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, self.size)), time: Some(self.t), ..input };
         let app = &mut self.app;
         let mut out = self.ctx.run_ui(input, |ui| app.frame(ui));
         out.textures_delta.clear();
@@ -112,13 +125,23 @@ impl W {
         self.press(at, egui::PointerButton::Primary, false, 0.05);
         self.frames(2);
     }
+    fn wheel(&mut self, at: egui::Pos2, dy: f32) {
+        self.frame(vec![egui::Event::PointerMoved(at), egui::Event::MouseWheel { unit: egui::MouseWheelUnit::Point, delta: egui::vec2(0.0, dy), phase: egui::TouchPhase::Move, source: egui::MouseWheelSource::Unknown, modifiers: Default::default() }], 0.05);
+        self.frames(3);
+    }
     fn find_button(&self, label: &str) -> Option<egui::Rect> {
         self.nodes.iter().find(|(_, n)| n.role() == Role::Button && n.label() == Some(label)).and_then(|(_, n)| rect_of(n))
+    }
+    /// Where the scrolling part of the panel at `x` ends: the save box of the right
+    /// column covers what is scrolled under it (egui still lists it there).
+    fn floor(&self, x: f32) -> f32 {
+        let top = ["◐ Preview", "◐ Quick preview", "Save as…"].iter().find_map(|l| self.find_button(l)).filter(|r| x > r.left() - 30.0).map(|r| r.top() - 150.0);
+        top.unwrap_or(self.size.y - 4.0)
     }
     /// Click the button labelled `label`, scrolling its panel with the mouse
     /// wheel first if it is below or above the window, as a user would.
     fn button(&mut self, label: &str) {
-        let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1700.0, 1000.0)).shrink(4.0);
+        let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, self.size).shrink(4.0);
         for _ in 0..40 {
             let r = self.find_button(label).unwrap_or_else(|| panic!("no button {label:?}; buttons: {:?}", self.nodes.iter().filter(|(_, n)| n.role() == Role::Button).filter_map(|(_, n)| n.label()).collect::<Vec<_>>()));
             if screen.contains_rect(r) {
@@ -126,8 +149,7 @@ impl W {
             }
             let at = egui::pos2(r.center().x, 500.0);
             let dy = if r.bottom() > screen.bottom() { -120.0 } else { 120.0 };
-            self.frame(vec![egui::Event::PointerMoved(at), egui::Event::MouseWheel { unit: egui::MouseWheelUnit::Point, delta: egui::vec2(0.0, dy), phase: egui::TouchPhase::Move, source: egui::MouseWheelSource::Unknown, modifiers: Default::default() }], 0.05);
-            self.frames(3);
+            self.wheel(at, dy);
         }
         panic!("button {label:?} never scrolled into the window");
     }
@@ -139,8 +161,15 @@ impl W {
     }
     /// Click the check box labelled `label`; returns whether it is ticked after.
     fn checkbox(&mut self, label: &str) -> bool {
-        let r = self.nodes.iter().find(|(_, n)| n.role() == Role::CheckBox && n.label() == Some(label)).and_then(|(_, n)| rect_of(n));
-        let r = r.unwrap_or_else(|| panic!("no check box {label:?}:\n{}", self.dump()));
+        let find = |w: &W| w.nodes.iter().find(|(_, n)| n.role() == Role::CheckBox && n.label() == Some(label)).and_then(|(_, n)| rect_of(n)).unwrap_or_else(|| panic!("no check box {label:?}:\n{}", w.dump()));
+        let mut r = find(self);
+        for _ in 0..40 {
+            if r.top() > 30.0 && r.bottom() < self.floor(r.center().x) {
+                break;
+            }
+            self.wheel(egui::pos2(r.center().x, 0.4 * self.size.y), if r.top() > 30.0 { -120.0 } else { 120.0 });
+            r = find(self);
+        }
         self.click(r.center());
         let n = self.nodes.iter().find(|(_, n)| n.role() == Role::CheckBox && n.label() == Some(label)).expect("check box gone");
         n.1.toggled() == Some(egui::accesskit::Toggled::True)
@@ -227,11 +256,18 @@ impl W {
 /// Issue #2: every slider of every tab goes back to its default on a double-click.
 #[test]
 fn every_slider_resets_on_double_click() {
+    let dir = tempfile::tempdir().unwrap();
+    let photo = dir.path().join("photo.png").to_string_lossy().to_string();
+    panostitch::io::save_panorama(&photo, &scene(200, 300, 3)).unwrap();
     let mut w = W::new(vec![]);
     for tab in 0..4 {
         match tab {
             1 => w.app.show_stack(true),
-            2 => w.app.show_finish(),
+            2 => {
+                w.app.show_finish();
+                w.app.finish.open(&photo);
+                w.idle("open");
+            }
             3 => w.app.show_timelapse(),
             _ => {}
         }
@@ -533,6 +569,26 @@ fn panorama_steps_by_clicks() {
     w.idle("uncrop");
     assert!(!w.app.stitch.t_cropped());
 
+    // The save box: always there, with the size the file will have.
+    assert!(w.shows("The file gets the picture you see. ") && w.shows(" MP)"), "{}", w.dump());
+    // One menu for what is drawn over the picture and the zoom; it stays open while used.
+    w.button("Show ▾");
+    assert!(w.checkbox("▦ Grid"));
+    assert!(!w.checkbox("▦ Grid"), "the Show menu closed at the first click");
+    w.key(egui::Key::Escape);
+    assert!(!w.shows("▦ Grid"), "Esc did not close the Show menu");
+    // Undo by its arrow (what came before settles first: changes within 0.4 s count as one).
+    w.frames(2);
+    std::thread::sleep(Duration::from_millis(450));
+    w.frames(2);
+    let ev = w.app.stitch.cli_params().ev;
+    w.app.stitch.cli_params().ev = ev + 1.0;
+    w.idle("exposure"); // Undo waits for a preview being made
+    w.button(" ↶ ");
+    w.idle("undo");
+    let back = w.app.stitch.cli_params().ev;
+    assert_eq!(back, ev, "↶ did not undo: {}", w.app.stitch.t_status());
+
     // The file type: "automatic" says what it means (PNG photos: TIFF); JPEG from the menu.
     w.combo("automatic: TIFF", "JPEG");
     w.frames(2);
@@ -565,7 +621,7 @@ fn panorama_steps_by_clicks() {
 /// Star stacking by clicks: light frames dropped on the window, the Milky Way
 /// preset from its menu, ▶ Start, every slider of the result, and ✎ Use in
 /// Post-processing; there a slider dragged by hand changes the picture, a
-/// quarter turn by its button turns it, and ↶ Undo turns it back.
+/// quarter turn by its button turns it, and ↶ turns it back.
 #[test]
 fn stacking_and_post_processing_by_clicks() {
     let dir = tempfile::tempdir().unwrap();
@@ -632,10 +688,25 @@ fn stacking_and_post_processing_by_clicks() {
     w.button("⟳ 90°");
     w.idle("turn");
     assert_eq!(w.app.finish.t_shown().map(|(a, b)| a > b), Some(lh > lw), "not turned");
+    // The save box: the file's name typed, its type from the menu, ⬇ Save.
+    let name = w.nodes.iter().filter(|(_, n)| n.role() == Role::TextInput).filter_map(|(_, n)| rect_of(n)).max_by(|a, b| a.left().total_cmp(&b.left())).expect("no name box");
+    w.click(name.center());
+    w.frame(vec![egui::Event::Key { key: egui::Key::A, physical_key: None, pressed: true, repeat: false, modifiers: egui::Modifiers::COMMAND }], 0.05);
+    w.frame(vec![egui::Event::Text("my night".into())], 0.05);
+    w.key(egui::Key::Enter);
+    let shown = w.combo_showing(&[".jpg", ".tif"]).expect("no type menu");
+    w.combo(&shown, "png");
+    assert!(w.shows("The file gets the picture you see. "), "{}", w.dump());
+    w.button("⬇ Save");
+    w.idle("save");
+    assert!(dir.path().join("my night.png").exists(), "{}", w.app.finish.t_status());
+    let changed = "changed since it was saved";
+    assert!(!w.shows(changed));
     // Undo right away (the turn still settling into the undo history).
-    w.button("↶ Undo");
+    w.button(" ↶ ");
     w.idle("undo");
     assert_eq!(w.app.finish.t_shown().map(|(a, b)| a > b), Some(lw > lh), "undo did not turn it back");
+    assert!(w.shows(changed), "turned back, but the saved file still counts as the picture shown");
 
     // The sky brush at half strength: one stroke that goes back over itself
     // makes the mask half sky (it does not add up within a stroke); a second
@@ -723,6 +794,80 @@ fn stacking_and_post_processing_by_clicks() {
     }
     w.button("Off");
     assert!(w.app.finish.cli_params().fisheye.is_none());
+}
+
+/// Star stacking's save box on a small laptop's window (1280 × 720): the name, the
+/// type, what the file will hold and ▶ Start stay in view whatever is open; a
+/// typed path is taken; the darks' group opens when they arrive; and the box
+/// says when the result is no longer what the file holds.
+#[test]
+fn stacking_save_box_by_clicks() {
+    let dir = tempfile::tempdir().unwrap();
+    let lights: Vec<String> = star_frames(5)
+        .iter()
+        .enumerate()
+        .map(|(k, im)| {
+            let p = dir.path().join(format!("light{k}.tif")).to_string_lossy().to_string();
+            panostitch::io::save_panorama(&p, im).unwrap();
+            p
+        })
+        .collect();
+    let dark = dir.path().join("dark.tif").to_string_lossy().to_string();
+    panostitch::io::save_panorama(&dark, &star_frames(1)[0]).unwrap();
+    let mut w = W::new(vec![]);
+    w.size = egui::vec2(1280.0, 720.0);
+    w.app.show_stack(true);
+    w.frames(3);
+    w.drop_files(&lights);
+    w.idle("loading");
+    let win = egui::Rect::from_min_size(egui::Pos2::ZERO, w.size);
+    let in_view = |w: &W, t: &str| w.nodes.iter().any(|(_, n)| (n.label() == Some(t) || n.value() == Some(t)) && rect_of(n).is_some_and(|r| win.contains_rect(r)));
+    assert!(in_view(&w, "▶ Start") && in_view(&w, "◐ Quick preview"), "{}", w.dump());
+    assert!(in_view(&w, "The file gets the picture you see."), "{}", w.dump());
+
+    // The darks' group is folded until some arrive.
+    let open = |w: &W| w.nodes.iter().find(|(_, n)| n.role() == Role::DisclosureTriangle && n.label().is_some_and(|l| l.starts_with("Darks, flats"))).expect("no darks section").1.is_expanded() == Some(true);
+    assert!(!open(&w));
+    w.app.stack.t_add(2, vec![dark]);
+    w.frames(12);
+    assert!(open(&w), "the darks' group did not open");
+    w.section("Darks, flats, foreground (1)");
+    w.app.stack.t_clear(2);
+    w.idle("darks cleared");
+
+    // A whole path typed as the name, with its type.
+    let name = w.nodes.iter().filter(|(_, n)| n.role() == Role::TextInput).filter_map(|(_, n)| rect_of(n)).max_by(|a, b| a.left().total_cmp(&b.left())).expect("no name box");
+    let out = dir.path().join("typed").join("night.fits").to_string_lossy().to_string();
+    std::fs::create_dir(dir.path().join("typed")).unwrap();
+    w.click(name.center());
+    w.frame(vec![egui::Event::Key { key: egui::Key::A, physical_key: None, pressed: true, repeat: false, modifiers: egui::Modifiers::COMMAND }], 0.05);
+    w.frame(vec![egui::Event::Text(out.clone())], 0.05);
+    w.frames(2);
+    w.key(egui::Key::Enter);
+    assert_eq!(w.app.stack.t_cfg().output, out);
+    assert!(w.shows("The file gets the light as measured"), "{}", w.dump());
+
+    w.button("▶ Start");
+    w.idle("stacking");
+    assert!(std::path::Path::new(&out).exists(), "{}", w.app.stack.t_status());
+    let changed = "changed since it was saved";
+    assert!(in_view(&w, "⬇ Save result…") && in_view(&w, "▶ Start"), "{}", w.dump());
+    assert!(!w.shows(changed), "said to be changed right after saving");
+    // Linear data: brightened on the screen only, by a tick; that changes no file.
+    assert!(!w.checkbox("Brighten on the screen only"));
+    assert!(w.checkbox("Brighten on the screen only"));
+    w.idle("shown");
+    assert!(!w.shows(changed));
+    // Tone is not in a linear file; the background step is.
+    w.app.stack.t_cfg().hdr = true;
+    w.idle("shown");
+    assert!(!w.shows(changed), "a setting that is not in the file counts as a change");
+    assert!(w.checkbox("Reduce colour noise"));
+    w.idle("shown");
+    assert!(w.shows(changed), "{}", w.dump());
+    assert!(!w.checkbox("Reduce colour noise"));
+    w.idle("shown");
+    assert!(!w.shows(changed), "back as saved, but still said to be changed");
 }
 
 /// Timelapse by clicks: frames dropped on the window, Strong deflicker, play
@@ -937,7 +1082,8 @@ fn pre_edits_by_clicks() {
 #[test]
 fn mark_colours_by_clicks() {
     use panostitch::gui::{mark, Mark, MARK_COLOURS};
-    let mut w = W::new(vec![]);
+    let _style = style_lock();
+    let mut w = W::open(vec![]);
     assert_eq!(mark(Mark::Horizon), MARK_COLOURS[0].1);
     // The top bar sits at the window's very edge: click it where it is.
     for b in ["Appearance ▾", "Colours of the marks"] {
@@ -959,7 +1105,8 @@ fn mark_colours_by_clicks() {
 /// the window turns dark, and ☼ Light ends Red night.
 #[test]
 fn red_night_and_accent_by_clicks() {
-    let mut w = W::new(vec![]);
+    let _style = style_lock();
+    let mut w = W::open(vec![]);
     let open = |w: &mut W| {
         let r = w.find_button("Appearance ▾").unwrap_or_else(|| panic!("no Appearance ▾:\n{}", w.dump()));
         w.click(r.center());
@@ -1034,6 +1181,211 @@ fn even_out_by_clicks() {
     w.button("▶ Run all steps");
     w.idle("run all again");
     assert!(w.app.stitch.t_factors().iter().all(|f| *f == (1.0, [1.0; 3])), "evened out although unticked");
+}
+
+/// Issue #14: at dusk the sky changes from photo to photo and the lit ground
+/// does not. All matched points lie on the ground, but the step shows in the
+/// smooth sky: that is what Even out has to even out.
+#[test]
+fn even_out_sees_a_sky_without_matched_points() {
+    let dir = tempfile::tempdir().unwrap();
+    let ground = scene(500, 900, 7);
+    let k = [[1.0f32, 1.0, 1.0], [0.7, 0.75, 0.95]];
+    let paths: Vec<String> = (0..2)
+        .map(|i| {
+            let p = dir.path().join(format!("dusk{i}.png")).to_string_lossy().to_string();
+            let mut img = ground.crop(0, 500, i * 300, i * 300 + 600);
+            for y in 0..320 {
+                for x in 0..600 {
+                    let v = 0.25 + 0.0004 * y as f32 + 0.0001 * (x + i * 300) as f32;
+                    img.set(y, x, [0.8 * v * k[i][0], 0.9 * v * k[i][1], 1.1 * v * k[i][2]]);
+                }
+            }
+            panostitch::io::save_image(&p, &img, 95).unwrap();
+            p
+        })
+        .collect();
+    let mut w = W::new(vec![]);
+    w.drop_files(&paths);
+    w.idle("loading");
+    w.button("▶ Run all steps");
+    w.idle("run all");
+    assert_eq!(w.app.stitch.t_pairs_ok(), 1, "{}", w.app.stitch.t_status());
+    let (p, _, inl) = w.app.stitch.t_pair_points(0);
+    let on_ground = inl.iter().filter(|&&t| p[t][1] > 310.0).count();
+    assert!(on_ground * 10 > inl.len() * 9, "only {on_ground} of {} matches on the ground: the test tests nothing", inl.len());
+    let f = w.app.stitch.t_factors();
+    for c in 0..3 {
+        let step = (f[1].0 * f[1].1[c] * k[1][c] as f64 / (f[0].0 * f[0].1[c])).log2();
+        assert!(step.abs() < 0.05, "channel {c}: a step of {step:.2} EV left in the sky; {f:?}");
+    }
+}
+
+/// Issue #9: a photo that could not be linked is named above the picture, with
+/// the tick that shows it, also in Simple and with Advanced folded; without
+/// such photos nothing is there. ✚ Control points opens on that photo.
+#[test]
+fn unlinked_photos_are_named_with_their_tick() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut paths = shots(dir.path());
+    let mut w = W::new(vec![]);
+    w.drop_files(&paths);
+    w.idle("loading");
+    w.button("▶ Run all steps");
+    w.idle("run all");
+    assert!(w.app.stitch.t_unlinked().is_empty(), "{}", w.app.stitch.t_status());
+    let tick = "show unlinked images";
+    assert!(!w.shows(tick), "the tick is shown although all photos are linked");
+
+    // A photo of something else.
+    let other = dir.path().join("other.png").to_string_lossy().to_string();
+    panostitch::io::save_image(&other, &scene(500, 500, 99), 95).unwrap();
+    paths.push(other);
+    let mut w = W::new(vec![]);
+    w.drop_files(&paths);
+    w.idle("loading");
+    w.button("▶ Run all steps");
+    w.idle("run all");
+    assert_eq!(w.app.stitch.t_unlinked(), vec![3], "{}", w.app.stitch.t_status());
+    let small = w.app.stitch.t_pano_size().unwrap();
+    for simple in [false, true] {
+        let ctx = w.ctx.clone();
+        w.app.set_simple(&ctx, simple, true);
+        w.frames(3);
+        assert!(w.shows("Not linked, left out of the panorama: images 4."), "simple {simple}: the photo is not named:\n{}", w.dump());
+        // In view without scrolling or opening a section.
+        let at = w.nodes.iter().find(|(_, n)| n.role() == Role::CheckBox && n.label() == Some(tick)).and_then(|(_, n)| rect_of(n)).expect("no tick");
+        assert!(at.top() > 0.0 && at.bottom() < 200.0, "simple {simple}: the tick is at {at:?}");
+        assert!(w.checkbox(tick));
+        w.idle("with the unlinked photo");
+        assert!(w.shows("Not linked: images 4. They are in a row below the panorama"), "no word on where it is:\n{}", w.dump());
+        let big = w.app.stitch.t_pano_size().unwrap();
+        assert!(big.0 * big.1 > small.0 * small.1, "the unlinked photo is not shown: {small:?} → {big:?}");
+        assert!(!w.checkbox(tick));
+        w.idle("without it");
+        assert_eq!(w.app.stitch.t_pano_size(), Some(small));
+    }
+    let ctx = w.ctx.clone();
+    w.app.set_simple(&ctx, false, true);
+    w.frames(3);
+    // The one above the picture (the other is in the Matching step).
+    let b = w.nodes.iter().filter(|(_, n)| n.role() == Role::Button && n.label() == Some("✚ Control points…")).filter_map(|(_, n)| rect_of(n)).find(|r| r.top() > 0.0 && r.bottom() < 200.0).expect("no ✚ Control points above the picture");
+    w.click(b.center());
+    let (l, r) = w.app.stitch.t_cp_images().expect("the editor did not open");
+    assert_eq!((l, r), (2, 3), "not the unlinked photo beside its linked neighbour");
+}
+
+/// The control-point editor open on the first two of three photos that follow
+/// each other, and where its left and right picture are clicked.
+fn point_editor(dir: &std::path::Path) -> (W, impl Fn(&W, bool, f32) -> egui::Pos2) {
+    let mut w = W::new(vec![]);
+    w.drop_files(&shots(dir));
+    w.idle("loading");
+    w.button("▶ Run all steps");
+    w.idle("run all");
+    w.button("✚ Control points…");
+    w.frames(3);
+    assert_eq!(w.app.stitch.t_cp_images(), Some((0, 1)));
+    // Under the editor's own row, a quarter and three quarters across.
+    let at = |w: &W, right: bool, dy: f32| {
+        let row = w.find_button("✔ Use the points").expect("the editor is not shown");
+        let left = w.nodes.iter().filter(|(_, n)| n.value() == Some("Left") || n.label() == Some("Left")).filter_map(|(_, n)| rect_of(n)).map(|r| r.left()).fold(f32::MAX, f32::min);
+        let end = w.find_button("◐ Preview").expect("no save box").left() - 30.0;
+        let x = left + (end - left) * if right { 0.75 } else { 0.25 };
+        egui::pos2(x, row.bottom() + 380.0 + dy)
+    };
+    (w, at)
+}
+
+/// Issue #11: points clicked one after another in the same photo all stay and
+/// pair up in order with those clicked in the other one (only the last was kept).
+#[test]
+fn control_points_clicked_in_one_photo_first_all_stay() {
+    let dir = tempfile::tempdir().unwrap();
+    let (mut w, at) = point_editor(dir.path());
+    for dy in [-60.0, 0.0, 60.0] {
+        w.click(at(&w, false, dy));
+    }
+    assert_eq!(w.app.stitch.t_cp_points().map(|p| (p.0.len(), p.1)), Some((0, 3)), "points waiting for their partner were lost");
+    for dy in [-60.0, 0.0, 60.0] {
+        w.click(at(&w, true, dy));
+    }
+    let (pts, waiting) = w.app.stitch.t_cp_points().unwrap();
+    assert_eq!((pts.len(), waiting), (3, 0));
+    // In the order they were clicked: the same height in both photos.
+    for (a, b) in &pts {
+        assert!((a[1] - b[1]).abs() < 20.0, "paired out of order: {pts:?}");
+    }
+    // A right-click takes a point out, a waiting one too.
+    w.click(at(&w, false, 120.0));
+    let p = at(&w, false, 120.0);
+    w.press(p, egui::PointerButton::Secondary, true, 0.3);
+    w.press(p, egui::PointerButton::Secondary, false, 0.05);
+    w.frames(2);
+    assert_eq!(w.app.stitch.t_cp_points().map(|p| (p.0.len(), p.1)), Some((3, 0)), "the waiting point was not taken out");
+}
+
+/// Issue #11: points not used yet stay when the editor is closed or shows other
+/// photos, and the message says so; they stay on their photos when the list changes.
+#[test]
+fn control_points_not_used_yet_are_kept() {
+    let dir = tempfile::tempdir().unwrap();
+    let (mut w, at) = point_editor(dir.path());
+    for dy in [-50.0, 50.0] {
+        for right in [false, true] {
+            w.click(at(&w, right, dy));
+        }
+    }
+    let pts = w.app.stitch.t_cp_points().unwrap().0;
+    assert_eq!(pts.len(), 2);
+    // To the next pair and back.
+    w.button("Pair ▶");
+    assert_eq!(w.app.stitch.t_cp_images(), Some((1, 2)));
+    assert_eq!(w.app.stitch.t_cp_points().unwrap().0.len(), 0);
+    assert!(w.app.stitch.t_status().contains("not used yet"), "{}", w.app.stitch.t_status());
+    w.button("◀ Pair");
+    assert_eq!(w.app.stitch.t_cp_images(), Some((0, 1)));
+    assert_eq!(w.app.stitch.t_cp_points().unwrap().0, pts);
+    // Closed and opened again.
+    w.button("Close");
+    w.frames(2);
+    assert_eq!(w.app.stitch.t_cp_images(), None);
+    assert!(w.app.stitch.t_status().contains("not used yet"), "{}", w.app.stitch.t_status());
+    w.button("✚ Control points…");
+    w.frames(2);
+    assert_eq!(w.app.stitch.t_cp_points().unwrap().0, pts);
+    // The button pressed once more with the editor open.
+    w.button("✚ Control points…");
+    w.frames(2);
+    assert_eq!(w.app.stitch.t_cp_points().unwrap().0, pts);
+    // The first photo moved down: the points stay on the photos they were placed on.
+    w.app.stitch.t_select(0, &[]);
+    w.app.stitch.t_move(1);
+    w.idle("moved");
+    assert_eq!(w.app.stitch.t_cp_images(), Some((1, 0)), "the points went to other photos");
+    assert_eq!(w.app.stitch.t_cp_points().unwrap().0, pts);
+    // One of the two taken off the list: nothing left to place points on.
+    w.app.stitch.t_select(0, &[]);
+    w.app.stitch.t_remove();
+    w.idle("removed");
+    assert_eq!(w.app.stitch.t_cp_images(), None);
+}
+
+/// The note on the automatic stretch does not replace the report of the
+/// matching (issue #15), which says how many pairs fit and who was left out.
+#[test]
+fn the_matching_report_stays_with_the_automatic_stretch() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut w = W::new(vec![]);
+    let ctx = w.ctx.clone();
+    w.app.set_night(true);
+    w.app.set_simple(&ctx, true, true);
+    w.drop_files(&shots(dir.path()));
+    w.idle("loading");
+    w.button("▶ Run all steps");
+    w.idle("run all");
+    let s = w.app.stitch.t_status();
+    assert!(s.contains("pairs accepted") && s.contains("Stretched automatically"), "{s}");
 }
 
 /// Ignore EXIF orientation in the Panorama tab, by its check box: a photo
@@ -1284,4 +1636,279 @@ fn start_picture_in_every_tab() {
     }
     let i = panostitch::gui::logo::icon().expect("the window's icon");
     assert_eq!((i.width, i.height), (256, 256));
+}
+
+/// The same rule in every tab: a name the program suggested never replaces a
+/// file, also when made twice in a row; "replace it" and the user's own name do.
+#[test]
+fn an_older_result_is_kept_in_every_tab() {
+    let dir = tempfile::tempdir().unwrap();
+    let d = dir.path();
+    let at = |n: &str| d.join(n).to_string_lossy().to_string();
+    let photo = |n: &str| {
+        let stars: Vec<(f64, f64)> = (0..60).map(|k| ((k * 97 % 283) as f64 + 8.0, (k * 61 % 181) as f64 + 8.0)).collect();
+        let img = Img::from_fn(200, 300, |y, x| [(0.05 + stars.iter().map(|s| 0.8 * (-((x as f64 - s.0).powi(2) + (y as f64 - s.1).powi(2)) / 3.0).exp()).sum::<f64>()).min(1.0) as f32; 3]);
+        panostitch::io::save_image(&at(n), &img, 95).unwrap();
+        at(n)
+    };
+    let old = |n: &str| std::fs::write(d.join(n), "older").unwrap();
+    let kept = |n: &str| std::fs::read(d.join(n)).unwrap() == b"older";
+    let photos: Vec<String> = ["a.jpg", "b.jpg", "c.jpg"].iter().map(|n| photo(n)).collect();
+
+    // Star stacking.
+    old("stacked.tif");
+    let mut w = W::new(vec![]);
+    w.app.show_stack(true);
+    w.app.drop_files(photos.clone());
+    w.idle("the photos");
+    assert_eq!(w.app.stack.t_cfg().output, at("stacked_2.tif"));
+    for n in ["stacked_2.tif", "stacked_3.tif"] {
+        w.button("▶ Start");
+        w.idle("the stack");
+        assert!(d.join(n).exists(), "{n}: {}", w.app.stack.t_status());
+        assert_eq!(w.app.stack.t_cfg().output, at(n));
+    }
+    assert!(kept("stacked.tif"));
+    // The box says where the next one goes; replacing is a click.
+    old("stacked_3.tif");
+    w.frames(2);
+    w.button("replace it");
+    w.button("▶ Start");
+    w.idle("the stack");
+    assert!(!kept("stacked_3.tif") && !d.join("stacked_4.tif").exists());
+
+    // Post-processing.
+    old("a_final.jpg");
+    w.app.show_finish();
+    w.app.finish.open(&photos[0]);
+    w.idle("the photo");
+    for n in ["a_final_2.jpg", "a_final_3.jpg"] {
+        w.button("⬇ Save");
+        w.idle("saved");
+        assert_eq!(w.app.finish.t_last_saved(), Some(at(n).as_str()));
+    }
+    assert!(kept("a_final.jpg"));
+
+    // Timelapse: a video, and numbered images.
+    old("timelapse.gif");
+    w.app.show_timelapse();
+    w.app.drop_files(photos.clone());
+    w.idle("the frames");
+    w.app.timelapse.t_settings().format = panostitch::timelapse::Format::Gif;
+    w.app.timelapse.t_settings().out = at("timelapse.gif"); // the menu changes the type
+    for n in ["timelapse_2.gif", "timelapse_3.gif"] {
+        w.button("▶ Make video");
+        w.idle("the video");
+        assert!(d.join(n).exists(), "{n}: {}", w.app.timelapse.t_status());
+    }
+    assert!(kept("timelapse.gif"));
+    old("timelapse_0001.jpg");
+    w.app.timelapse.t_settings().format = panostitch::timelapse::Format::Sequence;
+    w.app.timelapse.t_settings().out = at("timelapse.jpg");
+    w.frames(2);
+    w.button("▶ Make video");
+    w.idle("the images");
+    assert!(kept("timelapse_0001.jpg") && d.join("timelapse_2_0001.jpg").exists(), "{}", w.app.timelapse.t_status());
+}
+
+/// A picture of three upright stripes: blue, grey, orange.
+fn stripes(dir: &std::path::Path) -> String {
+    let p = dir.join("stripes.png").to_string_lossy().to_string();
+    let img = Img::from_vec(300, 600, (0..300 * 600).map(|i| [[0.25, 0.4, 0.8], [0.5, 0.5, 0.5], [0.8, 0.5, 0.2]][(i % 600) / 200]).collect());
+    panostitch::io::save_image(&p, &img, 95).unwrap();
+    p
+}
+
+impl W {
+    /// The slider beside the text `label` (the last such row shown).
+    fn slider_of(&self, label: &str) -> egui::Rect {
+        let l = self.nodes.iter().filter(|(_, n)| n.role() == Role::Label && (n.label() == Some(label) || n.value() == Some(label))).filter_map(|(_, n)| rect_of(n)).last().unwrap_or_else(|| panic!("no text {label:?}"));
+        self.nodes.iter().filter(|(_, n)| n.role() == Role::Slider).filter_map(|(_, n)| rect_of(n)).find(|r| (r.center().y - l.center().y).abs() < 8.0 && r.left() > l.left()).unwrap_or_else(|| panic!("no slider beside {label:?}"))
+    }
+    fn drag(&mut self, from: egui::Pos2, to: egui::Pos2) {
+        self.frame(vec![egui::Event::PointerMoved(from)], 1.0);
+        self.press(from, egui::PointerButton::Primary, true, 0.05);
+        for k in 1..=8 {
+            self.frame(vec![egui::Event::PointerMoved(from + (to - from) * k as f32 / 8.0)], 0.03);
+        }
+        self.press(to, egui::PointerButton::Primary, false, 0.05);
+        self.frames(2);
+    }
+    fn right_click(&mut self, at: egui::Pos2) {
+        self.frame(vec![egui::Event::PointerMoved(at)], 1.0);
+        self.press(at, egui::PointerButton::Secondary, true, 0.05);
+        self.press(at, egui::PointerButton::Secondary, false, 0.05);
+        self.frames(2);
+    }
+    fn header(&self, label: &str) -> Option<egui::Rect> {
+        self.nodes.iter().find(|(_, n)| n.role() == Role::DisclosureTriangle && n.label() == Some(label)).and_then(|(_, n)| rect_of(n))
+    }
+    /// Click something at the window's very edge, where it is.
+    fn click_label(&mut self, label: &str) {
+        let r = self.nodes.iter().find(|(_, n)| n.label() == Some(label)).and_then(|(_, n)| rect_of(n)).unwrap_or_else(|| panic!("no {label:?}:\n{}", self.dump()));
+        self.click(r.center());
+    }
+    /// Post-processing with the stripes open and the other sections closed.
+    fn mixer(path: &str) -> W {
+        let mut w = W::new(vec![]);
+        w.app.show_finish();
+        w.app.finish.open(path);
+        w.idle("opening");
+        for s in ["Turn and crop", "White balance", "Light", "Detail"] {
+            let r = w.header(s).unwrap_or_else(|| panic!("no section {s}"));
+            w.click(r.center());
+            w.frames(5); // the folding
+        }
+        w.section("Colour mixer");
+        w.frames(5);
+        w
+    }
+}
+
+/// The colour mixer's sliders: a drag changes that colour's setting and the
+/// picture, a double-click takes it back, and the tabs switch what is set.
+#[test]
+fn colour_mixer_sliders_by_clicks() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut w = W::mixer(&stripes(dir.path()));
+    w.button("Brightness");
+    let r = w.slider_of("Blue");
+    let (mid, left) = (egui::pos2(r.left() + 110.0, r.center().y), egui::pos2(r.left() + 30.0, r.center().y));
+    w.drag(mid, left);
+    let m = w.app.finish.p.mixer;
+    assert!(m[5][2] < -0.5, "blue's brightness did not follow the drag: {m:?}");
+    assert!(m.iter().flatten().filter(|v| **v != 0.0).count() == 1, "something else moved: {m:?}");
+    w.idle("the preview");
+    assert!(w.app.finish.t_shown_current());
+    assert!(w.shows("Brightness •"), "the tab is not marked as used");
+    // Another tab sets something else of the same colour.
+    w.button("Hue");
+    let r = w.slider_of("Blue");
+    w.drag(egui::pos2(r.left() + 110.0, r.center().y), egui::pos2(r.left() + 150.0, r.center().y));
+    let m = w.app.finish.p.mixer;
+    assert!(m[5][0] > 0.2 && m[5][2] < -0.5, "{m:?}");
+    // A double-click on the slider takes it back, and only it.
+    let r = w.slider_of("Blue");
+    let at = egui::pos2(r.left() + 60.0, r.center().y);
+    w.click(at);
+    w.frame(vec![egui::Event::PointerMoved(at)], 2.0);
+    for down in [true, false, true, false] {
+        w.press(at, egui::PointerButton::Primary, down, 0.06);
+    }
+    w.frames(3);
+    let m = w.app.finish.p.mixer;
+    assert!(m[5][0] == 0.0 && m[5][2] < -0.5, "the double-click did not reset the hue alone: {m:?}");
+    w.button("Reset the colour mixer");
+    assert_eq!(w.app.finish.p.mixer, panostitch::mixer::Mixer::default());
+}
+
+/// ◎ Pick in the picture: a drag up on the blue stripe raises blue, on the
+/// grey one nothing; the picture is not moved meanwhile.
+#[test]
+fn colour_mixer_picks_in_the_picture() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut w = W::mixer(&stripes(dir.path()));
+    let m0 = w.app.finish.p.mixer;
+    w.button("Saturation");
+    w.button("◎ Pick in the picture");
+    // The picture fills the middle: 400 … 1370 wide at 1700 px.
+    let y = 520.0;
+    let at = |k: f32| egui::pos2(405.0 + k * (1370.0 - 405.0), y);
+    w.drag(at(0.5), at(0.5) - egui::vec2(0.0, 80.0));
+    assert_eq!(w.app.finish.p.mixer, m0, "grey changed a colour");
+    w.drag(at(0.15), at(0.15) - egui::vec2(0.0, 80.0));
+    let m = w.app.finish.p.mixer;
+    assert!((m[5][1] - 0.4).abs() < 0.06, "80 points up should be about +40 for blue: {m:?}");
+    assert!(m[0..4].iter().chain(&m[6..]).flatten().all(|v| *v == 0.0), "{m:?}");
+    w.idle("the preview");
+    // Within 0.4 s both drags would be one step to undo.
+    w.frames(2);
+    std::thread::sleep(Duration::from_millis(450));
+    w.frames(2);
+    w.drag(at(0.85), at(0.85) + egui::vec2(0.0, 60.0));
+    let m = w.app.finish.p.mixer;
+    assert!(m[1][1] < -0.2 && (m[5][1] - 0.4).abs() < 0.06, "down on orange: {m:?}");
+    // Undo takes back one drag at a time.
+    w.idle("the preview");
+    w.app.finish.t_step(false);
+    w.frames(2);
+    let m = w.app.finish.p.mixer;
+    assert!(m[1][1] == 0.0 && m[5][1] > 0.3, "undo: {m:?}");
+}
+
+/// A right-click on a section's header hides it; the line at the end of the
+/// column and Appearance ▾ bring it back; the choice is kept for the next
+/// start, and the section's settings are not touched.
+#[test]
+fn sections_hidden_by_clicks() {
+    let _style = style_lock();
+    let dir = tempfile::tempdir().unwrap();
+    let p = stripes(dir.path());
+    let mut w = W::open(vec![]);
+    w.app.show_finish();
+    w.app.finish.open(&p);
+    w.idle("opening");
+    w.app.finish.p.contrast = 0.3;
+    w.frames(2);
+    let r = w.header("Light").expect("no Light section");
+    w.right_click(r.center());
+    w.button("Hide this section");
+    w.frames(3);
+    assert!(w.header("Light").is_none() && w.header("Colour").is_some(), "Light is still there, or Colour went too");
+    assert_eq!(w.app.finish.p.contrast, 0.3, "hiding changed a setting");
+    assert!(w.shows("Hidden: Light •"), "no line on the hidden section");
+    // Kept: another window starts without it.
+    let mut w2 = W::open(vec![]);
+    w2.app.show_finish();
+    w2.app.finish.open(&p);
+    w2.idle("opening");
+    assert!(w2.header("Light").is_none() && w2.header("Curves").is_some());
+    drop(w2);
+    w.button("Show them");
+    w.frames(3);
+    assert!(w.header("Light").is_some() && !w.shows("Hidden:"), "Show them did not");
+    // The list in Appearance ▾ stays open while ticking.
+    w.click_label("Appearance ▾");
+    w.click_label("Sections shown");
+    for s in ["Curves", "Fisheye"] {
+        let r = w.nodes.iter().find(|(_, n)| n.role() == Role::CheckBox && n.label() == Some(s)).and_then(|(_, n)| rect_of(n)).unwrap_or_else(|| panic!("no tick for {s}"));
+        w.click(r.center());
+    }
+    assert!(w.header("Curves").is_none() && w.shows("Hidden: Fisheye, Curves"), "{}", w.dump());
+    w.click_label("Show all sections");
+    w.frames(2);
+    assert!(w.header("Curves").is_some());
+    assert_eq!(w.app.t_prefs().hidden, 0);
+}
+
+/// Text size: + in Appearance ▾, and Ctrl and + / − / 0; within its limits,
+/// kept for the next start.
+#[test]
+fn text_size_by_clicks_and_keys() {
+    let _style = style_lock();
+    let mut w = W::open(vec![]);
+    let z = |w: &W| (w.ctx.zoom_factor() * 100.0).round() as i32;
+    assert_eq!(z(&w), 100);
+    w.click_label("Appearance ▾");
+    w.click_label(" + ");
+    w.click_label(" + ");
+    assert_eq!((z(&w), w.app.t_prefs().text), (120, 120));
+    let w2 = W::open(vec![]);
+    assert_eq!(z(&w2), 120, "not kept");
+    drop(w2);
+    let ctrl = egui::Modifiers { ctrl: true, command: true, ..Default::default() };
+    let key = |w: &mut W, key: egui::Key| {
+        for pressed in [true, false] {
+            w.frame_with(egui::RawInput { events: vec![egui::Event::Key { key, physical_key: None, pressed, repeat: false, modifiers: ctrl }], ..Default::default() }, 0.05);
+        }
+        w.frames(2);
+    };
+    key(&mut w, egui::Key::Minus);
+    assert_eq!((z(&w), w.app.t_prefs().text), (110, 110));
+    for _ in 0..15 {
+        key(&mut w, egui::Key::Plus);
+    }
+    assert_eq!((z(&w), w.app.t_prefs().text), (200, 200), "past the largest size");
+    key(&mut w, egui::Key::Num0);
+    assert_eq!((z(&w), w.app.t_prefs().text), (100, 100));
 }

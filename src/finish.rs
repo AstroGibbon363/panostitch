@@ -172,6 +172,8 @@ pub struct FinishParams {
     // Colour
     pub saturation: f64, // 0…2
     pub vibrance: f64,   // -1…1
+    /// Colour mixer: hue, saturation and brightness of eight colours (see `mixer`).
+    pub mixer: crate::mixer::Mixer,
 
     // Detail
     pub noise: f64,       // 0…1, brightness noise
@@ -231,6 +233,7 @@ impl Default for FinishParams {
             curves: [identity_curve(), identity_curve(), identity_curve(), identity_curve()],
             saturation: 1.0,
             vibrance: 0.0,
+            mixer: Default::default(),
             noise: 0.0,
             color_noise: 0.0,
             star_reduce: 0.0,
@@ -261,7 +264,7 @@ impl FinishParams {
         self.curves.iter().any(|c| *c != identity_curve())
     }
     fn colour_used(&self) -> bool {
-        self.saturation != 1.0 || self.vibrance != 0.0
+        self.saturation != 1.0 || self.vibrance != 0.0 || crate::mixer::used(&self.mixer)
     }
 }
 
@@ -1031,6 +1034,7 @@ pub fn starting_point(p: &FinishParams) -> FinishParams {
         curves: d.curves,
         saturation: d.saturation,
         vibrance: d.vibrance,
+        mixer: d.mixer,
         noise: d.noise,
         color_noise: d.color_noise,
         star_reduce: d.star_reduce,
@@ -1054,7 +1058,9 @@ pub fn finish_tone(img: Img, p: &FinishParams, scale: f64) -> Img {
         img = local_contrast(&img, p.clarity.clamp(-1.0, 1.0) as f32, p.texture.clamp(-1.0, 1.0) as f32);
     }
     if p.colour_used() {
-        img = colour(&img, p);
+        // The mixer first: with the saturation at 0 it then sets how bright each
+        // colour comes out in black and white.
+        img = colour(&crate::mixer::apply(&img, &p.mixer), p);
     }
     detail(img, p, scale)
 }
@@ -1137,6 +1143,24 @@ fn local_contrast(img: &Img, clarity: f32, texture: f32) -> Img {
             c.map(|u| (u + (n - v)).clamp(0.0, 1.0))
         }
     })
+}
+
+/// The colour the mixer gets at the image position (x, y) (1-based, as shown) of
+/// `prepared` (the output of `prepare`), measured over a few pixels: the noise of
+/// one pixel would point at any colour. Without haze removal and local contrast,
+/// which hardly turn a hue. None outside the image.
+pub fn mixer_input(prepared: &Img, p: &FinishParams, x: f64, y: f64, m: &Measured) -> Option<Rgb> {
+    if !(x >= 0.5 && y >= 0.5 && x < prepared.w as f64 + 0.5 && y < prepared.h as f64 + 0.5) {
+        return None;
+    }
+    let (cx, cy) = ((x - 0.5) as usize, (y - 0.5) as usize);
+    let r = (prepared.w.max(prepared.h) / 400).max(1);
+    let patch = prepared.crop(cy.saturating_sub(r), (cy + r + 1).min(prepared.h), cx.saturating_sub(r), (cx + r + 1).min(prepared.w));
+    let mut m = *m;
+    let s = stretch(&balance(&patch, p, &mut m), p, &mut m);
+    let s = tone_and_curves(&s, p);
+    let n = s.px.len() as f32;
+    Some([0, 1, 2].map(|k| s.px.iter().map(|c| c[k]).sum::<f32>() / n))
 }
 
 /// The finished image. `scale` is the size of `src` relative to the full image
@@ -1483,6 +1507,7 @@ pub fn look_part(p: &FinishParams) -> FinishParams {
         curves: p.curves.clone(),
         saturation: p.saturation,
         vibrance: p.vibrance,
+        mixer: p.mixer,
         noise: p.noise,
         color_noise: p.color_noise,
         star_reduce: p.star_reduce,

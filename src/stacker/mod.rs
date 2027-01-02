@@ -143,6 +143,8 @@ pub struct Foreground {
 /// Every setting of a run (see `Default` for the defaults).
 #[derive(Clone, Debug)]
 pub struct StackConfig {
+    /// Align only: into a new folder (aligned_2 …) when "aligned" holds older frames.
+    pub new_folder: bool,
     pub stars: Vec<String>,
     pub base: Option<String>,
     pub darks: Vec<String>,
@@ -333,6 +335,7 @@ impl StackConfig {
 impl Default for StackConfig {
     fn default() -> Self {
         Self {
+            new_folder: false,
             stars: vec![],
             base: None,
             darks: vec![],

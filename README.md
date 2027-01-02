@@ -1,6 +1,19 @@
 # PanoStitch
 
 <p align="center">
+  <b>Website: <a href="https://astrogibbon.github.io">astrogibbon.github.io</a></b><br>
+  <a href="https://astrogibbon.github.io/#download">Download</a> ·
+  <a href="https://astrogibbon.github.io/#guides">Step-by-step guides</a> ·
+  <a href="https://astrogibbon.github.io/#showcase">Showcase</a> ·
+  <a href="https://astrogibbon.github.io/#faq">FAQ</a><br>
+  <a href="https://astrogibbon.github.io/cs/">Česky</a> ·
+  <a href="https://astrogibbon.github.io/de/">Deutsch</a> ·
+  <a href="https://astrogibbon.github.io/es/">Español</a> ·
+  <a href="https://astrogibbon.github.io/fr/">Français</a> ·
+  <a href="https://astrogibbon.github.io/pl/">Polski</a>
+</p>
+
+<p align="center">
   <img src="docs/images/konice-allsky.jpg" width="520" alt="All-sky night panorama in the tunnel view: the Milky Way in the middle, trees around the horizon and the meadow at the edge">
   <br>
   <em>All-sky panorama near Konice, Czech Republic: 120 frames (Nikon Z6 II, Tokina 11–20 mm),
@@ -16,7 +29,7 @@ A desktop program for landscape and night-sky photography, in four tabs:
 - **Star stacking:** stacks star images (aligned stars or star trails) with
   calibration frames and the sky and the landscape handled apart; filters and
   narrowband from mono cameras are combined into colour.
-- **Post-processing:** crop, stretch, white balance, curves, colour and noise
+- **Post-processing:** crop, stretch, white balance, curves, a colour mixer and noise
   for a panorama, a stack or any photo.
 - **Timelapse:** a video from a series of frames, with deflicker and a gentle
   camera move: played before it is made, bad frames left out, satellites and
@@ -135,6 +148,7 @@ executable of about 15 MB that needs nothing else.
 | `src/stitcher/` | Features, matching, RANSAC, placement, bundle adjustment, projections, blending |
 | `src/stacker/` | Calibration, star detection and alignment, combining, post-processing, the run |
 | `src/finish.rs` | The Post-processing tab's engine: geometry, stretches (MTF, arcsinh, GHS), white balance, light, curves, colour, detail, sky and foreground looks |
+| `src/mixer.rs` | The colour mixer: hue, saturation and brightness of eight colours |
 | `src/timelapse.rs` | Time-lapse videos: shapes and sizes, camera move, deflicker, projects, GIF and numbered images, MP4 / WebM through ffmpeg |
 | `src/gui/` | The window (egui): stitcher, stacking, post-processing and timelapse tabs, file dialogs, the built-in manual (`help.rs`), texts in six languages (`i18n.rs`, `i18n_*.rs`) |
 | `src/cli.rs` | The command line (`panocli`): the tabs run without a window |

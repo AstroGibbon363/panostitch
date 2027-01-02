@@ -43,6 +43,14 @@ impl Win {
             self.frame();
         }
     }
+    /// Whether a text is drawn whole, inside its panel and the window.
+    fn in_view(&mut self, text: &str) -> bool {
+        let win = egui::Rect::from_min_size(egui::Pos2::ZERO, self.size);
+        self.frame().shapes.iter().any(|cs| match &cs.shape {
+            egui::Shape::Text(t) if t.galley.text() == text => cs.clip_rect.intersect(win).contains_rect(t.galley.rect.translate(t.pos.to_vec2())),
+            _ => false,
+        })
+    }
     /// What is wrong with the layout of the current frame (after it settled).
     fn faults(&mut self) -> Vec<String> {
         for _ in 0..4 {
@@ -57,7 +65,9 @@ impl Win {
                 let txt = t.galley.text();
                 // Only the panels' own texts (the image views clip what they show on
                 // purpose); file paths in text fields scroll; rows scrolled out of view are fine.
-                let panel_text = c.min.y < 80.0 && c.max.y > self.size.y - 10.0;
+                // Star stacking's right side is two parts: the steps, and the save box below them.
+                let at_side = c.height() > 60.0 && c.width() < 0.6 * self.size.x && (c.min.x < 12.0 || c.max.x > self.size.x - 12.0);
+                let panel_text = at_side || (c.min.y < 80.0 && c.max.y > self.size.y - 10.0);
                 if !panel_text || txt.trim().is_empty() || txt.contains('/') || txt.contains('\\') || r.max.y < c.min.y || r.min.y > c.max.y {
                     continue;
                 }
@@ -143,7 +153,7 @@ fn small_windows_in_every_language() {
         // A display mode with its Low / High sliders (and the reset and "view only" marks).
         let v = panostitch::finish::ViewStretch { mode: panostitch::finish::Display::Log, low: 0.001, high: 0.5 };
         w.app.stitch.t_set_display(v);
-        w.app.stack.t_set_display(v);
+        w.app.stack.t_show_result(false);
         w.app.finish.t_set_display(v);
     }
     for lang in [Lang::En, Lang::Cs, Lang::De, Lang::Fr, Lang::Es, Lang::Pl] {
@@ -162,12 +172,40 @@ fn small_windows_in_every_language() {
                     2 => w.app.show_finish(),
                     _ => w.app.show_timelapse(),
                 }
-                for f in w.faults() {
+                let mut faults = w.faults();
+                // Panorama, Star stacking, Post-processing: the button that makes the file never scrolls out of view.
+                if tab < 3 && !w.in_view(i18n::tr(["⬇ Save panorama…", "▶ Start", "⬇ Save"][tab])) {
+                    faults.push("the button that saves is not in view".into());
+                }
+                for f in faults {
                     all.push(format!("{lang:?} {}×{} tab {tab}{}{}: {f}", size.x, size.y, if range { " (Low / High)" } else { "" }, if day { " (Day)" } else { "" }));
                 }
             }
         }
     }
+    }
+    // Large text: 1920 × 1080 at 150 % is the smallest window above; at 130 % in a
+    // 1366 × 768 one the top bar takes two rows, and nothing may be cut off.
+    w.app.set_night(true);
+    w.size = egui::vec2(1366.0, 768.0) / 1.3;
+    for lang in [Lang::En, Lang::Cs, Lang::De, Lang::Fr, Lang::Es, Lang::Pl] {
+        i18n::set_lang(lang);
+        for tab in 0..4 {
+            match tab {
+                0 => w.app.show_stack(false),
+                1 => w.app.show_stack(true),
+                2 => w.app.show_finish(),
+                _ => w.app.show_timelapse(),
+            }
+            let mut faults = w.faults();
+            if tab < 3 && !w.in_view(i18n::tr(["⬇ Save panorama…", "▶ Start", "⬇ Save"][tab])) {
+                faults.push("the button that saves is not in view".into());
+            }
+            if !w.in_view(&format!("? {}", i18n::tr("Help"))) {
+                faults.push("the top bar's end is not in view".into());
+            }
+            all.extend(faults.into_iter().map(|f| format!("{lang:?} large text, tab {tab}: {f}")));
+        }
     }
     i18n::set_lang(Lang::En);
     assert!(all.is_empty(), "{} layout faults:\n{}", all.len(), all.join("\n"));

@@ -11,9 +11,11 @@
 
 use crate::gui::i18n::tr;
 use super::dialogs::{self, Picked};
+use super::engine_text::tr_msg;
 use super::finish::{colour_controls, light_controls, section, temperature_controls};
 use super::mask::MaskEditor;
 use super::playback::Player;
+use super::sections::{self, Sec};
 use super::{image_view, texture, JobReport, View};
 use crate::finish::{self, FinishParams, Local};
 use crate::image::Img;
@@ -116,6 +118,8 @@ pub struct TimelapseTab {
     /// The project file open or last saved, and what it held then.
     project: Option<String>,
     saved_fp: Option<u64>,
+    /// Whose name the video's is.
+    name: super::savebox::FileName,
     status: String,
     use_finish: bool,
     target: usize,
@@ -173,6 +177,7 @@ impl Default for TimelapseTab {
             dialog: None,
             project: None,
             saved_fp: None,
+            name: Default::default(),
             status: tr("Add the frames (left), set the look, then make the video (right).").into(),
             use_finish: false,
             target: 0,
@@ -209,11 +214,17 @@ impl Default for TimelapseTab {
     }
 }
 
-/// "timelapse.mp4" in `d`, or "timelapse_2.mp4" … when that exists: never an
-/// older video by default.
-fn free_name(d: &std::path::Path, ext: &str) -> String {
-    let name = |k: usize| d.join(if k == 1 { format!("timelapse.{ext}") } else { format!("timelapse_{k}.{ext}") });
-    (1..1000).map(name).find(|p| !p.exists()).unwrap_or_else(|| name(1)).to_string_lossy().to_string()
+/// The name suggested for a video or a set of images.
+fn names() -> [String; 1] {
+    ["timelapse".to_string()]
+}
+
+/// Whether making the video would write over an older one: its file, or the first of its images.
+fn taken(format: Format) -> impl Fn(&str) -> bool {
+    move |p: &str| match format {
+        Format::Sequence => std::path::Path::new(&format!("{}_0001.{}", std::path::Path::new(p).with_extension("").to_string_lossy(), io::ext_of(p))).exists(),
+        _ => super::savebox::exists(p),
+    }
 }
 
 fn hash_of(t: &impl std::hash::Hash) -> u64 {
@@ -223,7 +234,7 @@ fn hash_of(t: &impl std::hash::Hash) -> u64 {
     h.finish()
 }
 
-fn panic_text() -> String {
+pub(super) fn panic_text() -> String {
     crate::trf!("internal error (details in {})", super::crash_log().display())
 }
 
@@ -262,7 +273,8 @@ impl TimelapseTab {
         self.s.frames.sort();
         if self.s.out.is_empty() {
             if let Some(d) = self.s.frames.first().and_then(|f| std::path::Path::new(f).parent()) {
-                self.s.out = free_name(d, self.s.format.ext());
+                self.name.suggested();
+                self.s.out = super::savebox::free_name(d, "timelapse", self.s.format.ext());
             }
         }
         if self.selected.is_none() && !self.s.frames.is_empty() {
@@ -328,7 +340,7 @@ impl TimelapseTab {
                 self.saved_fp = Some(self.fingerprint());
                 crate::trf!("Saved project {}.", p)
             }
-            Err(e) => crate::trf!("Error: {}", e),
+            Err(e) => crate::trf!("Error: {}", tr_msg(&e)),
         };
     }
 
@@ -343,6 +355,7 @@ impl TimelapseTab {
                 let mut s = o.settings;
                 let local = std::mem::take(&mut s.local);
                 self.s = s;
+                self.name.suggested();
                 self.mask.set_local(local);
                 self.mask.set_circle(o.extras.fisheye, o.extras.sky_radius, o.extras.circle_edge);
                 self.use_finish = o.extras.use_finish;
@@ -361,11 +374,11 @@ impl TimelapseTab {
                     String::new()
                 } else {
                     let few: Vec<&str> = o.missing.iter().take(3).map(|m| m.as_str()).collect();
-                    format!(" {} frame(s) not found: {}{}.", o.missing.len(), few.join(", "), if o.missing.len() > 3 { " …" } else { "" })
+                    crate::trf!(" {} frame(s) not found: {}{}.", o.missing.len(), few.join(", "), if o.missing.len() > 3 { " …" } else { "" })
                 };
                 self.status = crate::trf!("Opened {}: {} frames.{}", basename(path), self.s.frames.len(), miss);
             }
-            Err(e) => self.status = e,
+            Err(e) => self.status = tr_msg(&e),
         }
     }
 
@@ -438,7 +451,7 @@ impl TimelapseTab {
                 let kind = *kind;
                 self.dialog = None;
                 match (r, kind) {
-                    (Picked::NoTool, _) => self.status = dialogs::NO_DIALOG.into(),
+                    (Picked::NoTool, _) => self.status = tr_msg(dialogs::NO_DIALOG),
                     (Picked::Files(f), Dlg::OpenProject) => {
                         if let Some(p) = f.first() {
                             self.open_project(p);
@@ -446,7 +459,10 @@ impl TimelapseTab {
                     }
                     (Picked::Files(f), _) => self.add(f),
                     (Picked::Save(Some(p)), Dlg::SaveProject) => self.save_project(&p),
-                    (Picked::Save(Some(p)), _) => self.s.out = p,
+                    (Picked::Save(Some(p)), _) => {
+                        self.name.picked(&self.s.out, &p);
+                        self.s.out = p;
+                    }
                     (Picked::Save(None), _) => {}
                 }
             }
@@ -471,7 +487,7 @@ impl TimelapseTab {
                             self.tex = Some(texture(ctx, "timelapse_frame", &img));
                             self.shown = Some(Frame { path, decoder, img: Arc::new(img), loaded_w });
                         }
-                        Err(e) => self.status = crate::trf!("Cannot show {}: {}", basename(&path), e),
+                        Err(e) => self.status = crate::trf!("Cannot show {}: {}", basename(&path), tr_msg(&e)),
                     }
                 }
                 Msg::Clean(key, r) => {
@@ -483,7 +499,7 @@ impl TimelapseTab {
                         }
                         Err(e) => {
                             self.clean_failed = Some(*key);
-                            self.status = crate::trf!("Preview failed: {}", e);
+                            self.status = crate::trf!("Preview failed: {}", tr_msg(&e));
                         }
                     }
                 }
@@ -491,7 +507,7 @@ impl TimelapseTab {
                     self.look_busy = false;
                     match r {
                         Ok(img) => self.look_tex = Some((*key, texture(ctx, "timelapse_look", &img))),
-                        Err(e) => self.status = crate::trf!("Preview failed: {}", e),
+                        Err(e) => self.status = crate::trf!("Preview failed: {}", tr_msg(&e)),
                     }
                 }
                 Msg::Done(r, secs) => {
@@ -500,7 +516,8 @@ impl TimelapseTab {
                     self.status = match &r {
                         Ok(d) if d.files > 1 => crate::trf!("Wrote {} images ({}).", d.files, super::duration(secs)),
                         Ok(d) => crate::trf!("Saved {} ({}).", d.out, super::duration(secs)),
-                        Err(e) => crate::trf!("No video: {}", e),
+                        Err(e) if e == "Cancelled" => tr("Video cancelled").into(),
+                        Err(e) => crate::trf!("No video: {}", tr_msg(e)),
                     };
                 }
             }
@@ -696,6 +713,16 @@ impl TimelapseTab {
         if self.running.is_some() {
             return;
         }
+        // An older video keeps its file, unless the user chose the name. That alone
+        // does not make a saved project a changed one.
+        let out = self.name.to_write(&self.s.out, &names(), &taken(self.s.format));
+        if out != self.s.out {
+            let same = !self.unsaved();
+            self.s.out = out;
+            if same {
+                self.saved_fp = Some(self.fingerprint());
+            }
+        }
         let s = self.settings();
         if s.frames.is_empty() {
             self.status = tr("Add frames first.").into();
@@ -710,11 +737,11 @@ impl TimelapseTab {
             return;
         }
         if s.format.needs_ffmpeg() && self.ffmpeg().is_none() {
-            self.status = tl::NO_FFMPEG.into();
+            self.status = tr_msg(tl::NO_FFMPEG);
             return;
         }
         if let Err(e) = crate::sys::check_writable(s.out.trim()) {
-            self.status = crate::trf!("Cannot save: {}", e);
+            self.status = crate::trf!("Cannot save: {}", tr_msg(&e));
             return;
         }
         self.cancel.store(false, Ordering::Relaxed);
@@ -730,7 +757,7 @@ impl TimelapseTab {
                 if cancel.load(Ordering::Relaxed) {
                     return Err("Cancelled".into());
                 }
-                *prog.lock().unwrap_or_else(|e| e.into_inner()) = Progress { msg: m.to_string(), done, total, start: Some(t0) };
+                *prog.lock().unwrap_or_else(|e| e.into_inner()) = Progress { msg: tr_msg(m), done, total, start: Some(t0) };
                 Ok(())
             };
             let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| tl::make(&s, &progress))).unwrap_or_else(|_| Err(panic_text()));
@@ -755,7 +782,7 @@ impl TimelapseTab {
                 }
             }
             Err(e) if e == "Cancelled" => JobReport::new(tr("Video cancelled"), false).row(tr("Frames"), n.to_string()).row(tr("Time"), super::duration(secs)).row(tr("File"), tr("nothing kept")),
-            Err(e) => JobReport::new(tr("Video failed"), false).row(tr("Frames"), n.to_string()).row(tr("Time"), super::duration(secs)).row(tr("Error"), e.clone()),
+            Err(e) => JobReport::new(tr("Video failed"), false).row(tr("Frames"), n.to_string()).row(tr("Time"), super::duration(secs)).row(tr("Error"), tr_msg(e)),
         }
     }
 
@@ -911,7 +938,7 @@ impl TimelapseTab {
         }
         ui.separator();
 
-        section(ui, tr("Look"), true, |ui| {
+        section(ui, Sec::Look, tr("Look"), true, |ui| {
             ui.horizontal_wrapped(|ui| {
                 ui.label(tr("Adjust:"));
                 // Masks 3 … 5 only once added (or in use: painted, or with a look).
@@ -949,7 +976,7 @@ impl TimelapseTab {
             let p = self.look_mut(k);
             light_controls(ui, p, &format!("{id}_light"));
             temperature_controls(ui, p, &format!("{id}_temp"));
-            colour_controls(ui, p, &format!("{id}_col"));
+            colour_controls(ui, p, &format!("{id}_col"), None);
             if ui.small_button(match k {
                 0 => tr("Reset whole frame"),
                 1 => tr("Reset sky"),
@@ -961,11 +988,16 @@ impl TimelapseTab {
         });
 
         let title = if self.target >= 3 { crate::trf!("Mask {}", self.target) } else { tr("Mask (sky / foreground)").to_string() };
-        super::finish::section_id(ui, "tl_mask", &title, self.mask.has_sky(), |ui| {
+        super::finish::section_id(ui, Sec::Mask, "tl_mask", &title, self.mask.has_sky(), |ui| {
             let src = self.shown.as_ref().map(|f| f.img.clone());
             self.mask.controls(ui, src);
             ui.label(egui::RichText::new(tr("One mask serves every frame: on a tripod the foreground does not move.")).weak().size(12.0));
         });
+        if sections::hidden(ui.ctx(), Sec::Mask) {
+            self.mask.painting = false;
+        }
+        let looks = (0..6).any(|k| finish::look_used(self.look(k)));
+        sections::note(ui, &[(Sec::Look, looks), (Sec::Mask, self.mask.has_sky())]);
     }
 
     fn look(&self, k: usize) -> &FinishParams {
@@ -1020,7 +1052,7 @@ impl TimelapseTab {
             let ff_missing = self.s.format.needs_ffmpeg() && self.ffmpeg().is_none();
             let can = used > 0 && !ff_missing;
             let b = ui.add_enabled(can, egui::Button::new(egui::RichText::new(tr("▶ Make video")).strong().size(15.0)).min_size(egui::vec2(ui.available_width(), 32.0))).on_hover_text(tr("Make the video from all frames, with the look and the settings above"));
-            let b = if used == 0 { b.on_disabled_hover_text(tr("Add frames first")) } else { b.on_disabled_hover_text(tl::NO_FFMPEG) };
+            let b = if used == 0 { b.on_disabled_hover_text(tr("Add frames first")) } else { b.on_disabled_hover_text(tr_msg(tl::NO_FFMPEG)) };
             if b.clicked() {
                 self.start();
             }
@@ -1048,7 +1080,7 @@ impl TimelapseTab {
     fn clean_up(&mut self, ui: &mut egui::Ui) {
         let d = Temporal::default();
         let title = if self.s.temporal.any() { format!("{} •", tr("Clean-up")) } else { tr("Clean-up").to_string() };
-        super::finish::section_id(ui, "tl_clean", &title, true, |ui| {
+        super::finish::section_id(ui, Sec::CleanUp, "tl_clean", &title, true, |ui| {
             let t = &mut self.s.temporal;
             ui.checkbox(&mut t.hot_pixels, tr("Take out hot pixels")).on_hover_text(tr("Bright dots at the same place in every frame (the stars move, so they stay)"));
             ui.checkbox(&mut t.trails, tr("Remove satellites, planes and meteors")).on_hover_text(tr("What is bright in the sky in one frame only is replaced from the frames before and after, aligned on the stars. Trails that come back at the same place in the next frame can stay"));
@@ -1126,7 +1158,8 @@ impl TimelapseTab {
         if self.show.advanced() {
             ui.separator();
             let moving = self.s.pan > 0.0 || self.s.zoom > 0.0;
-            egui::CollapsingHeader::new(egui::RichText::new(tr("Camera move")).strong()).id_salt("tl_move").default_open(moving).show(ui, |ui| {
+            let head = egui::CollapsingHeader::new(egui::RichText::new(tr("Camera move")).strong()).id_salt("tl_move").default_open(moving);
+            sections::show(ui, Sec::Move, head, |ui| {
                 egui::Grid::new("tl_motion").num_columns(2).show(ui, |ui| {
                     ui.label(tr("Slider move"));
                     super::dflt(ui.add(egui::Slider::new(&mut self.s.pan, 0.0..=20.0).step_by(0.5).suffix(" %")), &mut self.s.pan, Settings::default().pan).on_hover_text(tr("As if the camera rode on a slider: the video shows a part this much smaller than the frame and moves it across the frame (0 = no move)"));
@@ -1150,6 +1183,9 @@ impl TimelapseTab {
             }
             });
         }
+        let clean = [(Sec::CleanUp, self.s.temporal.any())];
+        let camera = [(Sec::Move, self.s.pan > 0.0 || self.s.zoom > 0.0)];
+        sections::note(ui, &[if self.show.night { &clean[..] } else { &[] }, if self.show.advanced() { &camera[..] } else { &[] }].concat());
         ui.separator();
         ui.heading(tr("Output"));
         egui::Grid::new("tl_out").num_columns(2).show(ui, |ui| {
@@ -1235,7 +1271,7 @@ impl TimelapseTab {
                     ui.label(egui::RichText::new(crate::trf!("Made with ffmpeg ({})", p.display())).weak().size(12.0));
                 }
                 None => {
-                    ui.colored_label(Color32::from_rgb(230, 150, 30), tl::NO_FFMPEG);
+                    ui.colored_label(Color32::from_rgb(230, 150, 30), tr_msg(tl::NO_FFMPEG));
                     if ui.small_button(tr("Look for ffmpeg again")).clicked() {
                         self.ffmpeg = None;
                     }
@@ -1244,7 +1280,9 @@ impl TimelapseTab {
         }
         ui.horizontal_wrapped(|ui| {
             ui.label(tr("Save as"));
-            ui.add(egui::TextEdit::singleline(&mut self.s.out).desired_width(ui.available_width().min(200.0)).hint_text(tr("output file")));
+            if ui.add(egui::TextEdit::singleline(&mut self.s.out).desired_width(ui.available_width().min(200.0)).hint_text(tr("output file"))).changed() {
+                self.name.chosen();
+            }
             if ui.button("…").on_hover_text(tr("Choose the file")).clicked() && self.dialog.is_none() {
                 self.dialog = Some((dialogs::pick_save(tr("Save video"), &self.s.out), Dlg::VideoFile));
             }
@@ -1253,8 +1291,9 @@ impl TimelapseTab {
         if self.s.format == Format::Sequence {
             let stem = std::path::Path::new(&self.s.out).with_extension("");
             ui.label(egui::RichText::new(crate::trf!("Writes {}_0001.{}, _0002 … in that folder.", basename(&stem.to_string_lossy()), io::ext_of(&self.s.out))).weak().size(12.0));
-        } else if std::path::Path::new(&self.s.out).exists() {
-            ui.colored_label(Color32::from_rgb(230, 150, 30), tr("This file exists and will be replaced."));
+        }
+        if self.running.is_none() {
+            self.name.note(ui, &mut self.s.out, &names(), &taken(self.s.format));
         }
         if self.s.format == Format::Gif {
             if self.made_size().is_some_and(|(w, h)| w.max(h) > 1280) {

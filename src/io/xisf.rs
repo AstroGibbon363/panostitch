@@ -116,14 +116,14 @@ pub fn read_xisf_cfa(path: &str, half: bool, cfa: super::Cfa) -> Result<Img, Str
     }
     let hlen = u32::from_le_bytes([bytes[8], bytes[9], bytes[10], bytes[11]]) as usize;
     if 16 + hlen > bytes.len() {
-        return Err(format!("{name}: truncated header."));
+        return Err(format!("{name}: the image data is incomplete."));
     }
     let xml = String::from_utf8_lossy(&bytes[16..16 + hlen]).to_string();
     let (attrs, body) = find_image(&xml).ok_or_else(|| format!("{name} contains no image."))?;
     let a = xml_attrs(&attrs);
     let geom: Vec<usize> = a
         .get("geometry")
-        .ok_or_else(|| format!("{name}: no geometry."))?
+        .ok_or_else(|| format!("{name}: damaged image geometry."))?
         .split(':')
         .map(|s| s.parse::<usize>().unwrap_or(0))
         .collect();
@@ -147,8 +147,8 @@ pub fn read_xisf_cfa(path: &str, half: bool, cfa: super::Cfa) -> Result<Img, Str
     if loc[0] != "attachment" || loc.len() < 3 {
         return Err(format!("{name}: {} image data is not supported (only attachments).", loc[0]));
     }
-    let pos: usize = loc[1].parse().map_err(|_| "bad location")?;
-    let size: usize = loc[2].parse().map_err(|_| "bad location")?;
+    let pos: usize = loc[1].parse().map_err(|_| format!("{name}: damaged image geometry."))?;
+    let size: usize = loc[2].parse().map_err(|_| format!("{name}: damaged image geometry."))?;
     if pos.checked_add(size).is_none_or(|end| end > bytes.len()) {
         return Err(format!("{name}: the image data is incomplete."));
     }
