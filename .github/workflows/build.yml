@@ -2,7 +2,7 @@
 # Pushing a tag such as v0.3.1 also publishes a GitHub release with one zip
 # per system (the programs, the manuals and the licenses). A tag with a
 # suffix such as v0.4.0-beta1 becomes a pre-release.
-# Every push to the development branch (v0.5) that passes the tests also
+# Every push to the nightly branch (v0.6-nightly) that passes the tests also
 # updates the "nightly" pre-release: the newest build, one zip per system.
 # macOS has its own job: GitHub's Mac machines can keep a job waiting for a
 # long time, so the release is published without waiting for it and the macOS
@@ -215,8 +215,8 @@ jobs:
         run: gh release upload "$TAG" dist/*.zip --repo "$GITHUB_REPOSITORY" --clobber
 
   nightly:
-    # The development branch; change it when the next one starts.
-    if: github.event_name == 'push' && github.ref == 'refs/heads/v0.5'
+    # The branch the nightly is built from; change it when the next one starts.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/v0.6-nightly'
     needs: build
     runs-on: ubuntu-latest
     concurrency:
@@ -252,7 +252,7 @@ jobs:
           fi
 
   nightly-macos:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/v0.5'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/v0.6-nightly'
     needs: [nightly, macos]
     runs-on: ubuntu-latest
     concurrency:
