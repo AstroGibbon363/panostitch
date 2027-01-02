@@ -86,12 +86,18 @@
 - **The save box** at the bottom right: name, type, folder, what the file will hold with its size, **⬇ Save** and **Save as…**; *changed since it was saved* tells when the picture has moved on.
 - **One row of buttons** above the picture instead of three: Low and High of the **View** menu show only for a view that has a range, not for the picture as saved.
 
-### Timelapse
-- **Removing satellites leaves clouds alone** (also in v0.5.0): a drifting cloud got dark speckled holes at its front, because it is brighter there than in the frames before and after, as a satellite is. Only narrow streaks are taken out now; a trail across a cloud is filled with the cloud's brightness.
+## v0.5.0
 
-## v0.5.0 (in development)
+Released 2026-12-31. The biggest update so far:
 
-What has changed since v0.5.0-beta1.
+- **A simpler window:** ☀ Day / ★ Night shows only the tools for what you shoot, the rare settings are under Advanced, and a welcome window and short tours help at the start.
+- **Panoramas up to the zenith:** the sky photos are found on a star catalogue (plate solving), with a sky grid, constellations and sky coordinates in saved FITS files. Satellite trails and hot pixels can be taken out, and a smaller panorama is now also less noisy.
+- **Timelapse with a preview:** play the video before you make it, cut off the ends, leave frames out, take out satellites and hot pixels.
+- **Star stacking twice as fast,** filters and narrowband from mono cameras combined into colour, hot pixels taken out without darks.
+- **New finishing tools:** Texture, Clarity, Dehaze, a softer mask brush, up to five masks, a wider white balance.
+- **Also:** Red night for working outside, `panocli` for every tab without a window, and less memory for large panoramas.
+
+Contains every fix of v0.4.1 to v0.4.7. Old projects (`.panoproj`) still open. Please report problems on [GitHub](https://github.com/AstroGibbon363/panostitch/issues).
 
 ### Timelapse: play it before you make it
 - **Video preview** (next to **Frame**, above the picture): the video as it will be, with its shape, camera move, deflicker and look, played at its real speed with **▶ Play** or Space. The frames are read once first, small, in the background (300 RAW frames of 24 MP: about 45 seconds); after that every change shows at once. Before, the only way to see the deflicker was to make the whole video.
@@ -100,16 +106,11 @@ What has changed since v0.5.0-beta1.
 - **Clean-up in the tab** (it was command line only): take out hot pixels, remove satellites, planes and meteors, smooth the sky and the foreground over 3–9 frames. **Show it on the selected frame** tries it on one frame in a few seconds.
 - **Circular fisheye:** the video's shape is set to 1:1 square by itself, so the whole sky stays in. It used to be cut to 16:9.
 - **▶ Make video stays in view** at the bottom right, with the number of frames, the length and the size. Keys: Space, ← →, Home, End, I, O, X, F (manual chapter 10).
+- **Removing satellites leaves clouds alone:** a drifting cloud got dark speckled holes at its front, because it is brighter there than in the frames before and after, as a satellite is. Only narrow streaks are taken out now; a trail across a cloud is filled with the cloud's brightness.
 - **Fixes:** an earlier `timelapse.mp4` in the folder is no longer the suggested output, so it is not replaced by accident; a mask not painted yet no longer tints the whole frame as foreground; long lists of frames scroll smoothly; `panocli timelapse --zoom` and `--pan` moved the camera 100 times less than asked, so not at all to the eye (now in percent, as in the tab; `0.1` still means 10 %).
 
 ### The logo
 - **PanoStitch has a logo:** two overlapping photos of one landscape, stars over the mountains and a sunset. It shows with the name and the version in every tab while no picture is open, and it is the icon of the window, the Windows programs and the macOS app. The Linux zip has a menu entry with it (how to install it: README). The author's own logo, the gibbon, is in the Help under the contents.
-
-## v0.5.0-beta1
-
-Test version of v0.5: try it and report problems on [GitHub](https://github.com/AstroGibbon363/panostitch/issues) or the forum. v0.4.7 stays the current stable release.
-
-Also contains every fix of v0.4.1 (curves crash, portrait photos upright in Star stacking, stacking messages translated, no console windows on Windows, and the others listed there) of v0.4.2 (file names under the output path fields, the kind of distortion correction translated) of v0.4.3 (the saved Dark / Modern look shown from the start) of v0.4.4 (double-click a slider for its default, #2; RBF without a sky region) of v0.4.5 (the double-click on a slider's rail, which did nothing), of v0.4.6 (listed under Fixes) and of v0.4.7 (colour profiles, camera data and file types, listed under Saving; its fixes under Fixes).
 
 ### Simpler window
 - **☀ Day / ★ Night** (top right): Day shows only what daylight photos need and hides the tools for the night sky (the Star stacking tab, plate solving, sky grid, display modes, stretching linear data, neutral background, star reduction, FITS / XISF, linear saving). Hiding changes no setting; a line lists hidden settings that are in use. Night photos opened in Day mode bring a hint to switch.
@@ -166,7 +167,7 @@ Also contains every fix of v0.4.1 (curves crash, portrait photos upright in Star
 ### Command line
 - **`panocli`: every tab without a window**, for a server, SSH, scripts or a batch of panoramas at night: `panocli pano` (images, a folder or a project; preset, projection, blend, angles, auto horizon, vignetting and gradients, crop, fill, size), `panocli stack` (all the stacking options, now also the presets, filters and palettes, per-filter calibration, normalisation, the frames' gradients, RBF and its strength, the debayer pattern), `panocli combine` (filter stacks into colour), `panocli finish` (a saved Post-processing preset or preset file, stretch, light, colour, size), `panocli timelapse` (MP4, WebM, GIF or numbered images; deflicker, zoom, slider move) and `panocli run PROJECT` (a project saved in the window, made as the window makes it). It runs the tabs' own code, so the results are the same, and never changes the window's settings. `panostack` is the same as `panocli stack`. Manual chapter 15 and the README list the commands and options.
 - **Options win, in any order:** options given with `--preset` change the preset (`panocli stack --preset milky-way --mode accumulation` accumulates; the preset was applied after them and quietly undid them), the last `--mode` counts, and `--palette` keeps `--green`, `--magenta` and `--no-even` given before it. A project made with `panocli pano` or `run` keeps its own settings (*Gradients per photo*, plate solving) unless an option changes them. **A failed save is an error** (exit code 1) even when an older file of that name is there, so a night's script does not go on with the old one. `panocli run X.tlproj -o clip.webm` makes a WebM (the project's format was kept).
-- **A timelapse cleaned with its neighbouring frames** (command line only for now): `panocli timelapse --hot-pixels` takes out hot pixels, `--remove-trails` the trails of planes, satellites and meteors, `--sky-frames N` averages the sky over 3–9 frames aligned on the stars (less star flicker and sky noise), `--foreground-frames N` the foreground; `--sky-mask` gives the sky for these. Manual chapter 15.
+- **The timelapse clean-up of the tab from the command line too:** `panocli timelapse --hot-pixels`, `--remove-trails`, `--sky-frames N` (averages the sky over 3–9 frames aligned on the stars), `--foreground-frames N`; `--sky-mask` gives the sky for these. Manual chapter 15.
 
 ### Speed
 - **Star stacking twice as fast:** 39 OIII frames of 16 MP (deep-sky preset, sigma clipping, Lanczos) in 5.4 s instead of 11.2 s; combining 1.9 s instead of 6.2 s, loading and measuring 2.4 s instead of 3.6 s. The frames kept in half precision are read through a table instead of a processor check per value, the Lanczos weights come from a table, the star detection interpolates its background grid row by row and the blur vectorises. The same result (within 0.05 %).
@@ -256,6 +257,45 @@ Also contains every fix of v0.4.1 (curves crash, portrait photos upright in Star
 ### Star stacking
 - **Normalisation** of the frames before they are combined, as in Siril: *Additive*, *Multiplicative* (the former *Unify exposure*) or *Additive with scaling* (Siril's default for stacking with rejection).
 - **Remove each frame's gradient:** a plane (a gradient of the first order, as Siril's *subsky 1*) fitted to the sky of every frame and taken out before stacking, for light pollution that changes from frame to frame. Stars and objects are left out of the fit; on landscapes only the sky region is corrected.
+
+## v0.4.7
+
+Released 2026-12-12. Saved images carry their colour profile and the camera's data; the file type in plain sight; fixes from a review of the whole program.
+
+- **A colour profile in every saved TIFF, PNG and JPEG** ([#6](https://github.com/AstroGibbon363/panostitch/issues/6)): the files had none, so darktable showed a PNG panorama much lighter than PanoStitch did, until sRGB was set by hand. Photos and stretched images are now tagged sRGB, linear data linear sRGB, and stacks saved in Adobe RGB as Adobe RGB (the note in the Stacking tab no longer asks you to assign it in your editor). Post-processing and the Stitcher keep the colour space of what they opened: an Adobe RGB stack stays Adobe RGB, a phone photo in Display P3 stays Display P3 (before, such pictures were shown and saved as if they were sRGB, a little dull in other programs).
+- **The camera's data (EXIF) goes into the panorama** ([#7](https://github.com/AstroGibbon363/panostitch/issues/7), thanks to Silvio Grosso for the report): camera, lens, exposure time, aperture, ISO, focal length, date and time of the reference photo, from RAW, JPEG, TIFF and PNG photos; the panorama is marked as upright and as made by PanoStitch. Post-processing keeps the data of the file it opened, so it survives *⬇ Save & post-process*.
+- **Camera data (EXIF)**, a check box above Save in the Panorama and Post-processing tabs: untick it to save without the camera data. Next to it, **GPS position**: the place the photo was taken goes along only when ticked, so shared pictures don't give it away. Both remembered; the colour profile is saved either way.
+- **The file type is easier to find:** the save dialog lists the types (on Windows *Save as type* was empty, so only typing `.jpg` gave a JPEG), and **Format: automatic** follows the photos and says what it picks: JPEG for JPEG photos (phones), FITS / XISF for astronomy files, else 16-bit TIFF. A name typed without a type gets the chosen one, in Post-processing too (it failed before).
+- **Ignore EXIF orientation** (Star stacking, RAW conversion; `panostack --ignore-orientation`): a safety switch for sets whose orientation tags are wrong or mixed. Off by default.
+- **Cancel stops stacking at once while frames load or combine:** it waited until every frame had been decoded, calibrated and aligned (minutes with a few hundred RAW frames, the computer fully busy); the frames not started are now skipped. A cancelled time-lapse no longer post-processes and saves a half-combined frame.
+- **Damaged files give an error, not a crash report:** FITS headers with a non-ASCII character or an impossible image size, XISF files with a broken geometry, block list or sizes, and damaged project files (pair numbers, point lists, mask sizes; a mask size could take the program down).
+- **Small images:** cropping a tiny image hard, or shrinking a thin strip a lot (a 2-pixel-high crop saved at a small size), stopped with an error; the size shown for the saved picture could be one pixel off the file's.
+- **Ignore EXIF orientation** clears a sky region already drawn when the frame turns (it no longer fitted), and says so.
+- **16-bit PNG files are written row by row:** saving one took a second full copy of the picture in memory (the image library's byte-order copy), which mattered for large panoramas near the memory limit.
+- **Time-lapse image sequences played forward and back:** the way back was written from an 8-bit copy, so 16-bit TIFF / PNG frames lost their depth; the frames are now copied as they are.
+- **Downloads for macOS again:** `PanoStitch.app` for Macs with Apple Silicon and with Intel, plus `panostack`. The app is not signed by Apple, so the first start needs *Open Anyway* in System Settings → Privacy & Security (README, manual 1.2). The automatic tests run on a Mac too, but no one has tried the window on a real Mac yet: reports are welcome. Mac builds no longer hold up a release (GitHub's Mac machines are sometimes slow to start); the macOS zip is added when it is ready.
+- Manual: *Colour profile and camera data* and the file types in chapter 13 (Saving), the orientation switch in chapter 8, all six languages.
+
+## v0.4.6
+
+Released 2026-12-09. Stability fixes: phone photos upright and linked, loading on a PC with little memory, tabs left busy in the background, undo right after a change.
+
+- **Photos from phones upright:** portrait JPEG, TIFF and PNG photos (phones and cameras store them sideways with an orientation tag) came in lying on their side; only RAW files were turned. Star stacking still reads frames as the sensor recorded them.
+- **Pairs no longer rejected for wrong matches outside the overlap:** a pair needed its inliers to be a fifth of *all* its matches, so repeating patterns (a railing, tiles, windows) and things near a hand-held camera, which give many wrong matches, got real overlaps rejected and photos left unlinked (the first two of five phone photos in a café, reported on Windows). Only the matches where the two photos overlap count now (as Brown and Lowe meant it), and 50 inliers agreeing on one transform make a pair whatever their share. A row of five portrait photos from a tower: all linked with every preset (before: two photos unlinked with *day landscape*).
+- **A preset for photos taken by hand:** **handheld / phone / indoors** (more corners, looser matching for the hand's small shifts).
+- **Photos load as many at a time as the free memory allows:** loading a panorama of many RAW files decoded up to 23 of them at once (about 430 MB each), whatever the memory; with 6 GB a 120-photo panorama ran out within 3 seconds and the program was killed. Each photo now starts once the memory for it is free, measured on the first one; under 6 GB the 120 photos load in 17 s.
+- **Less memory for a loaded panorama:** a photo not much larger than its copy for the screen serves as it (half-size RAW files), about a quarter less memory.
+- **Memory limits of containers and slices** (Linux cgroups: Docker, systemd) are followed; the program planned with the whole machine's memory. **`PANOSTITCH_MAX_MEMORY=6`** keeps the program to 6 GB on any system.
+- **A tab finishing in the background no longer stays busy:** a job that ended while another tab was on show (e.g. saving after *⬇ Save & post-process*) was only taken in once its tab was shown again; until then closing warned that the stitcher was still working and the window kept redrawing.
+- **↶ Undo right after a change** (Panorama and Post-processing): the button stayed grey for 0.4 s after a change, so a quick click did nothing.
+- **Tests by real clicks** for the main steps of every tab: the panorama (photos dropped on the window, *Run all steps*, the projection menu, auto exposure, even out, crop), star stacking (preset, *Start*, *Use in Post-processing*), post-processing (a slider dragged, a quarter turn, undo) and timelapse (deflicker, play forward and back, numbered images, *Make video*). They found the two fixes above.
+- Manual: the memory notes in all six languages.
+
+## v0.4.5
+
+Released 2026-12-05. The double-click on a slider's rail.
+
+- **Double-click on a slider's rail now resets it** ([#2](https://github.com/AstroGibbon363/panostitch/issues/2), thanks to frivoal for testing): in v0.4.4 only a double-click on the number box worked, because the slider's rail never reported clicks; the test had clicked the box. A test now double-clicks every slider in the window as a user would. Two clicks also count as a double-click up to 0.5 s apart (as on macOS and Windows), not 0.3 s.
 
 ## v0.4.4
 

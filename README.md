@@ -50,11 +50,15 @@ without a window (`panocli`, see below).
 <td width="50%"><img src="docs/images/screen-post-processing.jpg" alt="The Post-processing tab: turn and crop, white balance and light sliders, the image and the save options"><br><sub><b>Post-processing</b>: turn and crop, white balance, light, curves, colour and noise, then save at the size you want.</sub></td>
 <td width="50%"><img src="docs/images/screen-welcome.jpg" alt="The welcome window: language and the choice between day photos and the night sky"><br><sub><b>First start</b>: pick the language and ☀ Day photos or ★ Night sky; only the tools for what you shoot are shown.</sub></td>
 </tr>
+<tr>
+<td width="50%"><img src="docs/images/screen-timelapse.jpg" alt="The Timelapse tab: the video preview of an all-sky fisheye sequence, the strip of frames under it and the clean-up and output options"><br><sub><b>Timelapse</b>: 208 all-sky frames played before the video is made; the strip under the picture cuts off the ends and leaves frames out.</sub></td>
+<td width="50%"></td>
+</tr>
 </table>
 
 It is one small native program written in Rust, with no runtime to install.
 The `main` branch holds the latest release; development happens on the
-branch of the next version (e.g. `v0.5`). The first version, written in
+branch of the next version (e.g. `v0.6`). The first version, written in
 Julia, is kept on the `julia` branch. Downloads for Linux,
 Windows and macOS (Apple Silicon and Intel) are on the [Releases page](https://github.com/AstroGibbon363/panostitch/releases/latest); `CHANGELOG.md` lists what changed.
 
