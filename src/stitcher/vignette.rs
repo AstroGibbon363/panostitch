@@ -95,6 +95,27 @@ impl Vignetting {
     }
 }
 
+/// Points all over the overlap of two photos of sizes (h, w): a grid of 48 × 48
+/// over photo i, with where photo j (`to_j`: i's plane → j's) shows the same.
+/// They may lie outside photo j.
+pub fn overlap_grid(size_i: (usize, usize), size_j: (usize, usize), to_j: &M3, lens_i: Lens, lens_j: Lens) -> Vec<([f64; 2], [f64; 2])> {
+    let c = |(h, w): (usize, usize)| [(w as f64 + 1.0) / 2.0, (h as f64 + 1.0) / 2.0];
+    let (ci, cj, steps) = (c(size_i), c(size_j), 48);
+    let mut out = Vec::new();
+    for a in 0..steps {
+        for b in 0..steps {
+            let (x, y) = (1.0 + (size_i.1 as f64 - 1.0) * (a as f64 + 0.5) / steps as f64, 1.0 + (size_i.0 as f64 - 1.0) * (b as f64 + 0.5) / steps as f64);
+            let (ux, uy) = undistort(x, y, ci, lens_i);
+            let q = to_j * Vector3::new(ux, uy, 1.0);
+            if q[2] > 1e-9 {
+                let (xj, yj) = distort(q[0] / q[2], q[1] / q[2], cj, lens_j);
+                out.push(([x, y], [xj, yj]));
+            }
+        }
+    }
+    out
+}
+
 /// Find the vignetting from the photos `imgs`, placed by `g` (photo pixel →
 /// reference plane, as the composer uses them) with lens distortion `lenses`,
 /// over the overlapping `pairs`. `fixed`: the photo whose gain stays 1.
@@ -132,21 +153,9 @@ pub fn estimate(imgs: &[&Img], g: &[M3], lenses: &[Lens], pairs: &[(usize, usize
     for &(i, j) in pairs {
         let (hi, wi) = (imgs[i].h, imgs[i].w);
         let (hj, wj) = (imgs[j].h, imgs[j].w);
-        let (ci, cj) = ([(wi as f64 + 1.0) / 2.0, (hi as f64 + 1.0) / 2.0], [(wj as f64 + 1.0) / 2.0, (hj as f64 + 1.0) / 2.0]);
-        let to_j = super::inv(&g[j]) * g[i];
-        let steps = 48;
-        for a in 0..steps {
-            for b in 0..steps {
-                let (x, y) = (1.0 + (wi as f64 - 1.0) * (a as f64 + 0.5) / steps as f64, 1.0 + (hi as f64 - 1.0) * (b as f64 + 0.5) / steps as f64);
-                let (ux, uy) = undistort(x, y, ci, lenses[i]);
-                let q = to_j * Vector3::new(ux, uy, 1.0);
-                if q[2] <= 1e-9 {
-                    continue;
-                }
-                let (xj, yj) = distort(q[0] / q[2], q[1] / q[2], cj, lenses[j]);
-                let (Some(vi), Some(vj)) = (value(i, x, y), value(j, xj, yj)) else { continue };
-                rows.push((i, j, uv(x, y, hi, wi), uv(xj, yj, hj, wj), vi.ln() - vj.ln()));
-            }
+        for ([x, y], [xj, yj]) in overlap_grid((hi, wi), (hj, wj), &(super::inv(&g[j]) * g[i]), lenses[i], lenses[j]) {
+            let (Some(vi), Some(vj)) = (value(i, x, y), value(j, xj, yj)) else { continue };
+            rows.push((i, j, uv(x, y, hi, wi), uv(xj, yj, hj, wj), vi.ln() - vj.ln()));
         }
     }
     if rows.len() < 50 {

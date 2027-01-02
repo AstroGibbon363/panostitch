@@ -422,7 +422,8 @@ dvojice selžou, porovnají se proto její **hvězdy**: trojúhelníky sousední
 hvězd podle úhlů mezi nimi. Ty se nemění, když se otočí fotoaparát ani když se
 otočí obloha, takže se spárují i snímky pořízené minuty po sobě. Takové dvojice
 mají v menu **Pár** poznámku *(hvězdy)* a stavový řádek je spočítá. Přijmou se
-jen dvojice s dostatkem hvězd v překryvu, z nichž se velká část shoduje.
+jen dvojice s dostatkem hvězd v překryvu, z nichž se velká část shoduje. Stačí
+pár desítek hvězd, i v mezerách mezi mraky.
 U fotoaparátů mířících daleko od sebe (řada nahoru a řada dolů) leží vzdálené
 rohy snímku za druhým fotoaparátem; tam se posuzuje jen část, kterou pokrývají
 shody.
@@ -476,8 +477,9 @@ zpřesnění dopasuje každou ohniskovou vzdálenost zvlášť. Stavový řádek
 napíše *Ohnisková vzdálenost se mezi snímky měnila (15–17 mm)*.
 
 **Otáčející se obloha.** Obloha se otáčí o 15° za hodinu, takže řady pořízené
-deset minut po sobě ji vidí posunutou o 2,5°. U souborů RAW (zaznamenávají čas
-pořízení) zpřesnění změří toto otáčení z dvojic podle hvězd spolu s dvojicemi
+deset minut po sobě ji vidí posunutou o 2,5°. Když fotky
+mají zapsaný čas pořízení (soubory RAW, a také JPEG, TIFF nebo PNG, kterým
+zůstaly údaje z fotoaparátu), zpřesnění změří toto otáčení z dvojic podle hvězd spolu s dvojicemi
 na zemi, takže fotoaparáty jsou umístěné správně. Stavový řádek napíše *obloha
 se mezi snímky otáčela o 14,9°/h*: blízko 15 znamená, že se to povedlo. Při
 vykreslení se hvězdy všech snímků ukážou tak, jak byly v jednom okamžiku
@@ -531,6 +533,15 @@ body ve druhém, ve stejném pořadí: body bez protějšku jsou žluté a očí
 Zatím nepoužité body zůstanou, když editor zavřete nebo ukážete jiný pár (do
 ukončení programu): otevřete znovu tytéž dva snímky a budou tam.
 
+**Vaše body rozhodují.** Kde se zadané body neshodnou s páry nalezenými
+automaticky, řídí se snímky vašimi body; automatické páry, které jsou pak daleko
+mimo, zpřesnění odmítne (se zapnutým **zpřesnit**). Stavový řádek řekne, jak
+přesně vaše body sedí. Když snímek leží na špatném místě a zůstane tam, nebo se
+místo něj posune soused, zadejte body mezi tímto snímkem a **dvěma** jeho
+sousedy: z jediného páru nelze poznat, který z jeho dvou snímků je špatně. Pokud
+vaše body nesedí, i když každý označuje na obou snímcích totéž, použijte
+**Zahodit pár** na špatný pár těchto snímků.
+
 ### 4.4 Krok 3: Projekce (Projection)
 
 Jak jednotlivé projekce vypadají, popisuje kapitola [Projekce](#6-projekce).
@@ -539,7 +550,7 @@ Jak jednotlivé projekce vypadají, popisuje kapitola [Projekce](#6-projekce).
 |---|---|
 | **Nabídka projekce** | 14 projekcí, viz [Projekce](#6-projekce) |
 | **Ohnisko (× auto)** | Ohnisková vzdálenost se odhadne ze shod. Tento posuvník ji násobí. Vypadá-li panorama do stran stlačená nebo roztažená, zkuste hodnoty 0,8 až 1,2. |
-| **Natočení (°)** | Otočí celou panoramu doleva nebo doprava: určuje, který směr bude uprostřed. Hodí se u 360° panoram (např. aby jádro Mléčné dráhy bylo uprostřed, ne na okraji). |
+| **Natočení (°)** | Otočí celou panoramu doleva nebo doprava: určuje, který směr bude uprostřed. Hodí se u 360° panoram (např. aby jádro Mléčné dráhy bylo uprostřed, ne na okraji). Když panorama nejde dokola a jeden jeho konec by se uřízl a ukázal u druhého okraje, program natočení nastaví sám; hodnota, kterou nastavíte vy, zůstane. |
 | **Sklon (°)** | Nakloní celou panoramu nahoru nebo dolů. Slouží k **narovnání prohnutého horizontu** (například když fotoaparát mířil dolů). |
 | **Naklonění (°)** | Otočí celou panoramu. Slouží k vyrovnání šikmého horizontu. |
 | *Jemné nastavení* | Yaw, pitch a roll mají posuvník, číselné pole a **◀ ▶**. Posuvníky pitch a roll jsou jemné u 0° (kde bývají opravy) a dál hrubší. Pomalým tažením číselného pole je to 0,02° na pixel, kliknutím do něj můžete hodnotu napsat; dvojklik nastaví 0°. **◀ ▶** krokují po 0,1° (se Shiftem po 1°). |
@@ -566,7 +577,9 @@ Nalezený obzor se vykreslí zelenou čarou (se zapnutými **překryvy**), takž
 vidět, jak se narovná; stavový řádek uvede, o kolik byl mimo. Zpět (Ctrl+Z)
 vrátí původní úhly. Okraj oblohy je silueta krajiny, ne vždy skutečný obzor:
 v panoramatu užším než 90° by svah vypadal jako náklon, proto se tam naklonění
-větší než 8° nepoužije.
+větší než 8° nepoužije. V panoramatu širším než 200° je obzor kružnice kolem
+fotoaparátu: tam program vezme kružnici, na které leží přechody ze světla do tmy
+v největším počtu sloupců, takže ho nesplete světlá tráva ani cesta pod obzorem.
 
 **Ruční označení obzoru.** Kde silueta není obzor (kopce, město, mlha),
 **✎ Obzor ručně** ho dovolí označit: klikněte na panoramatu 2 nebo více bodů
@@ -590,7 +603,7 @@ planet, tunel, rybí oko, stereografická ani příčné projekce.
 | **Jas (výběr)** | *Pokročilé → Oprava jednoho snímku.* Jasový faktor **vybraných** snímků. |
 | **ukázat nepropojené snímky** | Nad obrázkem, jen když některé snímky nejsou propojené. Ukáže je v řadě pod panoramou, aby je šlo umístit ručně; dokud jsou ukázané, budou i v uloženém souboru. |
 | **Automatická expozice** | Nastaví **Expozice** podle aktuálního náhledu: typický jas na střední šedou, aniž by se přepálilo víc než nejjasnějších 0,5 % (hvězdy, lampy). |
-| **Vyrovnat** | Udělá fotky stejně jasné a stejné barvy tam, kde se překrývají: činitele jasu a barvy pro každou fotku, spočtené ze všech spárovaných dvojic (přepálená místa a pohyblivé mraky se nepočítají). Telefony mění expozici i vyvážení bílé snímek od snímku, což je vidět jako fleky na obloze. **po párování** (zpočátku zaškrtnuté) to udělá samo po každém párování, kromě fotek noční oblohy, kde to lépe udělá **◌ Vinětace**. **↺ Jak vyfoceno** činitele zruší. |
+| **Vyrovnat** | Udělá fotky stejně jasné a stejné barvy tam, kde se překrývají: činitele jasu a barvy pro každou fotku, změřené po celých překryvech, i v hladké obloze (přepálená místa a pohyblivé mraky se nepočítají). Telefony mění expozici i vyvážení bílé snímek od snímku, což je vidět jako fleky na obloze. **po párování** (zpočátku zaškrtnuté) to udělá samo po každém párování, kromě fotek noční oblohy, kde to lépe udělá **◌ Vinětace**. **↺ Jak vyfoceno** činitele zruší. |
 | **◌ Vinětace** | Změří v překryvech tmavší rohy snímků (vinětaci) spolu s jasem každého snímku a obojí odstraní: žádné pruhy na čisté modré nebo noční obloze tam, kde se snímky potkávají. Jeden průběh pro všechny snímky (jeden objektiv). Dalším kliknutím se vypne; ukládá se do projektu. **Vinětace: rohy tmavší (EV)** (Pokročilé) pod tím nastaví míru ručně, i bez měření (pak prostý pokles k rohům); **Vinětace ±** v *Opravit vybraný snímek* změní podíl jednoho snímku (−1 žádná, +1 dvojnásobná). **Přechody v každé fotce** (zapnuto) změří i vlastní přechod jasu každé fotky, jednu stranu jasnější než druhou, a odstraní ho: pro švy tam, kde obloha během focení na jedné straně zjasněla (město, svítání, Měsíc), pro odlesk nebo objektiv tmavší na jedné straně. Odstraní se jen to, v čem se fotky neshodují; přechod oblohy samotné zůstane (pro pozdější extrakci pozadí). Stavový řádek uvede největší nalezený přechod. |
 | **Vynulovat posuny** | Zruší všechna ruční posunutí. |
 | **Automatický ořez** | Ořízne panoramu na největší obdélník, který je celý pokrytý snímky, takže zmizí černé zubaté okraje. Náhled pak ukazuje oříznutý výsledek a **Uložit panorama…** ho uloží. Stavový řádek uvede, kolik panoramy zůstalo. Nejdřív narovnejte horizont (Pitch, Roll); z prohnuté panoramy zbude jen úzký pruh. |
@@ -1553,7 +1566,7 @@ políčka, aby sdílený obrázek neprozradil místo. Obě volby se pamatují.
 | **Body hlavně na trávě, obloze nebo šumu** | Zvyšte **Odšumění** na 2–3. |
 | **Snímky označené `NEPROPOJENÝ`** | Prohlédněte si je: opravdu se překrývají s jiným snímkem? Fotky z ruky (mobil): zvolte předvolbu **z ruky / mobil / interiér** a znovu **Spárovat**. Zvyšte **Poměrový test** (0,85–0,9) a **Max. vzdálenost** (0,4), snižte **Min. inlierů**, zvyšte **Odšumění** a znovu klikněte na **Spárovat**. Pokud to nepomůže, zapněte **ukázat nepropojené snímky** a umístěte je pomocí **Ctrl + tažení**. |
 | **Díra v zenitu nebo snímky jen s oblohou nepropojené** | Použijte soubory RAW (je potřeba jejich ohnisková vzdálenost a čas pořízení), nechte **všechny páry** a znovu **Spárovat**: snímky jen s oblohou se pak spárují podle hvězd. Každý snímek oblohy potřebuje pár desítek hvězd a dobrý překryv se sousedy. |
-| **Řady mířící dolů (nebo nadir) nepropojené** | Země fotografovaná zblízka se posune při sebemenším pohybu fotoaparátu (paralaxa) a tráva v noci je hlavně šum. Foťte řady se zemí z panoramatické hlavy, která se otáčí kolem objektivu, nebo nadir dodatečně zakryjte. |
+| **Řady mířící dolů (nebo nadir) nepropojené** | Země fotografovaná zblízka se posune při sebemenším pohybu fotoaparátu (paralaxa) a tráva v noci je tmavá a hlavně šum. Vynechané fotky se samy zkusí ještě jednou podle slabých detailů v tmavých místech. Pokud některé stejně zůstanou stranou, foťte řady se zemí z panoramatické hlavy, která se otáčí kolem objektivu, nebo nadir dodatečně zakryjte. |
 | **Mraky, voda nebo jiné pohyblivé věci** | Mezi snímky se mění, takže je nelze spolehlivě spárovat (snímky jen s mraky obvykle zůstanou nepropojené). Takové části foťte rychle po sobě, nebo je umístěte ručně. |
 | **Použila se špatná dvojice** (čáry všemi směry, snímky na špatném místě) | Vyberte ji v nabídce **Pár** a klikněte na **Zahodit pár**. Se zapnutým **zpřesnit** se většina takových dvojic vyřadí automaticky. |
 | **Duchové (zdvojené předměty)** | Nechte zapnuté **zpřesnit** a použijte **Blend → smart** (výchozí). Zbývající problémy pocházejí z věcí, které se mezi snímky změnily (např. svítilna rozsvícená jen na jednom snímku), nebo z **paralaxy**: blízké předměty se vůči pozadí posunou, když se fotoaparát neotáčí kolem objektivu (tzv. nodálního bodu). |

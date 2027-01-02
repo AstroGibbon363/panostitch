@@ -442,7 +442,8 @@ sich die Kamera dreht und wenn sich der Himmel dreht, daher passen auch Bilder
 zusammen, die Minuten nacheinander entstanden sind. Solche Paare tragen im Menü
 **Paar** den Zusatz *(Sterne)*, und die Statuszeile zählt sie. Angenommen
 werden nur Paare mit genug Sternen in der Überlappung, von denen ein guter Teil
-passt. Zeigen die Kameras weit auseinander (eine Reihe nach oben, eine nach
+passt. Ein paar Dutzend Sterne genügen, auch in Wolkenlücken.
+Zeigen die Kameras weit auseinander (eine Reihe nach oben, eine nach
 unten), liegen die fernen Ecken eines Bildes hinter der anderen Kamera; dort
 wird nur der Teil beurteilt, den die Zuordnungen abdecken.
 
@@ -502,9 +503,9 @@ einzeln an. Die Statuszeile meldet dann *Der Zoom hat sich zwischen den
 Aufnahmen verändert (15–17 mm)*.
 
 **Der sich drehende Himmel.** Der Himmel dreht sich um 15° pro Stunde; Reihen,
-die zehn Minuten auseinander liegen, sehen ihn um 2,5° versetzt. Bei
-RAW-Dateien (sie speichern den Aufnahmezeitpunkt) misst die Verfeinerung diese
-Drehung aus den Sternpaaren zusammen mit den Paaren am Boden, sodass die Kameras
+die zehn Minuten auseinander liegen, sehen ihn um 2,5° versetzt. Wenn die
+Fotos ihren Aufnahmezeitpunkt enthalten (RAW-Dateien, aber auch JPEG, TIFF oder
+PNG mit erhaltenen Kameradaten), misst die Verfeinerung diese Drehung aus den Sternpaaren zusammen mit den Paaren am Boden, sodass die Kameras
 richtig platziert werden. Die Statuszeile meldet *der Himmel drehte sich
 zwischen den Aufnahmen um 14,9°/Stunde*: nahe 15 heißt, es hat geklappt. Beim
 Rendern erscheinen die Sterne aller Bilder so, wie sie in einem Moment standen
@@ -565,6 +566,16 @@ nummeriert. Noch nicht verwendete Punkte bleiben erhalten, wenn Sie den Editor
 schließen oder ein anderes Paar zeigen (bis zum Beenden des Programms): Öffnen
 Sie dieselben zwei Bilder wieder, und sie sind da.
 
+**Ihre Punkte entscheiden.** Wo die gesetzten Punkte den automatisch gefundenen
+Paaren widersprechen, folgen die Fotos Ihren Punkten; automatische Paare, die
+dann weit daneben liegen, verwirft die Verfeinerung (bei eingeschaltetem
+**verfeinern**). Die Statuszeile sagt, wie gut Ihre Punkte passen. Liegt ein Foto
+am falschen Platz und bleibt dort, oder bewegt sich stattdessen sein Nachbar,
+setzen Sie Punkte zwischen diesem Foto und **zwei** seiner Nachbarn: Ein Paar
+allein verrät nicht, welches seiner beiden Fotos falsch liegt. Passen Ihre Punkte
+nicht, obwohl jeder in beiden Fotos dasselbe markiert, wenden Sie **Paar
+verwerfen** auf ein falsches Paar dieser Fotos an.
+
 ### 4.4 Schritt 3: Projektion (Projection)
 
 Wie die einzelnen Projektionen aussehen, beschreibt das Kapitel
@@ -574,7 +585,7 @@ Wie die einzelnen Projektionen aussehen, beschreibt das Kapitel
 |---|---|
 | **Projektionsmenü** | 14 Projektionen, siehe [Projektionen](#6-projektionen) |
 | **Brennweite (× auto)** | Die Brennweite wird aus den Zuordnungen geschätzt. Dieser Regler skaliert sie. Wirkt das Panorama seitlich gestaucht oder gedehnt, probieren Sie Werte zwischen 0,8 und 1,2. |
-| **Gieren (°)** | Dreht das ganze Panorama nach links oder rechts: bestimmt, welche Richtung in der Mitte liegt. Nützlich bei 360°-Panoramen (z. B. damit das Zentrum der Milchstraße in der Mitte statt am Rand liegt). |
+| **Gieren (°)** | Dreht das ganze Panorama nach links oder rechts: bestimmt, welche Richtung in der Mitte liegt. Nützlich bei 360°-Panoramen (z. B. damit das Zentrum der Milchstraße in der Mitte statt am Rand liegt). Geht das Panorama nicht ganz herum und würde eines seiner Enden abgeschnitten am anderen Rand erscheinen, stellt das Programm den Wert selbst ein; ein von Ihnen gesetzter Wert bleibt. |
 | **Neigung (°)** | Neigt das ganze Panorama nach oben oder unten. Damit **begradigen Sie einen gebogenen Horizont** (etwa wenn die Kamera nach unten zeigte). |
 | **Rollen (°)** | Dreht das ganze Panorama. Damit richten Sie einen schiefen Horizont aus. |
 | *Feineinstellung* | Yaw, Pitch und Roll haben je einen Regler, ein Zahlenfeld und **◀ ▶**. Die Regler für Pitch und Roll sind nahe 0° fein (wo Korrekturen meist liegen) und weiter außen grob. Langsames Ziehen am Zahlenfeld ergibt 0,02° pro Pixel; per Klick lässt sich der Wert eintippen; ein Doppelklick setzt 0°. **◀ ▶** gehen in Schritten von 0,1° (mit Umschalt 1°). |
@@ -604,7 +615,10 @@ gezeichnet (mit **Überlagerungen** an), so sieht man ihn gerade werden; die
 Statuszeile sagt, wie weit er daneben lag. Rückgängig (Strg+Z) holt die alten
 Winkel zurück. Der Himmelsrand ist die Silhouette, nicht immer der echte
 Horizont: in einem Panorama schmaler als 90° sähe ein Hang wie eine Neigung
-aus, daher wird dort ein Rollen über 8° nicht angewendet.
+aus, daher wird dort ein Rollen über 8° nicht angewendet. In einem Panorama
+breiter als 200° ist der Horizont ein Kreis um die Kamera: dort gilt der Kreis,
+auf dem die Kanten zwischen Hell und Dunkel der meisten Spalten liegen, sodass
+helles Gras oder ein Weg unter der Silhouette nicht täuscht.
 
 **Den Horizont von Hand markieren.** Wo die Silhouette nicht der Horizont ist
 (Hügel, eine Stadt, Nebel), markieren Sie ihn mit **✎ Horizont von Hand**:
@@ -629,7 +643,7 @@ Planet, Tunnel, Fischauge, stereografisch oder die transversalen Projektionen.
 | **Helligkeit (Ausw.)** | *Erweitert → Ein Foto korrigieren.* Helligkeitsfaktor der **ausgewählten** Bilder. |
 | **nicht verbundene Bilder zeigen** | Über dem Bild, nur wenn Bilder nicht verbunden sind. Zeigt sie in einer Reihe unter dem Panorama, zum Platzieren von Hand; solange sie gezeigt werden, sind sie auch in der gespeicherten Datei. |
 | **Automatische Belichtung** | Setzt **Belichtung** anhand der aktuellen Vorschau: typische Helligkeit auf Mittelgrau, ohne mehr als die hellsten 0,5 % (Sterne, Lampen) zu beschneiden. |
-| **Angleichen** | Macht die Fotos dort, wo sie sich überlappen, gleich hell und gleich farbig: Helligkeits- und Farbfaktoren je Foto, berechnet über alle zugeordneten Paare (ausgebrannte Stellen und ziehende Wolken zählen nicht). Handys ändern Belichtung und Weißabgleich von Aufnahme zu Aufnahme, was als fleckiger Himmel sichtbar wird. **nach dem Zuordnen** (anfangs angehakt) macht es nach jedem Zuordnen von selbst, außer bei Fotos des Nachthimmels, wo **◌ Vignettierung** es besser macht. **↺ Wie aufgenommen** nimmt die Faktoren weg. |
+| **Angleichen** | Macht die Fotos dort, wo sie sich überlappen, gleich hell und gleich farbig: Helligkeits- und Farbfaktoren je Foto, gemessen über die ganzen Überlappungen, auch im glatten Himmel (ausgebrannte Stellen und ziehende Wolken zählen nicht). Handys ändern Belichtung und Weißabgleich von Aufnahme zu Aufnahme, was als fleckiger Himmel sichtbar wird. **nach dem Zuordnen** (anfangs angehakt) macht es nach jedem Zuordnen von selbst, außer bei Fotos des Nachthimmels, wo **◌ Vignettierung** es besser macht. **↺ Wie aufgenommen** nimmt die Faktoren weg. |
 | **◌ Vignettierung** | Misst die dunkleren Ecken der Fotos (Vignettierung) in den Überlappungen, zusammen mit der Helligkeit jedes Fotos, und entfernt beides: keine Streifen in klarem blauem oder nächtlichem Himmel, wo sich die Fotos treffen. Ein Verlauf für alle Fotos (ein Objektiv). Erneut klicken schaltet es ab; es wird im Projekt gespeichert. **Vignettierung: Ecken dunkler (EV)** (Erweitert) darunter setzt die Stärke von Hand, auch ohne Messung (dann ein einfacher Abfall); **Vignettierung ±** unter *Ausgewähltes Bild korrigieren* ändert den Anteil eines Fotos (−1 keine, +1 doppelt). **Verläufe je Foto** (eingeschaltet) misst auch den eigenen Verlauf jedes Fotos, eine Seite heller als die andere, und nimmt ihn heraus: für Nähte, wo der Himmel während der Aufnahme auf einer Seite heller wurde (eine Stadt, die Dämmerung, der Mond), für einen Reflex oder ein Objektiv, das auf einer Seite dunkler ist. Nur was die Fotos unterscheidet, wird herausgenommen; der eigene Verlauf des Himmels bleibt (für die spätere Hintergrundextraktion). Die Statuszeile nennt den größten gefundenen Verlauf. |
 | **Verschiebungen zurücksetzen** | Macht alle manuellen Verschiebungen rückgängig. |
 | **Automatisch beschneiden** | Beschneidet das Panorama auf das größte Rechteck, das vollständig von Bildern bedeckt ist, sodass die schwarzen, ausgefransten Ränder verschwinden. Die Vorschau zeigt dann das beschnittene Ergebnis, und **Panorama speichern…** speichert es. Die Statuszeile nennt, wie viel vom Panorama erhalten bleibt. Richten Sie zuerst den Horizont aus (Pitch, Roll); von einem gebogenen Panorama bleibt nur ein schmaler Streifen. |
@@ -1676,7 +1690,7 @@ verrät. Beide Einstellungen werden gemerkt.
 | **Punkte vor allem auf Gras, Himmel oder Rauschen** | **Entrauschen** auf 2–3 erhöhen. |
 | **Bilder mit `NICHT VERBUNDEN` markiert** | Ansehen: Überlappen sie wirklich mit einem anderen Bild? Aus der Hand fotografiert (Handy): Vorgabe **aus der Hand / Handy / innen** wählen und erneut **Zuordnen**. **Verhältnistest** (0,85–0,9) und **Max. Abstand** (0,4) erhöhen, **Min. Inlier** senken, **Entrauschen** erhöhen, dann erneut **Zuordnen**. Klappt es weiterhin nicht, **nicht verbundene Bilder zeigen** einschalten und die Bilder mit **Strg + Ziehen** platzieren. |
 | **Ein Loch im Zenit, oder Bilder nur mit Himmel `NICHT VERBUNDEN`** | Die RAW-Dateien verwenden (ihre Brennweite und Aufnahmezeit werden gebraucht), **alle Paare** beibehalten und erneut **Zuordnen**: Bilder nur mit Himmel werden dann über ihre Sterne zugeordnet. Jedes Himmelsbild braucht einige Dutzend Sterne und eine gute Überlappung mit seinen Nachbarn. |
-| **Reihen nach unten (oder der Nadir) `NICHT VERBUNDEN`** | Boden aus der Nähe verschiebt sich bei der kleinsten Bewegung der Kamera (Parallaxe), und Gras ist nachts vor allem Rauschen. Die Bodenreihen mit einem Panoramakopf aufnehmen, der sich um das Objektiv dreht, oder den Nadir später abdecken. |
+| **Reihen nach unten (oder der Nadir) `NICHT VERBUNDEN`** | Boden aus der Nähe verschiebt sich bei der kleinsten Bewegung der Kamera (Parallaxe), und Gras ist nachts dunkel und vor allem Rauschen. Ausgelassene Fotos werden von selbst noch einmal versucht, mit den schwachen Details der dunklen Stellen. Bleiben trotzdem welche übrig: die Bodenreihen mit einem Panoramakopf aufnehmen, der sich um das Objektiv dreht, oder den Nadir später abdecken. |
 | **Wolken, Wasser oder andere bewegte Dinge** | Sie verändern sich zwischen den Aufnahmen und lassen sich daher nicht zuverlässig zuordnen (Bilder nur mit Wolken bleiben meist unverbunden). Solche Teile schnell nacheinander aufnehmen oder von Hand platzieren. |
 | **Ein falsches Paar wird verwendet** (Linien in alle Richtungen, Bilder am falschen Platz) | Im Menü **Paar** auswählen und **Paar verwerfen** klicken. Mit eingeschaltetem **verfeinern** werden die meisten solchen Paare automatisch verworfen. |
 | **Geisterbilder (doppelte Objekte)** | **verfeinern** eingeschaltet lassen und **Blend → smart** (Standard) verwenden. Verbleibende Probleme stammen von Dingen, die sich zwischen den Aufnahmen verändert haben (z. B. eine Taschenlampe, die nur auf einem Foto leuchtet), oder von **Parallaxe**: Nahe Objekte verschieben sich gegenüber dem Hintergrund, wenn die Kamera nicht um ihr Objektiv (den „Nodalpunkt“) gedreht wird. |

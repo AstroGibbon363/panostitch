@@ -2,8 +2,6 @@
 
 ## v0.6.0 (in development)
 
-Panoramas are matched and placed exactly as in v0.5.0. The new stitching (issues #10, #12, #13, #14, #17, #20) is being tested on its own, in the branch `v0.6-stitching`.
-
 ### Star stacking: one place to save, less to scroll
 - **The save box stays in view** at the bottom right: the name, type and folder, **one sentence on what the file will hold**, and **◐ Quick preview** and **▶ Start**. They were at the end of the left column, out of sight on a laptop's screen.
 - **Left: Photos, then What to make.** Darks, flats, bias and the foreground image are folded under one line with their number and open by themselves when some are added. Normalisation and the frames' gradient are folded under **Even out the frames**. The preset, the composition and the sky region are in view at 1280 × 720.
@@ -29,12 +27,37 @@ Panoramas are matched and placed exactly as in v0.5.0. The new stitching (issues
 - Appearance ▾ stays open while you try things.
 - **1:1** in Post-processing shows one pixel of the preview per pixel of the screen on high-resolution screens too (it showed it enlarged there).
 
+### Panorama: matching finds what it missed
+- **Every pair is matched much more surely.** The step that looks for the common shift of two photos (RANSAC) fitted it to four points at a time, and with exactly four the fit was wrong, since v0.3. It lived off lucky hits: in a test, 218 of 1005 true matches were found, now all. Pairs have more points, and some that were "not linked" now are.
+- **A photo with good links is no longer left out because they disagree.** Ground near the camera shifts between the shots, so its links differ by some pixels and all were rejected; the strongest now stays.
+- **Pairs of pure sky matched by their features count as stars** where the sky turned between the two shots and the star pattern agrees, so the turning is measured right.
+
+- **Photos of the sky are linked by their stars much more surely** (issue #17). The common turn of two photos was looked for with 3000 random tries, where often only one in 90 000 hits it. Now every pair of like triangles of stars is tried. A panorama of 74 photos under broken clouds went from 24 to 263 star links, with one photo left out instead of five, and the turning of its sky is found; two all-sky panoramas got 33 and 63 % more. Checked against the star catalogue, the photos lie as precisely as before. Specks crowded into one small spot no longer link two photos by chance.
+
+### Panorama: night panoramas around the whole horizon
+- **The turning sky is measured with JPEG, TIFF and PNG photos too** (issue #12), when they kept their camera data. Only RAW files had their capture time read, so in a panorama from JPEGs shot over 20 minutes Orion was 2.5° off between the rows, or showed twice.
+- **Dark ground is linked** (issue #13): grass or a path at night next to one lit thing had no features at all, as their threshold is measured by the strongest corner of the photo. Photos left out are now tried once more with the weak details; photos that link at once are matched as before.
+- **The glow of bright stars moves with them** when the sky is turned. It stayed behind as a pale spot beside Jupiter, Capella or Procyon (RAW files too).
+- **No gap at the ends of a 360° panorama:** up to a few degrees straight behind could stay black, with light smeared over the ground beside it. The left and right ends now meet.
+- **The ends of a wide panorama are not cut off** (issue #20). The view was centred on the reference photo, so when that one was not in the middle, a strip of one end showed at the opposite edge. The view is now turned so that the gap lies behind, and the status line says by how much. A yaw or a reference photo you chose stays, and so does a panorama that goes all the way around.
+- **Night panoramas of many photos need less memory:** finding the stars worked on as many photos at once as the processor has threads (about 11 GB with 24), and pre-editing kept the old and the new version of every photo until all were done. With 50 photos of 24 MP and 24 GB of memory the system could close PanoStitch. Both now keep to the free memory.
+
 ### Panorama: control points no longer disappear (issue #11)
 - **Click the points in any order:** several in one photo first, then the same ones in the other. They wait, yellow and numbered, for their partners. Before, each click replaced the one before it, so only the last was left.
 - **Points not used yet are kept** when the editor is closed or shows other photos, and the message says so. They were dropped without a word.
 - **◀ Pair and Pair ▶** go through the pairs one by one; the **Pair** menu moves the open editor too.
 - **The points stay on their photos** when a photo is moved or removed while the editor is open. They were counted by position and ended up on other photos.
 - **✔ Use the points** waits until a matching under way is done, which used to throw the new pair away.
+
+### Panorama: control points decide (issue #10)
+- **Photos follow the points you place.** They were weighed like any other points, 4 to 8 against the hundreds of an automatic pair, so a photo in the wrong place moved by a fraction of a pixel; without the refinement, and with the other models, they had no effect at all. A pair placed by hand now counts for more than the automatic pairs around it, and automatic pairs that are then far off are rejected.
+- **The status line says how well your points fit,** and when they do not, which pair to look at. Points that mark different things in the two photos are reported and do not decide.
+
+### Panorama: no colour step in the sky (issue #14)
+- **Even out looks at the whole overlap** of two photos. It compared them only at their matched points, which at dusk lie on trees and houses and not in the sky, where the step shows; in a 360° night panorama the colour came out no better than as shot. In four test panoramas the difference left between neighbouring photos is now 1.4 to 6 times smaller. Also in day panoramas, where it runs by itself after matching.
+
+### Panorama: Auto horizon on wide panoramas
+- **⟷ Auto horizon levels panoramas wider than 200° in one press,** in every projection that can show a straight horizon. It took the strongest edge between light and dark in each column; with pale grass over dark gravel under a night sky that was the edge of the gravel, so it refused ("that does not look right"), or needed several presses. It now looks for the circle around the camera that the most columns agree on. Narrower panoramas are levelled as before.
 
 ### Panorama: small project files
 - **Project files are much smaller:** two real ones, of 120 and 112 night photos, went from 62.8 and 91.9 MB to 1.9 and 1.4 MB, and open faster. Each point was written as text in every pair it belongs to; now each photo's points are stored once, packed, and the pairs refer to them. Nothing is lost: the pictures come out byte for byte the same. The settings stay readable text.
@@ -51,7 +74,6 @@ Panoramas are matched and placed exactly as in v0.5.0. The new stitching (issues
 - **Night photos that differ in brightness or colour** are named with the difference and the buttons that even them out, as that is not done by itself at night.
 
 ### Fixes
-- **Night panoramas of many photos need less memory:** finding the stars worked on as many photos at once as the processor has threads (about 11 GB with 24), and pre-editing kept the old and the new version of every photo until all were done. With 50 photos of 24 MP and 24 GB of memory the system could close PanoStitch. Both now keep to the free memory.
 - **Portrait JPEG, TIFF and PNG frames are stacked upright,** as RAW ones are. They came out lying on their side. A sky region drawn on such frames in an older project has to be drawn again (or tick **Ignore EXIF orientation**).
 - **`panocli pano --size` takes any value.** It was rounded to steps of 5 %, and never below 10 %, so `--size 33` gave 35 %.
 

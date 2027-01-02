@@ -555,6 +555,53 @@ fn stars_match_across_turn_and_zoom() {
 }
 
 #[test]
+fn stars_match_where_few_star_pairs_are_right() {
+    let (h, w, f, tol) = (1000usize, 1500usize, 1000.0, 5.0);
+    let (mut found, mut all) = (0, 0);
+    for seed in 0..12 {
+        let sky = random_sky(20000, 100 + seed);
+        let mut rng = ChaCha8Rng::seed_from_u64(500 + seed);
+        // The stars of a photo turned by `deg`, each found within about a pixel.
+        let mut shot = |deg: f64| -> Vec<st::Pt> {
+            let r = rot([0.0, 1.0, 0.0], deg);
+            sky.iter().filter_map(|d| project(&r, d, f, h, w)).take(150).map(|p| [p[0] + 0.7 * randn(&mut rng), p[1] + 0.7 * randn(&mut rng)]).collect()
+        };
+        let pa = shot(0.0);
+        let a = st::stars::SkyIndex::new(&pa, h, w, f);
+        // Less and less of the photo is shared.
+        for deg in [40.0, 44.0, 48.0] {
+            let pb = shot(deg);
+            all += 1;
+            if let Ok(m) = st::stars::match_stars(&a, &st::stars::SkyIndex::new(&pb, h, w, f), tol) {
+                let (k, r) = (st::kmat(f, [(w as f64 + 1.0) / 2.0, (h as f64 + 1.0) / 2.0]), rot([0.0, 1.0, 0.0], deg));
+                let truth = k * r.transpose() * st::inv(&k);
+                let off = m.p2.iter().map(|q| st::reproj_err(&truth, *q, st::apply_h(&m.h, q[0], q[1]).into())).fold(0.0, f64::max);
+                assert!(off < tol, "seed {seed}, {deg}°: a wrong turn, {off:.1} px off");
+                found += 1;
+            }
+            // Seen in a mirror it is no real sky: nothing may match.
+            let mirrored: Vec<st::Pt> = pb.iter().map(|p| [w as f64 + 1.0 - p[0], p[1]]).collect();
+            assert!(st::stars::match_stars(&a, &st::stars::SkyIndex::new(&mirrored, h, w, f), tol).is_err(), "seed {seed}, {deg}°: a mirrored sky matched");
+        }
+    }
+    println!("{found} of {all} found");
+    assert!(found * 10 >= all * 9, "only {found} of {all} overlapping pairs were matched");
+}
+
+#[test]
+fn stars_crowded_in_one_spot_do_not_link_photos() {
+    // Two photos with specks only in a small gap of the clouds, nothing alike.
+    let (h, w, f) = (1000usize, 1500usize, 1000.0);
+    for seed in 0..200 {
+        let mut rng = ChaCha8Rng::seed_from_u64(900 + seed);
+        let mut specks = |x: f64, y: f64| -> Vec<st::Pt> { (0..40).map(|_| [x + 40.0 * randn(&mut rng), y + 25.0 * randn(&mut rng)]).collect() };
+        let (pa, pb) = (specks(1200.0, 300.0), specks(300.0, 350.0));
+        let m = st::stars::match_stars(&st::stars::SkyIndex::new(&pa, h, w, f), &st::stars::SkyIndex::new(&pb, h, w, f), 5.0);
+        assert!(m.is_err(), "seed {seed}: {} specks of {} taken for the same stars", m.as_ref().unwrap().p1.len(), m.as_ref().unwrap().expected);
+    }
+}
+
+#[test]
 fn refinement_finds_zoom_and_turning_sky() {
     let (h, w) = (800usize, 1200usize);
     let c = [(w as f64 + 1.0) / 2.0, (h as f64 + 1.0) / 2.0];
@@ -660,6 +707,56 @@ fn sky_alignment_moves_only_the_stars() {
     let sky = st::SkyAlign { g: vec![Some(shift)], maps: vec![Some(std::sync::Arc::new(closed))] };
     let (same, _) = st::compose(&[&img], &[st::M3::identity()], box_, &st::ComposeParams { sky: Some(std::sync::Arc::new(sky)), ..cp }, &[1.0], &[1.0], &[(h, w)], false);
     assert_eq!(same.px, plain.px);
+}
+
+/// Issue #12: the sky's turning needs the capture times. They were read from RAW
+/// files only, so a panorama of JPEGs showed Orion twice, 2.5° apart.
+#[test]
+fn capture_time_of_jpeg_tiff_and_png() {
+    let d = tempfile::tempdir().unwrap();
+    let img = Img::filled(64, 96, [0.2; 3]);
+    for ext in ["jpg", "tif", "png"] {
+        let save = |name: &str, date: Option<&str>, sub: Option<&str>| {
+            let p = d.path().join(format!("{name}.{ext}")).to_string_lossy().to_string();
+            let mut x = io::Exif::default();
+            x.ifd0.push(io::meta::Entry::ascii(0x0110, "Camera"));
+            x.exif.extend(date.map(|t| io::meta::Entry::ascii(0x9003, t)));
+            x.exif.extend(sub.map(|t| io::meta::Entry::ascii(0x9291, t)));
+            io::save_image_with(&p, &img, 95, &io::Meta::new(io::Profile::Srgb, Some(x))).unwrap();
+            io::shot_info(&p)
+        };
+        let a = save("a", Some("2025:12:14 22:12:38"), None).time.unwrap_or_else(|| panic!("{ext}: no capture time"));
+        let b = save("b", Some("2025:12:14 22:22:22"), Some("50")).time.unwrap();
+        assert!((b - a - 584.5).abs() < 1e-6, "{ext}: {} s apart", b - a);
+        assert_eq!(save("none", None, None).time, None, "{ext}");
+        assert_eq!(save("unset", Some("0000:00:00 00:00:00"), None).time, None, "{ext}");
+    }
+}
+
+/// The glow around a bright star moves with the star when the sky is turned: it
+/// is not part of the background, which stays with the ground.
+#[test]
+fn star_glow_is_not_background() {
+    let (h, w) = (800usize, 1200usize);
+    let sky = |y: usize, x: usize| 0.10 + 0.08 * x as f32 / w as f32 + 0.05 * y as f32 / h as f32;
+    let (sy, sx) = (400.0f32, 600.0f32);
+    let img = Img::from_fn(h, w, |y, x| {
+        let r2 = (y as f32 - sy).powi(2) + (x as f32 - sx).powi(2);
+        [sky(y, x) + 0.8 * (-r2 / 50.0).exp() + 0.15 * (-r2 / 400.0).exp(); 3]
+    });
+    let open = Bits { w: w / 4, h: h / 4, v: vec![true; (w / 4) * (h / 4)] };
+    let bg = st::stars::sky_background(&img, &open);
+    // Everywhere the sky's own gradient, also under the star and in the corners.
+    for (y, x) in [(400usize, 600usize), (400, 630), (380, 590), (200, 300), (8, 8), (792, 1192)] {
+        let v = bg.at((y * bg.h / h).min(bg.h - 1), (x * bg.w / w).min(bg.w - 1))[0];
+        assert!((v - sky(y, x)).abs() < 0.006, "background at {y},{x}: {v}, the sky there is {}", sky(y, x));
+    }
+    // Trees are not sky: they do not darken the background beside them.
+    let trees = Img::from_fn(h, w, |y, x| if y > 600 { [0.01; 3] } else { [sky(y, x); 3] });
+    let open = Bits { w: w / 4, h: h / 4, v: (0..(w / 4) * (h / 4)).map(|k| k / (w / 4) < 146).collect() };
+    let bg = st::stars::sky_background(&trees, &open);
+    let v = bg.at(560 * bg.h / h, bg.w / 2)[0];
+    assert!((v - sky(560, 600)).abs() < 0.006, "background by the trees: {v}, the sky there is {}", sky(560, 600));
 }
 
 #[test]
@@ -1301,6 +1398,74 @@ fn auto_horizon_levels_a_tilted_panorama() {
     assert!(off < 5.0 && kept.len() > pts.len() * 3 / 4, "kept {} points, off by {off} px", kept.len());
 }
 
+/// A 360° night panorama from a tripod that leaned 28°: dark trees of uneven
+/// height under the sky, then grass as pale as the sky, then dark gravel (MaG's
+/// meadow). The largest step in most columns is grass to gravel, which is no horizon.
+#[test]
+fn auto_horizon_is_not_fooled_by_pale_grass() {
+    use st::horizon;
+    let (h, w) = (450usize, 900usize);
+    let f = w as f64 / std::f64::consts::TAU;
+    let (pitch, roll) = (-28.0, 7.0);
+    let turn = horizon::view_rotation(0.0, pitch, roll);
+    let dir = |q: st::Pt| horizon::directions(&[[q[0] - w as f64 / 2.0, q[1] - h as f64 / 2.0]], st::Projection::Spherical, f, 0.0, 0.0, 0.0).into_iter().next();
+    let mut rng = ChaCha8Rng::seed_from_u64(3);
+    let img = Img::from_vec(h, w, (0..h * w).map(|k| {
+        let d = turn * dir([(k % w) as f64, (k / w) as f64]).unwrap();
+        let (el, az) = ((-d[1]).asin().to_degrees(), d[0].atan2(d[2]));
+        let trees = 3.0 + 1.5 * (9.0 * az).sin() * (4.0 * az).cos();
+        // (bare ground near the camera: its edge dips where the grass comes close)
+        let gravel = -12.0 - 9.0 * az.cos() - 2.0 * (5.0 * az).cos();
+        let v = if el > trees { 0.16 } else if el > 0.0 { 0.05 } else if el > gravel { 0.18 } else { 0.02 };
+        let v = (v * (1.0 + 0.08 * randn(&mut rng))) as f32;
+        [v, v, v]
+    }).collect());
+    let level = |dirs: &[V3]| { let (p, r, _, _) = horizon::level(dirs, st::Projection::Spherical, 0.0, 0.0, 0.0).unwrap(); (p, r) };
+    let a = horizon::find_around(&img, None, dir).expect("a horizon");
+    let (p, r) = level(&a.circle(90));
+    println!("pitch {p:.2}, roll {r:.2}, {:.0} % of the columns", a.share * 100.0);
+    assert!((p - pitch).abs() < 1.0 && (r - roll).abs() < 1.0, "pitch {p}, roll {r} instead of {pitch}, {roll}");
+    assert!(a.share > 0.7 && a.up.dot(&turn.transpose().column(1).into_owned()) < 0.0, "{a:?}");
+    // The search for one step per column is fooled here (or this tests nothing).
+    let old: Vec<V3> = horizon::find_horizon(&img, None).into_iter().filter_map(dir).collect();
+    assert!((level(&old).0 - pitch).abs() > 3.0, "{:?}", level(&old));
+    // No ground at all: nothing found.
+    let sky = Img::from_vec(h, w, (0..h * w).map(|_| { let v = (0.2 * (1.0 + 0.08 * randn(&mut rng))) as f32; [v, v, v] }).collect());
+    assert!(horizon::find_around(&sky, None, dir).is_none_or(|a| a.share < 0.5));
+}
+
+/// Issue #20: a wide panorama is turned so that its gap lies behind, not a photo.
+#[test]
+fn the_gap_of_a_wide_panorama_is_found() {
+    use st::horizon;
+    let dir = |az: f64, el: f64| V3::new(el.to_radians().cos() * az.to_radians().sin(), -el.to_radians().sin(), el.to_radians().cos() * az.to_radians().cos());
+    // Photos 40° wide every 25°, from `from` to `to`.
+    let photos = |from: f64, to: f64| -> Vec<Vec<V3>> {
+        let mut az = from + 20.0;
+        let mut out = vec![];
+        while az <= to - 20.0 {
+            out.extend([-20.0, 0.0, 20.0].map(|el| (0..=24).map(|k| dir(az - 20.0 + 40.0 * k as f64 / 24.0, el)).collect::<Vec<_>>()));
+            az += 25.0;
+        }
+        out
+    };
+    // 315° wide and far off the middle: a photo lies straight behind, the gap at −155°…−110°.
+    let (mid, width, behind) = horizon::widest_gap(&photos(-110.0, 205.0)).unwrap();
+    assert!((mid + 132.5).abs() < 1.0 && (width - 45.0).abs() < 2.0 && behind, "{mid} {width} {behind}");
+    // Turned by 180° − the middle, the gap is behind.
+    let turn = horizon::view_rotation(180.0 - mid, 0.0, 0.0);
+    let turned: Vec<Vec<V3>> = photos(-110.0, 205.0).iter().map(|r| r.iter().map(|d| turn * d).collect()).collect();
+    let (mid, _, behind) = horizon::widest_gap(&turned).unwrap();
+    assert!(180.0 - mid.abs() < 1.0 && !behind, "{mid} {behind}");
+    // Nothing behind: nothing to turn. All the way around: no gap, also with a photo of the zenith.
+    assert!(!horizon::widest_gap(&photos(-100.0, 130.0)).unwrap().2);
+    let mut round = photos(-180.0, 210.0);
+    assert!(horizon::widest_gap(&round).is_none());
+    round.truncate(round.len() / 2);
+    round.extend((70..90).map(|el| (0..=24).map(|k| dir(15.0 * k as f64, el as f64)).collect::<Vec<_>>()));
+    assert!(horizon::widest_gap(&round).is_some_and(|g| g.1 > 90.0), "the zenith closes no gap at the horizon");
+}
+
 #[test]
 fn medians_survive_values_that_are_not_numbers() {
     // A NaN must not stop the sort (Rust panics on a comparison that is not a total order).
@@ -1309,6 +1474,55 @@ fn medians_survive_values_that_are_not_numbers() {
     assert!(m.is_finite(), "median {m}");
     let m2 = panostitch::image::median_f64((0..40).map(|k| if k % 5 == 0 { f64::NAN } else { k as f64 }));
     assert!(m2.is_finite(), "median {m2}");
+}
+
+#[test]
+fn four_points_give_the_homography() {
+    // RANSAC fits it to four matches at a time. The fit was hundreds of pixels
+    // off for exactly four (the SVD left the solution out), so most of the true
+    // matches were missed.
+    let t = st::M3::new(0.98, 0.03, 410.0, -0.02, 1.01, 12.0, 2e-5, -1e-5, 1.0);
+    let to = |p: [f64; 2]| { let v = t * V3::new(p[0], p[1], 1.0); [v[0] / v[2], v[1] / v[2]] };
+    let src = [[10.0, 20.0], [590.0, 40.0], [560.0, 470.0], [30.0, 450.0]];
+    let h = st::dlt(&src, &src.map(to)).unwrap();
+    assert!(src.iter().all(|&p| st::reproj_err(&h, p, to(p)) < 1e-6));
+    // Half of 200 matches are wrong: every true one is found.
+    let (mut a, mut b) = (Vec::new(), Vec::new());
+    for k in 0..200usize {
+        let p = [(k * 37 % 600) as f64, (k * 91 % 480) as f64];
+        a.push(p);
+        b.push(if k % 2 == 0 { to(p) } else { [(k * 53 % 590) as f64 + 1500.0, (k * 29 % 470) as f64] });
+    }
+    let (_, inl) = st::ransac(&a, &b, st::Model::Homography, 2000, 5.0).unwrap();
+    assert_eq!(inl, (0..200).step_by(2).collect::<Vec<_>>());
+}
+
+#[test]
+fn a_photo_across_the_seam_reaches_both_ends() {
+    // A camera looking (nearly) straight behind: its picture runs over the seam
+    // of a 360° panorama. Its outline has a point every few degrees, and the
+    // strip between the last one and the seam stayed empty.
+    let (h, w, f) = (300usize, 400usize, 200.0);
+    let c = [(w as f64 + 1.0) / 2.0, (h as f64 + 1.0) / 2.0];
+    let img = smooth_scene(h, w, 4).map(|p| [p[0] + 0.1, p[1] + 0.1, p[2] + 0.1]);
+    for proj in [st::Projection::Spherical, st::Projection::Cylindrical, st::Projection::Mercator, st::Projection::TransverseCylindrical] {
+        let transverse = proj == st::Projection::TransverseCylindrical;
+        for deg in [180.0, 171.3, -163.7] {
+            let r = rot(if transverse { [1.0, 0.0, 0.0] } else { [0.0, 1.0, 0.0] }, deg);
+            let g = st::kmat(f, c) * r.transpose() * st::inv(&st::kmat(f, c));
+            let cp = st::ComposeParams { projection: proj, f, c, blend: st::Blend::Average, scale: 1.0, ..Default::default() };
+            let b = st::bounds(&[st::outline(&g, h, w, proj, f, c, cp.lens(0), 24)]);
+            let (u0, u1) = if transverse { (b.2, b.3) } else { (b.0, b.1) };
+            let end = std::f64::consts::PI * f;
+            assert!((u0 + end).abs() <= 1.0 && (u1 - end).abs() <= 1.0, "{proj:?} {deg}: {u0}…{u1}, the ends are ±{end}");
+            let (_, cov) = st::compose(&[&img], &[g], b, &cp, &[1.0], &[1.0], &[(h, w)], true);
+            let cov = cov.unwrap();
+            // Half way up, both ends are covered to the last pixel.
+            let (n, mid) = if transverse { (cov.h, ((0.0 - b.0) as usize).min(cov.w - 1)) } else { (cov.w, ((0.0 - b.2) as usize).min(cov.h - 1)) };
+            let at = |k: usize| if transverse { cov.v[k * cov.w + mid] } else { cov.v[mid * cov.w + k] };
+            assert!((0..6).all(|k| at(k) && at(n - 1 - k)), "{proj:?} {deg}: empty at the seam");
+        }
+    }
 }
 
 #[test]
