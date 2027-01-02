@@ -431,32 +431,7 @@ pub fn outline(g: &M3, h: usize, w: usize, p: Projection, f: f64, c: Pt, lens: L
                 }
             }
             out.splice(k + 1..k + 1, cap);
-            return out;
-        }
-    }
-    // A photo across the seam (straight behind): its outline goes on at the other
-    // side, and its points nearest to the seam may be degrees away from it. Take
-    // it up to the seam on both sides, or the strip between would stay empty.
-    if let Some(transverse) = polar_axis(p) {
-        let az = |d: &V3| if transverse { d[1].atan2(d[2]) } else { d[0].atan2(d[2]) };
-        let m = dirs.len();
-        for k in (0..m).rev() {
-            let (d, e) = (&dirs[k], &dirs[(k + 1) % m]);
-            let (la, lb) = (az(d), az(e));
-            if (la - lb).abs() <= PI {
-                continue;
-            }
-            // where the edge crosses it: as far along as its azimuth has come
-            let (ga, gb) = (PI - la.abs(), PI - lb.abs());
-            let q = d.normalize() + (e.normalize() - d.normalize()) * if ga + gb > 0.0 { ga / (ga + gb) } else { 0.5 };
-            let at = |lam: f64| -> Pt {
-                let r = if transverse { q[1].hypot(q[2]) } else { q[0].hypot(q[2]) };
-                let (s, c) = lam.sin_cos();
-                let (a, b) = if transverse { proj_forward(p, q[0], r * s, r * c) } else { proj_forward(p, r * s, q[1], r * c) };
-                [f * a, f * b]
-            };
-            let end = PI - 1e-9;
-            out.splice(k + 1..k + 1, [at(la.signum() * end), at(lb.signum() * end)]);
+            break;
         }
     }
     out

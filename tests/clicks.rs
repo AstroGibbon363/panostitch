@@ -1183,44 +1183,6 @@ fn even_out_by_clicks() {
     assert!(w.app.stitch.t_factors().iter().all(|f| *f == (1.0, [1.0; 3])), "evened out although unticked");
 }
 
-/// Issue #14: at dusk the sky changes from photo to photo and the lit ground
-/// does not. All matched points lie on the ground, but the step shows in the
-/// smooth sky: that is what Even out has to even out.
-#[test]
-fn even_out_sees_a_sky_without_matched_points() {
-    let dir = tempfile::tempdir().unwrap();
-    let ground = scene(500, 900, 7);
-    let k = [[1.0f32, 1.0, 1.0], [0.7, 0.75, 0.95]];
-    let paths: Vec<String> = (0..2)
-        .map(|i| {
-            let p = dir.path().join(format!("dusk{i}.png")).to_string_lossy().to_string();
-            let mut img = ground.crop(0, 500, i * 300, i * 300 + 600);
-            for y in 0..320 {
-                for x in 0..600 {
-                    let v = 0.25 + 0.0004 * y as f32 + 0.0001 * (x + i * 300) as f32;
-                    img.set(y, x, [0.8 * v * k[i][0], 0.9 * v * k[i][1], 1.1 * v * k[i][2]]);
-                }
-            }
-            panostitch::io::save_image(&p, &img, 95).unwrap();
-            p
-        })
-        .collect();
-    let mut w = W::new(vec![]);
-    w.drop_files(&paths);
-    w.idle("loading");
-    w.button("▶ Run all steps");
-    w.idle("run all");
-    assert_eq!(w.app.stitch.t_pairs_ok(), 1, "{}", w.app.stitch.t_status());
-    let (p, _, inl) = w.app.stitch.t_pair_points(0);
-    let on_ground = inl.iter().filter(|&&t| p[t][1] > 310.0).count();
-    assert!(on_ground * 10 > inl.len() * 9, "only {on_ground} of {} matches on the ground: the test tests nothing", inl.len());
-    let f = w.app.stitch.t_factors();
-    for c in 0..3 {
-        let step = (f[1].0 * f[1].1[c] * k[1][c] as f64 / (f[0].0 * f[0].1[c])).log2();
-        assert!(step.abs() < 0.05, "channel {c}: a step of {step:.2} EV left in the sky; {f:?}");
-    }
-}
-
 /// Issue #9: a photo that could not be linked is named above the picture, with
 /// the tick that shows it, also in Simple and with Advanced folded; without
 /// such photos nothing is there. ✚ Control points opens on that photo.

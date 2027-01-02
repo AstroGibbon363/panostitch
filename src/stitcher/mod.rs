@@ -406,9 +406,7 @@ pub fn dlt(src: &[Pt], dst: &[Pt]) -> Result<M3, String> {
         return Err("DLT needs 4 points".into());
     }
     let (ts, td) = (normalizer(src), normalizer(dst));
-    // At least 9 rows: the SVD gives as many right vectors as the matrix has rows,
-    // and with 4 points (8 rows) the 9th, the solution itself, would be missing.
-    let mut a = DMatrix::<f64>::zeros((2 * n).max(9), 9);
+    let mut a = DMatrix::<f64>::zeros(2 * n, 9);
     for i in 0..n {
         let (x, y) = apply_h(&ts, src[i][0], src[i][1]);
         let (u, v) = apply_h(&td, dst[i][0], dst[i][1]);
@@ -906,10 +904,6 @@ pub struct BundleOpts {
     /// Each image gets its own lens distortion (kept near the common one where
     /// its points say little), instead of one for all (with `distortion`).
     pub per_image: bool,
-    /// For each entry of `matches` placed by hand: how much it weighs, shared by
-    /// its points (an automatic pair weighs 1 per point, up to `maxpts`), and its
-    /// large errors count in full. 0 or missing: an automatic pair.
-    pub by_hand: Vec<f64>,
 }
 
 /// How strongly an image's own distortion is held to the common one: a
@@ -969,8 +963,6 @@ pub fn bundle_adjust_with(
     let used: Vec<usize> =
         (0..matches.len()).filter(|&k| inset[matches[k].0] && inset[matches[k].1] && !matches[k].2.is_empty()).collect();
     let e: Vec<MatchSet> = used.iter().map(|&k| (matches[k].0, matches[k].1, sub(&matches[k].2), sub(&matches[k].3))).collect();
-    // Points placed by hand: the weight of each, and no damping of large errors.
-    let hand: Vec<Option<f64>> = used.iter().zip(&e).map(|(&k, m)| opts.by_hand.get(k).copied().filter(|w| *w > 0.0).map(|w| w / m.2.len() as f64)).collect();
     let rho0: Vec<f64> = (0..n).map(|i| opts.focal.get(i).copied().filter(|v| v.is_finite() && *v > 0.0).unwrap_or(1.0)).collect();
     if e.is_empty() {
         let lens = (0..n).map(|i| Lens::new(0.0, 0.0, f * rho0[i] / rho0[ref_])).collect();
@@ -1083,7 +1075,7 @@ pub fn bundle_adjust_with(
         c
     };
     let rhof = |d: f64| if d <= huber { d * d } else { 2.0 * huber * d - huber * huber };
-    let cost = |x: &[f64]| -> f64 { (0..e.len()).into_par_iter().map(|q| resid(x, q).iter().map(|r| { let d = r[0].hypot(r[1]); hand[q].map_or_else(|| rhof(d), |w| w * d * d) }).sum::<f64>()).collect::<Vec<f64>>().iter().sum::<f64>() + prior(x) };
+    let cost = |x: &[f64]| -> f64 { (0..e.len()).into_par_iter().map(|q| resid(x, q).iter().map(|r| rhof(r[0].hypot(r[1]))).sum::<f64>()).collect::<Vec<f64>>().iter().sum::<f64>() + prior(x) };
     let rms = |x: &[f64]| -> f64 {
         let (mut s, mut c) = (0.0, 0usize);
         for q in 0..e.len() {
@@ -1105,7 +1097,7 @@ pub fn bundle_adjust_with(
             .into_par_iter()
             .map(|q| {
                 let r = resid(&x, q);
-                let wt: Vec<f64> = r.iter().map(|p| { let d = p[0].hypot(p[1]); hand[q].unwrap_or(if d <= huber { 1.0 } else { huber / d }) }).collect();
+                let wt: Vec<f64> = r.iter().map(|p| { let d = p[0].hypot(p[1]); if d <= huber { 1.0 } else { huber / d } }).collect();
                 let cols = cols_of(q);
                 let js: Vec<Vec<f64>> = cols
                     .iter()
@@ -1228,8 +1220,7 @@ pub fn rotation_h(yaw: f64, pitch: f64, f: f64, c: Pt, roll: f64) -> M3 {
 /// Per-image colour factors (red, green, blue) that make the photos agree
 /// where they overlap: brightness and colour (a phone's white balance or
 /// exposure changing from shot to shot). `pairs` holds every accepted pair:
-/// (image i, image j, points in i, the same points in j), best spread over the
-/// whole overlap (matched points alone miss a smooth sky). The factors
+/// (image i, image j, inlier points in i, the same points in j). The factors
 /// are fitted over all pairs at once (least squares on log ratios, each pair's
 /// ratio the median over its points, so a moving cloud or person does not
 /// count), and image `fixed` keeps its own (1, 1, 1). Points that are burnt out

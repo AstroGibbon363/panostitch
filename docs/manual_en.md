@@ -415,7 +415,7 @@ stars, by the angles between them. Those angles stay the same when the camera
 turns and when the sky turns, so frames shot minutes apart still match. Such
 pairs say *(stars)* in the Pair menu and the status line counts them. Only
 pairs with enough stars in their overlap, and a good share of them matching,
-are accepted. A few dozen stars are enough, also through gaps in the clouds.
+are accepted.
 
 **Night skies: plate solving.** Photos that are (nearly) all sky (95 % or
 more, as the program measures it) are found on a star catalogue that comes with
@@ -471,9 +471,8 @@ each focal length on its own. The status line then says *The zoom changed
 between the shots (15–17 mm)*.
 
 **The turning sky.** The sky turns 15° an hour, so rows shot ten minutes apart
-see it 2.5° apart. When the photos
-record their time (RAW files do, and JPEG, TIFF or PNG that kept their camera
-data), the refinement measures that turning from the star pairs together with the pairs
+see it 2.5° apart. With RAW files (they record when each photo was taken), the
+refinement measures that turning from the star pairs together with the pairs
 on the ground, so the cameras are placed correctly. The status line says *the
 sky turned 14.9°/hour*: close to 15 means it worked. When rendering, the stars
 of every photo are shown as they were at one moment (the middle of the shoot),
@@ -528,15 +527,6 @@ numbered. Points you have not used yet are kept when you close the editor or
 show another pair (until you close the program): open the same two images again
 and they are there.
 
-**Your points decide.** Where the points you placed disagree with the pairs
-found automatically, the photos follow your points; automatic pairs that are
-then far off are rejected by the refinement (with **refine** on). The status
-line says how well your points fit. If a photo lies in the wrong place and it
-stays there, or its neighbour moves instead, place points between that photo and
-**two** of its neighbours: one pair alone cannot tell which of its two photos is
-the wrong one. If your points do not fit although each marks the same thing in
-both photos, **Discard pair** on a wrong pair of these photos.
-
 ### 4.4 Step 3: Projection
 
 See [Projections](#6-projections) for what each one looks like.
@@ -545,7 +535,7 @@ See [Projections](#6-projections) for what each one looks like.
 |---|---|
 | **Projection menu** | 14 projections, see [Projections](#6-projections) |
 | **Focal (× auto)** | The focal length is estimated from the matches. This slider scales it. If the panorama looks squeezed or stretched sideways, try values between 0.8 and 1.2. |
-| **Yaw (°)** | Turns the whole panorama left or right: chooses which direction is in the centre. Useful for 360° panoramas (e.g. to put the Milky Way core in the middle instead of at the edge). The program sets it by itself when a panorama that does not go all the way around would have one of its ends cut off and shown at the other edge; a value you set stays. |
+| **Yaw (°)** | Turns the whole panorama left or right: chooses which direction is in the centre. Useful for 360° panoramas (e.g. to put the Milky Way core in the middle instead of at the edge). |
 | **Pitch (°)** | Tilts the whole panorama up or down. Use it to **straighten a curved horizon** (for example if the camera was pointed down). |
 | **Roll (°)** | Rotates the whole panorama. Use it to level a sloping horizon. |
 | *Fine control* | Yaw, pitch and roll each have a slider, a number box and **◀ ▶**. The pitch and roll sliders are fine near 0° (where corrections usually are) and coarse further out. Drag the number box slowly for 0.02° per pixel, or click it and type; a double-click sets 0°. **◀ ▶** step by 0.1° (with Shift by 1°). |
@@ -573,10 +563,7 @@ drawn as a green line (with **overlays** on), so you can see it come out
 straight; the status line says how much it was off. Undo (Ctrl+Z) brings the
 old angles back. The edge of the sky is the skyline, not always the true
 horizon: in a panorama narrower than 90° a slope of the land would look like a
-tilt, so a roll of more than 8° is not applied there. In a panorama wider than 200°
-the horizon is a circle around the camera: there it takes the circle that the
-edges between light and dark in most columns lie on, so pale grass or a path
-below the skyline does not mislead it.
+tilt, so a roll of more than 8° is not applied there.
 
 **Marking the horizon by hand.** Where the skyline is not the horizon (hills,
 a town, fog), **✎ Horizon by hand** lets you mark it: click 2 or more points
@@ -600,7 +587,7 @@ tunnel, fisheye, stereographic or the transverse projections.
 | **Brightness (sel.)** | *Advanced → Fix one photo.* Brightness factor of the **selected** images. |
 | **show unlinked images** | Above the picture, only when some images are not linked. Shows them in a row below the panorama, for placing by hand; while shown, they are in the saved file too. |
 | **Auto exposure** | Sets **Exposure** from the current preview: typical brightness to middle grey, without clipping more than the brightest 0.5 % (stars, lamps). |
-| **Even out** | Makes the photos equally bright and of the same colour where they overlap: brightness and colour factors per photo, measured all over the overlaps, the smooth sky too (burnt-out spots and moving clouds do not count). Phones change exposure and white balance from shot to shot, which shows as a patchy sky. **after matching** (ticked at first) does it by itself after every match, except for night-sky photos, where **◌ Vignetting** does it better. **↺ As shot** takes the factors away. |
+| **Even out** | Makes the photos equally bright and of the same colour where they overlap: brightness and colour factors per photo, fitted over all matched pairs (burnt-out spots and moving clouds do not count). Phones change exposure and white balance from shot to shot, which shows as a patchy sky. **after matching** (ticked at first) does it by itself after every match, except for night-sky photos, where **◌ Vignetting** does it better. **↺ As shot** takes the factors away. |
 | **◌ Vignetting** | Measures the photos' darker corners (vignetting) where they overlap, together with each photo's brightness, and takes both out: no bands in a clear blue or night sky where the photos meet. One fall-off for all photos (one lens). Click again to switch it off; it is saved in the project. **Vignetting: corners darker (EV)** (Advanced) below sets the amount by hand, also without measuring (a plain fall-off then); **Vignetting ±** in *Correct selected image* changes one photo's share (−1 none, +1 twice). **Gradients per photo** (on by default) also measures each photo's own gradient, one side brighter than the other, and takes it out: for seams where the sky got brighter on one side while you shot the panorama (a town, the dawn, the moon), a flare, or a lens darker on one side. Only what makes the photos disagree is taken out; the sky's own gradient stays (for background extraction later). The status line says the largest gradient found. |
 | **Reset moves** | Undoes all manual moves. |
 | **Auto crop** | Cuts the panorama to the largest rectangle that is completely covered by images, so the black, ragged edges disappear. The preview then shows the cropped result, and **Save panorama…** saves it. The status line says how much of the panorama is kept. Straighten the horizon (Pitch, Roll) first; a bent panorama leaves only a thin rectangle. |
@@ -1577,7 +1564,7 @@ not give the place away. Both choices are remembered.
 | **Keypoints mostly on grass, sky or noise** | Raise **Denoise** to 2–3. |
 | **Images marked UNLINKED** | Look at them: do they really overlap another image? Photos taken by hand (a phone): choose the **handheld / phone / indoors** preset and **Match** again. Raise **Ratio test** (0.85–0.9) and **Max distance** (0.4), lower **Min. inliers**, raise **Denoise**, then **Match** again. If it still fails, switch on **show unlinked images** and place them with **Ctrl+drag**. |
 | **A hole at the zenith, or sky-only frames UNLINKED** | Use the RAW files (their focal length and capture time are needed), keep **all pairs**, and **Match** again: sky-only frames are then matched by their stars. Each sky frame needs a few dozen stars and a good overlap with its neighbours. |
-| **Rows looking down (or the nadir) UNLINKED** | Ground shot from close by shifts with the smallest movement of the camera (parallax), and grass at night is dark and mostly noise. Photos left out are tried once more by themselves, with the weak details of the dark parts. If some still stay out: shoot the ground rows from a panoramic head that turns around the lens, or patch the nadir later. |
+| **Rows looking down (or the nadir) UNLINKED** | Ground shot from close by shifts with the smallest movement of the camera (parallax), and grass at night is mostly noise. Shoot the ground rows from a panoramic head that turns around the lens, or patch the nadir later. |
 | **Clouds, water, or other moving things** | They change between shots, so they cannot be matched reliably (frames showing only clouds usually stay unlinked). Shoot such parts quickly one after another, or place them by hand. |
 | **A wrong pair is used** (lines in all directions, images in the wrong place) | Select it in the **Pair** menu and click **Discard pair**. With **refine** on, most such pairs are rejected automatically. |
 | **Ghosting (doubled objects)** | Keep **refine** on and use **Blend → smart** (default). Remaining problems come from things that changed between shots (e.g. a torch switched on in only one photo), or from **parallax**: close objects shift against the background when the camera is not rotated around its lens (the "nodal point"). |

@@ -250,7 +250,7 @@ fn decode_builtin(path: &str, opt: &LoadOptions) -> Result<Img, String> {
     }
 }
 
-/// What the camera recorded about a shot (from the file's EXIF data).
+/// What the camera recorded about a shot (from the RAW file's EXIF data).
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct ShotInfo {
     /// Focal length in mm: a zoom lens may creep between the frames of a panorama.
@@ -262,20 +262,10 @@ pub struct ShotInfo {
     pub focal_px: Option<f64>,
 }
 
-/// "50" → 0.5: the fraction of a second EXIF keeps apart from the time.
-fn sub_seconds(s: Option<&str>) -> f64 {
-    s.and_then(|s| format!("0.{}", s.trim()).parse::<f64>().ok()).unwrap_or(0.0)
-}
-
-/// Focal length and capture time of a RAW file, the capture time of a JPEG,
-/// TIFF or PNG (their focal length may no longer fit: they can be cropped or
-/// resized); empty for other files or when missing.
+/// Focal length and capture time of a RAW file; empty for other files or when missing.
 pub fn shot_info(path: &str) -> ShotInfo {
     if !super::is_raw(path) {
-        let x = super::Exif::read(path).unwrap_or_default();
-        let text = |tag: u16| x.get(tag).and_then(|e| e.text());
-        let time = text(0x9003).as_deref().and_then(exif_seconds).map(|t| t + sub_seconds(text(0x9291).as_deref()));
-        return ShotInfo { time, ..Default::default() };
+        return ShotInfo::default();
     }
     let read = || -> Option<ShotInfo> {
         let src = rawler::rawsource::RawSource::new(Path::new(path)).ok()?;
@@ -283,7 +273,7 @@ pub fn shot_info(path: &str) -> ShotInfo {
         let m = dec.raw_metadata(&src, &rawler::decoders::RawDecodeParams { image_index: 0 }).ok()?;
         let e = &m.exif;
         let focal_mm = e.focal_length.filter(|r| r.d != 0 && r.n != 0).map(|r| r.n as f64 / r.d as f64);
-        let sub = sub_seconds(e.sub_sec_time_original.as_deref());
+        let sub = e.sub_sec_time_original.as_deref().and_then(|s| format!("0.{}", s.trim()).parse::<f64>().ok()).unwrap_or(0.0);
         let time = e.date_time_original.as_deref().and_then(exif_seconds).map(|t| t + sub);
         Some(ShotInfo { focal_mm, time, focal_px: None })
     };

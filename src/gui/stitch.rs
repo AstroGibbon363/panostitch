@@ -32,8 +32,6 @@ const DISP_MAX: usize = 1600;
 /// A wide one shows the tilt as the bow of its horizon, which a slope does not make.
 const AUTO_HORIZON_MAX: f64 = 8.0;
 const AUTO_HORIZON_NARROW: f64 = 90.0;
-/// From this width on (°) Auto horizon looks for a circle around the camera (`horizon::find_around`).
-const AUTO_HORIZON_WIDE: f64 = 200.0;
 /// Marks images left out because the memory was almost full.
 const LOWMEM: &str = "\u{1}lowmem:";
 
@@ -325,20 +323,6 @@ impl Default for Params {
 }
 
 impl Params {
-    /// The settings to match photos again whose features lie in the dark: weak
-    /// corners, more of them, and looser (never tighter than the settings are).
-    fn for_dark_photos(&self) -> Params {
-        Params {
-            nkp: self.nkp.max(8000),
-            thr: self.thr.min(0.00001),
-            denoise: self.denoise.min(0.5),
-            maxd: self.maxd.max(0.38),
-            tol: self.tol.max(8.0),
-            mininl: self.mininl.min(12),
-            ..self.clone()
-        }
-    }
-
     fn preset(&mut self, name: &str) -> &'static str {
         let (det, nkp, thr, den, ratio, maxd, tol, mininl, model, refine, proj, note) = match name {
             "day landscape" => (2000, 5000, 0.001, 0.5, 0.8, 0.35, 4.0, 20, Model::Homography, true, Projection::Cylindrical, tr("Daylight panorama, camera rotated in place.")),
@@ -691,8 +675,6 @@ pub struct StitchTab {
     /// The photos' brightness and colour factors came from Even out (so a new
     /// match may redo them), not by hand.
     even_auto: bool,
-    /// The yaw set by `uncut_view` (0: none), not by the user.
-    auto_yaw: f64,
     /// The first preview's automatic exposure or stretch was done (for these photos).
     auto_done: bool,
 }
@@ -903,7 +885,7 @@ impl Default for StitchTab {
             dialog: None, tex_cache: HashMap::new(), drag: None, show: Default::default(), want_night: false,  save_format: None, selected: Default::default(), note_after: None, undo: vec![], redo: vec![], committed: None, pending: None, saved_fp: None, to_finish: vec![], disp_view: Default::default(), disp_processed: true, save_linear: None, post_after: false, crop_edit: None, cp: None, cp_kept: vec![], mask_edit: None, mask_tex: None, saving_to: None, last_pano: None, job_t0: None, job_is_save: false, work_secs: 0.0, save_meta: (0, 0, false), report: None, report_seen: false,
             project: None, pending_project: None, pano_version: 0, detail: None, detail_req: None, detail_busy: false, detail_moved: Default::default(), detail_inflight: None,
             rendering_view: (Projection::Cylindrical, 1.0, [0.0; 3]), horizon: None, horizon_edit: None, centre_pick: false, shown_at: None, view_grid: false, sky_grid: false, grid: GridOpts::default(), grid_sky: None, grid_sky_busy: false, grid_fit: None,
-            pre: PreEdits::default(), pre_sel: None, pre_open: false, pre_view: None, pre_loads: Arc::new(AtomicUsize::new(0)), trails_open: false, trails_fixed: false, trail_draw: false, trail_width: 8.0, trail_drag: None, enl: None, auto_ev: true, auto_even: true, even_auto: false, auto_yaw: 0.0, auto_done: false,
+            pre: PreEdits::default(), pre_sel: None, pre_open: false, pre_view: None, pre_loads: Arc::new(AtomicUsize::new(0)), trails_open: false, trails_fixed: false, trail_draw: false, trail_width: 8.0, trail_drag: None, enl: None, auto_ev: true, auto_even: true, even_auto: false, auto_done: false,
         }
     }
 }
@@ -1002,12 +984,6 @@ fn center(img: &Img) -> Pt {
     [(img.w as f64 + 1.0) / 2.0, (img.h as f64 + 1.0) / 2.0]
 }
 
-/// Whether nearly all the points of a pair lie in the sky part of both photos.
-fn mostly_sky(q: &PairRes, a: &Bits, b: &Bits, sizes: &[(usize, usize)]) -> bool {
-    let (ia, ib) = (stars::in_sky(a, &q.p1, sizes[q.i].0, sizes[q.i].1), stars::in_sky(b, &q.p2, sizes[q.j].0, sizes[q.j].1));
-    q.inl.iter().filter(|&&k| ia[k] && ib[k]).count() as f64 >= 0.9 * q.inl.len() as f64
-}
-
 /// Match two photos by their features.
 fn feature_pair(i: usize, j: usize, a: &Features, b: &Features, sizes: &[(usize, usize)], p: &Params, listed: bool) -> PairRes {
     let (p1, p2) = match_pair(a, b, p.ratio, p.maxd);
@@ -1024,28 +1000,6 @@ fn feature_pair(i: usize, j: usize, a: &Features, b: &Features, sizes: &[(usize,
     }
 }
 
-/// What a pair placed by hand weighs in the refinement: as much as three full
-/// automatic pairs (60 points each), so it decides where they disagree, and
-/// those that agree with it still add their precision.
-const HAND_WEIGHT: f64 = 200.0;
-/// Points placed by hand further off than this (px) are not where the user put
-/// them; a careful click is 1–2 px off.
-const HAND_ERROR: f64 = 3.0;
-
-/// How well the points of a pair placed by hand fit each other (mean, px), with
-/// the focal lengths and lenses of placement `b`: large when one is misplaced.
-fn hand_error(q: &PairRes, b: &BundleResult, cs: &[Pt], ref_: usize) -> f64 {
-    let focal = |i: usize| b.f * b.focal[i] / b.focal[ref_];
-    let ray = |i: usize, p: Pt| {
-        let (x, y) = undistort(p[0], p[1], cs[i], b.lens[i]);
-        (inv(&kmat(focal(i), cs[i])) * nalgebra::Vector3::new(x, y, 1.0)).normalize()
-    };
-    let a: Vec<_> = q.inl.iter().map(|&t| ray(q.i, q.p1[t])).collect();
-    let c: Vec<_> = q.inl.iter().map(|&t| ray(q.j, q.p2[t])).collect();
-    let r = stars::kabsch(&a, &c);
-    a.iter().zip(&c).map(|(a, c)| (r * c).cross(a).norm().atan2((r * c).dot(a)) * focal(q.i)).sum::<f64>() / a.len().max(1) as f64
-}
-
 /// Placement from the accepted pairs: spanning tree, reference image, transforms
 /// and (optionally) the global refinement. Pairs that do not fit the refined
 /// solution are rejected and the placement is redone (up to 3 times).
@@ -1058,12 +1012,9 @@ pub fn relayout(sizes: &[(usize, usize)], shots: &[ShotInfo], pairs: &mut [PairR
     let (grp, rho) = zoom(&shots);
     let cs: Vec<Pt> = sizes.iter().map(|&(h, w)| [(w as f64 + 1.0) / 2.0, (h as f64 + 1.0) / 2.0]).collect();
     let mut nrej = 0;
-    let mut told = String::new();
     for pass in 0..4 {
         let e: Vec<usize> = (0..pairs.len()).filter(|&k| pairs[k].ok).collect();
-        // The links the placement starts from (and, without the refinement, rests
-        // on): the strongest ones, those placed by hand before all others.
-        let adj = spanning_tree(n, &e.iter().map(|&k| (pairs[k].i, pairs[k].j, pairs[k].inl.len() as f64 + if pairs[k].manual { 1e9 } else { 0.0 })).collect::<Vec<_>>());
+        let adj = spanning_tree(n, &e.iter().map(|&k| (pairs[k].i, pairs[k].j, pairs[k].inl.len() as f64)).collect::<Vec<_>>());
         let ref_ = ref_choice.filter(|&r| r < n).unwrap_or(if e.is_empty() { n.div_ceil(2) - 1 } else { tree_center(&adj) });
         let roots: Vec<usize> = std::iter::once(ref_).chain(0..n).collect();
         let (parent, order, comp) = walk_tree(&adj, &roots);
@@ -1085,50 +1036,16 @@ pub fn relayout(sizes: &[(usize, usize)], shots: &[ShotInfo], pairs: &mut [PairR
                 sky: e.iter().map(|&k| pairs[k].stars).collect(),
                 poly: p.lens_fit == LensFit::Poly,
                 per_image: p.lens_own,
-                by_hand: vec![],
             };
-            // Of the pairs placed by hand, only those whose points fit each other may decide.
-            let fit = |weight: f64, clear: &[usize]| {
-                let o = BundleOpts { by_hand: (0..e.len()).map(|q| if clear.contains(&q) { weight } else { 0.0 }).collect(), ..opts.clone() };
-                let b = bundle_adjust_with(&g, &cs, ref_, f, &members, &m, 40, p.tol, 60, p.lens_fit != LensFit::Off, &o);
-                let fin: Vec<f64> = b.med.iter().copied().filter(|v| v.is_finite()).collect();
-                let typ = if fin.is_empty() { 0.0 } else { crate::image::median_f64(fin) };
-                (b, typ)
-            };
-            // Points placed by hand decide (issue #10), if they fit each other: seen
-            // with the focal lengths and lenses the automatic pairs alone give.
-            let mut clear: Vec<usize> = (0..e.len()).filter(|&q| pairs[e[q]].manual && pairs[e[q]].inl.len() > 1).collect();
-            let (mut b, mut typ) = fit(0.0, &[]);
-            if !clear.is_empty() {
-                clear.retain(|&q| hand_error(&pairs[e[q]], &b, &cs, ref_) <= 2.0 * (2.0 * typ).max(HAND_ERROR));
-                if !clear.is_empty() {
-                    (b, typ) = fit(HAND_WEIGHT, &clear);
-                }
-            }
+            let b = bundle_adjust_with(&g, &cs, ref_, f, &members, &m, 40, p.tol, 60, p.lens_fit != LensFit::Off, &opts);
+            let fin: Vec<f64> = b.med.iter().copied().filter(|v| v.is_finite()).collect();
+            let typ = if fin.is_empty() { 0.0 } else { crate::image::median_f64(fin) };
+            typical = Some(typ);
             // Reject pairs far off the common solution, or clearly worse than typical while resting on few inliers.
             let weak = 2 * p.mininl;
-            let mut bad: Vec<usize> = (0..e.len())
+            let bad: Vec<usize> = (0..e.len())
                 .filter(|&q| !pairs[e[q]].manual && b.med[q].is_finite() && (b.med[q] > (4.0 * p.tol).max(8.0) || (b.med[q] > (3.0 * typ).max(2.0 * p.tol) && pairs[e[q]].inl.len() < weak)))
                 .collect();
-            // Near ground shifts between the shots (parallax), so the links of a photo
-            // of it may disagree with each other. Where all of them would go, its
-            // strongest stays, if it is no chance match: better placed by one than left out.
-            // (Photos tied to each other by hand count as one here.)
-            let mut tied: Vec<usize> = (0..n).collect();
-            for &k in e.iter().filter(|&&k| pairs[k].manual) {
-                let (a, c) = (tied[pairs[k].i], tied[pairs[k].j]);
-                tied.iter_mut().filter(|t| **t == c).for_each(|t| *t = a);
-            }
-            for i in 0..n {
-                let of = |q: usize| !pairs[e[q]].manual && (tied[pairs[e[q]].i] == i || tied[pairs[e[q]].j] == i);
-                if (0..e.len()).any(|q| of(q) && !bad.contains(&q)) {
-                    continue;
-                }
-                let best = bad.iter().copied().filter(|&q| of(q)).max_by_key(|&q| pairs[e[q]].inl.len());
-                if let Some(b) = best.filter(|&q| pairs[e[q]].inl.len() >= STRONG_INLIERS) {
-                    bad.retain(|&q| q != b);
-                }
-            }
             if pass < 3 && !bad.is_empty() {
                 for &q in &bad {
                     let pr = &mut pairs[e[q]];
@@ -1137,16 +1054,6 @@ pub fn relayout(sizes: &[(usize, usize)], shots: &[ShotInfo], pairs: &mut [PairR
                 }
                 nrej += bad.len();
                 continue;
-            }
-            typical = Some(typ);
-            // How well the points placed by hand fit in the end.
-            if let Some(q) = (0..e.len()).filter(|&q| pairs[e[q]].manual && b.med[q].is_finite()).max_by(|&x, &y| b.med[x].total_cmp(&b.med[y])) {
-                let (pr, off) = (&pairs[e[q]], format!("{:.1}", b.med[q]));
-                told = if b.med[q] <= (2.0 * typ).max(HAND_ERROR) {
-                    crate::trf!(" Your control points fit within {} px.", off)
-                } else {
-                    crate::trf!(" Your control points of pair {}–{} are {} px off in the panorama: check that each one marks the same thing in both photos, and discard a wrong pair of these photos.", pr.i + 1, pr.j + 1, off)
-                };
             }
             g = b.g;
             f = b.f;
@@ -1179,7 +1086,6 @@ pub fn relayout(sizes: &[(usize, usize)], shots: &[ShotInfo], pairs: &mut [PairR
         if hi > lo {
             note += &crate::trf!(" The zoom changed between the shots ({}–{} mm): each focal length was fitted on its own.", format!("{lo}"), format!("{hi}"));
         }
-        note += &told;
         if let Some(r) = sky_rate {
             note += &crate::trf!(" Star pairs used; the sky turned {}°/hour between the shots.", format!("{r:.1}"));
         }
@@ -1232,28 +1138,13 @@ impl StitchTab {
         vis.iter().map(|&i| self.items[i].colour.map(|v| v as f32)).collect()
     }
 
-    /// The points at which the photos are compared to even them out: all over
-    /// each overlap, as a smooth sky or wall, where a step shows most, has few
-    /// matched points or none (issue #14). The matched points where a pair's
-    /// photos are not placed.
+    /// The points at which the photos are compared to even them out: the matched ones.
     fn even_out_points(&self) -> Vec<(usize, usize, Vec<Pt>, Vec<Pt>)> {
-        let Some((_, _, g, vis, lens)) = self.geometry() else { return vec![] };
-        let sizes: Vec<(usize, usize)> = self.items.iter().map(|it| (it.img.h, it.img.w)).collect();
-        let pairs: Vec<&PairRes> = self.pairs.iter().filter(|q| q.ok && q.i < self.items.len() && q.j < self.items.len()).collect();
-        pairs.par_iter().map(|q| {
-            let (i, j) = (q.i, q.j);
-            let (pi, pj): (Vec<Pt>, Vec<Pt>) = if vis.contains(&i) && vis.contains(&j) {
-                let (h, w) = sizes[j];
-                let inside = |p: &Pt| p[0] >= 1.0 && p[1] >= 1.0 && p[0] <= w as f64 && p[1] <= h as f64;
-                crate::stitcher::vignette::overlap_grid(sizes[i], sizes[j], &(inv(&g[j]) * g[i]), lens[i], lens[j]).into_iter().filter(|(_, p)| inside(p)).unzip()
-            } else {
-                (vec![], vec![])
-            };
-            if pi.len() < 50 {
-                return (i, j, q.inl.iter().map(|&k| q.p1[k]).collect(), q.inl.iter().map(|&k| q.p2[k]).collect());
-            }
-            (i, j, pi, pj)
-        }).collect()
+        self.pairs
+            .iter()
+            .filter(|q| q.ok && q.i < self.items.len() && q.j < self.items.len())
+            .map(|q| (q.i, q.j, q.inl.iter().map(|&k| q.p1[k]).collect(), q.inl.iter().map(|&k| q.p2[k]).collect()))
+            .collect()
     }
 
     /// What evens out each photo: (brightness factor, colour factors); None before matching.
@@ -1672,27 +1563,13 @@ impl StitchTab {
             let (grp, rho) = zoom(&shots);
             let failed: Vec<usize> = (0..res.len()).filter(|&k| !res[k].ok).collect();
             let mut found_stars: Vec<(usize, Arc<Vec<Pt>>)> = Vec::new();
-            // Between two shots minutes apart the sky turned by more than the
-            // tolerance: features on stars then tell how it turned, not where the
-            // camera pointed. Pairs that may be such: nearly all in the sky of both.
-            let f0 = group_focal(&res, &sizes, &grp, &rho).or_else(|| group_focal(&old, &sizes, &grp, &rho)).unwrap_or(sizes[0].0.max(sizes[0].1) as f64);
-            let times: Vec<Option<f64>> = shots.iter().map(|s| s.time).collect();
-            let turned = |i: usize, j: usize| match (times[i], times[j]) {
-                (Some(a), Some(b)) => (a - b).abs() * (15.041f64 / 3600.0).to_radians() * f0 * rho[i] > p.tol,
-                _ => false,
-            };
-            let apart: Vec<usize> = (0..res.len()).filter(|&k| res[k].ok && turned(res[k].i, res[k].j)).collect();
-            let night: Vec<usize> = (0..n).filter(|&i| apart.iter().any(|&k| res[k].i == i || res[k].j == i)).collect();
-            let parts = crate::sys::map_in_memory(&night, |&i| stars::work_memory(&imgs[i].0), |&i| stars::sky_part(&imgs[i].0));
-            let sky: HashMap<usize, Bits> = night.into_iter().zip(parts).collect();
-            let doubt: Vec<usize> = apart.into_iter().filter(|&k| mostly_sky(&res[k], &sky[&res[k].i], &sky[&res[k].j], &sizes)).collect();
-            if !failed.is_empty() || !doubt.is_empty() {
+            if !failed.is_empty() {
                 let _ = tx.send(Msg::Status(tr("Matching the sky by its stars…").into()));
                 let mut all = res.clone();
                 all.extend(old.iter().cloned());
                 let f0 = group_focal(&all, &sizes, &grp, &rho).unwrap_or(sizes[0].0.max(sizes[0].1) as f64);
                 let mut want = vec![false; n];
-                for &k in failed.iter().chain(&doubt) {
+                for &k in &failed {
                     want[res[k].i] = true;
                     want[res[k].j] = true;
                 }
@@ -1709,16 +1586,10 @@ impl StitchTab {
                     .collect();
                 let found: Vec<(usize, PairRes)> = failed
                     .par_iter()
-                    .chain(&doubt)
                     .filter_map(|&k| {
                         let (i, j) = (res[k].i, res[k].j);
                         let (a, b) = (index[i].as_ref()?, index[j].as_ref()?);
                         let m = stars::match_stars(a, b, p.tol).ok()?;
-                        // Matched by features: on the ground (the sky part is a guess), unless
-                        // the star pattern moved the same way.
-                        if res[k].ok && crate::image::median_f64(m.p1.iter().zip(&m.p2).map(|(a, b)| reproj_err(&res[k].h, *b, *a))) > p.tol {
-                            return None;
-                        }
                         let nm = m.p1.len();
                         let msg = crate::trf!("Pair {}–{} (stars): {} of {} stars in the overlap match, mean error {} px", i + 1, j + 1, nm, m.expected, format!("{:.2}", m.err));
                         Some((k, PairRes { i, j, p1: Arc::new(m.p1), p2: Arc::new(m.p2), h: m.h, inl: Arc::new((0..nm).collect()), ok: true, listed: true, msg, stars: true, manual: false }))
@@ -1797,41 +1668,9 @@ impl StitchTab {
             }
             // Counted before the placement rejects some (its note tells how many).
             let accepted: Vec<bool> = res.iter().filter(|r| r.ok && mine.contains(&(r.i, r.j))).map(|r| r.stars).collect();
-            let (mut nacc, nstars) = (accepted.len(), accepted.iter().filter(|s| **s).count());
+            let (nacc, nstars) = (accepted.len(), accepted.iter().filter(|s| **s).count());
             let _ = tx.send(Msg::Status(crate::trf!("Placing images{}", if p.refine { tr(" and refining globally…") } else { "…" })));
-            let (mut layout, mut note) = relayout(&sizes, &shots, &mut res, ref_choice, &p);
-            // A photo left out may have its features in the dark (grass or a path
-            // at night): corners there are far weaker than the edge of a lit thing
-            // or a star, which the threshold is measured by. Its failed pairs are
-            // matched once more with the weak corners, and looser, as the ground
-            // near the camera shifts between the shots.
-            let left_out: Vec<bool> = layout.as_ref().map_or(vec![false; n], |l| (0..n).map(|i| l.comp[i] != l.comp[l.ref_]).collect());
-            let asked: std::collections::HashSet<(usize, usize)> = ij.iter().copied().collect();
-            let again: Vec<usize> = (0..res.len()).filter(|&k| !res[k].ok && !res[k].manual && asked.contains(&(res[k].i, res[k].j)) && (left_out[res[k].i] || left_out[res[k].j])).collect();
-            if !again.is_empty() {
-                let _ = tx.send(Msg::Status(tr("Trying the photos left out again…").into()));
-                let weak = p.for_dark_photos();
-                let used: Vec<usize> = (0..n).filter(|&i| again.iter().any(|&k| res[k].i == i || res[k].j == i)).collect();
-                let mut wf: Vec<Option<Features>> = vec![None; n];
-                let found: Vec<Features> = used
-                    .par_iter()
-                    .map(|&i| detect(&imgs[i].0, &DetectParams { scale: dets[i], nkeypoints: weak.nkp, threshold: weak.thr, denoise: weak.denoise, oriented: false }))
-                    .collect();
-                used.into_iter().zip(found).for_each(|(i, f)| wf[i] = Some(f));
-                let linked: Vec<(usize, PairRes)> = again
-                    .par_iter()
-                    .filter_map(|&k| {
-                        let (i, j) = (res[k].i, res[k].j);
-                        let q = feature_pair(i, j, wf[i].as_ref()?, wf[j].as_ref()?, &sizes, &weak, res[k].listed);
-                        q.ok.then_some((k, q))
-                    })
-                    .collect();
-                if !linked.is_empty() {
-                    nacc += linked.len();
-                    linked.into_iter().for_each(|(k, q)| res[k] = q);
-                    (layout, note) = relayout(&sizes, &shots, &mut res, ref_choice, &p);
-                }
-            }
+            let (layout, note) = relayout(&sizes, &shots, &mut res, ref_choice, &p);
             // First what to act on (photos left out), then the figures.
             let mut linked = String::new();
             if let Some(l) = &layout {
@@ -1872,43 +1711,6 @@ impl StitchTab {
         let (l, note) = relayout(&sizes, &shots, &mut self.pairs, self.ref_choice, &self.p);
         self.layout = l;
         note
-    }
-
-    /// Turn a new panorama that does not go all the way around so that its gap,
-    /// not a photo, lies straight behind, where the picture is cut (issue #20):
-    /// the view is centred on the reference photo, which may be far from the
-    /// middle. A view or reference photo the user has set is kept, as is a view
-    /// that cuts nothing. Returns what to add to the status line.
-    fn uncut_view(&mut self) -> String {
-        use Projection::*;
-        if self.p.yaw != self.auto_yaw || self.p.pitch != 0.0 || self.p.roll != 0.0 {
-            return String::new();
-        }
-        (self.p.yaw, self.auto_yaw) = (0.0, 0.0);
-        if self.ref_choice.is_some() || !matches!(self.p.proj, Cylindrical | Spherical | Mercator | Hammer | Mollweide) {
-            return String::new();
-        }
-        let Some((f, c, g, vis, lens)) = self.geometry() else { return String::new() };
-        let k = inv(&kmat(f, c));
-        let n = 24;
-        let rows: Vec<Vec<nalgebra::Vector3<f64>>> = vis
-            .iter()
-            .filter(|&&i| self.layout.as_ref().is_some_and(|l| l.comp[i] == l.comp[l.ref_]))
-            .flat_map(|&i| {
-                let (h, w, ci, m) = (self.items[i].img.h as f64, self.items[i].img.w as f64, center(&self.items[i].img), k * g[i]);
-                let own = lens[i];
-                let ray = move |x: f64, y: f64| { let (x, y) = undistort(x, y, ci, own); (m * nalgebra::Vector3::new(x, y, 1.0)).normalize() };
-                (0..=n).map(|a| (0..=n).map(|b| ray(1.0 + (w - 1.0) * b as f64 / n as f64, 1.0 + (h - 1.0) * a as f64 / n as f64)).collect()).collect::<Vec<_>>()
-            })
-            .collect();
-        match horizon::widest_gap(&rows) {
-            Some((middle, width, true)) if width >= 2.0 => {
-                let yaw = (180.0 - middle + 180.0).rem_euclid(360.0) - 180.0;
-                (self.p.yaw, self.auto_yaw) = (yaw, yaw);
-                crate::trf!(" The view was turned (yaw {}°), so that the ends of the panorama are not cut off.", format!("{yaw:.0}"))
-            }
-            _ => String::new(),
-        }
     }
 
     fn visible(&self) -> Vec<usize> {
@@ -3080,7 +2882,7 @@ impl StitchTab {
                     self.pairs = pairs;
                     self.layout = layout;
                     self.crop = None;
-                    let msg = msg + &self.uncut_view();
+                    let msg = msg;
                     // (the simple view has no list of pairs)
                     self.status = if self.show.simple { msg.clone() } else { crate::trf!("{} Inspect pairs in the Pair menu, then preview.", msg) };
                     if self.preview_pending {
@@ -3411,7 +3213,7 @@ impl StitchTab {
             });
             ui.end_row();
             if before != self.ref_choice && !self.pairs.is_empty() {
-                let note = self.relayout_now() + &self.uncut_view();
+                let note = self.relayout_now();
                 self.status = crate::trf!("Reference changed.{}", note);
                 if self.pano.is_some() {
                     self.request_preview();
@@ -3531,7 +3333,7 @@ impl StitchTab {
                 if let Some(q) = self.pairs.get_mut(self.pairsel) {
                     q.ok = false;
                     q.msg = tr("Discarded by you. Use Re-match pair to try it again.").into();
-                    let note = self.relayout_now() + &self.uncut_view();
+                    let note = self.relayout_now();
                     self.status = crate::trf!("Pair discarded; placement updated.{}", note);
                     if self.pano.is_some() {
                         self.request_preview();
@@ -3653,7 +3455,6 @@ impl StitchTab {
         ui.heading(tr("3 · Projection"));
         egui::Grid::new("proj").num_columns(2).show(ui, |ui| {
             if combo(ui, tr("Projection"), &mut self.p.proj, &Projection::ALL, |p| p.name()) {
-                self.uncut_view();
                 self.crop = None;
                 self.vstate.fit = true;
                 redo = true;
@@ -3681,8 +3482,6 @@ impl StitchTab {
         });
         if ui.button(tr("Reset focal / yaw / pitch / roll")).clicked() {
             (self.p.focal, self.p.yaw, self.p.pitch, self.p.roll) = (1.0, 0.0, 0.0, 0.0);
-            self.auto_yaw = 0.0;
-            self.uncut_view();
             redo = true;
         }
         if redo {
@@ -4217,7 +4016,7 @@ impl StitchTab {
             }
         }
         self.pairsel = self.pairs.iter().position(|q| (q.i, q.j) == (i, j)).unwrap_or(0);
-        let note = self.relayout_now() + &self.uncut_view();
+        let note = self.relayout_now();
         self.crop = None;
         self.status = crate::trf!("Control points used for pair {}–{}; placement updated.{}", i + 1, j + 1, note);
         self.status += tr(" They stay with the pair: ✚ Control points… shows them again.");
@@ -4428,20 +4227,6 @@ impl StitchTab {
             return false;
         }
         let pv = self.pano.as_ref().unwrap();
-        let to_uv = |q: Pt| [(q[0] + 0.5) / pv.scale + pv.box_.0 - 0.5, (q[1] + 0.5) / pv.scale + pv.box_.2 - 0.5];
-        let (proj, f, [y, pi, ro]) = pv.view;
-        let dir = |q: Pt| horizon::directions(&[to_uv(q)], proj, f, y, pi, ro).into_iter().next();
-        // Most of the way around: the horizon is a circle on the sphere.
-        let (w, mid) = (pv.img.w, pv.img.h as f64 / 2.0);
-        let across: Vec<_> = (0..w).step_by((w / 100).max(1)).filter_map(|x| dir([x as f64, mid])).collect();
-        if horizon::azimuth_span(&across, y, pi, ro) >= AUTO_HORIZON_WIDE {
-            if let Some(a) = horizon::find_around(&pv.img, pv.covered.as_ref(), dir).filter(|a| a.share >= 0.5) {
-                let uv: Vec<Pt> = a.pts.iter().map(|&q| to_uv(q)).collect();
-                let mut line: Vec<Pt> = a.circle(360).iter().filter_map(|d| horizon::to_output(d, proj, f, y, pi, ro)).collect();
-                line.sort_by(|p, q| p[0].total_cmp(&q[0]));
-                return self.level_horizon(&line, &line, &uv, crate::trf!(" Found across {} % of the width.", format!("{:.0}", a.share * 100.0)), Some(AUTO_HORIZON_MAX));
-            }
-        }
         let pts = horizon::find_horizon(&pv.img, pv.covered.as_ref());
         let fitted = horizon::fit_curve(&pts, 4);
         let kept: Vec<Pt> = match &fitted {
@@ -4455,6 +4240,7 @@ impl StitchTab {
         }
         let (curve, _, _) = fitted.unwrap();
         let (x0, x1) = (kept.iter().map(|p| p[0]).fold(f64::MAX, f64::min), kept.iter().map(|p| p[0]).fold(f64::MIN, f64::max));
+        let to_uv = |q: Pt| [(q[0] + 0.5) / pv.scale + pv.box_.0 - 0.5, (q[1] + 0.5) / pv.scale + pv.box_.2 - 0.5];
         let line: Vec<Pt> = (0..=160).map(|k| x0 + (x1 - x0) * k as f64 / 160.0).map(|x| to_uv([x, curve.at(x)])).collect();
         let uv: Vec<Pt> = kept.iter().map(|&q| to_uv(q)).collect();
         let share = span / pv.img.w as f64 * 100.0;
@@ -4486,9 +4272,6 @@ impl StitchTab {
             return false;
         }
         self.horizon = Some(HorizonLine { curve: horizon::directions(line, proj, f, y, p, r), points: horizon::directions(marks, proj, f, y, p, r), ref_: self.layout.as_ref().map(|l| l.ref_).unwrap_or(0) });
-        // (told for the points found, which a wide panorama's circle only follows)
-        let seen = horizon::directions(marks, proj, f, y, p, r);
-        let [before, after] = [(self.p.pitch, self.p.roll), (np, nr)].map(|(p, r)| horizon::height_spread(&seen, self.p.proj, self.p.yaw, p, r));
         let (p0, r0) = (self.p.pitch, self.p.roll);
         (self.p.pitch, self.p.roll) = ((np * 100.0).round() / 100.0, (nr * 100.0).round() / 100.0);
         self.crop = None;
@@ -6081,7 +5864,6 @@ impl StitchTab {
     }
     pub fn t_set_projection(&mut self, p: Projection) {
         self.p.proj = p;
-        self.uncut_view();
         self.crop = None;
         self.request_preview();
     }

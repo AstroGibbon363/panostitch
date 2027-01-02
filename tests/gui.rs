@@ -307,35 +307,6 @@ fn stitcher_tab_end_to_end() {
     assert!(w.app.stitch.t_status().starts_with("Not for this projection"), "{}", w.app.stitch.t_status());
 }
 
-/// Dark ground at night beside something lit: its corners are far weaker than the
-/// strongest one of the photo. Such a photo is left out at first and linked by
-/// the second try (MaG's grass, issue #13).
-#[test]
-fn dark_ground_is_linked_on_the_second_try() {
-    let dir = tempfile::tempdir().unwrap();
-    let d = dir.path().to_string_lossy().to_string();
-    let sc = scene(500, 1400, 11);
-    // Dark where photos 2 and 3 overlap (x 800–1000), lit elsewhere.
-    let sc = Img::from_fn(500, 1400, |y, x| {
-        let p = sc.px[y * 1400 + x];
-        if (780..1020).contains(&x) { p.map(|v| 0.08 + 0.15 * (v - 0.5)) } else { p }
-    });
-    let paths: Vec<String> = (0..3)
-        .map(|k| {
-            let p = pj(&d, &format!("g{k}.tif"));
-            panostitch::io::save_image(&p, &sc.crop(0, 500, k * 400, k * 400 + 600), 95).unwrap();
-            p
-        })
-        .collect();
-    let mut w = Win::new(paths);
-    w.idle("loading");
-    w.app.stitch.t_set_solve(false);
-    w.app.stitch.t_run_all();
-    w.idle("run all");
-    assert!(w.app.stitch.t_status().contains("All images are linked"), "{}\n{:#?}", w.app.stitch.t_status(), w.app.stitch.t_pair_msgs());
-    assert_eq!(w.app.stitch.t_pairs_ok(), 2, "{:#?}", w.app.stitch.t_pair_msgs());
-}
-
 /// Star frames: a field turning around a pole above the frame, a dark ground below the middle.
 fn star_frames(n: usize) -> Vec<Img> {
     let (h, w) = (300usize, 420usize);

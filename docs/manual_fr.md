@@ -446,8 +446,7 @@ angles entre elles. Ces angles ne changent ni quand l'appareil tourne ni quand
 le ciel tourne, si bien que des images prises à quelques minutes d'écart
 s'apparient quand même. Ces paires portent *(étoiles)* dans le menu **Paire**
 et la ligne d'état les compte. Seules les paires ayant assez d'étoiles dans le
-recouvrement, dont une bonne part correspond, sont acceptées. Quelques dizaines
-d'étoiles suffisent, même entre les nuages. Quand les
+recouvrement, dont une bonne part correspond, sont acceptées. Quand les
 appareils visent très loin l'un de l'autre (une rangée vers le haut, une vers
 le bas), les coins éloignés d'une photo sont derrière l'autre appareil ; seule
 la partie couverte par les correspondances est alors jugée.
@@ -510,9 +509,8 @@ dans toutes, et l'affinage ajuste chaque focale séparément. La ligne d'état
 indique alors *Le zoom a changé entre les prises (15–17 mm)*.
 
 **Le ciel qui tourne.** Le ciel tourne de 15° par heure : des rangées prises à
-dix minutes d'écart le voient décalé de 2,5°. Quand les
-photos contiennent leur heure de prise (les fichiers RAW, mais aussi les JPEG,
-TIFF ou PNG qui ont gardé les données de l'appareil), l'affinage mesure cette rotation à
+dix minutes d'écart le voient décalé de 2,5°. Avec des fichiers RAW (ils
+enregistrent l'heure de chaque prise), l'affinage mesure cette rotation à
 partir des paires d'étoiles et des paires au sol ensemble, et les appareils
 sont bien placés. La ligne d'état indique *le ciel a tourné de 14,9°/heure
 entre les prises* : proche de 15, c'est réussi. Au rendu, les étoiles de toutes
@@ -573,16 +571,6 @@ jaunes et numérotés. Les points pas encore utilisés sont gardés quand vous f
 l'éditeur ou montrez une autre paire (jusqu'à la fermeture du programme) :
 rouvrez les deux mêmes images, ils y sont.
 
-**Vos points décident.** Là où les points que vous avez placés contredisent les
-paires trouvées automatiquement, les photos suivent vos points ; les paires
-automatiques qui sont alors très décalées sont rejetées par l'affinage (avec
-**affiner** activé). La ligne d'état indique la précision de vos points. Si une
-photo est au mauvais endroit et y reste, ou si sa voisine bouge à sa place,
-placez des points entre cette photo et **deux** de ses voisines : une seule paire
-ne peut pas dire laquelle de ses deux photos est mal placée. Si vos points ne
-concordent pas alors que chacun marque la même chose sur les deux photos,
-utilisez **Écarter la paire** sur une mauvaise paire de ces photos.
-
 ### 4.4 Étape 3 : projection
 
 Voir [Projections](#6-projections) pour l'aspect de chacune.
@@ -591,7 +579,7 @@ Voir [Projections](#6-projections) pour l'aspect de chacune.
 |---|---|
 | **Menu de projection** | 14 projections, voir [Projections](#6-projections) |
 | **Focale (× auto)** | La focale est estimée à partir des correspondances. Ce curseur la met à l'échelle. Si le panorama semble comprimé ou étiré en largeur, essayez des valeurs entre 0,8 et 1,2. |
-| **Lacet (°)** | Tourne tout le panorama vers la gauche ou la droite : choisit quelle direction est au centre. Utile pour les panoramas à 360° (p. ex. pour mettre le cœur de la Voie lactée au milieu plutôt qu'au bord). Le programme le règle de lui-même quand un panorama qui ne fait pas le tour complet aurait une extrémité coupée et affichée à l'autre bord ; une valeur que vous avez choisie est conservée. |
+| **Lacet (°)** | Tourne tout le panorama vers la gauche ou la droite : choisit quelle direction est au centre. Utile pour les panoramas à 360° (p. ex. pour mettre le cœur de la Voie lactée au milieu plutôt qu'au bord). |
 | **Tangage (°)** | Incline tout le panorama vers le haut ou le bas. Servez-vous-en pour **redresser un horizon courbé** (par exemple si l'appareil visait vers le bas). |
 | **Roulis (°)** | Fait pivoter tout le panorama. Servez-vous-en pour mettre de niveau un horizon penché. |
 | *Réglage fin* | Lacet, tangage et roulis ont chacun un curseur, un champ numérique et **◀ ▶**. Les curseurs de tangage et de roulis sont fins près de 0° (là où sont en général les corrections) et grossiers plus loin. Faites glisser lentement le champ numérique pour 0,02° par pixel, ou cliquez et tapez ; un double-clic met 0°. **◀ ▶** avancent de 0,1° (avec Maj, de 1°). |
@@ -620,10 +608,7 @@ voit devenir droit ; la ligne d'état dit de combien il était décalé. Annuler
 (Ctrl+Z) rend les anciens angles. Le bord du ciel est la silhouette, pas
 toujours le vrai horizon : dans un panorama de moins de 90° une pente du
 terrain ressemblerait à une inclinaison, un roulis de plus de 8° n'y est donc
-pas appliqué. Dans un panorama de plus de 200°, l'horizon est un cercle autour de
-l'appareil : le programme y prend le cercle sur lequel se trouvent les passages du
-clair au sombre du plus grand nombre de colonnes ; l'herbe claire ou un chemin
-sous la silhouette ne le trompent donc pas.
+pas appliqué.
 
 **Marquer l'horizon à la main.** Là où la silhouette n'est pas l'horizon
 (collines, ville, brouillard), **✎ Horizon à la main** permet de le marquer :
@@ -649,7 +634,7 @@ transverses.
 | **Luminosité (sél.)** | *Avancé → Corriger une photo.* Facteur de luminosité des images **sélectionnées**. |
 | **montrer les images non reliées** | Au-dessus de l'image, seulement si des images ne sont pas reliées. Les montre sur une rangée sous le panorama, pour les placer à la main ; tant qu'elles sont montrées, elles sont aussi dans le fichier enregistré. |
 | **Exposition automatique** | Règle l'**Exposition** d'après l'aperçu actuel : la luminosité typique en gris moyen, sans écrêter plus que les 0,5 % les plus brillants (étoiles, lampes). |
-| **Égaliser** | Rend les photos aussi lumineuses et de même couleur là où elles se recouvrent : facteurs de luminosité et de couleur par photo, mesurés sur tout le recouvrement, ciel uni compris (les zones brûlées et les nuages qui passent ne comptent pas). Les téléphones changent l'exposition et la balance des blancs d'une vue à l'autre, ce qui donne un ciel en taches. **après l'appariement** (coché au départ) le fait de lui-même après chaque appariement, sauf pour les photos du ciel nocturne, où **◌ Vignetage** le fait mieux. **↺ Telles que prises** retire les facteurs. |
+| **Égaliser** | Rend les photos aussi lumineuses et de même couleur là où elles se recouvrent : facteurs de luminosité et de couleur par photo, calculés sur toutes les paires appariées (les zones brûlées et les nuages qui passent ne comptent pas). Les téléphones changent l'exposition et la balance des blancs d'une vue à l'autre, ce qui donne un ciel en taches. **après l'appariement** (coché au départ) le fait de lui-même après chaque appariement, sauf pour les photos du ciel nocturne, où **◌ Vignetage** le fait mieux. **↺ Telles que prises** retire les facteurs. |
 | **◌ Vignetage** | Mesure les coins plus sombres des photos (vignetage) dans les recouvrements, avec la luminosité de chaque photo, et retire les deux : pas de bandes dans un ciel bleu ou nocturne dégagé là où les photos se rejoignent. Une seule courbe pour toutes les photos (un objectif). Cliquer à nouveau le désactive ; il est enregistré dans le projet. **Vignetage : coins plus sombres (EV)** (Avancé) en dessous règle la quantité à la main, même sans mesure (une chute simple alors) ; **Vignetage ±** dans *Corriger l'image choisie* change la part d'une photo (−1 aucune, +1 double). **Dégradés par photo** (activé) mesure aussi le dégradé propre à chaque photo, un côté plus clair que l'autre, et le retire : pour les raccords où le ciel s'est éclairci d'un côté pendant la prise du panorama (une ville, l'aube, la lune), un reflet, ou un objectif plus sombre d'un côté. Seul ce qui fait que les photos ne concordent pas est retiré ; le dégradé propre au ciel reste (pour l'extraction du fond ensuite). La ligne d'état indique le plus fort dégradé trouvé. |
 | **Réinitialiser les décalages** | Annule tous les déplacements manuels. |
 | **Recadrage automatique** | Coupe le panorama au plus grand rectangle entièrement couvert d'images, les bords noirs et irréguliers disparaissent. L'aperçu montre alors le résultat recadré, et **⬇ Enregistrer le panorama…** l'enregistre. La ligne d'état indique quelle part est gardée. Redressez d'abord l'horizon (tangage, roulis) ; un panorama courbé ne laisse qu'un rectangle étroit. |
@@ -1701,7 +1686,7 @@ sont mémorisés.
 | **Points clés surtout sur l'herbe, le ciel ou le bruit** | Montez **Débruitage (σ px)** à 2–3. |
 | **Images marquées `NON RELIÉE`** | Regardez-les : chevauchent-elles vraiment une autre image ? Photos à main levée (téléphone) : choisissez le préréglage **à main levée / téléphone / intérieur** et **Apparier** de nouveau. Montez **Test du ratio** (0,85–0,9) et **Distance max.** (0,4), baissez **Inliers min.**, montez **Débruitage (σ px)**, puis **Apparier** à nouveau. Si cela échoue encore, activez **montrer les images non reliées** et placez-les avec **Ctrl+glisser**. |
 | **Un trou au zénith, ou des images de ciel seul non reliées (`NON RELIÉE`)** | Utilisez les fichiers RAW (leur focale et leur heure de prise sont nécessaires), gardez **toutes les paires** et cliquez de nouveau sur **Apparier** : les images de ciel seul sont alors appariées par leurs étoiles. Chaque image de ciel a besoin de quelques dizaines d'étoiles et d'un bon recouvrement avec ses voisines. |
-| **Rangées vers le bas (ou le nadir) non reliées** | Le sol photographié de près se décale au moindre mouvement de l'appareil (parallaxe), et l'herbe de nuit est sombre et n'est presque que du bruit. Les photos laissées de côté sont essayées une seconde fois d'elles-mêmes, avec les détails faibles des zones sombres. S'il en reste encore : prenez les rangées du sol avec une tête panoramique qui tourne autour de l'objectif, ou masquez le nadir après coup. |
+| **Rangées vers le bas (ou le nadir) non reliées** | Le sol photographié de près se décale au moindre mouvement de l'appareil (parallaxe), et l'herbe de nuit n'est presque que du bruit. Prenez les rangées du sol avec une tête panoramique qui tourne autour de l'objectif, ou masquez le nadir après coup. |
 | **Nuages, eau ou autres choses qui bougent** | Ils changent d'une prise à l'autre et ne peuvent pas être appariés de façon fiable (les images ne montrant que des nuages restent en général non reliées). Photographiez ces parties vite, l'une après l'autre, ou placez-les à la main. |
 | **Une mauvaise paire est utilisée** (lignes dans tous les sens, images au mauvais endroit) | Sélectionnez-la dans le menu **Paire** et cliquez sur **Écarter la paire**. Avec **affiner** activé, la plupart de ces paires sont rejetées automatiquement. |
 | **Fantômes (objets dédoublés)** | Gardez **affiner** activé et utilisez **Fusion → intelligent** (par défaut). Les problèmes restants viennent de choses qui ont changé entre les prises (p. ex. une lampe allumée sur une seule photo), ou de la **parallaxe** : les objets proches se décalent par rapport au fond quand l'appareil ne tourne pas autour de son objectif (le « point nodal »). |

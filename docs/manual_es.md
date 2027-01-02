@@ -432,8 +432,7 @@ Esos ángulos no cambian al girar la cámara ni al girar el cielo, así que
 emparejan incluso tomas hechas con minutos de diferencia. Esos pares llevan
 *(estrellas)* en el menú **Par** y la línea de estado los cuenta. Solo se
 aceptan pares con suficientes estrellas en el solapamiento y una buena parte de
-ellas coincidiendo. Bastan unas docenas de estrellas, también entre las nubes.
-Cuando las cámaras apuntan muy separadas (una fila hacia
+ellas coincidiendo. Cuando las cámaras apuntan muy separadas (una fila hacia
 arriba y otra hacia abajo), las esquinas lejanas de una foto quedan detrás de
 la otra cámara; ahí solo se juzga la parte que cubren las coincidencias.
 
@@ -494,9 +493,8 @@ y el refinado ajusta cada distancia focal por separado. La línea de estado
 dice entonces *El zoom cambió entre las tomas (15–17 mm)*.
 
 **El cielo que gira.** El cielo gira 15° por hora, así que filas tomadas con
-diez minutos de diferencia lo ven desplazado 2,5°. Si las fotos
-guardan su hora (los archivos RAW, y también JPEG, TIFF o PNG que conservan los
-datos de la cámara), el refinado mide ese giro a partir de los pares por
+diez minutos de diferencia lo ven desplazado 2,5°. Con archivos RAW (guardan la
+hora de cada toma), el refinado mide ese giro a partir de los pares por
 estrellas junto con los pares del suelo, y las cámaras quedan bien colocadas.
 La línea de estado dice *el cielo giró 14,9°/hora entre las tomas*: cerca de 15
 significa que funcionó. Al componer, las estrellas de todas las fotos se
@@ -557,16 +555,6 @@ y llevan número. Los puntos aún no usados se conservan al cerrar el editor o
 mostrar otro par (hasta cerrar el programa): abra de nuevo las mismas dos
 imágenes y ahí estarán.
 
-**Sus puntos deciden.** Donde los puntos que usted colocó no coinciden con los
-pares hallados automáticamente, las fotos siguen sus puntos; los pares
-automáticos que entonces quedan muy desviados los descarta el refinado (con
-**refinar** activado). La línea de estado dice lo bien que encajan sus puntos. Si
-una foto está en el sitio equivocado y sigue ahí, o se mueve su vecina en su
-lugar, ponga puntos entre esa foto y **dos** de sus vecinas: un solo par no puede
-decir cuál de sus dos fotos es la errónea. Si sus puntos no encajan aunque cada
-uno marque lo mismo en ambas fotos, use **Descartar par** en un par erróneo de
-estas fotos.
-
 ### 4.4 Paso 3: proyección
 
 Vea [Proyecciones](#6-proyecciones) para saber cómo es cada una.
@@ -575,7 +563,7 @@ Vea [Proyecciones](#6-proyecciones) para saber cómo es cada una.
 |---|---|
 | **Menú de proyección** | 14 proyecciones, ver [Proyecciones](#6-proyecciones) |
 | **Focal (× auto)** | La focal se estima a partir de las coincidencias. Este deslizador la escala. Si la panorámica parece comprimida o estirada a lo ancho, pruebe valores entre 0,8 y 1,2. |
-| **Guiñada (°)** | Gira toda la panorámica a izquierda o derecha: elige qué dirección queda en el centro. Útil en panorámicas de 360° (p. ej. para poner el núcleo de la Vía Láctea en el centro y no en el borde). El programa la ajusta solo cuando una panorámica que no da la vuelta completa quedaría con un extremo cortado y mostrado en el otro borde; un valor puesto por usted se conserva. |
+| **Guiñada (°)** | Gira toda la panorámica a izquierda o derecha: elige qué dirección queda en el centro. Útil en panorámicas de 360° (p. ej. para poner el núcleo de la Vía Láctea en el centro y no en el borde). |
 | **Cabeceo (°)** | Inclina toda la panorámica arriba o abajo. Úselo para **enderezar un horizonte curvado** (por ejemplo si la cámara apuntaba hacia abajo). |
 | **Alabeo (°)** | Gira toda la panorámica sobre sí misma. Úselo para nivelar un horizonte inclinado. |
 | *Control fino* | Guiñada, cabeceo y alabeo tienen cada uno un deslizador, un campo numérico y **◀ ▶**. Los deslizadores de cabeceo y alabeo son finos cerca de 0° (donde suelen estar las correcciones) y gruesos más lejos. Arrastre el campo numérico despacio para 0,02° por píxel, o haga clic y escriba; un doble clic pone 0°. **◀ ▶** avanzan 0,1° (con Mayús, 1°). |
@@ -604,10 +592,7 @@ sitio donde allí es recto. El horizonte hallado se dibuja en verde (con las
 cuánto se desviaba. Deshacer (Ctrl+Z) recupera los ángulos anteriores. El borde
 del cielo es la silueta, no siempre el horizonte real: en una panorámica de
 menos de 90° una pendiente del terreno parecería una inclinación, por eso allí
-no se aplica un alabeo de más de 8°. En una panorámica de más de 200° el
-horizonte es un círculo alrededor de la cámara: ahí se toma el círculo en el que
-están los pasos de claro a oscuro de la mayoría de las columnas, así que la hierba
-clara o un camino bajo la silueta no lo engañan.
+no se aplica un alabeo de más de 8°.
 
 **Marcar el horizonte a mano.** Donde la silueta no es el horizonte (colinas,
 una ciudad, niebla), **✎ Horizonte a mano** permite marcarlo: haga clic en 2 o
@@ -633,7 +618,7 @@ transversas.
 | **Brillo (sel.)** | *Avanzado → Corregir una foto.* Factor de brillo de las imágenes **seleccionadas**. |
 | **mostrar imágenes no enlazadas** | Encima de la imagen, solo si hay imágenes sin enlazar. Las muestra en una fila bajo la panorámica, para colocarlas a mano; mientras se muestran, también están en el archivo guardado. |
 | **Exposición automática** | Fija la **Exposición** a partir de la vista previa actual: el brillo típico a gris medio, sin recortar más del 0,5 % más brillante (estrellas, farolas). |
-| **Igualar** | Hace las fotos igual de luminosas y del mismo color donde se solapan: factores de brillo y de color por foto, medidos en todo el solapamiento, también en el cielo liso (las zonas quemadas y las nubes que pasan no cuentan). Los móviles cambian la exposición y el balance de blancos de una toma a otra, lo que se ve como un cielo a manchas. **tras emparejar** (marcado al principio) lo hace por sí solo tras cada emparejamiento, salvo en fotos del cielo nocturno, donde **◌ Viñeteo** lo hace mejor. **↺ Como se tomaron** quita los factores. |
+| **Igualar** | Hace las fotos igual de luminosas y del mismo color donde se solapan: factores de brillo y de color por foto, calculados sobre todos los pares emparejados (las zonas quemadas y las nubes que pasan no cuentan). Los móviles cambian la exposición y el balance de blancos de una toma a otra, lo que se ve como un cielo a manchas. **tras emparejar** (marcado al principio) lo hace por sí solo tras cada emparejamiento, salvo en fotos del cielo nocturno, donde **◌ Viñeteo** lo hace mejor. **↺ Como se tomaron** quita los factores. |
 | **◌ Viñeteo** | Mide las esquinas más oscuras de las fotos (viñeteo) en los solapes, junto con el brillo de cada foto, y quita ambos: sin bandas en un cielo azul o nocturno despejado donde se unen las fotos. Una sola caída para todas las fotos (un objetivo). Otro clic lo desactiva; se guarda en el proyecto. **Viñeteo: esquinas más oscuras (EV)** (Avanzado) debajo fija la cantidad a mano, también sin medir (entonces una caída simple); **Viñeteo ±** en *Corregir la imagen elegida* cambia la parte de una foto (−1 ninguna, +1 el doble). **Degradados por foto** (activado) mide también el degradado propio de cada foto, un lado más claro que el otro, y lo quita: para costuras donde el cielo se aclaró por un lado mientras se tomaba el panorama (una ciudad, el amanecer, la luna), un destello o un objetivo más oscuro por un lado. Solo se quita lo que hace que las fotos no coincidan; el degradado propio del cielo se queda (para la extracción de fondo después). La línea de estado indica el mayor degradado encontrado. |
 | **Restablecer desplazamientos** | Deshace todos los desplazamientos manuales. |
 | **Recorte automático** | Recorta la panorámica al mayor rectángulo cubierto por completo por imágenes, así desaparecen los bordes negros e irregulares. La vista previa muestra entonces el resultado recortado, y **⬇ Guardar panorámica…** lo guarda. La línea de estado dice cuánto se conserva. Enderece antes el horizonte (cabeceo, alabeo); una panorámica curvada deja solo un rectángulo estrecho. |
@@ -1664,7 +1649,7 @@ que una imagen compartida no revele el lugar. Ambas elecciones se recuerdan.
 | **Puntos clave sobre todo en hierba, cielo o ruido** | Suba **Reducir ruido (σ px)** a 2–3. |
 | **Imágenes marcadas `SIN ENLAZAR`** | Mírelas: ¿se solapan de verdad con otra imagen? Fotos a mano (móvil): elija el ajuste **a mano / móvil / interiores** y vuelva a **Emparejar**. Suba **Prueba de razón** (0,85–0,9) y **Distancia máx.** (0,4), baje **Inliers mín.**, suba **Reducir ruido (σ px)** y pulse **Emparejar** otra vez. Si sigue fallando, active **mostrar imágenes no enlazadas** y colóquelas con **Ctrl+arrastrar**. |
 | **Un agujero en el cenit, o tomas solo de cielo sin enlazar (`SIN ENLAZAR`)** | Use los archivos RAW (se necesitan su distancia focal y su hora), mantenga **todos los pares** y pulse **Emparejar** de nuevo: las tomas solo de cielo se emparejan entonces por sus estrellas. Cada toma de cielo necesita unas decenas de estrellas y un buen solapamiento con sus vecinas. |
-| **Filas hacia abajo (o el nadir) sin enlazar** | El suelo fotografiado de cerca se desplaza con el menor movimiento de la cámara (paralaje), y la hierba de noche es oscura y sobre todo ruido. Las fotos omitidas se prueban solas una vez más, con los detalles débiles de las zonas oscuras. Si aún queda alguna fuera: haga las filas del suelo con un cabezal panorámico que gire alrededor del objetivo, o tape el nadir después. |
+| **Filas hacia abajo (o el nadir) sin enlazar** | El suelo fotografiado de cerca se desplaza con el menor movimiento de la cámara (paralaje), y la hierba de noche es sobre todo ruido. Haga las filas del suelo con un cabezal panorámico que gire alrededor del objetivo, o tape el nadir después. |
 | **Nubes, agua u otras cosas que se mueven** | Cambian entre tomas, así que no se pueden emparejar de forma fiable (las tomas con solo nubes suelen quedar sin enlazar). Haga esas partes rápido, una tras otra, o colóquelas a mano. |
 | **Se usa un par erróneo** (líneas en todas direcciones, imágenes en el sitio equivocado) | Selecciónelo en el menú **Par** y haga clic en **Descartar par**. Con **refinar** activado, la mayoría de esos pares se descartan solos. |
 | **Fantasmas (objetos duplicados)** | Mantenga **refinar** activado y use **Fusión → inteligente** (por defecto). Los problemas restantes vienen de cosas que cambiaron entre tomas (p. ej. una linterna encendida en una sola foto), o del **paralaje**: los objetos cercanos se desplazan contra el fondo cuando la cámara no gira alrededor de su objetivo (el «punto nodal»). |

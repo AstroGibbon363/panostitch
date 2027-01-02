@@ -425,8 +425,7 @@ gwiazd, według kątów między nimi. Te kąty nie zmieniają się, gdy obraca s
 aparat ani gdy obraca się niebo, więc dopasowują się nawet klatki zrobione w
 odstępie minut. Takie pary mają w menu **Para** dopisek *(gwiazdy)*, a pasek
 stanu je liczy. Akceptowane są tylko pary z wystarczającą liczbą gwiazd w
-części wspólnej, z których spora część pasuje. Wystarczy kilkadziesiąt gwiazd,
-także w przerwach między chmurami. Gdy aparaty celują daleko od
+części wspólnej, z których spora część pasuje. Gdy aparaty celują daleko od
 siebie (rząd w górę i rząd w dół), dalekie rogi zdjęcia leżą za drugim
 aparatem; wtedy oceniana jest tylko część pokryta dopasowaniami.
 
@@ -483,9 +482,8 @@ a dopracowanie dopasowuje każdą ogniskową osobno. Pasek stanu pisze wtedy *Zo
 zmieniał się między zdjęciami (15–17 mm)*.
 
 **Obracające się niebo.** Niebo obraca się o 15° na godzinę, więc rzędy
-zrobione w odstępie dziesięciu minut widzą je przesunięte o 2,5°. Gdy zdjęcia
-mają zapisany czas wykonania (pliki RAW, a także JPEG, TIFF lub PNG, które
-zachowały dane aparatu), dopracowanie mierzy ten obrót z par gwiazd
+zrobione w odstępie dziesięciu minut widzą je przesunięte o 2,5°. W plikach RAW
+(zapisują czas każdego ujęcia) dopracowanie mierzy ten obrót z par gwiazd
 razem z parami na ziemi, więc aparaty są rozmieszczone poprawnie. Pasek stanu
 pisze *niebo obracało się między zdjęciami o 14,9°/godz.*: blisko 15 znaczy, że
 się udało. Przy renderowaniu gwiazdy wszystkich zdjęć są pokazane tak, jak były
@@ -543,15 +541,6 @@ punkty na drugim, w tej samej kolejności: punkty bez pary są żółte i ponume
 Punkty jeszcze nieużyte zostają, gdy zamkniesz edytor lub pokażesz inną parę (do
 zamknięcia programu): otwórz ponownie te same dwa zdjęcia, a będą na miejscu.
 
-**Twoje punkty decydują.** Tam, gdzie ustawione punkty nie zgadzają się z parami
-znalezionymi automatycznie, zdjęcia idą za Twoimi punktami; pary automatyczne,
-które są wtedy daleko, odrzuca udokładnienie (z włączonym **dopracuj**). Pasek
-stanu podaje, jak dobrze pasują Twoje punkty. Jeśli zdjęcie leży w złym miejscu
-i tam zostaje albo zamiast niego przesuwa się sąsiad, ustaw punkty między tym
-zdjęciem a **dwoma** jego sąsiadami: jedna para nie powie, które z jej dwóch
-zdjęć leży źle. Jeśli punkty nie pasują, choć każdy oznacza to samo na obu
-zdjęciach, użyj **Odrzuć parę** na złej parze tych zdjęć.
-
 ### 4.4 Krok 3: projekcja
 
 Zob. [Projekcje](#6-projekcje), jak wygląda każda z nich.
@@ -560,7 +549,7 @@ Zob. [Projekcje](#6-projekcje), jak wygląda każda z nich.
 |---|---|
 | **Menu projekcji** | 14 projekcji, zob. [Projekcje](#6-projekcje) |
 | **Ogniskowa (× auto)** | Ogniskowa jest szacowana z dopasowań. Ten suwak ją skaluje. Jeśli panorama wygląda na ściśniętą lub rozciągniętą w poziomie, spróbuj wartości między 0,8 a 1,2. |
-| **Odchylenie (°)** | Obraca całą panoramę w lewo lub w prawo: wybiera, który kierunek jest w środku. Przydatne w panoramach 360° (np. by umieścić centrum Drogi Mlecznej pośrodku zamiast przy krawędzi). Program ustawia je sam, gdy panorama nie obejmuje pełnego koła, a jeden z jej końców zostałby ucięty i pokazany przy drugiej krawędzi; wartość ustawiona przez ciebie zostaje. |
+| **Odchylenie (°)** | Obraca całą panoramę w lewo lub w prawo: wybiera, który kierunek jest w środku. Przydatne w panoramach 360° (np. by umieścić centrum Drogi Mlecznej pośrodku zamiast przy krawędzi). |
 | **Pochylenie (°)** | Pochyla całą panoramę w górę lub w dół. Użyj, by **wyprostować wygięty horyzont** (np. gdy aparat był skierowany w dół). |
 | **Przechył (°)** | Obraca całą panoramę. Użyj, by wypoziomować przekrzywiony horyzont. |
 | *Dokładne ustawianie* | Odchylenie, pochylenie i przechył mają suwak, pole liczbowe i **◀ ▶**. Suwaki pochylenia i przechyłu są dokładne w pobliżu 0° (gdzie zwykle są poprawki) i zgrubne dalej. Przeciągaj pole liczbowe powoli, by zmieniać o 0,02° na piksel, albo kliknij i wpisz; dwukrotne kliknięcie ustawia 0°. **◀ ▶** zmieniają o 0,1° (z Shiftem o 1°). |
@@ -589,10 +578,7 @@ prosty. Znaleziony horyzont jest rysowany na zielono (z włączonymi
 przesunięty. Cofnij (Ctrl+Z) przywraca dawne kąty. Krawędź nieba to sylwetka,
 nie zawsze prawdziwy horyzont: w panoramie węższej niż 90° zbocze terenu
 wyglądałoby jak przechylenie, dlatego przechył ponad 8° nie jest tam
-stosowany. W panoramie szerszej niż 200° horyzont jest okręgiem wokół aparatu:
-tam program bierze okrąg, na którym leżą przejścia od jasnego do ciemnego w
-największej liczbie kolumn, więc jasna trawa czy droga poniżej sylwetki go nie
-mylą.
+stosowany.
 
 **Ręczne zaznaczanie horyzontu.** Tam, gdzie sylwetka nie jest horyzontem
 (wzgórza, miasto, mgła), **✎ Horyzont ręcznie** pozwala go zaznaczyć: kliknij
@@ -618,7 +604,7 @@ poprzecznych.
 | **Jasność (zazn.)** | *Zaawansowane → Popraw jedno zdjęcie.* Współczynnik jasności **zaznaczonych** zdjęć. |
 | **pokaż niepołączone zdjęcia** | Nad obrazem, tylko gdy jakieś zdjęcia nie są połączone. Pokazuje je w rzędzie pod panoramą, do ręcznego rozmieszczenia; dopóki są pokazane, są też w zapisanym pliku. |
 | **Automatyczna ekspozycja** | Ustawia **Ekspozycję** z bieżącego podglądu: typowa jasność na średnią szarość, bez przepalania więcej niż najjaśniejszych 0,5 % (gwiazdy, lampy). |
-| **Wyrównaj** | Sprawia, że zdjęcia są równie jasne i tego samego koloru tam, gdzie się nakładają: współczynniki jasności i koloru dla każdego zdjęcia, mierzone na całych nakładających się obszarach, także na gładkim niebie (przepalone miejsca i przesuwające się chmury się nie liczą). Telefony zmieniają ekspozycję i balans bieli z ujęcia na ujęcie, co widać jako niebo w plamy. **po dopasowaniu** (na początku zaznaczone) robi to samo po każdym dopasowaniu, z wyjątkiem zdjęć nocnego nieba, gdzie **◌ Winietowanie** robi to lepiej. **↺ Jak zrobione** usuwa współczynniki. |
+| **Wyrównaj** | Sprawia, że zdjęcia są równie jasne i tego samego koloru tam, gdzie się nakładają: współczynniki jasności i koloru dla każdego zdjęcia, liczone ze wszystkich dopasowanych par (przepalone miejsca i przesuwające się chmury się nie liczą). Telefony zmieniają ekspozycję i balans bieli z ujęcia na ujęcie, co widać jako niebo w plamy. **po dopasowaniu** (na początku zaznaczone) robi to samo po każdym dopasowaniu, z wyjątkiem zdjęć nocnego nieba, gdzie **◌ Winietowanie** robi to lepiej. **↺ Jak zrobione** usuwa współczynniki. |
 | **◌ Winietowanie** | Mierzy w nakładkach ciemniejsze rogi zdjęć (winietowanie) razem z jasnością każdego zdjęcia i usuwa jedno i drugie: bez pasów na czystym niebieskim lub nocnym niebie tam, gdzie zdjęcia się stykają. Jeden spadek dla wszystkich zdjęć (jeden obiektyw). Ponowne kliknięcie wyłącza; zapisuje się w projekcie. **Winietowanie: rogi ciemniejsze (EV)** (Zaawansowane) poniżej ustawia wielkość ręcznie, także bez pomiaru (wtedy prosty spadek); **Winietowanie ±** w *Popraw wybrane zdjęcie* zmienia udział jednego zdjęcia (−1 brak, +1 podwójnie). **Gradienty w każdym zdjęciu** (włączone) mierzą też własny gradient każdego zdjęcia, jedną stronę jaśniejszą od drugiej, i go usuwają: dla szwów tam, gdzie niebo pojaśniało z jednej strony podczas robienia panoramy (miasto, świt, Księżyc), dla odblasku albo obiektywu ciemniejszego z jednej strony. Usuwane jest tylko to, czym zdjęcia się różnią; własny gradient nieba zostaje (dla późniejszej ekstrakcji tła). Linia stanu podaje największy znaleziony gradient. |
 | **Resetuj przesunięcia** | Cofa wszystkie ręczne przesunięcia. |
 | **Automatyczne kadrowanie** | Przycina panoramę do największego prostokąta całkowicie pokrytego zdjęciami, więc znikają czarne, postrzępione brzegi. Podgląd pokazuje wtedy przycięty wynik, a **⬇ Zapisz panoramę…** go zapisuje. Pasek stanu podaje, ile panoramy zostaje. Najpierw wyprostuj horyzont (pochylenie, przechył); wygięta panorama zostawia tylko wąski prostokąt. |
@@ -1617,7 +1603,7 @@ udostępniony obraz nie zdradzał miejsca. Oba wybory są zapamiętywane.
 | **Punkty głównie na trawie, niebie lub szumie** | Zwiększ **Odszumianie (σ px)** do 2–3. |
 | **Zdjęcia oznaczone `NIEPOŁĄCZONE`** | Obejrzyj je: czy naprawdę zachodzą na inne zdjęcie? Zdjęcia z ręki (telefon): wybierz ustawienie **z ręki / telefon / wnętrza** i ponownie **Dopasuj**. Zwiększ **Test proporcji** (0,85–0,9) i **Maks. odległość** (0,4), obniż **Min. inlierów**, zwiększ **Odszumianie (σ px)**, potem znów **Dopasuj**. Jeśli dalej się nie udaje, włącz **pokaż niepołączone zdjęcia** i rozmieść je przez **Ctrl+przeciąganie**. |
 | **Dziura w zenicie lub klatki z samym niebem niepołączone (`NIEPOŁĄCZONE`)** | Użyj plików RAW (potrzebne są ich ogniskowa i czas wykonania), zostaw **wszystkie pary** i znów kliknij **Dopasuj**: klatki z samym niebem są wtedy dopasowywane po gwiazdach. Każda klatka nieba potrzebuje kilkudziesięciu gwiazd i dobrego zachodzenia na sąsiednie. |
-| **Rzędy skierowane w dół (lub nadir) niepołączone** | Ziemia fotografowana z bliska przesuwa się przy najmniejszym ruchu aparatu (paralaksa), a trawa nocą jest ciemna i to głównie szum. Pominięte zdjęcia są same próbowane jeszcze raz, według słabych szczegółów w ciemnych miejscach. Jeśli mimo to któreś zostaną: fotografuj rzędy z ziemią z głowicy panoramicznej obracającej się wokół obiektywu albo zasłoń nadir później. |
+| **Rzędy skierowane w dół (lub nadir) niepołączone** | Ziemia fotografowana z bliska przesuwa się przy najmniejszym ruchu aparatu (paralaksa), a trawa nocą to głównie szum. Fotografuj rzędy z ziemią z głowicy panoramicznej obracającej się wokół obiektywu albo zasłoń nadir później. |
 | **Chmury, woda lub inne ruchome rzeczy** | Zmieniają się między ujęciami, więc nie da się ich pewnie dopasować (klatki z samymi chmurami zwykle zostają niepołączone). Fotografuj takie części szybko jedna po drugiej albo rozmieść je ręcznie. |
 | **Używana jest zła para** (linie we wszystkich kierunkach, zdjęcia w złym miejscu) | Wybierz ją w menu **Para** i kliknij **Odrzuć parę**. Z włączonym **dopracuj** większość takich par jest odrzucana automatycznie. |
 | **Duchy (podwojone obiekty)** | Zostaw włączone **dopracuj** i użyj **Mieszanie → inteligentne** (domyślnie). Pozostałe problemy wynikają z rzeczy, które zmieniły się między ujęciami (np. latarka włączona tylko na jednym zdjęciu), albo z **paralaksy**: bliskie obiekty przesuwają się względem tła, gdy aparat nie obraca się wokół obiektywu („punkt nodalny”). |
