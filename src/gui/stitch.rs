@@ -986,6 +986,7 @@ pub fn relayout(sizes: &[(usize, usize)], shots: &[ShotInfo], pairs: &mut [PairR
                 sky: e.iter().map(|&k| pairs[k].stars).collect(),
                 poly: p.lens_fit == LensFit::Poly,
                 per_image: p.lens_own,
+                by_hand: vec![],
             };
             let b = bundle_adjust_with(&g, &cs, ref_, f, &members, &m, 40, p.tol, 60, p.lens_fit != LensFit::Off, &opts);
             let fin: Vec<f64> = b.med.iter().copied().filter(|v| v.is_finite()).collect();

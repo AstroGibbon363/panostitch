@@ -58,6 +58,17 @@ pub fn sky_stars(img: &Img) -> Vec<Pt> {
     pick
 }
 
+/// The sky part of a photo (reduced), as `sky_stars` finds it.
+pub fn sky_part(img: &Img) -> crate::image::Bits {
+    crate::stacker::detect_sky(img, 32, None, 0.0).0
+}
+
+/// Which of the points `p` (1-based pixels of an h×w photo) lie in its sky part.
+pub fn in_sky(sky: &crate::image::Bits, p: &[Pt], h: usize, w: usize) -> Vec<bool> {
+    let at = |v: f64, n: usize, m: usize| (((v - 0.5).max(0.0) / n as f64 * m as f64) as usize).min(m - 1);
+    p.iter().map(|q| sky.at(at(q[1], h, sky.h), at(q[0], w, sky.w))).collect()
+}
+
 /// The stars of one frame as rays, with their triangles, for a given focal length.
 pub struct SkyIndex {
     px: Vec<Pt>,
@@ -126,7 +137,7 @@ impl SkyIndex {
 }
 
 /// Rotation R with R·b ≈ a (least squares, Kabsch).
-fn kabsch(a: &[V3], b: &[V3]) -> M3 {
+pub(crate) fn kabsch(a: &[V3], b: &[V3]) -> M3 {
     let mut h = M3::zeros();
     for (x, y) in a.iter().zip(b) {
         h += x * y.transpose();
@@ -234,6 +245,7 @@ pub fn match_stars(a: &SkyIndex, b: &SkyIndex, tol: f64) -> Result<StarMatch, St
     let f = a.f.min(b.f);
     // Candidate star pairs: triangles of the same shape and size.
     let mut cand: Vec<(usize, usize)> = Vec::new();
+    let mut same: Vec<([usize; 3], [usize; 3])> = Vec::new();
     for (sb, vb) in &b.tris {
         let t = 0.006 * sb[2] + tol / f;
         let lo = a.tris.partition_point(|x| x.0[2] < sb[2] - t);
@@ -243,6 +255,7 @@ pub fn match_stars(a: &SkyIndex, b: &SkyIndex, tol: f64) -> Result<StarMatch, St
             }
             if (sa[0] - sb[0]).abs() < t && (sa[1] - sb[1]).abs() < t {
                 cand.extend((0..3).map(|q| (va[q], vb[q])));
+                same.push((*va, *vb));
             }
         }
     }
@@ -251,40 +264,53 @@ pub fn match_stars(a: &SkyIndex, b: &SkyIndex, tol: f64) -> Result<StarMatch, St
     if cand.len() < MIN_STARS {
         return Err("no matching star patterns".into());
     }
-    // RANSAC over rotations: two star pairs fix one.
     let thr = tol / f;
     let cos_thr = thr.cos();
-    let mut best = (0usize, M3::identity());
-    let mut state = 0x9e37_79b9_7f4a_7c15u64 ^ (a.len() as u64 * 31 + b.len() as u64);
-    let mut rnd = |n: usize| {
-        state ^= state << 13;
-        state ^= state >> 7;
-        state ^= state << 17;
-        (state % n as u64) as usize
-    };
-    for _ in 0..3000 {
-        let (p, q) = (cand[rnd(cand.len())], cand[rnd(cand.len())]);
-        if p.0 == q.0 || p.1 == q.1 {
-            continue;
-        }
-        let (da, db) = (a.v[p.0].dot(&a.v[q.0]).clamp(-1.0, 1.0).acos(), b.v[p.1].dot(&b.v[q.1]).clamp(-1.0, 1.0).acos());
-        if (da - db).abs() > 2.0 * thr || da < 20.0 / f {
-            continue;
-        }
-        let r = kabsch(
-            &[a.v[p.0], a.v[q.0], a.v[p.0].cross(&a.v[q.0]).normalize()],
-            &[b.v[p.1], b.v[q.1], b.v[p.1].cross(&b.v[q.1]).normalize()],
-        );
-        let n = cand.iter().filter(|&&(x, y)| a.v[x].dot(&(r * b.v[y])) > cos_thr).count();
-        if n > best.0 {
-            best = (n, r);
+    // Each of the best turns is refined with every star (nearest neighbours under
+    // it); the one that brings the most of them together counts.
+    let mut best: Option<(Vec<(usize, usize)>, M3)> = None;
+    for turn in best_turns(a, b, &same, &cand, thr) {
+        if let Some((pairs, r)) = stars_under(a, b, turn, cos_thr) {
+            if best.as_ref().is_none_or(|x| pairs.len() > x.0.len()) {
+                best = Some((pairs, r));
+            }
         }
     }
-    if best.0 < MIN_STARS / 2 {
+    let Some((pairs, r)) = best else {
         return Err("star patterns do not agree".into());
+    };
+    let n = pairs.len();
+    // Stars of each frame that the other one sees.
+    let margin = 12.0;
+    let ea = a.v.iter().filter(|v| b.sees(&(r.transpose() * *v), margin)).count();
+    let eb = b.v.iter().filter(|v| a.sees(&(r * *v), margin)).count();
+    let expected = ea.min(eb);
+    if n < MIN_STARS {
+        return Err(format!("only {n} stars match"));
     }
-    // Refine with every star: nearest neighbours under the rotation.
-    let mut r = best.1;
+    // A real overlap matches a good share of the stars in it; a chance alignment
+    // of a few (or specks in the grass taken for stars) does not.
+    let share = if n < 25 { 0.5 } else { 0.4 };
+    if (n as f64) < share * expected as f64 {
+        return Err(format!("only {n} of {expected} stars in the overlap match"));
+    }
+    let ka = super::kmat(a.f, a.c);
+    let kb = super::kmat(b.f, b.c);
+    let h = ka * r * super::inv(&kb);
+    let p1: Vec<Pt> = pairs.iter().map(|p| a.px[p.0]).collect();
+    let p2: Vec<Pt> = pairs.iter().map(|p| b.px[p.1]).collect();
+    // Specks crowded into one small spot (a gap in the clouds, lit grass) fit
+    // some turn by chance, each within the tolerance: nothing else holds it.
+    if longest_spread(&p1) < CROWDED * tol {
+        return Err(format!("the {n} matching stars lie too close together"));
+    }
+    let err = p1.iter().zip(&p2).map(|(x, y)| super::reproj_err(&h, *y, *x)).sum::<f64>() / n as f64;
+    Ok(StarMatch { h, p1, p2, err, expected })
+}
+
+/// The stars of b that fall on a star of a under the turn `r`, which is refined
+/// on them: (star of a, star of b) and the refined turn.
+fn stars_under(a: &SkyIndex, b: &SkyIndex, mut r: M3, cos_thr: f64) -> Option<(Vec<(usize, usize)>, M3)> {
     let mut pairs: Vec<(usize, usize)> = Vec::new();
     for _ in 0..3 {
         pairs.clear();
@@ -306,39 +332,139 @@ pub fn match_stars(a: &SkyIndex, b: &SkyIndex, tol: f64) -> Result<StarMatch, St
         pairs.sort_unstable();
         pairs.dedup_by_key(|p| p.0);
         if pairs.len() < 3 {
-            return Err("star patterns do not agree".into());
+            return None;
         }
         r = kabsch(&pairs.iter().map(|p| a.v[p.0]).collect::<Vec<_>>(), &pairs.iter().map(|p| b.v[p.1]).collect::<Vec<_>>());
     }
-    let n = pairs.len();
-    // Stars of each frame that the other one sees.
-    let margin = 12.0;
-    let ea = a.v.iter().filter(|v| b.sees(&(r.transpose() * *v), margin)).count();
-    let eb = b.v.iter().filter(|v| a.sees(&(r * *v), margin)).count();
-    let expected = ea.min(eb);
-    if n < MIN_STARS {
-        return Err(format!("only {n} stars match"));
+    Some((pairs, r))
+}
+
+/// Matching stars must spread over this many times the tolerance (standard
+/// deviation along their longest direction). True links of real panoramas had 19
+/// and more, false ones 10 to 11.
+const CROWDED: f64 = 16.0;
+
+/// Standard deviation of the points along the direction in which they spread most.
+fn longest_spread(p: &[Pt]) -> f64 {
+    let n = p.len() as f64;
+    let (mx, my) = (p.iter().map(|q| q[0]).sum::<f64>() / n, p.iter().map(|q| q[1]).sum::<f64>() / n);
+    let (mut xx, mut xy, mut yy) = (0.0, 0.0, 0.0);
+    for q in p {
+        let (x, y) = (q[0] - mx, q[1] - my);
+        xx += x * x / n;
+        xy += x * y / n;
+        yy += y * y / n;
     }
-    // A real overlap matches a good share of the stars in it; a chance alignment
-    // of a few (or specks in the grass taken for stars) does not.
-    let share = if n < 25 { 0.5 } else { 0.4 };
-    if (n as f64) < share * expected as f64 {
-        return Err(format!("only {n} of {expected} stars in the overlap match"));
+    ((xx + yy + ((xx - yy).powi(2) + 4.0 * xy * xy).sqrt()) / 2.0).sqrt()
+}
+
+/// The turns from b to a that most star pairs agree on, the best first. Every
+/// pair of triangles of the same shape (`same`) fixes a turn by itself, so each
+/// is tried, and nothing depends on chance: among thousands of star pairs
+/// (`cand`) often only one in 300 is right, which two random ones hit together
+/// once in 90 000 tries. A small triangle gives the turn only roughly, so the
+/// candidates are counted with a wide tolerance first and the best turns refined
+/// on them.
+fn best_turns(a: &SkyIndex, b: &SkyIndex, same: &[([usize; 3], [usize; 3])], cand: &[(usize, usize)], thr: f64) -> Vec<M3> {
+    const KEPT: usize = 64;
+    // Turns closer than this to a better one find the same stars.
+    let apart = 1.0 + 2.0 * (3.0 * thr).cos();
+    // a · (R b) is a sum of R's nine numbers times nine products of each candidate: those once, side by side.
+    let prod: [Vec<f64>; 9] = std::array::from_fn(|k| cand.iter().map(|&(x, y)| a.v[x][k % 3] * b.v[y][k / 3]).collect());
+    let count = |r: &M3, t: f64| {
+        let c = t.cos();
+        let [p0, p1, p2, p3, p4, p5, p6, p7, p8] = prod.each_ref().map(|p| &p[..cand.len()]);
+        let m = r.as_slice();
+        (0..cand.len()).map(|k| (m[0] * p0[k] + m[1] * p1[k] + m[2] * p2[k] + m[3] * p3[k] + m[4] * p4[k] + m[5] * p5[k] + m[6] * p6[k] + m[7] * p7[k] + m[8] * p8[k] > c) as u32).sum::<u32>() as usize
+    };
+    let mut turns: Vec<(usize, M3)> = same
+        .iter()
+        .filter_map(|(x, y)| {
+            let (p, q) = (x.map(|k| a.v[k]), y.map(|k| b.v[k]));
+            let r = kabsch(&p, &q);
+            // (a mirrored triangle has the same sides, but no turn brings it over)
+            let fits = p.iter().zip(&q).all(|(p, q)| p.dot(&(r * q)) > thr.cos());
+            fits.then(|| (count(&r, 3.0 * thr), r))
+        })
+        .collect();
+    turns.sort_by(|x, y| y.0.cmp(&x.0));
+    let mut kept: Vec<M3> = Vec::new();
+    for (_, r) in turns {
+        // (the trace of a rotation by φ is 1 + 2 cos φ)
+        if kept.iter().all(|k| (k.transpose() * r).trace() < apart) {
+            kept.push(r);
+            if kept.len() == KEPT {
+                break;
+            }
+        }
     }
-    let ka = super::kmat(a.f, a.c);
-    let kb = super::kmat(b.f, b.c);
-    let h = ka * r * super::inv(&kb);
-    let p1: Vec<Pt> = pairs.iter().map(|p| a.px[p.0]).collect();
-    let p2: Vec<Pt> = pairs.iter().map(|p| b.px[p.1]).collect();
-    let err = p1.iter().zip(&p2).map(|(x, y)| super::reproj_err(&h, *y, *x)).sum::<f64>() / n as f64;
-    Ok(StarMatch { h, p1, p2, err, expected })
+    let mut turns: Vec<(usize, M3)> = kept
+        .into_iter()
+        .map(|mut r| {
+            for t in [3.0, 2.0, 1.5, 1.0, 1.0] {
+                let c = (t * thr).cos();
+                let (p, q): (Vec<V3>, Vec<V3>) = cand.iter().filter(|&&(x, y)| a.v[x].dot(&(r * b.v[y])) > c).map(|&(x, y)| (a.v[x], b.v[y])).unzip();
+                if p.len() < 3 {
+                    break;
+                }
+                r = kabsch(&p, &q);
+            }
+            (count(&r, thr), r)
+        })
+        .filter(|t| t.0 >= MIN_STARS / 2)
+        .collect();
+    turns.sort_by(|x, y| y.0.cmp(&x.0));
+    turns.into_iter().map(|t| t.1).collect()
 }
 
 /// A photo's open sky and background (see `render::SkyAlign`).
 pub fn sky_map(img: &Img) -> super::SkyMap {
-    // Background: block means at 1/16 size (stars are sparse), smoothed.
-    let bg = crate::image::blur(&crate::image::resize(img, 1.0 / 16.0), 1.0);
-    super::SkyMap { open: sky_mask(img), bg }
+    let open = sky_mask(img);
+    let bg = sky_background(img, &open);
+    super::SkyMap { open, bg }
+}
+
+/// The sky's background at 1/16 size: light pollution, airglow, gradients. Stars
+/// are not in it, nor the glow around the bright ones (Jupiter's spans 300 px of
+/// a 24 MP photo): the median over a tenth of the photo's width. Taken over
+/// pairs of places opposite each other, both open sky, so that a gradient comes
+/// out as it is also near the photo's edges and the trees.
+pub fn sky_background(img: &Img, open: &crate::image::Bits) -> Img {
+    const STEPS: isize = 4;
+    let b = crate::image::resize(img, 1.0 / 16.0);
+    let (h, w) = (b.h as isize, b.w as isize);
+    let is_open: Vec<bool> = (0..b.h * b.w).map(|k| open.at((k / b.w * open.h / b.h).min(open.h - 1), (k % b.w * open.w / b.w).min(open.w - 1))).collect();
+    let at = |y: isize, x: isize| (y >= 0 && x >= 0 && y < h && x < w && is_open[(y * w + x) as usize]).then(|| b.px[(y * w + x) as usize]);
+    let r = (w as f64 / 20.0).max(1.0);
+    let off = |k: isize| (k as f64 * r / STEPS as f64).round() as isize;
+    let m = Img::from_fn(b.h, b.w, |y, x| {
+        let (y, x) = (y as isize, x as isize);
+        let mut v: [Vec<f32>; 3] = Default::default();
+        for (dy, dx) in (-STEPS..=STEPS).flat_map(|a| (-STEPS..=STEPS).map(move |c| (off(a), off(c)))) {
+            if let (Some(p), Some(_)) = (at(y + dy, x + dx), at(y - dy, x - dx)) {
+                (0..3).for_each(|c| v[c].push(p[c]));
+            }
+        }
+        if v[0].len() < 9 {
+            return b.px[(y * w + x) as usize];
+        }
+        std::array::from_fn(|c| {
+            let k = v[c].len() / 2;
+            *v[c].select_nth_unstable_by(k, f32::total_cmp).1
+        })
+    });
+    // Smoothed over the open sky only: dark trees must not reach into it.
+    let on = |k: usize| is_open[k] as u8 as f32;
+    let sum = crate::image::blur(&Img::from_fn(b.h, b.w, |y, x| m.at(y, x).map(|v| v * on(y * b.w + x))), 2.0);
+    let n = crate::image::blur(&Gray::from_fn(b.h, b.w, |y, x| on(y * b.w + x)), 2.0);
+    Img::from_fn(b.h, b.w, |y, x| if is_open[y * b.w + x] { sum.at(y, x).map(|v| v / n.at(y, x).max(1e-6)) } else { m.at(y, x) })
+}
+
+/// Memory (bytes) finding the stars of a photo, its sky or its place on the star
+/// catalogue takes beside the photo: measured 16–20 per pixel. With one photo
+/// per core that was 11 GB for 24 MP photos, and the system ended the program.
+pub fn work_memory(img: &Img) -> f64 {
+    24.0 * (img.w * img.h) as f64
 }
 
 /// Where a night photo shows open sky (true), at a quarter of its resolution:
